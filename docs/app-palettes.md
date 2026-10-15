@@ -8,7 +8,7 @@ corpusminder: OconEco › IT/Apps › topic "Corpusminder", question 73 on kdeyo
 
 - A **coloured left menu**, medium to dark in the app's colour family.
 - A **lightly tinted main area** in the same family, never plain white.
-- The **omnibar top-centre** in the header (policy section 7).
+- The **omnibar top-centre** in a **44px header** (policy sections 7 and 8; confirmed 2026-10-15 over the mockups' 52px: boldness comes from colour, not height).
 - The **Focused / Complete** menu toggle (corpusminder epic #879).
 - Bold enough to show hierarchy: visible borders, tinted table header bands, controls that
   look like controls. Not "airy". (Sean: the current corpusminder look is "too white".)
@@ -41,8 +41,6 @@ Gold header, Logo split): corpusminder-spring PR #1356.
 
 ## Open
 
-- **Header height:** the canvas mockups used 52px for a heavier top bar; the policy says
-  44px, and PR #1356 kept 44px. Unconfirmed.
 - **Accent per app:** policy section 3 still says corpusminder amber and fand-app logo blue.
   The named themes set their own accents (gold, green, navy). Reconcile once a corpusminder
   default is confirmed in the forum discussion.
