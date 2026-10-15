@@ -98,7 +98,7 @@ must still meet rules 1–10.
   actions, and those toasts include Undo.
 - **Undo/redo** runs off a server-side change ledger,
   `edit_event(entity_type, entity_id, field, old_value, new_value, user_id, group_id, at)`.
-  Each user can undo their last 50 groups, and it survives reload. It covers field
+  Each user can undo back through the larger of their last 50 groups or last 24 hours (nightly purge), and it survives reload. It covers field
   edits, soft deletes and bulk actions. It doesn't cover creates (archive those
   instead) or anything outward-facing.
   It is its own small table; never drive undo from a whole-row audit/trigger
