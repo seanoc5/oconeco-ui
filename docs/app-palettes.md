@@ -28,14 +28,14 @@ The logo's colour families are green, blue, gold and teal.
 corpusminder also ships four alternative themes for comparison (Navy + gold, Forest + navy,
 Gold header, Logo split): corpusminder-spring PR #1356.
 
-## Theme support per app (2026-10-15)
+## Theme support per app (updated 2026-10-15; #1339 is corpusminder-spring's epic)
 
 | App | Today | Needed |
 |---|---|---|
-| corpusminder | Light, dark, system; choice saved server-side. Five named themes in PR #1356. | Merge #1356; tokenise the leftover literal colours listed in it. |
-| fand-app | Themes (daisyUI), choice saved only in the browser | Save the choice server-side; add the green theme as default. |
-| SAMlytics | Light/dark toggle, saved only in the browser | Teal theme, server-side choice. Part of its Tailwind move (#1339). |
-| civicstrata | None | Blue theme, server-side choice. Part of its Tailwind move (#1339). |
+| corpusminder | Light, dark, system; choice saved server-side. Five named themes, Charcoal default (PR #1356, merged). | Tokenise the leftover literal colours listed in #1356. |
+| fand-app | Themes (daisyUI), choice saved only in the browser | Save the choice server-side; add the green theme as default. fand-app#1651. |
+| SAMlytics | Light/dark toggle, saved only in the browser | Teal theme, server-side choice. Part of its Tailwind move (#1339). SAMlytics#448 (blocked). |
+| civicstrata | None | Blue theme, server-side choice. Part of its Tailwind move (#1339). civicstrata#599 (blocked). |
 
 ## Open
 
