@@ -171,7 +171,7 @@ must still meet rules 1–10.
 - A theme is a `[data-theme="…"]` block set on `<html>` from the user's setting, with
   `prefers-color-scheme` as the default. daisyUI themes are acceptable if the app
   adopts daisyUI.
-- **Accents:** set by each app's theme (being reconciled: the policy still says corpusminder amber, fand-app logo blue; see `docs/app-palettes.md` "Open"). One accent per app, shared
+- **Accents:** one per theme, as that theme's `--accent`; each app's default theme is in `reference/app-palettes.md`. Shared
   by buttons, links, focus rings and the selected row.
 - **Type scale:** 11 / 12.5 / 14 / 16 / 20px. Nothing larger on working pages.
 - Native `<dialog>` and `popover` for modals and menus. No Alpine.

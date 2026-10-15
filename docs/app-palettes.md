@@ -38,9 +38,3 @@ Gold header, Logo split): corpusminder-spring PR #1356.
 | SAMlytics | Light/dark toggle, saved only in the browser | Teal theme, server-side choice. Part of its Tailwind move (#1339). SAMlytics#448 (blocked). |
 | civicstrata | None | Blue theme, server-side choice. Part of its Tailwind move (#1339). civicstrata#599 (blocked). |
 | spring-search-tempo | None (Bootstrap via webjars) | Slate/indigo theme, server-side choice. Part of its Tailwind move (spring-search-tempo#176). spring-search-tempo#178 (blocked). |
-
-## Open
-
-- **Accent per app:** policy section 3 still says corpusminder amber and fand-app logo blue.
-  The named themes set their own accents (gold, green, navy). Reconcile once a corpusminder
-  default is confirmed in the forum discussion.
