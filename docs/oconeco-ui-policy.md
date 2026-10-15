@@ -1,0 +1,345 @@
+# OconEco UI Policy — v0.2 (decided)
+
+> **Status: decided 2026-10-07; being implemented.** Phase 1 (the shared table kit `TableModel` + `ui/table`, keymap, hover card and `/admin/ui-kit`) has shipped, phase 2 has moved every list page onto the kit (epic #1091 stays open for the remaining kit features #1282–#1284 and #1329), and phase 3 (edit in place, epic #1324) is filed; per-page status lives in `docs/design/ui-table-inventory.md`. Drafted 2026-10-07 by the corpusminder coordinator from a survey of five repos. Decisions are recorded in the log at the end as they are made; a rendered reading copy of this draft lives at https://claude.ai/artifact/FdqE3Yr6RaJ8RTHMxDaQ8d (private). This file in git is the source of truth. It sits in corpusminder because that's where phase 1 lands; it moves to the shared UI library repo once that exists.
+
+Desktop-first, dense, keyboard-first UI for corpusminder, fand-app and the other Spring Boot + Thymeleaf + HTMX apps · drafted 2026-10-07 from a survey of 5 repos · status: decisions recorded 2026-10-07; next: skill v1 and phase 1 issues
+
+**You already have most of the parts, but each is used in only one or two places.** corpusminder has a reusable table kit used by 2 of ~45 list pages, autosave on 2 pages, a Ctrl‑K palette, and server-side user settings. fand-app has a `/` omnibar and its own palette. The apps share no code, and they split into two CSS families: Tailwind (corpusminder, fand-app) and Bootstrap (SAMlytics, civicstrata, spring-search-tempo).
+
+**The proposal:** turn your preferences into rules a worker can check, choose one implementation per concern (one table component driven from Kotlin, one keymap, one autosave + undo mechanism, one omnibar), build it in corpusminder first, then extract it for fand-app.
+
+**Decisions:** all 12 answered 2026-10-07; see section 11 and the log in section 12.
+
+## 1 · Survey: what exists today
+
+| Concern            | corpusminder (270 templates)                                                                                                                                    | fand-app (169)                                                 | SAMlytics · civicstrata · search-tempo                                                                                                                                               |
+|--------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| CSS                | Tailwind 3.4, built locally; app colour tokens; no dark mode                                                                                                    | Tailwind + daisyUI, custom `fand` theme                        | Bootstrap 5 (CDN, webpack, WebJars respectively)                                                                                                                                     |
+| HTMX               | 1.9.10 from unpkg; no `hx-boost`                                                                                                                                | 1.9.10 from a CDN + htmx-spring-boot                           | 1.9.10 · 2.0.10 · 2.0.7                                                                                                                                                              |
+| List pages         | ~45. 2 use the shared table kit, ~30 hand-written tables, ~8 card grids. Two sort conventions (`sort/dir` ×18, `sortBy/sortDir` ×7) and two paging models       | Rules in CLAUDE.md; reference pages `catalog/`, `countries/`   | Uneven; sortable headers on ~13–14 pages each                                                                                                                                        |
+| First column / ids | Usually the name, linked; ids rarely shown (corpora only); no id/created/updated tooltips                                                                       | Linked values; a few raw ids                                   | civicstrata shows ids often                                                                                                                                                          |
+| Editing            | 26 separate form pages (23 share create/edit); 5 HTMX inline row edits; autosave on 2 pages; **no undo**                                                        | Form pages; todos edit inline                                  | Form pages; search-tempo has some inline edits                                                                                                                                       |
+| Keyboard           | Ctrl‑K palette (screens; record search behind an off flag); ~6 separate key handlers; `/` focuses the header search (in `sayt-combobox.js`); no shortcut help | `/` omnibar + Ctrl‑K palette (database-driven)               | search-tempo: `/`, j/k on one page                                                                                                                                                 |
+| Search engines     | 7 separate search pages; engine choice differs per page; per-user engine defaults stored in `UserSettings`                                                      | Omnibar search-as-you-type                                     | —                                                                                                                                                                                    |
+| Profile menu       | Top right: Profile, Help, Settings, Logout. **No About.**                                                                                                       | Bottom of the sidebar: View as, Theme, Help, Profile, Sign out | Dropdowns with 2–3 items; none show the version                                                                                                                                      |
+| Prior guidance     | CLAUDE.md Thymeleaf rules, `docs/ui-forms.md`                                                                                                                   | CLAUDE.md "UI conventions"                                     | search-tempo has a "portable style pack" made for this purpose, which nobody uses; your `index-list-pages` skill says "write Bootstrap markup", which is wrong for the Tailwind apps |
+
+**Live bug found during the survey:** corpusminder's `sayt-combobox.js` registers `Ctrl`+`1`–`4` and `Alt`+`F`/`C`/`T` on *every page*, and blocks them even on pages without the target field. Which keys collide depends on the browser *and* the OS: Ctrl+1–8 switch tabs in Chrome (Linux and Windows) and Firefox on Windows, but do nothing in Firefox on Linux, which uses Alt+1–8. In Firefox, Alt+F and Alt+T open the File and Tools menus. This is exactly the kind of collision a single keymap registry prevents. (Corrected 2026-10-07; the script also gives corpusminder its `/` and `?` search focus.)
+
+### Other smells, worst first
+
+1.  The table kit exists but is ignored, so every list page behaves a little differently.
+2.  User preferences live in two places: server-side `UserSettings`, which has a `preferDenseCrudTables` flag no template reads, and localStorage for density and columns.
+3.  Every page shows its title twice (header title plus a big `text-2xl` h1, on 85 pages), which spends vertical space.
+4.  Primary buttons are mixed indigo and amber, and button classes are written out inline every time (168 indigo buttons). Padding ranges from `p-2` to `p-6`.
+5.  About 40 inline `<script>` blocks and 17 inline `<style>` blocks. Libraries come from CDNs at runtime (`marked` is loaded twice). There's an Alpine `x-data` attribute, but Alpine is never loaded.
+
+## 2 · Principles: your preferences, sharpened into checkable rules
+
+### P1 · Desktop is the workspace
+
+Design for 1440–1920px wide; the minimum supported width is 1280px. Pages use the width: a three-region workspace (nav · main · optional right detail panel) instead of a centred 800px column.
+
+Mobile is a *separate, small* set of views (status, nudges, approvals, read-only detail). Other pages only need to not break on a phone.
+
+Check: no `max-w-3xl`/`container` centring on data pages; a list page shows ≥ 25 rows at 1080p.
+
+### P2 · Density by default
+
+Body text 13–14px; table rows 28px (compact) or 34px (comfortable), compact by default. Padding steps are 4/8/12/16px only. No hero headers on working pages, and the title appears once.
+
+Check: no `p-6`/`py-4` inside data regions; the page title isn't repeated as an h1.
+
+### P3 · Hierarchy beats prettiness
+
+You should be able to tell regions, labels, values and controls apart at a glance, without hunting.
+
+- **Regions** have visible 1px borders (contrast ≥ 3:1 against the background) and a tinted header band.
+- **Labels** are small, uppercase or semibold, and muted.
+- **Values** are regular weight in full-contrast ink.
+- **Controls** look like controls: inputs have a border and a fill, buttons are filled or outlined (never bare text), links are coloured.
+
+Check: WCAG AA contrast for all text (AAA for body text where possible); no borderless inputs; one accent colour for actions; status colours (ok/warn/bad) never used for decoration.
+
+### P4 · The mouse is optional
+
+Every action can be reached from the keyboard, and the frequent ones have a single key. Focus is always visible. After an HTMX swap, focus lands somewhere sensible.
+
+Check: Tab order follows reading order; every list page passes "find a row, open it, edit a field, undo" without touching the mouse.
+
+### P5 · Edit where you read
+
+Detail pages and table rows are editable in place and save automatically. Edit pages still exist (Create uses the same template) for careful or bulk edits.
+
+Check: every field shown on a detail page that the user may change is editable in place.
+
+### P6 · Undo instead of confirm
+
+Reversible actions (field edits, soft deletes, bulk tag changes) run immediately and offer Undo. Confirmation dialogs are only for irreversible or outward-facing actions (hard purge, sending email, publishing).
+
+Check: no `hx-confirm` on a reversible action.
+
+### P7 · State lives in the URL; preferences are only defaults
+
+Sort, filter, page and search engines are all in the query string, so Back, refresh and shared links work. Saved user preferences apply **only on a fresh load**: a request carrying *any* table parameter is an existing page and uses only its own parameters plus the app defaults; a request with none (a menu link, a bare bookmark, a new tab) uses the saved preferences. Never fill individual gaps from saved preferences, or one tab's save would leak into another tab's next click.
+
+Check: reloading a filtered, sorted table shows the same rows.
+
+## 3 · Visual rules
+
+### Tokens (CSS variables, both Tailwind apps)
+
+- Colours are defined once as CSS variables (`--surface`, `--ink`, `--line`, `--accent`, `--ok/warn/bad`) and mapped into the Tailwind config. **Dark mode and named themes are coming (Q10)**, so this is binding from day one: a theme is a `[data-theme="…"]` block that redefines the variables, set on `<html>` from the user's server-side setting (with `prefers-color-scheme` as the default). Templates and components never use literal colour classes (`bg-white`, `text-gray-700`, `bg-amber-500`); only token-backed ones (`bg-surface`, `text-ink`, `bg-accent`). The CI lint flags literal colour classes. daisyUI (already in fand-app) works the same way and ships ready-made themes; evaluate it for corpusminder in phase 1 rather than hand-rolling a second theme system.
+- One accent colour per app: corpusminder amber (Q10: easiest, it already matches the brand and focus colour; indigo buttons migrate to the token), fand-app its logo blue. Buttons, links, focus rings and the selected row all use the accent.
+- Type scale: 11 (labels and meta) · 12.5 (tables) · 14 (body) · 16 (section heads) · 20 (page title). Nothing larger on working pages.
+- Numbers in tables use `tabular-nums` and are right-aligned; dates are relative ("3h ago") with the exact date and time in the hover card.
+
+### Components (Thymeleaf fragments, not repeated class strings)
+
+- `ui/button :: btn(kind, label, key)`: primary / secondary / danger / quiet; shows its keyboard shortcut as a `<kbd>` hint.
+- `ui/panel`: bordered region with a header band, optional collapse, optional actions on the right.
+- `ui/field`: label + value + edit control + save-status slot, used by detail pages, inline row edits and edit pages alike ([section 6](#editing)).
+- `ui/badge`, `ui/empty`, `ui/toast`, `ui/hovercard`, `ui/table` ([section 5](#tables)).
+- Native `<dialog>` and the HTML `popover` attribute for modals, menus and hover cards; Tippy only where precise positioning is needed. No Alpine.
+
+## 4 · Keyboard: one registry, one map
+
+A single `keymap.js` owns every shortcut. Pages register their keys with it (scope, key, label, handler) instead of adding their own `keydown` listeners. The `?` overlay is generated from the registry, so the help can't drift from the behaviour. Single-letter keys never fire while typing in an input. The registry refuses browser-reserved combinations at registration time.
+
+| Scope   | Key                                       | Action                                                                            | Notes                                                                        |
+|---------|-------------------------------------------|-----------------------------------------------------------------------------------|------------------------------------------------------------------------------|
+| Global  | `Ctrl`+`K`                            | Omnibar, frozen to **Command** mode                                               | Already used in corpusminder and fand-app                                    |
+|         | `Ctrl`+`J`                            | Omnibar, frozen to **Ask** (LLM/agent)                                            | Decided (Q3)                                                                 |
+|         | `/`                                     | Omnibar in auto mode, on every page                                               | Decided (Q4): one rule, never the page's own search box                     |
+|         | `Ctrl`+`/`                            | Focus this page's own search box (table search, mostly); falls back to the omnibar | Decided (Q4)                                                                 |
+|         | `?`                                     | Shortcut overlay for this page (outside inputs)                                   | Built from the registry. Typed as the *first character inside* the omnibar, `?` switches it to Ask instead |
+|         | `g` then a letter                       | Go to: `g` `h` home, `g` `s` settings, plus app-specific targets            | Gmail/GitHub style; each target also appears in the palette                  |
+|         | `Ctrl`+`Z` / `Ctrl`+`Shift`+`Z` | Undo / redo the last saved change                                                 | Only when focus isn't in a text field (the browser's own undo applies there) |
+|         | `Esc`                                   | Close the topmost layer: popover, then omnibar, then expanded row, then edit mode | Never navigates                                                              |
+| Table   | `↑` `↓` or `j` `k`                  | Move the row cursor                                                               | The cursor is separate from selection                                        |
+|         | `Enter`                                 | Open the detail page                                                              | `Ctrl`+`Enter` opens it in a new tab                                     |
+|         | `e` or `F2`                           | Expand the row's inline edit panel (focus goes to the first field)                | `Esc` collapses it                                                         |
+|         | `Space` / `Shift`+`↑↓`              | Select the row / extend the selection                                             | A bulk-action bar appears when 1 or more rows are selected                   |
+|         | `[` `]`                             | Previous / next page                                                              |                                                                              |
+|         | `f`                                     | Toggle the filter panel                                                           | Its open state is remembered per table                                       |
+|         | `i`                                     | Show the hover card for the current row                                           | The keyboard equivalent of hovering                                          |
+| Editing | `Tab` / `Shift`+`Tab`               | Next / previous field (saves the field you leave)                                 |                                                                              |
+|         | `Ctrl`+`S`                            | Save now (on an edit page: save and stay)                                         | Prevents the browser's "save page" dialog                                    |
+|         | `Ctrl`+`Enter`                        | Submit (create page, comment box)                                                 |                                                                              |
+
+### Remappable shortcuts and profiles (added after your question)
+
+- **Every action has an id** (`omnibar.ask`, `table.nextPage`), a label and default bindings. Your overrides are stored server-side, so they follow you across browsers. The `?` overlay and the `kbd` hints on buttons always show *your* bindings.
+- **A Settings → Keyboard page** lists every action. To change one, you press the new key. It warns on a clash with another action, and refuses keys browsers never hand to a page (Ctrl+W, Ctrl+T, Ctrl+N, Ctrl+Tab).
+- **The profile is suggested from browser + OS, not OS alone,** because the same key means different things in different browsers: Ctrl+1–8 switches tabs in Chrome on Linux but does nothing in Firefox on Linux, where Alt+1–8 does. The page reads the platform and browser on first visit, suggests the matching profile, and you accept it or pick another.
+- **The default profile avoids modifier+digit combinations entirely,** so it works everywhere: single keys, `g`-sequences, and `Ctrl`/`⌘` + letter (written as "Mod", meaning Cmd on a Mac and Ctrl elsewhere). Starter profiles: **Standard**; **Vim** (`j` `k`, `g` `g`/`G`, `/`); **Number-row** (digits for region jumps, with the modifier picked per browser and OS, which is your Alt‑vs‑Ctrl idea). Add more only if they're used.
+- **Library:** `tinykeys`, about 1 KB. It handles the "Mod" mapping and multi-key sequences, so the registry stays small.
+
+**Ctrl+F:** left to the browser (Q5, decided). On dense pages, the browser's find-on-page is one of the most useful tools you have; `/` covers app search and `Ctrl`+`/` page search.
+
+**Pages with their own search box** (what `Ctrl`+`/` targets): every index/list table, the search page itself, the search-compare page, and pickers with a filter field (concept tree, hierarchy browser). A page with none falls back to the omnibar.
+
+## 5 · Tables: one component, driven from Kotlin
+
+Today every list page hand-writes its markup, so each one drifts a little. Instead, a controller builds a `TableModel` (columns, rows, sort, page, filters, search engines, row actions) with a small Kotlin builder, and one fragment, `ui/table :: table(${table})`, renders every table. Consistency then comes from code, not discipline.
+
+### Primary field
+
+Every entity exposes `displayLabel` through a Kotlin interface (`Labeled`): label → name → title → url → a fallback such as "Untitled \#id". It's always the first column, always linked to the detail page, and the sort default unless something better fits.
+
+### Ids and timestamps
+
+No id column. The hover card on the primary field shows id (with a copy button), uuid, created and updated (who and when). It appears after a ~400ms hover *or* when the field gets keyboard focus (`i`). Built as an HTML popover, not a `title=` attribute.
+
+### Paging and sorting
+
+Spring's native parameters: `page`, `size`, `sort=label,asc`, so `Pageable` resolves them with no glue. Clickable headers with ▲/▼ and `aria-sort`. Page size defaults to **20**; choices 10/20/50/100/200 for everyone, plus 500/1000 for POWER_USER and above (decided 2026-10-14, issue #1329). The server enforces the role limit: a larger `size` is clamped to the caller's maximum, never trusted from the URL. A heavy page may cap lower, with a stated reason, but never higher. Pagination bar at the top and bottom (the existing skill's rule, kept).
+
+### Filters
+
+A panel above the table, collapsed by default. When collapsed, its toggle shows the number of active filters ("Filters (2)") so a filtered view never looks unfiltered. Open/closed state is remembered per user per table.
+
+### Search engines
+
+Chips: **Keyword · Solr** (on by default) and **Semantic · pgvector**, plus Solr semantic and Postgres FTS when you add them. The selection is remembered per user per table. With 2+ engines on, the table's search bar offers a **side-by-side compare** (Q6, decided): one narrow column per engine showing rank, primary field and a one-line snippet, so you can scan for differences. Items found by only one engine are highlighted, and hovering an item highlights the same item in the other columns. It reuses the existing `search-compare` page's logic. A merged rank-fusion list with engine badges is a possible later addition, not the first build.
+
+### Saved preferences
+
+One server-side table, `user_view_prefs(user_id, view_key, prefs jsonb)`, covers columns shown, density, page size, filter panel open, engines and sort default. It replaces localStorage and the unused `preferDenseCrudTables` flag, and follows you across browsers.
+
+- **Each save replaces the whole view.** The page posts its complete current view state; a blank field means "no preference, use the app default". Last save wins, with no per-field merge.
+- **Read only on a fresh load** (P7). Nothing pushes saved preferences into an open page, so two tabs on the same table keep separate settings, and the next fresh page gets whichever tab saved last.
+
+### Inline editing
+
+Your lean, adopted: an **expandable row** containing a compact subset of the edit form (the same `ui/field` fragments), with autosave per field. In-cell editing is reserved for one or two "hot" columns per table (status, a tag), declared in the `TableModel`, as in vocabulary triage.
+
+### Also standard
+
+Sticky header · checkbox column + bulk-action bar · column chooser · empty state that says why it's empty ("No concepts match 'foo' with 2 filters, *clear filters*") · loading indicator on the table only · an error row instead of a blank table.
+
+## 6 · Editing, autosave, undo
+
+### One field fragment, three places
+
+`ui/field` renders a field in read mode. Click, `Enter` or `F2` switches it to edit mode in place. The same fragment builds the detail page, the expanded table row and the full edit/create page. Create is the edit page with an empty object: its first save creates the record, then the page switches to the record's URL and to autosave mode, so you never re-enter fields.
+
+### Autosave mechanics
+
+- One endpoint per field: `PATCH /x/{id}/field/{field}`, the shape four controllers already used (decided 2026-10-14; this replaces the earlier `PATCH /x/{id}/fields` map, which nothing needed). The per-entity `when` blocks move into one shared editable-field definition (epic #1324). It validates (Bean Validation) and returns the re-rendered field fragment: saved state, or the field with its error message (HTTP 422).
+- Selects, checkboxes and dates save on change; text fields save on blur, or 800ms after the last keystroke for long text. `hx-sync="this:replace"` stops overlapping saves from racing.
+- Each field has a status slot (saving… / saved ✓ / error · retry), announced through `aria-live`. No toast for ordinary saves (Q9).
+- Lost-update protection: the entity's `@Version` travels with the field. A stale save returns 409 and the field shows "changed by someone else: theirs / yours", never a silent overwrite.
+
+### Undo / redo: recommended approach
+
+Autosave means every change is already in the database, so undo has to reverse *saved* state, not form state. That rules out a purely browser-side undo stack. Recommendation: **a small field-level change ledger of our own**.
+
+| Option                        | How undo works                                                                                                                                                                                                                                                                                                                 | Verdict                                                                                                                                                              |
+|-------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Own change ledger **decided 2026-10-14** | Every autosave writes `edit_event(entity_type, entity_id, field, old_value, new_value, user_id, group_id, at)`. Undo applies `old_value` only if the field still holds `new_value`, otherwise it reports a conflict. Redo re-applies. The undo stack is per user, the last 50 groups. A bulk action is one group, so one undo. | Small, explicit, and it doubles as a per-record "History" panel. Fits the existing "no hard deletes" decision: a delete becomes a soft delete, and undo restores it. |
+| Hibernate Envers              | Audit table per entity (`_aud`) and whole-entity revisions; undo means restoring a revision.                                                                                                                                                                                                                                   | Good audit trail, but coarse undo (whole entity, not a field), a table per entity, and it misses the ~16 raw-JDBC writers.                                           |
+| Javers                        | Snapshots objects and diffs them; undo means reapplying the previous snapshot.                                                                                                                                                                                                                                                 | Field-level diffs, but heavy, and it's another persistence model to learn.                                                                                           |
+| Browser-only stack            | Keeps edits in JS memory.                                                                                                                                                                                                                                                                                                      | Lost on reload, can't undo across pages, and wrong under autosave.                                                                                                   |
+
+UX: `Ctrl`+`Z` outside text fields undoes your last saved change on any page. Deletes and bulk actions show a toast, "Archived 12 concepts · Undo", for 10 seconds. A History panel on each detail page lists that record's ledger.
+
+**Not the existing audit table (decided 2026-10-14).** corpusminder already has a database-trigger audit, `searchable_entity_change_history` (V77/V78): whole-row before/after snapshots on 21 tables, about 53 GB, with the actor usually recorded as `system`. It can't answer "my last change" reliably and is too coarse and too large to drive undo, so the ledger is a separate small table. The audit stays admin-only (`/admin/history`), and phase 3 neither reads nor writes it. Pilot page: forum detail (epic #1324).
+
+## 7 · Omnibar: command, search, ask
+
+One input, three modes. A chip at its left edge shows the current mode: ⌘ Command ⌕ Search ✦ Ask.
+
+- **Auto mode** (opened with `/` on any page, or by clicking): the mode follows what you type, live.
+- **Frozen mode:** `Ctrl`+`K` opens frozen to Command, `Ctrl`+`J` to Ask. Frozen lasts until you dismiss the omnibar (`Esc` or a click outside), as you described. `Tab` on the mode chip cycles modes and also freezes. Typing a prefix freezes too: `>` command, `?` ask, `#` search.
+- **Search** scope follows context: the current app, plus the current corpus/forum if the search-context pills are set. Results are grouped by entity type.
+- **Ask** hands the text, plus the current page's context (entity, selection), to the agent and opens the answer in a side panel, not a new page.
+
+### The input classifier
+
+The technique is *intent classification*, or query routing. Build it in stages behind one server-side interface, `QueryIntentClassifier`, so implementations can be swapped and compared:
+
+1.  **v1, rules in the browser (\<1ms):** a prefix wins. Then: ends with "?", or starts with who/what/why/how/can/should/compare/summarise, or is longer than ~7 words → Ask. A strong fuzzy match against command and screen names → Command. Everything else → Search. Rules are easy to read and tune, and probably right most of the time. This drives the live mode chip as you type.
+2.  **v2, a small learned model:** once there's data, log (typed text, auto mode, mode you actually used). When you override a mode, that's a labelled example. Train a tiny classifier on embeddings the app already computes, or kNN against labelled examples in pgvector. It runs server-side in a few milliseconds. The rules stay as a fallback.
+3.  **Shelved: JEV** (Q12; shelved 2026-10-07 because it is hosted-only and query text would leave the box. When the learned stage comes, the preference is a classifier built and tuned locally.) TypeSafe AI's "System One" classification model, announced 2026-09-28: 70–500ms per call, about $0.04 per million input tokens, API-only early access (no self-hosting, size or licence published). These are vendor claims, not yet verified. **Fit:** too slow for the per-keystroke chip, which needs under ~50ms, so it can't replace v1. It could serve as a debounced or on-submit second opinion server-side, or as a labeller that bootstraps v2's training data. **Before adopting:** run it as a third `QueryIntentClassifier` implementation against the logged override set, compare accuracy and latency with v1/v2, and accept that query text leaves the box (a privacy call for private-crawl corpora).
+
+### Ask hotkey
+
+| Key                       | Conflict                                                                                                                             | Verdict                                                  |
+|---------------------------|--------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------|
+| `Ctrl`+`J`            | Chrome's Downloads shortcut; the page can override it while it has focus. Notion uses Cmd/Ctrl+J for "Ask AI", so there's precedent. | **chosen** (Q3); verify in Firefox on Linux during phase 4 |
+| `Ctrl`+`L`            | Focuses the address bar in every browser; keyboard-first users press it constantly.                                                  | avoid                                                    |
+| `Ctrl`+`Q`            | **Quits Firefox on Linux.** If the page misses the key (focus in the address bar), you lose every window.                            | avoid                                                    |
+| `/` then `?`        | None                                                                                                                                 | Always works as the fallback: `?` as the first character switches the omnibar to Ask |
+
+## 8 · Shared app chrome (every OconEco app)
+
+### Logo, top left
+
+Always goes to the app's home (Q7, decided): the one control you press to escape should be predictable. The "I feel lucky" idea becomes "continue / next best", placed next to the logo, as an explicit **Resume** link ("Resume: Annexation concept, 2h ago"), and as the first item in the omnibar when it opens empty.
+
+### Header bar
+
+Logo · app name · breadcrumb (which replaces the duplicate page title) · omnibar (centred, wide) · notifications · profile menu. Height 44px.
+
+### Sidebar command button, above the Focused/Complete toggle
+
+A box-shaped **button** at the bottom of the sidebar, directly above the Focused/Complete toggle, with the placeholder text "Go to page or action…" and a `Ctrl K` hint. Its tooltip reads "Search for pages, actions and menu options (Ctrl+K)". Clicking it opens the omnibar frozen to **Command** mode, the same as pressing `Ctrl`+`K`.
+
+- **Why there:** the Focused menu hides entries; this is the visible promise that anything hidden is one search away, placed where a missing entry is noticed.
+- **A button, never a second input.** There is one omnibar (section 7). The sidebar control only opens it, so there is no second search engine to keep in sync.
+- **Different words from the header omnibar.** The header is for content ("Search everything", `/`); the sidebar button is for places and actions. Never label a Command-mode trigger plain "Search".
+- An app without a command palette builds one first (it reads the app's menu source of truth, as corpusminder's #875 registry does); the button ships with or after it.
+
+### Profile menu, top right
+
+Avatar initials + name. Items, in order: **Signed in as** (name, roles, sign-in provider), **Settings** (per app), **Keyboard shortcuts** (the `?` overlay), **Help** (the app's guide forum, already planned in the navigation epic), **About**, theme, **Log out**. fand-app moves its sidebar-bottom widget here.
+
+### About
+
+Visible to every signed-in user: app name, version, git commit, build time, deploy/start time, environment, plus links to the changelog and to Help. Spring's `BuildProperties`/`GitProperties` already provide most of it. fand-app's admin-only app-info page becomes the public version.
+
+### Footer
+
+None on working pages (it costs vertical space). The version moves to About.
+
+## 9 · Thymeleaf · HTMX · Kotlin practices
+
+Modern models rarely get Thymeleaf syntax wrong any more, and the remaining syntax traps are already in corpusminder's CLAUDE.md. The bigger gains now are *structural* conventions, which make whole classes of bugs impossible:
+
+### Structure
+
+- **Templates get view models, never entities.** Controllers hand templates Kotlin data classes or projections. This removes the lazy-loading problem (CLAUDE.md's biggest template gotcha) instead of documenting it, and keeps templates free of null-chain logic.
+- **Model-driven components:** `TableModel`, `FieldModel`, `PanelModel` built in Kotlin and rendered by one fragment each. Pages compose components rather than writing markup.
+- **Page and fragments live in one file.** Each HTMX endpoint returns a named fragment of the page it belongs to (`"concepts/list :: rows"`), so the full render and the partial can't drift apart.
+- **Use `htmx-spring-boot` everywhere** (fand-app already does): `@HxRequest` routing, `HtmxResponse` for out-of-band swaps and triggers, instead of hand-checking headers.
+- Validation errors return 422 with the re-rendered fragment. One error convention across apps; HTMX 2's `responseHandling` config swaps 422s.
+
+### HTMX and JS
+
+- **Upgrade to HTMX 2** before building the component layer, and vendor it (no runtime CDN). Main breaking changes: the `hx-on` syntax, DELETE parameters moving to the query string, and extensions shipped separately.
+- **All JS initialises in `htmx.onLoad(el => …)`**, scoped to the swapped element, never only on `DOMContentLoaded`. That makes swapped content work and makes `hx-boost` safe to turn on later for faster navigation.
+- No inline scripts: move the ~40 page scripts into modules. That also allows a strict Content-Security-Policy later.
+- Server-to-client events via the `HX-Trigger` header (`entitySaved`, `toast`), not ad hoc JS calls.
+- Focus management after a swap: `autofocus` on the intended element (HTMX honours it), plus `aria-live` for status text.
+- `hx-indicator` on the region that's loading, not a page-wide spinner; `hx-disabled-elt` on submit buttons.
+
+### Guardrails that pay for themselves
+
+- A `/admin/ui-kit` page in each app that renders every component in every state. It's the reference workers copy from, and a render test of it catches broken fragments.
+- A cheap lint in CI (grep-based): flags raw `<table>` outside `ui/table`, `hx-confirm`, inline `<script>`, `p-6` in templates, a direct `addEventListener('keydown'` outside `keymap.js`, and CDN script tags.
+- Keyboard flows get a Selenium test per component (table cursor, inline edit, undo), so P4 doesn't regress quietly.
+
+## 10 · How this becomes guidance, and the rollout
+
+### Where the guidance lives
+
+- **A user-level skill, `oconeco-web-ui`**, loaded by every worker in every OconEco app. It replaces `index-list-pages`, which currently says "write Bootstrap markup" and is wrong for the Tailwind apps. It holds the principles, the component contracts and the keymap, but not the markup.
+- **The ui-kit page in each repo** is the markup reference. The skill points at it.
+- **Each repo's CLAUDE.md** keeps two lines: "UI work follows the oconeco-web-ui skill; reference page /admin/ui-kit."
+- **Shared code** (keymap, omnibar, hover card, autosave and undo client, fragments) starts inside corpusminder. After fand-app adopts it, it's extracted into a small Gradle library jar with templates under `templates/oconeco/` and assets under `static/oconeco/`; Spring serves both from the classpath (Q2, decided).
+- **All five apps converge on Tailwind** (Q1, decided). corpusminder and fand-app are the prototypes, but they are not exempt: when building the shared layer, challenge any implementation in any app that smells (duplicated markup, inline scripts, entity-to-template, ad hoc key handlers) rather than porting it as-is.
+
+### Rollout, corpusminder first; each phase is an epic of small worker-sized pieces
+
+| Phase             | What lands                                                                                                                                                 | You'll notice                                             |
+|-------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------|
+| 0 · Decide        | Decisions recorded (section 11) → skill v1 written, ui-kit page skeleton                                                                                                | Nothing yet                                               |
+| 1 · Foundations   | HTMX 2 + vendored libraries · colour tokens · keymap registry + `?` overlay (the Ctrl+1–4 collision itself is fixed earlier, by #1059) · header/profile/About chrome · single page title | Every page: consistent header, About, shortcut help       |
+| 2 · Tables        | `TableModel` + `ui/table` · `user_view_prefs` · hover cards · migrate the 10 busiest list pages, then the rest                                             | Tables behave the same everywhere; preferences follow you |
+| 3 · Edit in place | `ui/field` · PATCH-field endpoints · autosave · change ledger + undo/redo + History panel                                                                  | Edit pages become optional; Ctrl+Z works                  |
+| 4 · Omnibar       | Three modes, rule-based classifier, Ask side panel, Resume item; later the learned classifier                                                              | One place to go for everything                            |
+| 5 · Spread        | Extract the library; fand-app adopts it fully; SAMlytics, civicstrata and spring-search-tempo move from Bootstrap to Tailwind and adopt it (Q1), each starting with a code-smell review | The apps feel like one family                             |
+
+## 11 · Decisions (all twelve answered 2026-10-07)
+
+| # | Question | Decision |
+|---|----------|----------|
+| Q1 | How far do the apps converge? | **All five apps move to Tailwind** and share the component layer. corpusminder and fand-app are the prototypes; challenge any app's implementation that smells instead of porting it. |
+| Q2 | Shared code: library jar or copy-in? | Build inside corpusminder first; extract a Gradle library once comfortable (after fand-app adopts it). |
+| Q3 | Ask (LLM/agent) hotkey | `Ctrl`+`J`. Fallback: `/` then `?` as the first character. |
+| Q4 | What does `/` do? | **Always the omnibar** (auto mode). Page-specific search moves to `Ctrl`+`/`. `?` outside inputs opens the shortcut list; `?` as the first character in the omnibar switches to Ask; `Ctrl`+`J` opens the omnibar frozen in Ask. |
+| Q5 | Leave Ctrl+F to the browser? | Yes. |
+| Q6 | Several search engines: merged or side by side? | **Side-by-side narrow compare**, opened from the table's search bar: one narrow column per engine (rank, primary field, snippet), items unique to one engine highlighted. Built first because it's easiest and serves comparing and contrasting. |
+| Q7 | Logo: home or "I feel lucky"? | Always home. "I feel lucky" becomes an explicit continue / next-best **Resume** link beside the logo and as the omnibar's first item. |
+| Q8 | Undo scope | As recommended: field edits, soft deletes, bulk actions; per user; last 50; server-side ledger. |
+| Q9 | Autosave feedback | As recommended: quiet per-field "saved ✓"; toasts only for deletes and bulk actions. |
+| Q10 | Accent and dark mode | Whatever is easiest: amber for corpusminder. **Dark mode and themes are wanted later**, so tokens are CSS variables switched by `data-theme` from day one and literal colour classes are linted out (section 3). |
+| Q11 | Mobile | As recommended: dedicated mobile views later; desktop pages only need to not break on a phone. |
+| Q12 | "JEV" | A new fast, cheap classification model from TypeSafe AI. Evaluate it as one `QueryIntentClassifier` implementation; not for the per-keystroke chip (section 7). |
+
+## 12 · Decision log
+
+| Date | Question | Decision | By |
+|------|----------|----------|----|
+| 2026-10-07 | Shortcut profiles | Remappable registry, profile suggested from browser + OS (Firefox on Linux uses Alt+1–8 for tabs; Chrome uses Ctrl+1–8). Accepted as part of section 4. | Sean |
+| 2026-10-07 | Q1–Q12 | As recorded in section 11. | Sean |
+| 2026-10-07 | Shortcut collision bug | Remove corpusminder's Ctrl+1–4 / Alt+F/C/T search-field shortcuts now (issue #1059), ahead of the registry. | Sean |
+| 2026-10-07 | JEV | Shelved: hosted-only. A future learned classifier is built and tuned locally, behind `QueryIntentClassifier`. | Sean |
+| 2026-10-07 | Guidance home | User-level skill `oconeco-web-ui` written (replaces `index-list-pages`); repo CLAUDE.md points at it. | Sean |
+| 2026-10-08 | Sidebar command button | A Command-mode omnibar button at the sidebar bottom, above the Focused/Complete toggle, in every app (section 8). A button that opens the one omnibar, not a second input. Apps without a palette (SAMlytics, civicstrata) build one first. | Sean |
+| 2026-10-08 | Saved view preferences | Each save replaces the whole view (blank = app default, last save wins); saved preferences are read only on a fresh load, never gap-filled into a request that carries table parameters, so tabs stay independent (P7, section 5). | Sean |
+| 2026-10-14 | Phase 3 undo data | New small `edit_event` ledger, as section 6 recommends; the existing trigger audit table stays admin-only and isn't reused. Epic #1324. | Sean |
+| 2026-10-14 | Phase 3 save URL | Keep `PATCH /x/{id}/field/{field}` (already used by forums, collections, topics, content); the `/fields` map is dropped. | Sean |
+| 2026-10-14 | Phase 3 pilot | Forum detail first; #1234's stopgap undo toast moves onto the ledger. | Sean |
+| 2026-10-14 | Page size | Default 20; 10/20/50/100/200 for everyone; POWER_USER+ also 500/1000; server-side role clamp (issue #1329). | Sean |

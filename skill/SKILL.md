@@ -1,0 +1,196 @@
+---
+name: oconeco-web-ui
+description: UI rules for every OconEco Spring Boot + Kotlin + Thymeleaf + HTMX app (corpusminder, fand-app, SAMlytics, civicstrata, spring-search-tempo). Use when creating or editing any page, template, fragment, list/index table, form, detail page, keyboard shortcut, header/menu chrome, colour/theme, or client-side JS in those apps. Replaces the retired index-list-pages skill.
+---
+
+# OconEco web UI
+
+Source of truth: `docs/design/oconeco-ui-policy.md` in corpusminder-spring
+(https://github.com/seanoc5/corpusminder-spring/blob/master/docs/design/oconeco-ui-policy.md,
+decided 2026-10-07). This skill is the working summary. If they disagree, the doc wins.
+Repo CLAUDE.md files override both on repo-specific syntax gotchas.
+
+**Audience:** one keyboard-first power user on a desktop browser. Information density
+and clear hierarchy beat looks. Phones only need to not break.
+
+## Where each app stands (check before writing markup)
+
+- **corpusminder** is the prototype. Shared components get built here first:
+  `ui/table`, `ui/field`, `keymap.js`, the omnibar and theme tokens. Until a component
+  exists, follow the rules below with the fragments that exist today
+  (`fragments/editable-list/`). Don't invent a one-off component that the shared one
+  will replace.
+- **fand-app** is the second prototype. It's Tailwind + daisyUI, has a `/` omnibar and
+  uses htmx-spring-boot. It adopts the shared layer after corpusminder.
+- **SAMlytics, civicstrata, spring-search-tempo** are on Bootstrap 5 today and will
+  **all move to Tailwind** (decided). That move is a planned project per app, not
+  something to do inside an unrelated issue. Until then, apply the behavioural rules
+  (tables, keys, editing) with the existing CSS, and don't add new Bootstrap-only
+  widgets that will be hard to port.
+- **Challenge smells anywhere**, the prototypes included: duplicated markup, inline
+  scripts, entities passed to templates, ad-hoc `keydown` listeners, literal colours.
+  Fix them where you touch them or file a follow-up. Don't copy them.
+
+## Tables (index/list pages)
+
+1. **Primary field first:** label, then name, then title, then url, then
+   "Untitled #id". It's always column 1, links to the detail page, and is the default
+   sort.
+2. **No id column.** id, uuid, created and updated go in a hover card on the primary
+   field. It opens after ~400ms hover or on keyboard focus (`i`) and is an HTML
+   `popover`, never `title=`.
+3. **Server-side paging with Spring's native params:** `page`, `size` and
+   `sort=field,dir`. Bind them with `Pageable` + `@PageableDefault`/`@SortDefault`.
+   Don't add new `sortBy/sortDir/direction` variants. Page size defaults to **20**;
+   choices 10/20/50/100/200, plus 500/1000 for POWER_USER+ only. Enforce the role
+   limit server-side (clamp an over-limit `size`, never trust the URL); a heavy page
+   may cap lower with a stated reason, never higher (corpusminder #1329). The
+   pager goes at the top **and** bottom and shows "Showing X–Y of Z". Never page in
+   the controller without rendering a pager.
+4. **Sortable headers** with ▲/▼ and `aria-sort`.
+5. **Filters** sit in a panel above the table, collapsed by default. The toggle shows
+   the active count ("Filters (2)"). Text search is debounced (`delay:300ms`).
+6. **State lives in the URL** (`hx-push-url`, `hx-include` across controls).
+   Reloading a filtered, sorted view shows the same rows.
+7. **Inline row expansion** (`e`/F2) for editing. A separate edit page is optional.
+8. **Search engines:** chips for Keyword·Solr (default) and Semantic·pgvector, plus
+   more later. The selection is remembered per user per table. With 2+ engines, the
+   search bar offers a **side-by-side narrow compare**: one column per engine showing
+   rank, primary field and snippet, with items only one engine found highlighted.
+9. **Dense:** table text 12.5px, cells about `px-3 py-1.5`, no cards on index pages,
+   no `p-6` slabs. Numbers `tabular-nums` and right-aligned. Dates are relative, with
+   the exact time in the hover card.
+10. An empty state that says why it's empty (filters active?).
+    Per-view settings live in **one "Table settings" menu** per table (corpusminder
+    `fragments/ui/table-settings`, from #1329; formerly the "Columns" chooser): a Rows per
+    page section, then Columns, and any future setting (density, …) as another section. Never
+    a separate page-size `<select>` or another settings button.
+11. View preferences (columns, density, page size, engines, filter panel open) go
+    server-side, in `user_view_prefs(user_id, view_key, prefs jsonb)` once it exists.
+    Never `localStorage`, except for throwaway UI state. Each save replaces the whole
+    view (blank = app default, last save wins). Saved prefs apply only on a fresh load:
+    a request with *any* table parameter uses only its own parameters plus app
+    defaults, never gap-filled from saved prefs, so two tabs stay independent.
+
+Target shape, once built: the controller builds a `TableModel` with a Kotlin builder
+and the template calls `ui/table :: table(${table})`. Until then, hand-written tables
+must still meet rules 1–10.
+
+## Detail and edit pages
+
+- **One `ui/field` per field** (label, value, edit control, save-status slot), reused
+  on detail pages, inline row edits and create/edit pages. Create and edit share one
+  template.
+- **Edit in place with autosave:** blur or Enter sends `PATCH /x/{id}/field/{field}`
+  (one field per request), through one shared editable-field definition, never a
+  per-controller `when` block.
+  Validation fails with 422 and the re-rendered field. A conflict fails with 409 via
+  `@Version`.
+- **Feedback stays quiet:** a per-field "saved ✓". Toasts only for deletes and bulk
+  actions, and those toasts include Undo.
+- **Undo/redo** runs off a server-side change ledger,
+  `edit_event(entity_type, entity_id, field, old_value, new_value, user_id, group_id, at)`.
+  Each user can undo their last 50 groups, and it survives reload. It covers field
+  edits, soft deletes and bulk actions. It doesn't cover creates (archive those
+  instead) or anything outward-facing.
+  It is its own small table; never drive undo from a whole-row audit/trigger
+  history table (corpusminder's `searchable_entity_change_history` stays admin-only).
+- **Deletes are soft** where the entity allows it. No `hx-confirm` dialogs; use undo
+  instead.
+
+## Keyboard
+
+- **One registry, `keymap.js`** (tinykeys). Pages register `(id, scope, keys, label,
+  handler)`. Never add a raw `addEventListener('keydown')`. The `?` overlay and the
+  `<kbd>` hints on buttons are generated from the registry.
+- **Bindings are remappable per user**, stored server-side, with a profile suggested
+  from browser + OS.
+- **The default profile never uses modifier+digit.** Ctrl+1–8 switch tabs in Chrome;
+  Firefox on Linux uses Alt+1–8. Also avoid Alt+letter (browser menus), Ctrl+L (address
+  bar), Ctrl+Q (quits Firefox on Linux), and Ctrl+W/T/N/Tab.
+- Single-letter keys never fire while focus is in an input.
+- **Global keys:** `/` opens the omnibar (always), Ctrl+/ focuses the page's own search
+  box, `?` shows the shortcut list, Ctrl+K opens the omnibar in Command mode, Ctrl+J
+  opens it in Ask mode, `g` + letter goes to a place, Ctrl+Z / Ctrl+Shift+Z undo/redo
+  (outside text fields), and Esc closes the top layer (never navigates).
+- **Table keys:** ↑↓ or `j`/`k` move the cursor, Enter opens (Ctrl+Enter in a new
+  tab), `e`/F2 edits inline, Space selects (Shift+↑↓ extends), `[` `]` page, `f` toggles
+  filters, `i` shows the hover card.
+- **Editing keys:** Tab saves and moves on, Ctrl+S saves now, Ctrl+Enter submits.
+- Leave Ctrl+F to the browser.
+
+## Omnibar
+
+- **One input, three modes:** Command, Search, Ask. A chip shows the current mode.
+- `/` opens it in auto mode. Ctrl+K and Ctrl+J freeze the mode until it's dismissed.
+- Typing `>`, `?` or `#` as the first character freezes Command, Ask or Search.
+- In auto mode a browser-side rules classifier picks the mode (under 1ms).
+- Learned or hosted classifiers are shelved. A future local model would sit behind a
+  server-side `QueryIntentClassifier`, never on the keystroke path.
+- When opened empty, the first item is "Resume: <last thing>".
+- In corpusminder, the omnibar reads the menu registry (#875) and extends the Ctrl+K
+  palette (#876). Don't build a second registry.
+
+## App chrome (every app)
+
+- **Header, 44px:** logo (always goes home) · app name · breadcrumb · omnibar ·
+  notifications · profile menu.
+- "Resume" is a link beside the logo, not the logo's behaviour.
+- The breadcrumb replaces the duplicate in-page title: one title per page.
+- **Profile menu, in order:** Signed in as (name, roles, provider) · Settings ·
+  Keyboard shortcuts · Help (the app's "Using <app>" forum) · About · Theme · Log out.
+- **About:** visible to every signed-in user. App, version, git commit, build time,
+  start time and environment, from `BuildProperties`/`GitProperties`.
+- **Sidebar command button:** bottom of the sidebar, directly above the
+  Focused/Complete toggle. A box-shaped *button* (never a second input) with
+  placeholder "Go to page or action…", a `Ctrl K` hint and the tooltip "Search for
+  pages, actions and menu options (Ctrl+K)". It opens the omnibar frozen to Command
+  mode. Never label a Command-mode trigger plain "Search"; that word belongs to the
+  header omnibar. An app without a palette builds one first.
+- No footer on working pages.
+
+## Colour and themes
+
+- Dark mode and named themes are coming, so **every colour is a token**: CSS variables
+  (`--surface`, `--ink`, `--line`, `--accent`, `--ok/--warn/--bad`) mapped into the
+  Tailwind config. Use `bg-surface`, `text-ink` and `bg-accent`, **never literal
+  colours** (`bg-white`, `text-gray-700`, `bg-indigo-600`).
+- A theme is a `[data-theme="…"]` block set on `<html>` from the user's setting, with
+  `prefers-color-scheme` as the default. daisyUI themes are acceptable if the app
+  adopts daisyUI.
+- **Accents:** corpusminder amber, fand-app its logo blue. One accent per app, shared
+  by buttons, links, focus rings and the selected row.
+- **Type scale:** 11 / 12.5 / 14 / 16 / 20px. Nothing larger on working pages.
+- Native `<dialog>` and `popover` for modals and menus. No Alpine.
+
+## Thymeleaf, HTMX, Kotlin
+
+- **Templates get view models**: Kotlin data classes or projections, never JPA
+  entities. This removes lazy-loading failures instead of working around them.
+- **Page and partials share one file.** An HTMX endpoint returns a named fragment of
+  its own page (`"concepts/list :: rows"`).
+- Use **htmx-spring-boot** (`@HxRequest`, `HtmxResponse`) rather than reading headers
+  by hand. With `hx-boost`, only return a fragment when `HX-Request` is set and
+  `HX-Boosted` isn't.
+- **HTMX 2, vendored** (no CDN script tags). All JS initialises in
+  `htmx.onLoad(el => …)`, scoped to the swapped element. No inline `<script>`; use
+  modules.
+- Server-to-client events go in `HX-Trigger` (`entitySaved`, `toast`).
+- Use `hx-indicator` on the loading region and `hx-disabled-elt` on submit.
+- After a swap, `autofocus` the intended element. Status text goes in `aria-live`.
+- Each app has an **`/admin/ui-kit`** page rendering every component in every state.
+  Copy markup from it, and render-test it.
+- **A CI grep lint flags** a raw `<table>` outside `ui/table` (once it exists),
+  `hx-confirm`, inline `<script>`, `p-6` in templates, literal colour classes, stray
+  `keydown` listeners and CDN script tags.
+
+## Checklist for any UI change
+
+- [ ] Primary field first and linked; no id column; hover card (or a follow-up noted)
+- [ ] `page`/`size`/`sort=field,dir` via `Pageable`; pager top + bottom; URL keeps state
+- [ ] Sortable headers; filter panel with count; debounced search; useful empty state
+- [ ] Dense spacing; no cards on index pages; token colours only
+- [ ] No new raw `keydown` listener; no modifier+digit or Alt+letter defaults
+- [ ] View model to the template, not an entity; no inline script; JS inits in `htmx.onLoad`
+- [ ] Rendered at least one affected page (and a keyboard pass for anything interactive)
+- [ ] Smells you saw but didn't fix are listed as follow-ups in the PR
