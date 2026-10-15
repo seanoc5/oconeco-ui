@@ -294,7 +294,7 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 
 ### Where the guidance lives
 
-- **A user-level skill, `oconeco-web-ui`**, loaded by every worker in every OconEco app. Its source is this repo's `skill/SKILL.md`; `~/.claude/skills/oconeco-web-ui` is a symlink to it (2026-10-15). It replaces `index-list-pages`, which currently says "write Bootstrap markup" and is wrong for the Tailwind apps. It holds the principles, the component contracts and the keymap, but not the markup.
+- **A user-level skill, `oconeco-web-ui`**, loaded by every worker in every OconEco app. Its source is this repo's `skill/SKILL.md`; `~/.claude/skills/oconeco-web-ui` is a copy refreshed by git hooks, since swarm containers can't follow a symlink out of `~/.claude` (2026-10-15). It replaces `index-list-pages`, which currently says "write Bootstrap markup" and is wrong for the Tailwind apps. It holds the principles, the component contracts and the keymap, but not the markup.
 - **The ui-kit page in each repo** is the markup reference. The skill points at it.
 - **Each repo's CLAUDE.md** keeps two lines: "UI work follows the oconeco-web-ui skill (source: the oconeco-ui repo); reference page /admin/ui-kit."
 - **This repo (oconeco-ui)** holds the policy, `app-palettes.md` and the skill, and is the intended home of the phase 5 shared library. Discussion happens in corpusminder (OconEco › IT/Apps forum); only decisions land here.
@@ -344,5 +344,5 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 | 2026-10-14 | Phase 3 save URL | Keep `PATCH /x/{id}/field/{field}` (already used by forums, collections, topics, content); the `/fields` map is dropped. | Sean |
 | 2026-10-14 | Phase 3 pilot | Forum detail first; #1234's stopgap undo toast moves onto the ledger. | Sean |
 | 2026-10-14 | Page size | Default 20; 10/20/50/100/200 for everyone; POWER_USER+ also 500/1000; server-side role clamp (issue #1329). | Sean |
-| 2026-10-15 | Guidance home | Policy and skill move to a new `oconeco-ui` repo; the skill becomes versioned (symlinked into `~/.claude/skills`). corpusminder keeps a pointer stub and its own per-page docs. | Sean |
+| 2026-10-15 | Guidance home | Policy and skill move to a new `oconeco-ui` repo; the skill becomes versioned (git hooks copy it into `~/.claude/skills`). corpusminder keeps a pointer stub and its own per-page docs. | Sean |
 | 2026-10-15 | App colours and shared layout | Coloured left menu + lightly tinted main area in each app's family; corpusminder Charcoal + green/blue/gold tri-band (default of five themes, PR #1356), fand-app green, civicstrata blue, SAMlytics teal + dark grey menu. Details in `app-palettes.md`. | Sean |

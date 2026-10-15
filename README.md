@@ -11,9 +11,11 @@ civicstrata and spring-search-tempo.
 
 ## How it's used
 
-- **The skill is loaded from here.** `~/.claude/skills/oconeco-web-ui` is a symlink to this
-  repo's `skill/` directory, so editing `skill/SKILL.md` changes what every session loads.
-  Commit the edit; an uncommitted change is live but unrecorded.
+- **The skill is edited here.** `~/.claude/skills/oconeco-web-ui` is a real copy of `skill/`,
+  refreshed by git hooks after every commit, merge and checkout (`scripts/sync-skill.sh`). It
+  is a copy, not a symlink, because swarm worker containers mount only `~/.claude` and the
+  project directory, so a link back into this repo would dangle there. After cloning, run
+  `scripts/install-hooks.sh` once. Never edit the copy: the next commit overwrites it.
 - **Each app's CLAUDE.md** points here in one line. App-specific UI docs stay in the app,
   for example corpusminder's `docs/design/ui-table-inventory.md` and `docs/ui-forms.md`.
 - **Each app's `/admin/ui-kit` page** is the markup reference; this repo has no markup.

@@ -11,8 +11,10 @@ corpusminder-spring 2026-10-15). Each app's colours, theme status and the shared
 that repo's `docs/app-palettes.md`. This skill is the working summary. If they disagree, the
 doc wins. Repo CLAUDE.md files override both on repo-specific syntax gotchas.
 
-This file lives in that repo's `skill/` directory (`~/.claude/skills/oconeco-web-ui` is a
-symlink to it). Record a decided rule here and in the policy's decision log, then commit;
+Edit this file in that repo's `skill/` directory, never in `~/.claude/skills/oconeco-web-ui`:
+that is a copy the repo's git hooks overwrite on every commit and pull (a symlink would
+dangle inside swarm containers). Record a decided rule here and in the policy's decision
+log, then commit;
 discussion belongs in corpusminder's OconEco › IT/Apps forum, not here.
 
 **Audience:** one keyboard-first power user on a desktop browser. Information density
