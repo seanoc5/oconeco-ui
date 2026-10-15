@@ -325,7 +325,7 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 | Q7 | Logo: home or "I feel lucky"? | Always home. "I feel lucky" becomes an explicit continue / next-best **Resume** link beside the logo and as the omnibar's first item. |
 | Q8 | Undo scope | As recommended: field edits, soft deletes, bulk actions; per user; last 50; server-side ledger. |
 | Q9 | Autosave feedback | As recommended: quiet per-field "saved ✓"; toasts only for deletes and bulk actions. |
-| Q10 | Accent and dark mode | Whatever is easiest: amber for corpusminder. **Dark mode and themes are wanted later**, so tokens are CSS variables switched by `data-theme` from day one and literal colour classes are linted out (section 3). |
+| Q10 | Accent and dark mode | Whatever is easiest: amber for corpusminder (*accent part superseded 2026-10-15: one accent per theme, see the decision log*). **Dark mode and themes are wanted later**, so tokens are CSS variables switched by `data-theme` from day one and literal colour classes are linted out (section 3). |
 | Q11 | Mobile | As recommended: dedicated mobile views later; desktop pages only need to not break on a phone. |
 | Q12 | "JEV" | A new fast, cheap classification model from TypeSafe AI. Evaluate it as one `QueryIntentClassifier` implementation; not for the per-keystroke chip (section 7). |
 
