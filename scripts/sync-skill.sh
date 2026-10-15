@@ -8,5 +8,9 @@ repo="$(cd "$(dirname "$0")/.." && pwd)"
 dest="${OCONECO_SKILL_DEST:-$HOME/.claude/skills/oconeco-web-ui}"
 [ -L "$dest" ] && rm "$dest"
 mkdir -p "$dest"
-rsync -a --delete "$repo/skill/" "$dest/"
+rsync -a --delete --exclude reference "$repo/skill/" "$dest/"
+# The policy docs ride along as skill reference files: workers in containers can't
+# read this repo directly, but they can read anything under ~/.claude.
+mkdir -p "$dest/reference"
+rsync -a --delete "$repo/docs/" "$dest/reference/"
 echo "oconeco-ui: synced skill -> $dest ($(git -C "$repo" rev-parse --short HEAD))"

@@ -5,10 +5,11 @@ description: UI rules for every OconEco Spring Boot + Kotlin + Thymeleaf + HTMX 
 
 # OconEco web UI
 
-Source of truth: `docs/oconeco-ui-policy.md` in the **oconeco-ui** repo
+Source of truth: `docs/oconeco-ui-policy.md` in the **oconeco-ui** repo, shipped next to this
+file as `reference/oconeco-ui-policy.md` (read that copy; it works inside swarm containers)
 (local `/opt/work/oconeco/oconeco-ui`, https://github.com/seanoc5/oconeco-ui; moved out of
 corpusminder-spring 2026-10-15). Each app's colours, theme status and the shared layout are in
-that repo's `docs/app-palettes.md`. This skill is the working summary. If they disagree, the
+`reference/app-palettes.md`. This skill is the working summary. If they disagree, the
 doc wins. Repo CLAUDE.md files override both on repo-specific syntax gotchas.
 
 Edit this file in that repo's `skill/` directory, never in `~/.claude/skills/oconeco-web-ui`:
