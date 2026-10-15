@@ -162,7 +162,7 @@ must still meet rules 1–10.
 - **Every app:** coloured left menu (medium to dark), lightly tinted main area in the same
   colour family (never plain white), omnibar top-centre, Focused/Complete toggle. Bold enough
   to show hierarchy, not "airy". Base colours: corpusminder Charcoal + green/blue/gold
-  tri-band, fand-app green, civicstrata blue, SAMlytics teal with a dark grey menu (see
+  tri-band, fand-app green, civicstrata blue, SAMlytics teal with a dark grey menu, spring-search-tempo slate/indigo (see
   `docs/app-palettes.md`).
 - Dark mode and named themes are coming, so **every colour is a token**: CSS variables
   (`--surface`, `--ink`, `--line`, `--accent`, `--ok/--warn/--bad`) mapped into the
