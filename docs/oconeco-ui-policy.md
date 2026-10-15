@@ -1,6 +1,6 @@
 # OconEco UI Policy — v0.2 (decided)
 
-> **Status: decided 2026-10-07; being implemented.** Phase 1 (the shared table kit `TableModel` + `ui/table`, keymap, hover card and `/admin/ui-kit`) has shipped, phase 2 has moved every list page onto the kit (epic #1091 stays open for the remaining kit features #1282–#1284 and #1329), and phase 3 (edit in place, epic #1324) is filed; per-page status lives in `docs/design/ui-table-inventory.md`. Drafted 2026-10-07 by the corpusminder coordinator from a survey of five repos. Decisions are recorded in the log at the end as they are made; a rendered reading copy of this draft lives at https://claude.ai/artifact/FdqE3Yr6RaJ8RTHMxDaQ8d (private). This file in git is the source of truth. It sits in corpusminder because that's where phase 1 lands; it moves to the shared UI library repo once that exists.
+> **Status: decided 2026-10-07; being implemented.** Phase 1 (the shared table kit `TableModel` + `ui/table`, keymap, hover card and `/admin/ui-kit`) has shipped, phase 2 has moved every list page onto the kit (epic #1091 stays open for the remaining kit features #1282–#1284 and #1329), and phase 3 (edit in place, epic #1324) is filed; per-page status lives in `docs/design/ui-table-inventory.md`. Drafted 2026-10-07 by the corpusminder coordinator from a survey of five repos. Decisions are recorded in the log at the end as they are made; a rendered reading copy of this draft lives at https://claude.ai/artifact/FdqE3Yr6RaJ8RTHMxDaQ8d (private). This file in git is the source of truth. It moved from corpusminder-spring (`docs/design/oconeco-ui-policy.md`, at e2ac8f39) to this oconeco-ui repo on 2026-10-15; earlier history is there. Per-page status files mentioned here (`ui-table-inventory.md`) stay in corpusminder-spring.
 
 Desktop-first, dense, keyboard-first UI for corpusminder, fand-app and the other Spring Boot + Thymeleaf + HTMX apps · drafted 2026-10-07 from a survey of 5 repos · status: decisions recorded 2026-10-07; next: skill v1 and phase 1 issues
 
@@ -90,7 +90,7 @@ Check: reloading a filtered, sorted table shows the same rows.
 ### Tokens (CSS variables, both Tailwind apps)
 
 - Colours are defined once as CSS variables (`--surface`, `--ink`, `--line`, `--accent`, `--ok/warn/bad`) and mapped into the Tailwind config. **Dark mode and named themes are coming (Q10)**, so this is binding from day one: a theme is a `[data-theme="…"]` block that redefines the variables, set on `<html>` from the user's server-side setting (with `prefers-color-scheme` as the default). Templates and components never use literal colour classes (`bg-white`, `text-gray-700`, `bg-amber-500`); only token-backed ones (`bg-surface`, `text-ink`, `bg-accent`). The CI lint flags literal colour classes. daisyUI (already in fand-app) works the same way and ships ready-made themes; evaluate it for corpusminder in phase 1 rather than hand-rolling a second theme system.
-- One accent colour per app: corpusminder amber (Q10: easiest, it already matches the brand and focus colour; indigo buttons migrate to the token), fand-app its logo blue. Buttons, links, focus rings and the selected row all use the accent.
+- One accent colour per app (**under review 2026-10-15:** the named themes in `app-palettes.md` set their own accents; reconcile this line once a corpusminder default is confirmed): corpusminder amber (Q10: easiest, it already matches the brand and focus colour; indigo buttons migrate to the token), fand-app its logo blue. Buttons, links, focus rings and the selected row all use the accent.
 - Type scale: 11 (labels and meta) · 12.5 (tables) · 14 (body) · 16 (section heads) · 20 (page title). Nothing larger on working pages.
 - Numbers in tables use `tabular-nums` and are right-aligned; dates are relative ("3h ago") with the exact date and time in the hover card.
 
@@ -294,9 +294,10 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 
 ### Where the guidance lives
 
-- **A user-level skill, `oconeco-web-ui`**, loaded by every worker in every OconEco app. It replaces `index-list-pages`, which currently says "write Bootstrap markup" and is wrong for the Tailwind apps. It holds the principles, the component contracts and the keymap, but not the markup.
+- **A user-level skill, `oconeco-web-ui`**, loaded by every worker in every OconEco app. Its source is this repo's `skill/SKILL.md`; `~/.claude/skills/oconeco-web-ui` is a symlink to it (2026-10-15). It replaces `index-list-pages`, which currently says "write Bootstrap markup" and is wrong for the Tailwind apps. It holds the principles, the component contracts and the keymap, but not the markup.
 - **The ui-kit page in each repo** is the markup reference. The skill points at it.
-- **Each repo's CLAUDE.md** keeps two lines: "UI work follows the oconeco-web-ui skill; reference page /admin/ui-kit."
+- **Each repo's CLAUDE.md** keeps two lines: "UI work follows the oconeco-web-ui skill (source: the oconeco-ui repo); reference page /admin/ui-kit."
+- **This repo (oconeco-ui)** holds the policy, `app-palettes.md` and the skill, and is the intended home of the phase 5 shared library. Discussion happens in corpusminder (OconEco › IT/Apps forum); only decisions land here.
 - **Shared code** (keymap, omnibar, hover card, autosave and undo client, fragments) starts inside corpusminder. After fand-app adopts it, it's extracted into a small Gradle library jar with templates under `templates/oconeco/` and assets under `static/oconeco/`; Spring serves both from the classpath (Q2, decided).
 - **All five apps converge on Tailwind** (Q1, decided). corpusminder and fand-app are the prototypes, but they are not exempt: when building the shared layer, challenge any implementation in any app that smells (duplicated markup, inline scripts, entity-to-template, ad hoc key handlers) rather than porting it as-is.
 
@@ -343,3 +344,5 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 | 2026-10-14 | Phase 3 save URL | Keep `PATCH /x/{id}/field/{field}` (already used by forums, collections, topics, content); the `/fields` map is dropped. | Sean |
 | 2026-10-14 | Phase 3 pilot | Forum detail first; #1234's stopgap undo toast moves onto the ledger. | Sean |
 | 2026-10-14 | Page size | Default 20; 10/20/50/100/200 for everyone; POWER_USER+ also 500/1000; server-side role clamp (issue #1329). | Sean |
+| 2026-10-15 | Guidance home | Policy and skill move to a new `oconeco-ui` repo; the skill becomes versioned (symlinked into `~/.claude/skills`). corpusminder keeps a pointer stub and its own per-page docs. | Sean |
+| 2026-10-15 | App colours and shared layout | Coloured left menu + lightly tinted main area in each app's family; corpusminder Charcoal + green/blue/gold tri-band (default of five themes, PR #1356), fand-app green, civicstrata blue, SAMlytics teal + dark grey menu. Details in `app-palettes.md`. | Sean |

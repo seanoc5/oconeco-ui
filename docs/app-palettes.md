@@ -1,0 +1,46 @@
+# App colours, themes and shared layout
+
+Decided by Sean 2026-10-15 (sysadmin session, colour-scheme canvas
+https://claude.ai/artifact/RSCZoaUxXRPj7doyA2Vik8, private). Discussion continues in
+corpusminder: OconEco › IT/Apps › topic "Corpusminder", question 73 on kdeyoga.
+
+## Layout every app shares
+
+- A **coloured left menu**, medium to dark in the app's colour family.
+- A **lightly tinted main area** in the same family, never plain white.
+- The **omnibar top-centre** in the header (policy section 7).
+- The **Focused / Complete** menu toggle (corpusminder epic #879).
+- Bold enough to show hierarchy: visible borders, tinted table header bands, controls that
+  look like controls. Not "airy". (Sean: the current corpusminder look is "too white".)
+- Colours only through theme tokens (policy section 3); a theme is a `[data-theme]` block.
+
+## Base colour per app
+
+The logo's colour families are green, blue, gold and teal.
+
+| App | Base colour | Why | Priority (Sean's value estimate) |
+|---|---|---|---|
+| corpusminder | **Charcoal + tri-band** (default theme): charcoal menu, the logo's green/blue/gold stripe under the header, sections colour-coded Engage = green, Evidence = blue, Insight = gold | The most valuable app carries all three strong logo colours | 50–70% |
+| fand-app | **Green**: dark green menu, light green content | Money, wealth accounting | ~20% |
+| civicstrata | **Blue** | "Cold hard facts" (census indicators) | remainder |
+| SAMlytics | **Teal** with a neutral dark grey menu | Softer than gold for government contracting; frees gold for corpusminder | remainder |
+
+corpusminder also ships four alternative themes for comparison (Navy + gold, Forest + navy,
+Gold header, Logo split): corpusminder-spring PR #1356.
+
+## Theme support per app (2026-10-15)
+
+| App | Today | Needed |
+|---|---|---|
+| corpusminder | Light, dark, system; choice saved server-side. Five named themes in PR #1356. | Merge #1356; tokenise the leftover literal colours listed in it. |
+| fand-app | Themes (daisyUI), choice saved only in the browser | Save the choice server-side; add the green theme as default. |
+| SAMlytics | Light/dark toggle, saved only in the browser | Teal theme, server-side choice. Part of its Tailwind move (#1339). |
+| civicstrata | None | Blue theme, server-side choice. Part of its Tailwind move (#1339). |
+
+## Open
+
+- **Header height:** the canvas mockups used 52px for a heavier top bar; the policy says
+  44px, and PR #1356 kept 44px. Unconfirmed.
+- **Accent per app:** policy section 3 still says corpusminder amber and fand-app logo blue.
+  The named themes set their own accents (gold, green, navy). Reconcile once a corpusminder
+  default is confirmed in the forum discussion.

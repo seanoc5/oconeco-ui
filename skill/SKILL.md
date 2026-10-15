@@ -5,10 +5,15 @@ description: UI rules for every OconEco Spring Boot + Kotlin + Thymeleaf + HTMX 
 
 # OconEco web UI
 
-Source of truth: `docs/design/oconeco-ui-policy.md` in corpusminder-spring
-(https://github.com/seanoc5/corpusminder-spring/blob/master/docs/design/oconeco-ui-policy.md,
-decided 2026-10-07). This skill is the working summary. If they disagree, the doc wins.
-Repo CLAUDE.md files override both on repo-specific syntax gotchas.
+Source of truth: `docs/oconeco-ui-policy.md` in the **oconeco-ui** repo
+(local `/opt/work/oconeco/oconeco-ui`, https://github.com/seanoc5/oconeco-ui; moved out of
+corpusminder-spring 2026-10-15). Each app's colours, theme status and the shared layout are in
+that repo's `docs/app-palettes.md`. This skill is the working summary. If they disagree, the
+doc wins. Repo CLAUDE.md files override both on repo-specific syntax gotchas.
+
+This file lives in that repo's `skill/` directory (`~/.claude/skills/oconeco-web-ui` is a
+symlink to it). Record a decided rule here and in the policy's decision log, then commit;
+discussion belongs in corpusminder's OconEco › IT/Apps forum, not here.
 
 **Audience:** one keyboard-first power user on a desktop browser. Information density
 and clear hierarchy beat looks. Phones only need to not break.
@@ -151,6 +156,11 @@ must still meet rules 1–10.
 
 ## Colour and themes
 
+- **Every app:** coloured left menu (medium to dark), lightly tinted main area in the same
+  colour family (never plain white), omnibar top-centre, Focused/Complete toggle. Bold enough
+  to show hierarchy, not "airy". Base colours: corpusminder Charcoal + green/blue/gold
+  tri-band, fand-app green, civicstrata blue, SAMlytics teal with a dark grey menu (see
+  `docs/app-palettes.md`).
 - Dark mode and named themes are coming, so **every colour is a token**: CSS variables
   (`--surface`, `--ink`, `--line`, `--accent`, `--ok/--warn/--bad`) mapped into the
   Tailwind config. Use `bg-surface`, `text-ink` and `bg-accent`, **never literal
@@ -158,7 +168,7 @@ must still meet rules 1–10.
 - A theme is a `[data-theme="…"]` block set on `<html>` from the user's setting, with
   `prefers-color-scheme` as the default. daisyUI themes are acceptable if the app
   adopts daisyUI.
-- **Accents:** corpusminder amber, fand-app its logo blue. One accent per app, shared
+- **Accents:** set by each app's theme (being reconciled: the policy still says corpusminder amber, fand-app logo blue; see `docs/app-palettes.md` "Open"). One accent per app, shared
   by buttons, links, focus rings and the selected row.
 - **Type scale:** 11 / 12.5 / 14 / 16 / 20px. Nothing larger on working pages.
 - Native `<dialog>` and `popover` for modals and menus. No Alpine.
