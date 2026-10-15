@@ -16,7 +16,7 @@ corpusminder: OconEco › IT/Apps › topic "Corpusminder", question 73 on kdeyo
 
 ## Base colour per app
 
-The logo's colour families are green, blue, gold and teal.
+The logo's colour families are green, blue, gold and teal. spring-search-tempo, the fifth app, takes a neutral slate/indigo outside them.
 
 | App | Base colour | Why | Priority (Sean's value estimate) |
 |---|---|---|---|
@@ -24,6 +24,7 @@ The logo's colour families are green, blue, gold and teal.
 | fand-app | **Green**: dark green menu, light green content | Money, wealth accounting | ~20% |
 | civicstrata | **Blue** | "Cold hard facts" (census indicators) | remainder |
 | SAMlytics | **Teal** with a neutral dark grey menu | Softer than gold for government contracting; frees gold for corpusminder | remainder |
+| spring-search-tempo | **Slate / indigo**: dark slate menu, faint indigo-tinted content, indigo accent | Neutral "tool" look for a developer-facing search app; can't be mistaken for the four logo-colour apps | remainder |
 
 corpusminder also ships four alternative themes for comparison (Navy + gold, Forest + navy,
 Gold header, Logo split): corpusminder-spring PR #1356.
@@ -36,6 +37,7 @@ Gold header, Logo split): corpusminder-spring PR #1356.
 | fand-app | Themes (daisyUI), choice saved only in the browser | Save the choice server-side; add the green theme as default. fand-app#1651. |
 | SAMlytics | Light/dark toggle, saved only in the browser | Teal theme, server-side choice. Part of its Tailwind move (#1339). SAMlytics#448 (blocked). |
 | civicstrata | None | Blue theme, server-side choice. Part of its Tailwind move (#1339). civicstrata#599 (blocked). |
+| spring-search-tempo | None (Bootstrap via webjars) | Slate/indigo theme, server-side choice. Part of its Tailwind move (spring-search-tempo#176). spring-search-tempo#178 (blocked). |
 
 ## Open
 
