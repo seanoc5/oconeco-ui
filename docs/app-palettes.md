@@ -21,13 +21,17 @@ The logo's colour families are green, blue, gold and teal. spring-search-tempo, 
 | App | Base colour | Why | Priority (Sean's value estimate) |
 |---|---|---|---|
 | corpusminder | **Charcoal + tri-band** (default theme): charcoal menu, the logo's green/blue/gold stripe under the header, sections colour-coded Engage = green, Evidence = blue, Insight = gold | The most valuable app carries all three strong logo colours | 50–70% |
-| fand-app | **Green**: dark green menu, light green content | Money, wealth accounting | ~20% |
-| civicstrata | **Blue** | "Cold hard facts" (census indicators) | remainder |
-| SAMlytics | **Teal** with a neutral dark grey menu | Softer than gold for government contracting; frees gold for corpusminder | remainder |
+| fand-app | **Green**: dark green menu, light green content | Money, wealth accounting; green is the ledger colour (green-ruled ledger paper) | ~20% |
+| civicstrata | **Blue** | "Cold hard facts" (census indicators); blue is the usual colour of government, maps and public records | remainder |
+| SAMlytics | **Teal** with a neutral dark grey menu | Teal is blue + green: SAM is federal award data, government (civicstrata blue) mixed with money (fand-app green). Softer than gold; frees gold for corpusminder | remainder |
 | spring-search-tempo | **Slate / indigo**: dark slate menu, faint indigo-tinted content, indigo accent | Neutral "tool" look for a developer-facing search app; can't be mistaken for the four logo-colour apps | remainder |
 
 corpusminder also ships four alternative themes for comparison (Navy + gold, Forest + navy,
 Gold header, Logo split): corpusminder-spring PR #1356.
+
+Where one colour must stand for corpusminder (the oconeco.com Tools cards), use **gold**: what a
+miner digs for, and the Insight colour inside the app. Reaffirmed 2026-10-16 after a
+FAND-blue / civicstrata-green swap was considered and declined.
 
 ## Theme support per app (updated 2026-10-15; #1339 is corpusminder-spring's epic)
 
