@@ -23,11 +23,19 @@ The logo's colour families are green, blue, gold and teal. spring-search-tempo, 
 | corpusminder | **Charcoal + tri-band** (default theme): charcoal menu, the logo's green/blue/gold stripe under the header, sections colour-coded Engage = green, Evidence = blue, Insight = gold | The most valuable app carries all three strong logo colours | 50–70% |
 | fand-app | **Green**: dark green menu, light green content | Money, wealth accounting; green is the ledger colour (green-ruled ledger paper) | ~20% |
 | civicstrata | **Blue** | "Cold hard facts" (census indicators); blue is the usual colour of government, maps and public records | remainder |
-| SAMlytics | **Teal** with a neutral dark grey menu | Teal is blue + green: SAM is federal award data, government (civicstrata blue) mixed with money (fand-app green). Softer than gold; frees gold for corpusminder | remainder |
+| SAMlytics | **Teal**: dark teal menu (dark grey until 2026-10-17) | Teal is blue + green: SAM is federal award data, government (civicstrata blue) mixed with money (fand-app green). Softer than gold; frees gold for corpusminder | remainder |
 | spring-search-tempo | **Slate / indigo**: dark slate menu, faint indigo-tinted content, indigo accent | Neutral "tool" look for a developer-facing search app; can't be mistaken for the four logo-colour apps | remainder |
 
 corpusminder also ships four alternative themes for comparison (Navy + gold, Forest + navy,
 Gold header, Logo split): corpusminder-spring PR #1356.
+
+**Dark menu, now (decided 2026-10-17):** fand-app, civicstrata and SAMlytics each get a dark
+left menu in their own colour, like corpusminder's charcoal menu, with white menu text. Start
+from the logo colour mixed about 45% with black: green `#28500D`, blue `#002849`, teal
+`#235454` (logo colours: green `#58AC1C`, blue `#0057A3`, teal `#4DBABB`). The active item is a
+lighter shade of the same colour. Menu text must reach 4.5:1 contrast. SAMlytics and civicstrata
+do this now on Bootstrap, through one CSS variable that the Tailwind move keeps, instead of
+waiting for that move.
 
 Where one colour must stand for corpusminder (the oconeco.com Tools cards), use **gold**: what a
 miner digs for, and the Insight colour inside the app. Reaffirmed 2026-10-16 after a

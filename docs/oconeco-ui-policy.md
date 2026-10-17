@@ -349,4 +349,5 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 | 2026-10-15 | spring-search-tempo colour | Slate / indigo (dark slate menu, faint indigo tint): neutral tool look, outside the four logo colours already taken. Theme rides with its Tailwind move (spring-search-tempo#176/#178). | Sean |
 | 2026-10-15 | Header height | 44px confirmed for every app (the canvas mockups used 52px); weight comes from the colour band, not height. | Sean |
 | 2026-10-15 | Accent | One accent per theme (its `--accent`), not one fixed per app; the old corpusminder-amber / fand-blue rule is retired. Matches the five corpusminder themes in PR #1356. | Sean |
+| 2026-10-17 | Dark app-colour menus now | fand-app, civicstrata, SAMlytics get a dark left menu in their own colour (SAMlytics teal, replacing dark grey), ahead of the Tailwind move for the Bootstrap apps. Starting colours in `app-palettes.md`. | Sean |
 | 2026-10-15 | Undo retention | Per user, keep the larger of the last 50 groups or the last 24 hours; nightly purge of the rest (issue #1326). The History panel shows only retained edits. | Sean |
