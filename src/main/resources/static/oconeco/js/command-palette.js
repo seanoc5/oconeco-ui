@@ -1,0 +1,1021 @@
+/**
+ * The omnibar (issue #1350, UI policy phase 4, epic #1338 carve 1), grown out of the Ctrl-K / Cmd-K
+ * command palette (issue #876, epic #879 carve B) rather than built as a second surface: one input,
+ * living in the header's centre slot, with a mode chip (Command/Search/Ask) and this same results
+ * popover. Client-side only for Command mode: the server already did every role/tier filtering
+ * decision in NavPaletteController's response, so this file never re-checks access -- it just
+ * fuzzy-matches and renders what it was given. Search and Ask modes have no implementation yet
+ * (carves 2 and 4): choosing either shows a "coming soon" row instead.
+ *
+ * The payload is fetched once per browser session (sessionStorage, revalidated via `If-None-Match`
+ * against the registry's version stamp so a stale cache across page loads costs one 304, never a
+ * full re-fetch) rather than once per page, since this app re-renders a full page per navigation
+ * (no client-side routing).
+ *
+ * Records group (issue #972, design docs/design/command-palette-entity-jump.md 4.4-4.6): from 2 typed
+ * characters the palette also asks `/api/nav/palette/entities` (150 ms debounce, one request in flight,
+ * last keystroke wins) and appends the authorized hits under a "Records" header, *after* the screens and
+ * never interleaved. Screens render synchronously and are never blocked on that request; late rows
+ * only append, so they cannot move the highlighted row. The whole group is gated on the payload's `entityJump` flag (off by default): when false there is no request, no header and no "unavailable" line. Titles and routes come from the server (it
+ * re-checks access in Postgres); this file renders them as text and never builds a route itself.
+ *
+ * Mode rules (docs/design/oconeco-ui-policy.md section 7): `/` opens the omnibar unfrozen in Command
+ * mode (auto mode stays Command until carve 3's classifier exists); Ctrl-K/Ctrl-J open it frozen to
+ * Command/Ask; the header and sidebar command buttons open it frozen to Command; a `>`/`?`/`#` typed
+ * as the first character freezes Command/Ask/Search and is stripped from the query; Tab cycles and
+ * freezes the mode. Frozen or not, Esc and a click outside both close it -- never navigate.
+ *
+ * Plain focus (Tab-ing through the header) never opens the list by itself -- only a click on the
+ * input, typing, an explicit ArrowDown, the mode chip, or the shortcuts above do. Tab only ever
+ * cycles the mode while the list is already open, so a keyboard user tabbing past this input is
+ * never trapped here (self-review, issue #1350): see the input's 'click' listener and
+ * handlePaletteKeydown's `isOpen` guard below.
+ *
+ * Keyboard jump shorthand (issue #1364, epic #1338 carve 2): in Command mode *frozen* (never the
+ * unfrozen auto-mode `/` opens -- the #1338 classifier owns that, unchanged here), `<f|t|q|a|c>
+ * <id-or-text>` asks either `/entities/shorthand` (a single authorized record, all-digit id) or
+ * the same endpoint's prefix-match mode (name/title text) -- never `/entities` (Solr), see that
+ * endpoint's server-side KDoc for why. `g f`/`g t`/`g q`/`g a`/`g c` (registered below) open the
+ * omnibar frozen with the letter and a space prefilled, so typing starts straight into the
+ * grammar.
+ *
+ * The jump group never hides the screen matches (issue #1367, a gap in #1365's own self-review):
+ * the two render as separate labelled groups, jump first, screens second, both built from the
+ * text *after* the letter (so `c corpora` asks for a Comment jump on "corpora" and still lists
+ * the "Corpora" screen). This only engages when `entityJump` is on; off, the grammar is inert and
+ * the raw text (letter included) runs through the ordinary screens-only path, unchanged from
+ * before #1364.
+ */
+(function () {
+    'use strict';
+
+    var STORAGE_KEY = 'corpusminder.nav.palette.v1';
+    var PALETTE_ENDPOINT = '/api/nav/palette';
+    var RECENT_ENDPOINT = '/api/nav/palette/recent';
+    var MAX_RESULTS = 20;
+    var ENTITY_ENDPOINT = '/api/nav/palette/entities';
+    var ENTITY_MIN_CHARS = 2;
+    var ENTITY_DEBOUNCE_MS = 150;
+    var SHORTHAND_ENDPOINT = '/api/nav/palette/entities/shorthand';
+    var SHORTHAND_TYPES = { f: 'Forum', t: 'Topic', q: 'Question', a: 'Answer', c: 'Comment' };
+    var SHORTHAND_PATTERN = /^([ftqac])\s+(\S[\s\S]*)$/;
+    var ALL_DIGITS_PATTERN = /^\d+$/;
+    var SHORTHAND_OPENERS = [
+        { id: 'omnibar.jump-forum', key: 'f', label: 'Jump to a forum' },
+        { id: 'omnibar.jump-topic', key: 't', label: 'Jump to a topic' },
+        { id: 'omnibar.jump-question', key: 'q', label: 'Jump to a question' },
+        { id: 'omnibar.jump-answer', key: 'a', label: 'Jump to an answer' },
+        { id: 'omnibar.jump-comment', key: 'c', label: 'Jump to a comment' }
+    ];
+
+    var overlay = null;
+    var input = null;
+    var resultsList = null;
+    var emptyState = null;
+    var statusEl = null;
+    var modeChip = null;
+    var modeLive = null;
+    var anchorEl = null;
+
+    var payloadEntries = null; // NavPaletteEntry[] once loaded
+    var recentEntryIds = [];
+    var resumeEntry = null; // synthetic NavPaletteEntry built from #header-resume-link, or null
+    var screenResults = []; // NavPaletteEntry[] matched client-side
+    var recordResults = []; // EntityJumpResultRow[] from the server (already authorized)
+    var recordsStatus = 'idle'; // idle | pending | ok | partial | unavailable
+    var shorthandActive = false; // true while the input matches the grammar AND entityJumpEnabled (issue #1367)
+    var entityJumpEnabled = false; // payload.entityJump: off by default, so no request and no "unavailable" line
+    var currentResults = []; // flat selectable list: {kind, item}[], screens+records or (shorthand) records+screens
+    var activeIndex = -1;
+    var autoActive = true; // true until the user explicitly moves the highlight (arrow key or hover)
+    var isOpen = false;
+
+    var MODE_ORDER = ['command', 'search', 'ask'];
+    var MODE_META = {
+        command: { icon: '⌘', label: 'Command' },
+        search: { icon: '⌕', label: 'Search' },
+        ask: { icon: '✦', label: 'Ask' }
+    };
+    var MODE_PLACEHOLDER = {
+        command: 'Go to a page or action…',
+        search: 'Search mode is coming soon…',
+        ask: 'Ask mode is coming soon…'
+    };
+    var PREFIX_MODES = { '>': 'command', '?': 'ask', '#': 'search' };
+    var currentMode = 'command';
+    var frozen = false;
+
+    function updateModeChip() {
+        var meta = MODE_META[currentMode];
+        if (modeChip) {
+            modeChip.textContent = meta.icon + ' ' + meta.label;
+        }
+        if (input) {
+            input.placeholder = MODE_PLACEHOLDER[currentMode];
+        }
+        if (modeLive) {
+            modeLive.textContent = meta.label + ' mode';
+        }
+    }
+
+    /**
+     * Switches mode in place (no reset of isOpen); a no-op re-entry announces/renders nothing
+     * twice, unless [prefill] is given (a shorthand opener re-pressed while already in that exact
+     * mode/frozen state still needs to reset the input text).
+     */
+    function setMode(mode, isFrozen, prefill) {
+        var hasPrefill = typeof prefill === 'string';
+        if (currentMode === mode && frozen === isFrozen && !hasPrefill) {
+            return;
+        }
+        currentMode = mode;
+        frozen = isFrozen;
+        cancelRecordRequest();
+        updateModeChip();
+        if (hasPrefill) {
+            applyPrefill(prefill);
+        }
+        if (mode === 'command') {
+            recomputeCommandResults();
+        } else {
+            screenResults = [];
+            recordResults = [];
+            recordsStatus = 'idle';
+            currentResults = [];
+            activeIndex = -1;
+            renderResults();
+        }
+    }
+
+    function cycleMode() {
+        var next = MODE_ORDER[(MODE_ORDER.indexOf(currentMode) + 1) % MODE_ORDER.length];
+        if (isOpen) {
+            setMode(next, true);
+        } else {
+            // The mode chip is clickable even while the list is closed (self-review, issue #1350):
+            // reopen here instead of letting setMode render into the still-hidden overlay, which is
+            // what makes the click visibly do something rather than silently flip internal state.
+            openOmnibar({ mode: next, frozen: true, preserveQuery: true });
+        }
+        if (input) {
+            input.focus();
+        }
+    }
+
+    /** Sets the input's value and puts the caret at the end (a `g f`-style opener's prefill). */
+    function applyPrefill(text) {
+        input.value = text;
+        try {
+            input.setSelectionRange(text.length, text.length);
+        } catch (e) {
+            // Some input types/browsers refuse setSelectionRange; the value is already set either way.
+        }
+    }
+
+    /**
+     * A `>`/`?`/`#` typed as the very first character freezes that mode and is stripped (section 7).
+     * Routed through [setMode] (not a duplicate of its bookkeeping) so a prefix switching away from
+     * Command also resets `currentResults`/`activeIndex` -- without that, Enter or the arrow keys
+     * could act on a leftover Command-mode row while a "coming soon" placeholder was what's actually
+     * on screen (self-review, issue #1350). Returns whether a prefix actually switched the mode, so
+     * the caller doesn't also recompute/re-render on top of what [setMode] already did.
+     */
+    function checkPrefix() {
+        var value = input.value;
+        if (value.length === 0) {
+            return false;
+        }
+        var mode = PREFIX_MODES[value.charAt(0)];
+        if (!mode) {
+            return false;
+        }
+        input.value = value.slice(1);
+        setMode(mode, true);
+        return true;
+    }
+
+    function buildResumeEntry() {
+        var el = document.getElementById('header-resume-link');
+        if (!el) {
+            return null;
+        }
+        var route = el.getAttribute('href');
+        var label = el.textContent.trim();
+        if (!route || !label) {
+            return null;
+        }
+        return { id: '__resume__', name: 'Resume: ' + label, route: route, summary: null, sectionName: 'Resume', retired: false };
+    }
+
+    function syncActiveDescendant() {
+        if (!input) {
+            return;
+        }
+        if (activeIndex >= 0 && activeIndex < currentResults.length) {
+            input.setAttribute('aria-activedescendant', 'command-palette-row-' + activeIndex);
+        } else {
+            input.removeAttribute('aria-activedescendant');
+        }
+    }
+
+    function readCache() {
+        try {
+            var raw = sessionStorage.getItem(STORAGE_KEY);
+            return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function writeCache(etag, payload) {
+        try {
+            sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ etag: etag, payload: payload }));
+        } catch (e) {
+            // sessionStorage unavailable (private browsing, quota, blocked site data) -- the
+            // palette just re-fetches the full payload on every open instead of revalidating.
+        }
+    }
+
+    function loadPayload() {
+        if (payloadEntries) {
+            return Promise.resolve(payloadEntries);
+        }
+        var cached = readCache();
+        var headers = {};
+        if (cached && cached.etag) {
+            headers['If-None-Match'] = cached.etag;
+        }
+        return fetch(PALETTE_ENDPOINT, { headers: headers, credentials: 'same-origin' })
+            .then(function (response) {
+                if (response.status === 304 && cached) {
+                    return cached.payload;
+                }
+                if (!response.ok) {
+                    throw new Error('Palette payload request failed: ' + response.status);
+                }
+                var etag = response.headers.get('ETag');
+                return response.json().then(function (payload) {
+                    writeCache(etag, payload);
+                    return payload;
+                });
+            })
+            .then(function (payload) {
+                payloadEntries = payload.entries || [];
+                entityJumpEnabled = payload.entityJump === true;
+                return payloadEntries;
+            })
+            .catch(function (e) {
+                console.error('Command palette: failed to load entries', e);
+                payloadEntries = [];
+                return payloadEntries;
+            });
+    }
+
+    function loadRecent() {
+        return fetch(RECENT_ENDPOINT, { credentials: 'same-origin' })
+            .then(function (response) { return response.ok ? response.json() : []; })
+            .catch(function () { return []; });
+    }
+
+    /** Substring match on one field: 1 for a prefix match, 0.5 elsewhere, 0 for no match. */
+    function fieldScore(value, query) {
+        if (!value) {
+            return 0;
+        }
+        var idx = value.toLowerCase().indexOf(query);
+        if (idx === -1) {
+            return 0;
+        }
+        return idx === 0 ? 1 : 0.5;
+    }
+
+    /** name > keywords > summary > description (issue #876 match-weight spec). */
+    function scoreEntry(entry, query) {
+        var score = fieldScore(entry.name, query) * 100
+            + fieldScore(entry.keywords, query) * 50
+            + fieldScore(entry.summary, query) * 20
+            + fieldScore(entry.description, query) * 5;
+        if (score === 0) {
+            return 0;
+        }
+        var recentIndex = recentEntryIds.indexOf(entry.id);
+        if (recentIndex !== -1) {
+            score += 30 - recentIndex; // recent picks float toward the top (decision D7)
+        }
+        return score;
+    }
+
+    function computeResults(query) {
+        var trimmed = query.trim().toLowerCase();
+        if (trimmed === '') {
+            var entries = resumeEntry ? [resumeEntry] : [];
+            if (recentEntryIds.length > 0) {
+                var byId = {};
+                (payloadEntries || []).forEach(function (entry) { byId[entry.id] = entry; });
+                recentEntryIds.forEach(function (id) {
+                    var entry = byId[id];
+                    if (entry) {
+                        entries.push(entry);
+                    }
+                });
+            }
+            return entries.slice(0, MAX_RESULTS);
+        }
+        return (payloadEntries || [])
+            .map(function (entry) { return { entry: entry, score: scoreEntry(entry, trimmed) }; })
+            .filter(function (scored) { return scored.score > 0; })
+            .sort(function (a, b) { return b.score - a.score; })
+            .slice(0, MAX_RESULTS)
+            .map(function (scored) { return scored.entry; });
+    }
+
+    var ROW_CLASS = 'px-4 py-2.5 flex items-center justify-between gap-3 cursor-pointer text-sm';
+
+    function rowKey(result) {
+        return result.kind === 'screen'
+            ? 'screen:' + result.item.id
+            : 'record:' + result.item.type + ':' + result.item.id;
+    }
+
+    /**
+     * Rebuilds the flat selectable list. A *manually* placed highlight (the user pressed an arrow
+     * key or hovered a row -- `autoActive` false) keeps its row if it still exists after a refresh
+     * (design 4.6: late record rows must not move a highlight the user actually chose). An
+     * *automatic* one (still sitting on whatever row rendering picked by default) is re-picked from
+     * scratch instead of looked up by key -- otherwise, in shorthand mode (issue #1367), the screens
+     * group's synchronous first render would auto-claim the highlight before the async jump group
+     * arrives, and the stale-row lookup would then "preserve" it there forever, leaving the jump
+     * result -- the one thing Enter is supposed to open -- never highlighted at all. Ordinary mode
+     * is unaffected either way: records only ever append after screens there, so the leading screen
+     * row's index never moves regardless of which path picks it.
+     *
+     * While the shorthand lookup is still in flight, nothing is auto-highlighted at all (self-review
+     * on issue #1367): auto-claiming the leading screen row the instant it renders, then yanking the
+     * highlight onto the jump row once the fetch settles, left a window where a user who pressed
+     * Enter on what looked like a highlighted screen match would land on the jump result instead.
+     * Screens still render during that window -- only the automatic highlight waits.
+     */
+    function rebuildResults() {
+        var previousKey = !autoActive && activeIndex >= 0 && activeIndex < currentResults.length
+            ? rowKey(currentResults[activeIndex])
+            : null;
+        var screenRows = screenResults.map(function (entry) { return { kind: 'screen', item: entry }; });
+        var recordRows = recordResults.map(function (row) { return { kind: 'record', item: row }; });
+        currentResults = shorthandActive ? recordRows.concat(screenRows) : screenRows.concat(recordRows);
+        var nextIndex = -1;
+        if (previousKey !== null) {
+            for (var i = 0; i < currentResults.length; i++) {
+                if (rowKey(currentResults[i]) === previousKey) {
+                    nextIndex = i;
+                    break;
+                }
+            }
+        }
+        var pendingShorthand = shorthandActive && recordsStatus === 'pending';
+        if (nextIndex === -1 && currentResults.length > 0 && !pendingShorthand) {
+            nextIndex = 0;
+            autoActive = true;
+        }
+        activeIndex = nextIndex;
+    }
+
+    function createScreenRow(entry, index) {
+        var li = document.createElement('li');
+        li.id = 'command-palette-row-' + index;
+        li.setAttribute('role', 'option');
+        li.dataset.index = String(index);
+
+        var left = document.createElement('div');
+        left.className = 'min-w-0';
+        var nameRow = document.createElement('div');
+        nameRow.className = 'flex items-center gap-2 text-gray-900 font-medium truncate';
+        var nameSpan = document.createElement('span');
+        nameSpan.textContent = entry.name;
+        nameRow.appendChild(nameSpan);
+        if (entry.retired) {
+            var retiredBadge = document.createElement('span');
+            retiredBadge.className = 'px-1.5 py-0.5 text-[10px] uppercase rounded bg-red-100 text-red-700';
+            retiredBadge.textContent = 'retired';
+            nameRow.appendChild(retiredBadge);
+        }
+        left.appendChild(nameRow);
+
+        if (entry.summary) {
+            var summaryEl = document.createElement('div');
+            summaryEl.className = 'text-xs text-gray-500 truncate';
+            summaryEl.textContent = entry.summary;
+            left.appendChild(summaryEl);
+        }
+        li.appendChild(left);
+
+        var sectionBadge = document.createElement('span');
+        sectionBadge.className = 'text-[11px] uppercase tracking-wide text-gray-400 flex-shrink-0';
+        sectionBadge.textContent = entry.sectionName || '';
+        li.appendChild(sectionBadge);
+        return li;
+    }
+
+    function createRecordRow(row, index) {
+        var li = document.createElement('li');
+        li.id = 'command-palette-row-' + index;
+        li.setAttribute('role', 'option');
+        li.dataset.index = String(index);
+
+        var title = document.createElement('div');
+        title.className = 'min-w-0 text-gray-900 font-medium truncate';
+        title.textContent = row.title;
+        li.appendChild(title);
+
+        var typeBadge = document.createElement('span');
+        typeBadge.className = 'text-[11px] uppercase tracking-wide text-gray-400 flex-shrink-0';
+        typeBadge.textContent = row.context || row.type || '';
+        li.appendChild(typeBadge);
+        return li;
+    }
+
+    function createGroupHeader(label) {
+        var header = document.createElement('li');
+        header.setAttribute('role', 'presentation'); // not an option: never focusable or selectable
+        header.className = 'px-4 pt-2 pb-1 text-[11px] uppercase tracking-wide text-gray-400 border-t border-gray-100';
+        header.textContent = label;
+        return header;
+    }
+
+    /** Appends a labelled header row plus a `role="group"` `<ul>` wrapper, and returns the wrapper. */
+    function appendGroup(label) {
+        resultsList.appendChild(createGroupHeader(label));
+        var groupWrapper = document.createElement('li');
+        groupWrapper.setAttribute('role', 'presentation');
+        var group = document.createElement('ul');
+        group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', label);
+        groupWrapper.appendChild(group);
+        resultsList.appendChild(groupWrapper);
+        return group;
+    }
+
+    function bindRow(li, result, index) {
+        li.className = ROW_CLASS + (index === activeIndex ? ' bg-indigo-50' : ' hover:bg-gray-50');
+        li.addEventListener('mouseenter', function () {
+            activeIndex = index;
+            autoActive = false;
+            updateActiveHighlight();
+        });
+        li.addEventListener('click', function (event) {
+            navigateTo(result, event.ctrlKey || event.metaKey);
+        });
+    }
+
+    function renderResults() {
+        resultsList.innerHTML = '';
+
+        if (currentMode !== 'command') {
+            // Search/Ask have no implementation yet (carves 2 and 4): a non-interactive row, not a
+            // dead input -- the input itself stays typable so a frozen-mode query is ready to go
+            // once that carve lands, it just does nothing with it yet.
+            emptyState.classList.add('hidden');
+            var comingSoon = document.createElement('li');
+            comingSoon.setAttribute('role', 'presentation');
+            comingSoon.className = 'px-4 py-8 text-center text-sm text-ink-muted';
+            comingSoon.textContent = MODE_META[currentMode].label + ' mode is coming soon.';
+            resultsList.appendChild(comingSoon);
+            syncActiveDescendant();
+            if (statusEl) {
+                statusEl.textContent = '';
+            }
+            return;
+        }
+
+        var hasQuery = input.value.trim() !== '';
+        var searchesRecords = shorthandActive || (entityJumpEnabled && hasQuery && input.value.trim().length >= ENTITY_MIN_CHARS);
+        // "Nothing to show yet" (blank query, no recent picks) is not "No matches" (issue #876
+        // self-review); and while a records request is still pending the verdict isn't in, so the
+        // empty message waits for it rather than flashing "No matches." and then filling in.
+        var settled = !searchesRecords || (recordsStatus !== 'pending' && recordsStatus !== 'idle');
+        emptyState.classList.toggle('hidden', currentResults.length > 0 || !hasQuery || !settled);
+        emptyState.textContent = recordsStatus === 'ok' || recordsStatus === 'partial'
+            ? 'No matching screens or records.'
+            : 'No matches.';
+
+        // Shorthand mode (issue #1367) renders two labelled groups, jump then screens -- the order
+        // falls straight out of [rebuildResults]'s ordering, so this loop never has to special-case
+        // it. Either group is created lazily, on its first row, same as ordinary mode's "Records"
+        // group below: an empty side stays absent rather than showing a bare, rowless header.
+        var jumpGroup = null;
+        var screensGroup = null;
+        var recordsGroup = null;
+        currentResults.forEach(function (result, index) {
+            if (result.kind === 'screen') {
+                var screenLi = createScreenRow(result.item, index);
+                bindRow(screenLi, result, index);
+                if (shorthandActive) {
+                    screensGroup = screensGroup || appendGroup('Screens');
+                    screensGroup.appendChild(screenLi);
+                } else {
+                    resultsList.appendChild(screenLi);
+                }
+                return;
+            }
+            var recordLi = createRecordRow(result.item, index);
+            bindRow(recordLi, result, index);
+            if (shorthandActive) {
+                jumpGroup = jumpGroup || appendGroup('Jump');
+                jumpGroup.appendChild(recordLi);
+                return;
+            }
+            recordsGroup = recordsGroup || appendGroup('Records');
+            recordsGroup.appendChild(recordLi);
+        });
+
+        if (searchesRecords && recordsStatus === 'unavailable') {
+            // Muted, never an alert: the screens above stay fully usable (design 4.5).
+            var muted = document.createElement('li');
+            muted.setAttribute('role', 'presentation');
+            muted.className = 'px-4 py-2 text-xs text-gray-400';
+            muted.textContent = shorthandActive ? 'Record jump unavailable' : 'Record search unavailable';
+            resultsList.appendChild(muted);
+        }
+
+        if (statusEl) {
+            statusEl.textContent = recordResults.length > 0
+                ? recordResults.length + (recordResults.length === 1 ? ' record' : ' records')
+                : '';
+        }
+        syncActiveDescendant();
+    }
+
+    /**
+     * Toggles the active-row highlight class on the existing `<li>` elements in place (self-review,
+     * issue #876), rather than calling [renderResults] (which wipes and rebuilds every row). A mouse
+     * hover firing a full rebuild would replace the very row the pointer is over with a new element,
+     * which a real browser can drop the pending click on (this test suite's HtmlUnit-based coverage
+     * never caught it, since it only drives selection via the keyboard).
+     */
+    function updateActiveHighlight() {
+        var items = resultsList.querySelectorAll('[role="option"]');
+        for (var i = 0; i < items.length; i++) {
+            var isActive = Number(items[i].dataset.index) === activeIndex;
+            items[i].className = ROW_CLASS + (isActive ? ' bg-indigo-50' : ' hover:bg-gray-50');
+        }
+    }
+
+    /**
+     * Server routes are same-origin paths; refuse anything else rather than navigate off-site. Control
+     * characters are rejected outright because browsers strip tabs/newlines from URLs, which would turn
+     * "/<tab>/host" into the protocol-relative "//host".
+     */
+    function isSafeRoute(route) {
+        return typeof route === 'string' && /^\/(?![\/\\])[^\u0000-\u001f\u007f]*$/.test(route);
+    }
+
+    function navigateTo(result, inNewTab) {
+        if (!result) {
+            return;
+        }
+        var route = result.item.route;
+        if (!isSafeRoute(route)) {
+            return;
+        }
+        var via = result.kind === 'record' ? 'PALETTE_ENTITY' : 'PALETTE';
+        var separator = route.indexOf('?') === -1 ? '?' : '&';
+        var url = route + separator + 'via=' + via;
+        if (inNewTab) {
+            window.open(url, '_blank', 'noopener');
+        } else {
+            window.location.href = url;
+        }
+    }
+
+    // --- Records (entity jump) request: debounced, one in flight, last keystroke wins ---
+
+    var debounceTimer = null;
+    var inFlight = null; // AbortController, where the browser has one
+    var requestSeq = 0; // guards against a response for an older query landing after a newer one
+
+    function cancelRecordRequest() {
+        if (debounceTimer !== null) {
+            clearTimeout(debounceTimer);
+            debounceTimer = null;
+        }
+        if (inFlight) {
+            inFlight.abort();
+            inFlight = null;
+        }
+        requestSeq++;
+    }
+
+    function applyRecords(status, rows) {
+        recordsStatus = status;
+        recordResults = rows;
+        rebuildResults();
+        renderResults();
+    }
+
+    function fetchRecords(query) {
+        var seq = ++requestSeq;
+        var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        inFlight = controller;
+        var options = { credentials: 'same-origin' };
+        if (controller) {
+            options.signal = controller.signal;
+        }
+        fetch(ENTITY_ENDPOINT + '?q=' + encodeURIComponent(query), options)
+            .then(function (response) {
+                if (!response.ok) {
+                    throw new Error('Palette entity request failed: ' + response.status);
+                }
+                return response.json();
+            })
+            .then(function (body) {
+                if (seq !== requestSeq || !isOpen) {
+                    return;
+                }
+                inFlight = null;
+                var status = body && body.status === 'partial' ? 'partial'
+                    : body && body.status === 'ok' ? 'ok' : 'unavailable';
+                applyRecords(status, status === 'unavailable' ? [] : ((body && body.results) || []));
+            })
+            .catch(function (e) {
+                if (seq !== requestSeq || !isOpen || (e && e.name === 'AbortError')) {
+                    return; // superseded or closed: not an error
+                }
+                inFlight = null;
+                applyRecords('unavailable', []);
+            });
+    }
+
+    function scheduleRecords(query) {
+        cancelRecordRequest();
+        if (!entityJumpEnabled || query.length < ENTITY_MIN_CHARS) {
+            recordsStatus = 'idle';
+            recordResults = [];
+            return;
+        }
+        recordsStatus = 'pending';
+        recordResults = [];
+        debounceTimer = setTimeout(function () {
+            debounceTimer = null;
+            fetchRecords(query);
+        }, ENTITY_DEBOUNCE_MS);
+    }
+
+    /**
+     * Keyboard jump shorthand (issue #1364): `<f|t|q|a|c> <id-or-text>`, recognised only in Command
+     * mode frozen (never the unfrozen auto-mode `/` opens -- the #1338 classifier owns that).
+     */
+    function parseShorthand(value) {
+        if (!frozen) {
+            return null;
+        }
+        var m = SHORTHAND_PATTERN.exec(value);
+        if (!m) {
+            return null;
+        }
+        return { docType: SHORTHAND_TYPES[m[1]], query: m[2].trim() };
+    }
+
+    function fetchShorthand(docType, query) {
+        var seq = ++requestSeq;
+        var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        inFlight = controller;
+        var options = { credentials: 'same-origin' };
+        if (controller) {
+            options.signal = controller.signal;
+        }
+        var url = SHORTHAND_ENDPOINT + '?type=' + encodeURIComponent(docType) + '&q=' + encodeURIComponent(query);
+        fetch(url, options)
+            .then(function (response) {
+                if (!response.ok) {
+                    throw new Error('Palette shorthand request failed: ' + response.status);
+                }
+                return response.json();
+            })
+            .then(function (body) {
+                if (seq !== requestSeq || !isOpen) {
+                    return;
+                }
+                inFlight = null;
+                var status = body && body.status === 'ok' ? 'ok' : 'unavailable';
+                applyRecords(status, status === 'ok' ? ((body && body.results) || []) : []);
+            })
+            .catch(function (e) {
+                if (seq !== requestSeq || !isOpen || (e && e.name === 'AbortError')) {
+                    return; // superseded or closed: not an error
+                }
+                inFlight = null;
+                applyRecords('unavailable', []);
+            });
+    }
+
+    /** Only ever called with the flag on (issue #1367): [recomputeCommandResults] gates that. */
+    function scheduleShorthand(shorthand) {
+        cancelRecordRequest();
+        recordsStatus = 'pending';
+        recordResults = [];
+        debounceTimer = setTimeout(function () {
+            debounceTimer = null;
+            fetchShorthand(shorthand.docType, shorthand.query);
+        }, ENTITY_DEBOUNCE_MS);
+    }
+
+    /**
+     * Recomputes and re-renders Command mode's results from the current input value. The letter
+     * grammar is gated on `entityJumpEnabled` here, not just in [scheduleShorthand] (issue #1367):
+     * with the flag off it must be fully inert, not just network-free, so a flag-off viewer's
+     * typing behaves exactly as it did before #1364 ever existed (full raw text runs the ordinary
+     * screens search, no jump group, no "unavailable" line).
+     */
+    function recomputeCommandResults() {
+        var shorthand = parseShorthand(input.value);
+        shorthandActive = !!shorthand && entityJumpEnabled;
+        if (shorthandActive) {
+            // Screens are scored against the text after the letter the same way an ordinary query
+            // would be, so "c corpora" still lists the Corpora screen alongside the Comment jump
+            // search (issue #1367) -- but only for a name/title remainder. An all-digit remainder is
+            // a bare id, same split as the server's own digit-vs-text branch (EntityJumpPaletteService
+            // KDoc): matching it against free-text screen fields would be pure noise (a navigation
+            // entry's description can itself mention an unrelated issue number, e.g. "issue #913").
+            screenResults = ALL_DIGITS_PATTERN.test(shorthand.query) ? [] : computeResults(shorthand.query);
+            scheduleShorthand(shorthand);
+        } else {
+            screenResults = computeResults(input.value);
+            scheduleRecords(input.value.trim());
+        }
+        // A new query starts a new list: the highlight resets to the top row, as before.
+        currentResults = [];
+        activeIndex = -1;
+        autoActive = true;
+        rebuildResults();
+        renderResults();
+    }
+
+    /** Shared by a live 'input' event and a reopen-with-preserved-query: strip a prefix, then recompute/render. */
+    function processQueryChange() {
+        if (checkPrefix()) {
+            return; // setMode already recomputed/re-rendered for the new mode.
+        }
+        if (currentMode === 'command') {
+            recomputeCommandResults();
+        } else {
+            renderResults();
+        }
+    }
+
+    function handleInput() {
+        if (!isOpen) {
+            // The input keeps focus after Esc/outside-click close it, and a keystroke landing there
+            // (the browser already put the character in the value by the time this fires) is a
+            // request to see the list again, not a dead end (self-review, issue #1350): reopen in
+            // the same mode, keeping what was just typed.
+            openOmnibar({ mode: currentMode, frozen: frozen, preserveQuery: true });
+            return;
+        }
+        processQueryChange();
+    }
+
+    function moveActive(delta) {
+        if (currentResults.length === 0) {
+            return;
+        }
+        activeIndex = (activeIndex + delta + currentResults.length) % currentResults.length;
+        autoActive = false;
+        updateActiveHighlight();
+        syncActiveDescendant();
+        var activeEl = resultsList.querySelector('[data-index="' + activeIndex + '"]');
+        if (activeEl && activeEl.scrollIntoView) {
+            activeEl.scrollIntoView({ block: 'nearest' });
+        }
+    }
+
+    function handlePaletteKeydown(event) {
+        if (!isOpen) {
+            // The input stays focused after Esc/outside-click close it (so a keyboard user isn't
+            // kicked out of the header entirely), but once closed this listener must get out of
+            // the way: an ordinary Tab needs to move focus on to the next header element, not get
+            // reinterpreted as a mode-cycle (self-review, issue #1350). ArrowDown is the one
+            // exception -- an explicit request to see the list again, so it still reopens it.
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                openOmnibar({ mode: currentMode, frozen: frozen, preserveQuery: true });
+            }
+            return;
+        }
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            closeOmnibar();
+        } else if (event.key === 'Tab' && !event.shiftKey) {
+            // Tab cycles the mode and freezes it (section 7); it never leaves the omnibar.
+            event.preventDefault();
+            cycleMode();
+        } else if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            moveActive(1);
+        } else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            moveActive(-1);
+        } else if (event.key === 'Enter') {
+            event.preventDefault();
+            if (activeIndex >= 0 && activeIndex < currentResults.length) {
+                navigateTo(currentResults[activeIndex], event.ctrlKey || event.metaKey);
+            }
+        }
+    }
+
+    /**
+     * Opens the always-visible inline omnibar's results popover. Already open: re-applies the
+     * requested mode/frozen state and refocuses instead of resetting the typed query -- a caller
+     * that wants an actual toggle-closed (Ctrl-K/Ctrl-J while open) checks `isOpen` itself and calls
+     * [closeOmnibar] directly rather than going through here.
+     *
+     * `opts.preserveQuery` is what a reopen-on-interaction caller passes (typing, a click on the
+     * input, an explicit ArrowDown, or the mode chip): the input already holds whatever was typed
+     * before the list closed, and resetting it to '' here would throw that keystroke away the
+     * moment the list reopens (self-review, issue #1350). A fresh open from a shortcut or trigger
+     * button omits it, since there the input is guaranteed empty already.
+     */
+    function openOmnibar(opts) {
+        opts = opts || {};
+        var mode = opts.mode || 'command';
+        var isFrozen = !!opts.frozen;
+        var hasPrefill = typeof opts.prefill === 'string';
+        if (isOpen) {
+            setMode(mode, isFrozen, opts.prefill);
+            input.focus();
+            return;
+        }
+        isOpen = true;
+        currentMode = mode;
+        frozen = isFrozen;
+        overlay.classList.remove('hidden');
+        input.setAttribute('aria-expanded', 'true');
+        updateModeChip();
+        if (hasPrefill) {
+            applyPrefill(opts.prefill);
+        } else if (!opts.preserveQuery) {
+            input.value = '';
+        }
+        screenResults = [];
+        recordResults = [];
+        recordsStatus = 'idle';
+        currentResults = [];
+        activeIndex = -1;
+        autoActive = true;
+        if (opts.preserveQuery || hasPrefill) {
+            processQueryChange();
+        } else {
+            renderResults();
+        }
+        input.focus();
+
+        // Always fetched regardless of the opening mode: a user who opens Ask/Search first (Ctrl-J,
+        // `#`/`?`, the header button) and then switches to Command (Tab, `>`) needs the payload
+        // already in flight, not missing -- Command mode would otherwise render an empty list until
+        // the *next* open (self-review, issue #1350).
+        Promise.all([loadPayload(), loadRecent()]).then(function (loaded) {
+            recentEntryIds = loaded[1] || [];
+            if (isOpen && currentMode === 'command') {
+                recomputeCommandResults();
+            }
+        });
+    }
+
+    function closeOmnibar() {
+        if (!isOpen) {
+            return;
+        }
+        isOpen = false;
+        cancelRecordRequest(); // Esc/close also aborts the in-flight record request (design 4.6)
+        overlay.classList.add('hidden');
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+    }
+
+    // htmx.onLoad fires once for document.body on initial load, then again for each
+    // swapped-in fragment (issue #1065); the palette's markup is static chrome in
+    // layouts/main.html and never swapped, so the `el !== document.body` guard keeps this
+    // running exactly once, as it did under DOMContentLoaded. issue #1090: "htmx:load" can
+    // itself fire more than once for document.body (htmx's own native one-time dispatch,
+    // plus layouts/main.html's late re-trigger needed for an HtmlUnit test-harness timing
+    // gap), so a second `initialized` guard is needed too -- otherwise a second firing would
+    // stack a second trigger-click/overlay-click/input/keydown listener on the same elements.
+    var paletteInitialized = false;
+    htmx.onLoad(function (el) {
+        if (el !== document.body || paletteInitialized) {
+            return;
+        }
+        paletteInitialized = true;
+
+        overlay = document.getElementById('command-palette-overlay');
+        input = document.getElementById('command-palette-input');
+        resultsList = document.getElementById('command-palette-results');
+        emptyState = document.getElementById('command-palette-empty');
+        statusEl = document.getElementById('command-palette-status');
+        modeChip = document.getElementById('command-palette-mode-chip');
+        modeLive = document.getElementById('command-palette-mode-live');
+        anchorEl = document.getElementById('command-palette-anchor');
+        if (!overlay || !input || !resultsList || !emptyState) {
+            return;
+        }
+
+        resumeEntry = buildResumeEntry();
+        updateModeChip();
+
+        // Both the header trigger and the sidebar command button (issue #1099) share this
+        // attribute and open the one omnibar identically, frozen to Command mode; there is no
+        // second search engine. Delegated on document rather than bound per-element: the sidebar
+        // button lives inside #sidebar-nav-region, which the Focused/Complete toggle replaces
+        // wholesale via hx-swap="outerHTML" (issue #875) -- a direct listener on the old node
+        // would be thrown away with it, and htmx.onLoad's one-time `paletteInitialized` guard
+        // above means nothing would ever re-bind it (self-review, issue #1099).
+        document.addEventListener('click', function (event) {
+            if (event.target.closest('[data-command-palette-trigger]')) {
+                openOmnibar({ mode: 'command', frozen: true });
+            }
+        });
+
+        // The omnibar is always visible now, not a backdrop-covered modal (issue #1350): a click
+        // anywhere outside its anchor closes it, same as Esc, except for the trigger buttons
+        // above -- those are handled by the listener above regardless of click order.
+        document.addEventListener('click', function (event) {
+            if (!isOpen) {
+                return;
+            }
+            if (anchorEl && anchorEl.contains(event.target)) {
+                return;
+            }
+            if (event.target.closest && event.target.closest('[data-command-palette-trigger]')) {
+                return;
+            }
+            closeOmnibar();
+        });
+
+        // A click on the always-visible input opens or reopens it, keeping whatever mode/query it
+        // already had. This is deliberately bound to 'click', not 'focus': opening on plain focus
+        // would make Tab-ing through the header open the list and then trap the very next Tab as a
+        // mode-cycle instead of moving on, on every page (self-review, issue #1350). openOmnibar's
+        // own input.focus() call fires a 'focus' event, never 'click', so there is no re-entry here.
+        input.addEventListener('click', function () {
+            if (!isOpen) {
+                openOmnibar({ mode: currentMode, frozen: frozen, preserveQuery: true });
+            }
+        });
+
+        if (modeChip) {
+            modeChip.addEventListener('click', cycleMode);
+        }
+
+        input.addEventListener('input', handleInput);
+        input.addEventListener('keydown', handlePaletteKeydown);
+
+        // Ctrl-K/Ctrl-J/`/` via the shared registry (issue #1067, #1350); Escape-to-close while
+        // the omnibar is open stays on handlePaletteKeydown above (input-scoped, widget-internal).
+        if (window.keymap) {
+            window.keymap.register({
+                id: 'nav.command-palette',
+                scope: 'global',
+                keys: ['$mod+K'],
+                label: 'Open omnibar in Command mode',
+                handler: function (event) {
+                    event.preventDefault();
+                    isOpen ? closeOmnibar() : openOmnibar({ mode: 'command', frozen: true });
+                }
+            });
+            window.keymap.register({
+                id: 'omnibar.ask',
+                scope: 'global',
+                keys: ['$mod+J'],
+                label: 'Open omnibar in Ask mode',
+                handler: function (event) {
+                    event.preventDefault();
+                    isOpen ? closeOmnibar() : openOmnibar({ mode: 'ask', frozen: true });
+                }
+            });
+            window.keymap.register({
+                id: 'search.focus-header',
+                scope: 'global',
+                keys: ['/'],
+                label: 'Open the omnibar',
+                handler: function (event) {
+                    event.preventDefault();
+                    openOmnibar({ mode: 'command', frozen: false });
+                }
+            });
+
+            // Keyboard jump shorthand openers (issue #1364): each opens Command mode frozen with
+            // "<letter> " prefilled -- tinykeys' own typing-target guard (keymap.js) already keeps
+            // these from firing while an input/textarea/select/contenteditable has focus.
+            SHORTHAND_OPENERS.forEach(function (opener) {
+                window.keymap.register({
+                    id: opener.id,
+                    scope: 'global',
+                    keys: ['g ' + opener.key],
+                    label: opener.label,
+                    handler: function (event) {
+                        event.preventDefault();
+                        openOmnibar({ mode: 'command', frozen: true, prefill: opener.key + ' ' });
+                    }
+                });
+            });
+        }
+    });
+})();

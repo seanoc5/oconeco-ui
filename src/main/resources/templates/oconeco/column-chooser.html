@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ ui/column-chooser (issue #1283, UI policy section 5 "Also standard") -- the "Columns" control
+ beside a table's pager/filter toggle. Wired by column-chooser.js, not this fragment, which only
+ renders markup: a button opens a checkbox-list panel of every table.columnChoices entry
+ (TableModelBuilder's full, declared non-primary column set, each paired with whether
+ TableModelBuilder.build already resolved it visible). The primary column has no entry here --
+ it can never be hidden.
+
+ Placement contract: put this fragment inside the same `<form>` as the table's own filter/sort
+ controls, alongside a hidden `cols` input carrying ${table.columnsParam} and wired the same way
+ the existing `sort`/`size` fields are -- see corpora.html for the pilot wiring. Checking/
+ unchecking a column writes the new comma-joined key list into that hidden input and dispatches
+ a `change` event on it, so whatever `hx-get`/`hx-trigger="change"`/`hx-push-url` the page already
+ put on that input (matching the search box's own wiring) does the actual reload: this fragment
+ and its JS make no ajax call of their own.
+-->
+<div th:fragment="chooser(table)" th:if="${not #lists.isEmpty(table.columnChoices)}"
+     class="relative" data-column-chooser th:attr="data-table-id=${table.tableId}">
+    <button type="button" class="btn-quiet text-sm" data-column-chooser-toggle
+            aria-haspopup="true" aria-expanded="false">Columns</button>
+    <div class="hidden absolute right-0 z-50 mt-1 w-56 max-h-80 overflow-y-auto rounded-lg border border-line-strong bg-surface p-2 shadow-lg space-y-0.5"
+         role="menu" aria-label="Choose columns" data-column-chooser-panel>
+        <label th:each="choice : ${table.columnChoices}"
+               class="flex items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-surface-2 cursor-pointer">
+            <input type="checkbox" th:value="${choice.key}" th:checked="${choice.visible}"
+                   data-column-chooser-checkbox
+                   class="rounded border-line-strong text-accent focus:ring-accent"/>
+            <span th:text="${choice.label}">Column</span>
+        </label>
+    </div>
+</div>
+</body>
+</html>

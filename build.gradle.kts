@@ -1,0 +1,69 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+
+// Shared OconEco UI layer (issue #1363, epic #1339 phase 5 carve 1): see
+// docs/architecture/oconeco-ui-lib.md for what lives here, why, and the publishing proposal for
+// the later "move it out of this repo" carve. Plugin/Kotlin versions are duplicated from the
+// root build.gradle.kts rather than shared via pluginManagement, so this subproject stays a
+// self-contained, easy-to-extract unit when that later carve happens -- keep them in sync by hand
+// until then.
+plugins {
+    `java-library`
+    kotlin("jvm") version "2.2.20"
+    id("io.spring.dependency-management") version "1.1.7"
+    // So the root build's jacocoTestCoverageVerification can fold this module's own test
+    // execution data into the aggregate ratio (issue #1363 self-review) -- without this, the
+    // `test` task here generates no .exec file at all and the carved-out classes just vanish
+    // from the 0.41 floor's denominator along with their coverage.
+    jacoco
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencyManagement {
+    imports {
+        mavenBom("org.springframework.boot:spring-boot-dependencies:4.1.0")
+    }
+}
+
+dependencies {
+    // Rendering/href-building only (UriComponentsBuilder, HtmlUtils) -- never spring-webmvc or
+    // anything that would pull in a servlet container or MVC annotations.
+    api("org.springframework:spring-web")
+    // TablePage/TableModelBuilder.page(Page<*>) takes a Spring Data Page -- this module never
+    // touches spring-data-jpa itself.
+    api("org.springframework.data:spring-data-commons")
+    api("jakarta.servlet:jakarta.servlet-api")
+    implementation("org.slf4j:slf4j-api")
+    implementation("org.jetbrains.kotlin:kotlin-stdlib")
+
+    testImplementation("org.jetbrains.kotlin:kotlin-test")
+    testImplementation(platform("org.junit:junit-bom:5.12.0"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.withType<KotlinCompile> {
+    compilerOptions {
+        freeCompilerArgs.add("-Xjsr305=strict")
+        jvmTarget.set(JvmTarget.JVM_21)
+    }
+}
+
+tasks.withType<Test> {
+    useJUnitPlatform()
+    // CI's Fast lane passes a `--tests` filter built from scripts/ci/select-tests.sh's picks in
+    // the root project's own src/main/kotlin|test/kotlin trees (issue #1055); that script has no
+    // rule yet for this module's separate src/test/kotlin tree (issue #1363 self-review), so an
+    // unrelated corpusminder-only change's filter almost never matches anything here. Gradle's
+    // default (fail the build on zero matches) would then fail every such push outright -- this
+    // module failing open to "ran, found nothing to run" instead is correct until select-tests.sh
+    // either gains library-aware selection or this module's own run-everything trigger covers it.
+    filter.isFailOnNoMatchingTests = false
+}
