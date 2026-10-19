@@ -6,6 +6,10 @@ import org.springframework.web.util.UriComponentsBuilder
 import org.springframework.web.util.UriUtils
 import java.math.BigDecimal
 import java.nio.charset.StandardCharsets
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
@@ -260,6 +264,51 @@ object CompactNumber {
             abs >= 1_000.0 -> String.format(Locale.US, "%.1fk", doubleValue / 1_000.0)
             else -> fullDecimal(value)
         }
+    }
+}
+
+/**
+ * Server-side relative-time phrasing (issue #1417's Recent-activity column), ported from
+ * forum-detail.js's `relativeTimeFrom` so both sides round the same way -- that JS enhancer is
+ * scoped to the forum-detail page only (a `data-relative-ts` + client-side upgrade), which the
+ * forums index table deliberately doesn't pull in just for one column.
+ */
+object RelativeTime {
+    private val EXACT_UTC_FORMAT: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneOffset.UTC)
+
+    /**
+     * The exact-UTC tooltip text paired with [ago] (self-review finding, PR #1425): Thymeleaf's own
+     * `#temporals.format` has no timezone argument and renders in the server's default zone, so a
+     * non-UTC server would show a time that disagrees with the "UTC" label and with [ago]'s own
+     * UTC-based rounding. Both render paths call this instead of `#temporals.format` directly.
+     */
+    @JvmStatic
+    fun exactUtc(instant: Instant): String = EXACT_UTC_FORMAT.format(instant) + " UTC"
+
+    // @JvmStatic: forums.html's hand-written forum-row-primary-tr fragment calls this via
+    // Thymeleaf's T() operator, same reflection requirement as CompactNumber's own methods above.
+    @JvmStatic
+    @JvmOverloads
+    fun ago(instant: Instant, now: Instant = Instant.now()): String {
+        val seconds = Duration.between(instant, now).seconds.coerceAtLeast(0)
+        if (seconds < 45) return "just now"
+        val minutes = Math.round(seconds / 60.0)
+        if (minutes < 60) return "$minutes " + (if (minutes == 1L) "minute ago" else "minutes ago")
+        val hours = Math.round(minutes / 60.0)
+        if (hours < 24) return "$hours " + (if (hours == 1L) "hour ago" else "hours ago")
+        val days = Math.round(hours / 24.0)
+        if (days < 7) return "$days " + (if (days == 1L) "day ago" else "days ago")
+        if (days < 30) {
+            val weeks = Math.round(days / 7.0)
+            return "$weeks " + (if (weeks == 1L) "week ago" else "weeks ago")
+        }
+        if (days < 365) {
+            val months = Math.round(days / 30.0)
+            return "$months " + (if (months == 1L) "month ago" else "months ago")
+        }
+        val years = Math.round(days / 365.0)
+        return "$years " + (if (years == 1L) "year ago" else "years ago")
     }
 }
 
