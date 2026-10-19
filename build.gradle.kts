@@ -9,7 +9,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 // until then.
 plugins {
     `java-library`
-    kotlin("jvm") version "2.2.20"
+    kotlin("jvm") version "2.3.21"
     id("io.spring.dependency-management") version "1.1.7"
     // So the root build's jacocoTestCoverageVerification can fold this module's own test
     // execution data into the aggregate ratio (issue #1363 self-review) -- without this, the
