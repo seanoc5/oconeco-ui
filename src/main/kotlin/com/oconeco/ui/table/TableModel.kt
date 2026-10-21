@@ -481,6 +481,19 @@ data class TableModel(
      */
     val expandable: Boolean = false,
     /**
+     * Opts an [expandable] table's detail row into lazy loading (issue #1477): `table-expand.js`
+     * fires a `table-expand:load` event at the detail row's `[data-table-expand-content]` element
+     * on every expand (an `hx-get` the page's own markup wires up) and clears that element's
+     * `innerHTML` on collapse. The clear matters as much as the fetch -- a [detailRowFragment] that
+     * reuses fixed-id markup (a fragment written for one-instance-per-page use, e.g.
+     * `question-sections :: answers-section`'s `#answers-section`) is only safe across many rows
+     * because exactly one row's content ever exists in the DOM at a time; without the clear, a
+     * second expand would leave a stale duplicate id behind from the first. Requires [expandable];
+     * [detailRowFragment] should then render a thin placeholder (a loading indicator plus the
+     * `hx-get` wiring), never the real content inline, or there is nothing left to lazily load.
+     */
+    val lazyDetail: Boolean = false,
+    /**
      * When set, pins the primary column to this percent width (`table-layout:fixed`, issue #1201)
      * instead of letting the browser auto-size it -- the Discussion tab's inputs table needs its
      * primary "Title / Excerpt" column at >=55% so type/author/date don't crowd it out. Null (the
@@ -622,6 +635,7 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     private var actionsFragment: String? = null
     private var detailRowFragment: String? = null
     private var expandable = false
+    private var lazyDetail = false
     private var primaryColumnWidthPercent: Int? = null
     private var primaryColumnMinWidthRem: Int? = null
     private var numberToggle = false
@@ -695,6 +709,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
 
     /** Opts this table into the leading expand-toggle column and `table-expand.js` (issue #1133). Requires [detailRowFragment] -- enforced in [build]. */
     fun expandable() = apply { this.expandable = true }
+
+    /** Opts an [expandable] table's detail row into lazy loading (issue #1477); see [TableModel.lazyDetail]. Requires [expandable] -- enforced in [build]. */
+    fun lazyDetail() = apply { this.lazyDetail = true }
 
     /** Pins the primary column to [percent] width (issue #1201). Null clears it back to auto-sizing. */
     fun primaryColumnWidthPercent(percent: Int?) = apply { this.primaryColumnWidthPercent = percent }
@@ -784,6 +801,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         check(!expandable || detailRowFragment != null) {
             "TableModelBuilder.expandable() requires detailRowFragment(...) to be set -- there is nothing for the toggle to expand"
         }
+        check(!lazyDetail || expandable) {
+            "TableModelBuilder.lazyDetail() requires expandable() -- there is no detail row to load lazily"
+        }
         check(!selectable || bulkActions.isNotEmpty()) {
             "TableModelBuilder.selectable() requires at least one bulkAction(...) -- there is nothing for the bulk bar to do"
         }
@@ -854,6 +874,7 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
             actionsFragment = actionsFragment,
             detailRowFragment = detailRowFragment,
             expandable = expandable,
+            lazyDetail = lazyDetail,
             primaryColumnWidthPercent = primaryColumnWidthPercent,
             primaryColumnMinWidthRem = primaryColumnMinWidthRem,
             numberToggle = numberToggle,

@@ -51,6 +51,18 @@
         return row.querySelector('.table-expand-chevron');
     }
 
+    // Lazy tables (TableModelBuilder.lazyDetail(), issue #1477) fetch their detail content on
+    // every expand rather than rendering it at table-render time -- needed when
+    // detailRowFragment reuses fixed-id markup (one answers-section per page, not per row), which
+    // is only safe with exactly one row's content in the DOM at a time.
+    function isLazy(table) {
+        return table.dataset.tableExpandLazy === 'true';
+    }
+
+    function getLazyContent(detailRow) {
+        return detailRow.querySelector('[data-table-expand-content]');
+    }
+
     function reinitSaytComboboxes(root) {
         if (window.initSaytComboboxes) {
             try {
@@ -72,7 +84,21 @@
     function hideDetail(table, rowId) {
         var dataRow = getDataRow(table, rowId);
         var detailRow = getDetailRow(table, rowId);
-        if (detailRow) detailRow.classList.add('hidden');
+        if (detailRow) {
+            detailRow.classList.add('hidden');
+            if (isLazy(table)) {
+                var content = getLazyContent(detailRow);
+                if (content) {
+                    // A fast cursor move (e.g. forum-review.js's j/k) can collapse this row
+                    // while its table-expand:load fetch is still in flight; without this abort,
+                    // htmx still swaps the late response into `content` once it arrives, even
+                    // though the row is hidden and its content was already cleared -- two live
+                    // copies of a fixed-id detail fragment (self-review, issue #1477).
+                    if (window.htmx) window.htmx.trigger(content, 'htmx:abort');
+                    content.innerHTML = '';
+                }
+            }
+        }
         if (dataRow) {
             dataRow.dataset.expanded = 'false';
             var btn = getToggleButton(dataRow);
@@ -112,6 +138,10 @@
         }
 
         detailRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        if (isLazy(table)) {
+            var content = getLazyContent(detailRow);
+            if (content && window.htmx) window.htmx.trigger(content, 'table-expand:load');
+        }
         reinitSaytComboboxes(detailRow);
         dataRow.dispatchEvent(new CustomEvent('table:expand', { bubbles: true, detail: { rowId: rowId } }));
         focusFirstField(detailRow);
@@ -211,6 +241,14 @@
         if (btn) btn.setAttribute('aria-expanded', 'true');
         var chevron = getChevron(dataRow);
         if (chevron) chevron.style.transform = 'rotate(90deg)';
+
+        // The swap that triggered this restore re-rendered the table from scratch, so the
+        // placeholder's own content div is freshly empty regardless of what the prior instance
+        // held -- re-fetch rather than leaving it blank.
+        if (isLazy(table)) {
+            var content = getLazyContent(detailRow);
+            if (content && window.htmx) window.htmx.trigger(content, 'table-expand:load');
+        }
     }
 
     function bindAllTables() {
@@ -262,6 +300,23 @@
     } else {
         document.addEventListener('DOMContentLoaded', bindAllTables);
     }
+
+    // Minimal public hook (issue #1477): lets a page-specific script (e.g. forum-review.js) drive
+    // expand/collapse programmatically -- for cursor-follow, where j/k should expand the newly
+    // focused row without going through the click/toggle path this file already owns.
+    // activeRow exposes the same activeIndex this file's own 'table-expand.toggle' handler reads
+    // below, so a page overriding that binding (forum-review.js's legacyToggle) can fall back to
+    // the exact original row-resolution instead of a document.activeElement guess that misses
+    // whenever the cursor is on a row the browser hasn't literally focused.
+    window.tableExpand = {
+        expand: expand,
+        collapse: collapse,
+        activeRow: function (table) {
+            var st = getState(table);
+            var rows = getDataRows(table);
+            return (st.activeIndex >= 0 && st.activeIndex < rows.length) ? rows[st.activeIndex] : null;
+        }
+    };
 
     if (!window.keymap) return;
 

@@ -62,7 +62,7 @@
         <div th:if="${table.error == null and not #lists.isEmpty(table.rows)}">
             <table class="min-w-full divide-y divide-gray-200" th:id="${table.tableId}"
                    th:classappend="${table.primaryColumnWidthPercent == null} ? '' : 'w-full'"
-                   th:attr="data-table-expand=${table.expandable} ? 'kit' : null,data-bulk-select=${table.selectable} ? 'kit' : null"
+                   th:attr="data-table-expand=${table.expandable} ? 'kit' : null,data-table-expand-lazy=${table.lazyDetail} ? 'true' : null,data-bulk-select=${table.selectable} ? 'kit' : null"
                    th:style="${table.primaryColumnWidthPercent == null} ? null : 'table-layout:fixed;'">
                 <!-- text-label/font-semibold (issue #1205): matches ui/mini-table's own header
                      styling, promoted here so every index page's column headers use it too. -->
