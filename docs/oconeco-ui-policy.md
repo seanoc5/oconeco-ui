@@ -174,6 +174,19 @@ One server-side table, `user_view_prefs(user_id, view_key, prefs jsonb)`, covers
 
 Your lean, adopted: an **expandable row** containing a compact subset of the edit form (the same `ui/field` fragments), with autosave per field. In-cell editing is reserved for one or two "hot" columns per table (status, a tag), declared in the `TableModel`, as in vocabulary triage.
 
+### Sub-tables (lists inside a detail page)
+
+A list inside a detail page (a corpus's content, a forum's questions, a job history) is a real table, not a capped list. Any list that can grow past its default size gets the following. A silent "first N" cut-off, or a list that keeps stretching the page, is a bug.
+
+- **10 rows by default** (index pages stay at 20). Same size choices and role clamp as index pages, and the size lives in the table's own Table settings menu.
+- **Scrolls inside its panel:** a bounded height with a sticky header, so the rest of the page stays in reach. A pager sits at the top and bottom of the panel and shows "Showing X–Y of Z".
+- **Sortable headers.** A **search-as-you-type** box on the panel's header strip (`delay:300ms`) filters the rows by the primary field (for files, by path).
+- **Filter chips** only where a column has a handful of values (type, status). Otherwise there is no filter panel.
+- **URL state with a per-table prefix**, using Spring's `@Qualifier("content") Pageable` convention (`content_page`, `content_size`, `content_sort`, plus `content_q`), so two sub-tables and the page itself never collide.
+- **Alternate views** (for example a fat card list beside a thin table, or a table beside a tree) are a toggle on the panel header, written as `<prefix>_view`. The last view chosen is a saved view preference. Every view keeps the same columns, search and paging rules.
+- **Row click selects; it doesn't navigate.** A trailing ↗ glyph (and Enter) opens the detail page. Expanding a row shows an in-place accordion with more fields and a preview (summary or first lines).
+- **Pipeline-status glyphs:** one compact glyph per processing stage (for example analysed, embedded), with counts where they help. The cell is empty when the stage hasn't run. The stage's last-run date goes in the glyph's hover card. Sizes show the most useful number (text size), with the other one (file size) in the hover card.
+
 ### Also standard
 
 Sticky header · checkbox column + bulk-action bar · column chooser · empty state that says why it's empty ("No concepts match 'foo' with 2 filters, *clear filters*") · loading indicator on the table only · an error row instead of a blank table.
@@ -351,3 +364,4 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 | 2026-10-15 | Accent | One accent per theme (its `--accent`), not one fixed per app; the old corpusminder-amber / fand-blue rule is retired. Matches the five corpusminder themes in PR #1356. | Sean |
 | 2026-10-17 | Dark app-colour menus now | fand-app, civicstrata, SAMlytics get a dark left menu in their own colour (SAMlytics teal, replacing dark grey), ahead of the Tailwind move for the Bootstrap apps. Starting colours in `app-palettes.md`. | Sean |
 | 2026-10-15 | Undo retention | Per user, keep the larger of the last 50 groups or the last 24 hours; nightly purge of the rest (issue #1326). The History panel shows only retained edits. | Sean |
+| 2026-10-21 | Sub-tables | Lists inside a detail page are real tables: default 10 rows, scroll inside the panel, pager, sortable headers, search-as-you-type, prefixed URL params (`@Qualifier` Pageable), optional alternate views; row click selects, ↗ opens; pipeline-status glyphs empty when not run (section 5). | Sean |

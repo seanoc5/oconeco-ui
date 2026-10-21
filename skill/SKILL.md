@@ -84,6 +84,20 @@ Target shape, once built: the controller builds a `TableModel` with a Kotlin bui
 and the template calls `ui/table :: table(${table})`. Until then, hand-written tables
 must still meet rules 1–10.
 
+**Sub-tables** (a list inside a detail page): any list that can grow past its default size
+is a real table, never a silent "first N".
+- Default 10 rows. It scrolls inside its panel, with a bounded height, a sticky header and
+  a pager at the top and bottom.
+- Sortable headers, a search-as-you-type box on the panel header (`delay:300ms`), and filter
+  chips only for columns with a few values.
+- Its URL params carry a prefix via `@Qualifier("x") Pageable` (`x_page`, `x_size`,
+  `x_sort`, `x_q`, `x_view`).
+- Alternate views (fat/thin, table/tree) are a header toggle, saved as a view pref.
+- A row click selects it; a ↗ glyph or Enter opens the detail page; an expanding row shows
+  more fields and a preview.
+- Pipeline stages show as compact glyphs. The cell is empty when the stage hasn't run, and
+  the last-run date goes in the hover card.
+
 ## Detail and edit pages
 
 - **One `ui/field` per field** (label, value, edit control, save-status slot), reused
