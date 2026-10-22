@@ -100,6 +100,23 @@ is a real table, never a silent "first N".
 
 ## Detail and edit pages
 
+**Layout** (policy §5 "Detail pages"; corpusminder question #1476 and corpus #1492 are the
+reference pages):
+- **Header panel:** a band with the type label, badges, source/owner, "edited …" and the
+  actions on the right (primary › secondary › quiet › danger › ☰). Below it go the title
+  (16px; the breadcrumb ends with the id), the description (80ch) and **one label/value grid
+  of every scalar fact**, two pairs per row when wide.
+- **A wide main column** (contents, threads, jobs) plus **a narrow rail** (settings,
+  sharing, links, launch actions), flex-wrap so they stack on narrow screens. A list-member
+  entity can add a `?layout=triage` toggle with a sibling column and `j`/`k`.
+- **Panels:** bordered, with the same thin `bg-band` header. Empty sections are one line with
+  their add action, and at most one composer is open by default.
+- **Action lists** are rows with a cost tag (free · LLM $ · local LLM · eval), never a
+  button wall.
+- **Links:** underline only in running text. Elsewhere use the accent colour, a ↗ glyph
+  to open, and a row click to select.
+- Every `hx-*` region has an indicator and an inline error with Retry.
+
 - **One `ui/field` per field** (label, value, edit control, save-status slot), reused
   on detail pages, inline row edits and create/edit pages. Create and edit share one
   template.
