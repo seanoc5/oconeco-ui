@@ -373,6 +373,19 @@ data class TableRow(
      * column's `<td>` either way, empty when false, so cell alignment never shifts row to row.
      */
     val selectable: Boolean = true,
+    /**
+     * When set, this row polls its own row fragment via htmx (issue #1498): `hx-get=pollHref`,
+     * `hx-trigger="every 5s [this.offsetParent !== null]"`, `hx-swap="outerHTML"` on the row's
+     * own data `<tr>` -- the same self-polling pattern `fragments/ui/job-card :: card` already
+     * uses for a whole card, just scoped to one `ui/table` row. The endpoint this points at
+     * should render `oconeco/table :: dataRow(table, row)` for just this one row's data `<tr>`
+     * (the same `table` the full list render used, so column defs/widths stay identical) -- never
+     * the combined `row(table, row, oob)` fragment, which would also re-emit a fresh, always-
+     * collapsed detail `<tr>` on every poll (see `oconeco/table.html`'s own `dataRow` KDoc). Null (the
+     * default) renders no poll attributes; a caller nulls this out once the row's own state is
+     * terminal, so a finished row's own re-render stops polling without the page noticing.
+     */
+    val pollHref: String? = null,
 ) {
     init {
         dataAttributes.keys.forEach { key ->
@@ -656,6 +669,10 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     private var compareUrl: String? = null
     private var rankOnlySelection: Set<String>? = null
     private var rankSortField: String = "match"
+    private var pageParamName = "page"
+    private var sizeParamName = "size"
+    private var sortParamName = "sort"
+    private var colsParamName = "cols"
 
     fun primaryColumn(label: String, sortKey: String? = null) = apply {
         primaryColumnLabel = label
@@ -797,6 +814,23 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         this.rankSortField = rankSortField
     }
 
+    /**
+     * Sub-table URL params carry a prefix (issue #1498, UI policy section 5 "Sub-tables"): this
+     * table's page/size/sort/cols params become `<prefix>_page`, `<prefix>_size`,
+     * `<prefix>_sort`, `<prefix>_cols` instead of the bare names every top-level list table uses
+     * -- so several sub-tables on one detail page (and that page's own top-level table, if it has
+     * one) never collide on the same pager/sort-header click. Call this before [build]; every
+     * other builder method and [TableModel] field is unaffected. The controller must read/bind
+     * these same prefixed names itself (e.g. `@Qualifier(prefix) Pageable`) -- this only changes
+     * the hrefs this builder emits, never what Spring MVC binds on the way in.
+     */
+    fun paramPrefix(prefix: String) = apply {
+        pageParamName = "${prefix}_page"
+        sizeParamName = "${prefix}_size"
+        sortParamName = "${prefix}_sort"
+        colsParamName = "${prefix}_cols"
+    }
+
     fun build(): TableModel {
         check(!expandable || detailRowFragment != null) {
             "TableModelBuilder.expandable() requires detailRowFragment(...) to be set -- there is nothing for the toggle to expand"
@@ -931,13 +965,13 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
                 value != "" -> builder.queryParam(key, encodeQueryValue(value.toString()))
             }
         }
-        if (sortField != null) builder.queryParam("sort", encodeQueryValue("$sortField,$direction"))
-        builder.queryParam("page", pageNumber)
-        builder.queryParam("size", page.size)
+        if (sortField != null) builder.queryParam(sortParamName, encodeQueryValue("$sortField,$direction"))
+        builder.queryParam(pageParamName, pageNumber)
+        builder.queryParam(sizeParamName, page.size)
         // Issue #1283: only when the viewer explicitly set `cols` -- an untouched table (every
         // column at its default visibility) keeps clean sort/page/bulk-action links, same as
         // every other "default means omitted" param here (e.g. ownerMode above).
-        resolvedColsParam?.let { builder.queryParam("cols", encodeQueryValue(it)) }
+        resolvedColsParam?.let { builder.queryParam(colsParamName, encodeQueryValue(it)) }
         // build(true) -- every value was already percent-encoded above by encodeQueryValue, so the
         // builder must not re-encode (that would turn our own '%'s into '%25's).
         return builder.build(true).toUriString()
