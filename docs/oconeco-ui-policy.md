@@ -310,6 +310,7 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 - **Page and fragments live in one file.** Each HTMX endpoint returns a named fragment of the page it belongs to (`"concepts/list :: rows"`), so the full render and the partial can't drift apart.
 - **Use `htmx-spring-boot` everywhere** (fand-app already does): `@HxRequest` routing, `HtmxResponse` for out-of-band swaps and triggers, instead of hand-checking headers.
 - Validation errors return 422 with the re-rendered fragment. One error convention across apps; HTMX 2's `responseHandling` config swaps 422s.
+- **URLs forgive a trailing slash; the slash-free form is canonical.** Spring Framework 7 matches paths exactly, so every app registers `UrlHandlerFilter.trailingSlashHandler("/**").redirect(PERMANENT_REDIRECT)` ahead of Spring Security (`TrailingSlashConfig`). It answers `/x/` with a 308 to `/x`, keeping the query. Use a redirect, never an in-place rewrite, so the security layer and the handlers always see the same path. No route ends in `/`.
 
 ### HTMX and JS
 
@@ -389,3 +390,4 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 | 2026-10-15 | Undo retention | Per user, keep the larger of the last 50 groups or the last 24 hours; nightly purge of the rest (issue #1326). The History panel shows only retained edits. | Sean |
 | 2026-10-21 | Sub-tables | Lists inside a detail page are real tables: default 10 rows, scroll inside the panel, pager, sortable headers, search-as-you-type, prefixed URL params (`@Qualifier` Pageable), optional alternate views; row click selects, ↗ opens; pipeline-status glyphs empty when not run (section 5). | Sean |
 | 2026-10-22 | Detail pages | Header panel (band + title + one fact grid), wide main column + narrow rail, optional `?layout=triage` for list members, band-header panels, one-line empty sections, action rows with cost tags, accent links with ↗ open, inline errors (section 5 "Detail pages"; from the question R1–R9 and corpus L1–L5 rounds, PRs #1476/#1492). | Sean |
+| 2026-10-22 | Trailing slashes | Every app 308-redirects `/x/` to `/x` (query kept) with `UrlHandlerFilter` ahead of Spring Security; slash-free is canonical, never an in-place rewrite (section 9). | Sean |

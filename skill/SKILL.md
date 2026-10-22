@@ -216,6 +216,9 @@ reference pages):
 - Use **htmx-spring-boot** (`@HxRequest`, `HtmxResponse`) rather than reading headers
   by hand. With `hx-boost`, only return a fragment when `HX-Request` is set and
   `HX-Boosted` isn't.
+- **Trailing slashes:** `/x/` 308-redirects to `/x` via `TrailingSlashConfig`
+  (`UrlHandlerFilter`, ordered ahead of Spring Security). The slash-free URL is
+  canonical; never declare a route ending in `/`, and never rewrite the path in place.
 - **HTMX 2, vendored** (no CDN script tags). All JS initialises in
   `htmx.onLoad(el => …)`, scoped to the swapped element. No inline `<script>`; use
   modules.
