@@ -41,11 +41,7 @@
         </div>
         <th:block th:if="${actionsClass == null}" th:insert="~{oconeco/button :: btn('primary', ${submitLabel}, null, 'submit', ${submitExtraClass}, false, ${postHintActionId}, 'Ctrl+Enter')}"></th:block>
     </form>
-    <p th:unless="${canPost}" th:id="${id}" class="px-3 py-1.5 text-sm text-ink-muted">
-        <a th:if="${closedLinkHref != null}" th:href="${closedLinkHref}"
-           class="text-accent hover:underline" th:text="${closedLinkLabel}">Log in</a>
-        <th:block th:text="${closedMessage}">Posting isn't available here.</th:block>
-    </p>
+    <p th:unless="${canPost}" th:id="${id}" class="px-3 py-1.5 text-sm text-ink-muted"><a th:if="${closedLinkHref != null}" th:href="${closedLinkHref}" class="text-accent hover:underline" th:text="${closedLinkLabel}">Log in</a><th:block th:if="${closedLinkHref != null}"> </th:block><th:block th:text="${closedMessage}">Posting isn't available here.</th:block></p>
 </th:block>
 </body>
 </html>
