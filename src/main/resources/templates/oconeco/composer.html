@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ ui/composer (issue #1509, oconeco-ui policy section 5 "Detail pages"): textarea + submit, opened
+ by one key per kind (page JS registers e.g. "a" for answer, "c" for comment -- this fragment never
+ registers a key itself, it only displays whichever hint [postHintActionId] names via ui/button).
+ Replaces question-sections.html's `answer-form` and comment-sections.html's top-level add-comment
+ box; reply/edit inline mini-forms stay untouched (narrower scope, per the issue).
+
+ Deliberately bare: no outer panel/border/heading chrome of its own, since the two real call sites
+ disagree (answer-form wants its own card + an "Your answer" heading; the comment composer sits
+ directly inside comments-section's existing ui/panel with no heading) -- callers that want a
+ heading pass [heading], callers that want a border wrap the whole call in ui/panel themselves.
+ Markdown preview is explicitly deferred (issue says optional/follow-up), not built here.
+
+ [formClass]/[textareaClass]/[actionsClass]: the two real call sites had slightly different
+ spacing/width classes before this migration (answer-form: full-width textarea, actions row with
+ mt-1.5; comment composer: flex-1 textarea beside the button, no actions row). The issue requires
+ pages to look pixel-identical before/after, so each caller passes its OWN original classes here
+ rather than this fragment imposing a single unified look.
+
+ [canPost] false renders a single muted line instead of the form: [closedMessage] plus an optional
+ trailing link ([closedLinkHref]/[closedLinkLabel]), covering the three real closed states this
+ migration found -- not logged in (link to sign-in), question closed (plain text), not a forum
+ member (plain text). Reuses ui/button for the submit button so the kbd-hint markup (data-
+ keymap-hint, keymap.js's syncHintElements()) lives in exactly one place.
+-->
+<th:block th:fragment="composer(id, textareaId, heading, placeholder, rows, hxPostUrl, hxTarget, submitLabel, postHintActionId, formClass, textareaClass, actionsClass, submitExtraClass, canPost, closedMessage, closedLinkHref, closedLinkLabel)">
+    <form th:if="${canPost}" th:id="${id}"
+          th:hx-post="${hxPostUrl}" th:hx-target="${hxTarget}" hx-swap="outerHTML"
+          hx-on::after-request="this.reset()"
+          th:class="${formClass}">
+        <h3 th:if="${heading != null}" class="text-sm font-semibold text-ink mb-1.5" th:text="${heading}">Your answer</h3>
+        <textarea th:id="${textareaId}" name="text" required
+                  th:rows="${rows} ?: 4"
+                  th:placeholder="${placeholder}"
+                  th:class="${textareaClass}"></textarea>
+        <div th:if="${actionsClass != null}" th:class="${actionsClass}">
+            <th:block th:insert="~{oconeco/button :: btn('primary', ${submitLabel}, null, 'submit', ${submitExtraClass}, false, ${postHintActionId}, 'Ctrl+Enter')}"></th:block>
+        </div>
+        <th:block th:if="${actionsClass == null}" th:insert="~{oconeco/button :: btn('primary', ${submitLabel}, null, 'submit', ${submitExtraClass}, false, ${postHintActionId}, 'Ctrl+Enter')}"></th:block>
+    </form>
+    <p th:unless="${canPost}" th:id="${id}" class="px-3 py-1.5 text-sm text-ink-muted">
+        <a th:if="${closedLinkHref != null}" th:href="${closedLinkHref}"
+           class="text-accent hover:underline" th:text="${closedLinkLabel}">Log in</a>
+        <th:block th:text="${closedMessage}">Posting isn't available here.</th:block>
+    </p>
+</th:block>
+</body>
+</html>

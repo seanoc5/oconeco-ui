@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ ui/panel (issue #1509, oconeco-ui policy section 5 "Detail pages"): the one bordered-section-
+ with-a-band-header shape every detail page hand-rolled before this (25 copies of
+ "px-3 py-1.5 bg-band border-b border-line-strong" across 16 templates, per the issue). Renders a
+ <section> with aria-labelledby pointing at the band's own <h2> (policy requirement).
+
+ Covers every shape a caller needs today:
+   - plain body                      : bodyClass=null, body has its own px-3 py-2 padding
+   - a body with divide-y rows       : bodyClass=null, body is a `divide-y divide-line` list
+   - a band with a count/toggle/etc. : headerRight=~{::someSpan}
+   - the sub-table scroll body       : bodyClass='max-h-96 overflow-y-auto p-2 [&_thead]:sticky
+                                        [&_thead]:top-0 [&_thead]:z-10' (matches corpus-detail's
+                                        pre-existing Jobs-panel table-mode markup)
+
+ [id] becomes the <section>'s id. A caller whose own hx-swap="outerHTML" target must keep its
+ existing id (and any other attribute, like a polling th:hx-get) puts that id/th:fragment/hx-*
+ combo on an unstyled outer host element and nests this fragment's call inside it as the body --
+ Thymeleaf's fragment-name lookup scans the whole owning template regardless of nesting depth, so
+ the outer element's own th:fragment selector still resolves correctly, and this panel's <section>
+ supplies a second, purely-internal id (never the hx-target id) for its own aria-labelledby. See
+ fragments/corpus-sharing.html's shared-with-section for a worked example. (An earlier draft of
+ this comment suggested putting th:fragment and th:replace on the very same host element instead;
+ every real caller this issue migrated turned out to need the outer-wrapper shape above, so that
+ alternative was never exercised and is not recommended without first render-testing it.)
+
+ [headerRight] and [body] are fragment expressions (~{::name} or ~{page :: name}), not strings --
+ callers pass null explicitly when there's nothing to render, matching this codebase's existing
+ convention of explicit-null positional fragment params (e.g. attachments-section's trailing null).
+ No collapse/actions-menu support yet (policy section 3 mentions "optional collapse" as a future
+ shape, not something any of today's migrated panels need) -- left as a follow-up extension point
+ rather than built speculatively.
+-->
+<section th:fragment="panel(id, title, headerRight, bodyClass, body)"
+          th:id="${id}"
+          th:aria-labelledby="${id + '-title'}"
+          class="rounded-lg border border-line-strong bg-surface overflow-hidden">
+    <div class="flex flex-wrap items-center gap-2 px-3 py-1.5 bg-band border-b border-line-strong">
+        <h2 th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h2>
+        <div th:if="${headerRight != null}" class="ml-auto flex items-center gap-2 text-xs">
+            <th:block th:insert="${headerRight}"></th:block>
+        </div>
+    </div>
+    <div th:class="${bodyClass} ?: ''">
+        <th:block th:insert="${body}"></th:block>
+    </div>
+</section>
+</body>
+</html>
