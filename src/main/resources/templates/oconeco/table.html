@@ -58,7 +58,13 @@
 
     <!-- border-line-strong (issue #1205): this wrapper had no border at all before, relying on
          shadow alone to separate the table from the page background. -->
-    <div class="bg-surface border border-line-strong rounded-lg shadow overflow-x-auto">
+    <!-- Bounded sub-table panel (issue #1497, UI policy section 5's "Sub-tables"): overflow-y-auto
+         plus an inline max-height (not a Tailwind arbitrary-value class, since boundedHeightRem is
+         a runtime value the CSS build's class scanner would never see) lets the panel scroll
+         internally with a sticky header, instead of growing the whole detail page. -->
+    <div class="bg-surface border border-line-strong rounded-lg shadow overflow-x-auto"
+         th:classappend="${table.boundedHeightRem == null} ? '' : 'overflow-y-auto'"
+         th:style="${table.boundedHeightRem == null} ? null : |max-height:${table.boundedHeightRem}rem;|">
         <div th:if="${table.error == null and not #lists.isEmpty(table.rows)}">
             <table class="min-w-full divide-y divide-gray-200" th:id="${table.tableId}"
                    th:classappend="${table.primaryColumnWidthPercent == null} ? '' : 'w-full'"
@@ -66,7 +72,7 @@
                    th:style="${table.primaryColumnWidthPercent == null} ? null : 'table-layout:fixed;'">
                 <!-- text-label/font-semibold (issue #1205): matches ui/mini-table's own header
                      styling, promoted here so every index page's column headers use it too. -->
-                <thead class="bg-surface-2">
+                <thead class="bg-surface-2" th:classappend="${table.boundedHeightRem == null} ? '' : 'sticky top-0 z-10'">
                 <tr>
                     <th th:if="${table.selectable}" class="px-2 py-1 w-8">
                         <input type="checkbox" data-bulk-select-all-page aria-label="Select all rows on this page"

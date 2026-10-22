@@ -584,6 +584,13 @@ data class TableModel(
      * `view-prefs-toolbar.js`'s Save reads the live selection the same way it reads `size`/`sort`.
      */
     val selectedSearchEngineKeysCsv: String? = null,
+    /**
+     * A sub-table embedded in a detail page (issue #1497, UI policy §5 "Sub-tables") scrolls
+     * inside a bounded panel with a sticky header, rather than growing the whole page -- set to
+     * the panel's max height in rem (the issue's own example: 28). Null (the default) renders
+     * exactly as before this field existed: no height cap, no sticky header.
+     */
+    val boundedHeightRem: Int? = null,
 ) {
     /** Total `<td>`s in a row, for a detail row's `colspan`: primary + columns + an actions column + an expand-toggle column + a bulk-select column, each if present. */
     val columnCount: Int get() = 1 + columns.size + (if (actionsFragment != null) 1 else 0) + (if (expandable) 1 else 0) + (if (selectable) 1 else 0)
@@ -652,6 +659,7 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     private var primaryColumnWidthPercent: Int? = null
     private var primaryColumnMinWidthRem: Int? = null
     private var numberToggle = false
+    private var boundedHeightRem: Int? = null
     private var selectable = false
     private var selectionParamName = "ids"
     private var bulkIncludeSelector: String? = null
@@ -738,6 +746,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
 
     /** Opts this table into the header compact/full number toggle (issue #1301); see [TableModel.numberToggle]. */
     fun numberToggle() = apply { this.numberToggle = true }
+
+    /** Opts this table into a bounded, internally-scrolling panel with a sticky header (issue #1497); see [TableModel.boundedHeightRem]. */
+    fun boundedHeight(rem: Int) = apply { this.boundedHeightRem = rem }
 
     /**
      * Opts this table into a leading bulk-select checkbox column, a header select-all-on-page
@@ -912,6 +923,7 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
             primaryColumnWidthPercent = primaryColumnWidthPercent,
             primaryColumnMinWidthRem = primaryColumnMinWidthRem,
             numberToggle = numberToggle,
+            boundedHeightRem = boundedHeightRem,
             selectable = selectable,
             selectionParamName = selectionParamName,
             bulkIncludeSelector = bulkIncludeSelector,
