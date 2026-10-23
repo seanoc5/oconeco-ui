@@ -124,6 +124,16 @@
         <path d="M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>
     </g>
 
+    <!-- grip: grip-vertical (drag-reorder handle -- epic #1540 carve 3, issue #1552) -->
+    <g th:case="'grip'" fill="currentColor" stroke="none">
+        <circle cx="9" cy="5" r="1"/>
+        <circle cx="9" cy="12" r="1"/>
+        <circle cx="9" cy="19" r="1"/>
+        <circle cx="15" cy="5" r="1"/>
+        <circle cx="15" cy="12" r="1"/>
+        <circle cx="15" cy="19" r="1"/>
+    </g>
+
     <g th:case="*"></g>
 </svg>
 
