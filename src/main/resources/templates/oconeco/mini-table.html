@@ -16,8 +16,8 @@
  to [table.addFormUrl]; with no candidate either, [table.createHref] (if set) offers a plain
  "+ <createLabel>" link instead (e.g. Topics' "create a new topic" escape hatch).
 -->
-<div th:fragment="mini-table(table)" th:id="${table.tableId + '-card'}" class="bg-surface rounded-lg shadow overflow-hidden">
-    <div class="flex items-center gap-2 px-3 py-2 bg-band border-b border-line-strong">
+<div th:fragment="mini-table(table)" th:id="${table.tableId + '-card'}" class="rounded-lg border border-line-strong bg-surface overflow-hidden">
+    <div class="flex items-center gap-2 px-3 py-1.5 bg-band border-b border-line-strong">
         <!-- Entity-group colour (issue #1201): discussion = forum/topic/question/answer/statement/
              comment, content = corpus/source/document, search = search engine/template/context,
              language = vocabulary/term/concept. Members has no colour group, stays ink-muted. -->
@@ -27,11 +27,11 @@
                        : (#sets.contains({'vocabulary','term','concept'}, table.entityIcon) ? 'text-ent-language' : 'text-ink-muted')))}">
             <span th:replace="~{oconeco/entity-icons :: icon(${table.entityIcon})}"></span>
         </span>
-        <h2 class="text-base font-semibold text-ink" th:text="${table.heading}">Heading</h2>
+        <h2 class="text-sm font-semibold text-ink" th:text="${table.heading}">Heading</h2>
         <span class="ml-auto text-xs text-ink-muted tabular-nums" th:if="${table.page.totalElements > 0}" th:text="${table.page.totalElements}">0</span>
     </div>
 
-    <div class="px-3 py-2 border-b border-line-strong">
+    <div class="px-3 py-1.5 border-b border-line-strong">
         <form th:hx-get="${table.baseUrl}" th:hx-target="${'#' + table.tableId + '-card'}" hx-swap="outerHTML"
               class="flex items-center gap-2">
             <input type="hidden" name="page" value="0">
@@ -43,7 +43,9 @@
         </form>
     </div>
 
-    <div th:id="${table.tableId + '-scroll'}" class="overflow-auto resize-y" th:style="'height:' + ${table.heightPx} + 'px;min-height:8rem;'">
+    <!-- max-height, not a fixed height: an empty or short table collapses to its rows instead of
+         reserving heightPx of blank panel (policy §5: an empty section is one line). -->
+    <div th:id="${table.tableId + '-scroll'}" class="overflow-auto" th:style="'max-height:' + ${table.heightPx} + 'px;'">
         <table class="min-w-full w-full text-xs" th:style="'table-layout:fixed;'" th:if="${not #lists.isEmpty(table.rows)}">
             <thead class="bg-surface-2 sticky top-0">
             <tr>
@@ -66,7 +68,7 @@
                 </th>
             </tr>
             </thead>
-            <tbody class="divide-y divide-gray-100">
+            <tbody class="divide-y divide-line">
             <tr th:each="row : ${table.rows}" class="hover:bg-surface-2">
                 <td class="px-2 py-1 align-top">
                     <a th:if="${row.primaryHref != null}" th:href="${row.primaryHref}" class="font-medium text-ink hover:text-accent truncate block"
@@ -79,7 +81,7 @@
                     </th:block>
                 </td>
                 <td th:each="col : ${table.columns}"
-                    th:class="${col.align.name() == 'RIGHT'} ? 'px-2 py-1 align-top text-ink-muted text-right tabular-nums' : 'px-2 py-1 align-top text-ink-muted'"
+                    th:class="${col.align.name() == 'RIGHT'} ? 'px-2 py-1 align-top text-ink-muted text-right tabular-nums truncate' : 'px-2 py-1 align-top text-ink-muted truncate'"
                     th:with="cell=${row.cells.get(col.key)}">
                     <span th:switch="${cell != null ? cell.kind.name() : 'EMPTY'}">
                         <th:block th:case="'TEXT'" th:text="${cell.text}">text</th:block>
@@ -125,10 +127,10 @@
 
         <p th:if="${table.hiddenNote != null}" class="px-2 py-1 text-xs text-ink-muted" th:text="${table.hiddenNote}">+N not visible to you.</p>
 
-        <div th:if="${#lists.isEmpty(table.rows) and table.query == null}" class="empty-state py-6">
+        <div th:if="${#lists.isEmpty(table.rows) and table.query == null}" class="px-3 py-1.5">
             <p class="text-xs text-ink-muted" th:text="${table.emptyMessage}">Nothing here yet.</p>
         </div>
-        <div th:if="${#lists.isEmpty(table.rows) and table.query != null and table.addCandidateId == null and table.createHref == null}" class="empty-state py-6">
+        <div th:if="${#lists.isEmpty(table.rows) and table.query != null and table.addCandidateId == null and table.createHref == null}" class="px-3 py-1.5">
             <p class="text-xs text-ink-muted">No matches.</p>
         </div>
     </div>
