@@ -330,6 +330,11 @@
     }
 
     var ROW_CLASS = 'px-4 py-2.5 flex items-center justify-between gap-3 cursor-pointer text-sm';
+    // The selected row is the theme accent (policy: buttons, links, focus rings and the selected
+    // row share it): a 4px accent bar plus the soft tint. The old bg-indigo-50 was a literal
+    // colour and, on a white panel, too pale to tell which row Enter would open.
+    var ROW_ACTIVE_CLASS = ' bg-accent-soft shadow-[inset_4px_0_0_var(--accent)]';
+    var ROW_IDLE_CLASS = ' hover:bg-surface-2';
 
     function rowKey(result) {
         return result.kind === 'screen'
@@ -455,7 +460,7 @@
     }
 
     function bindRow(li, result, index) {
-        li.className = ROW_CLASS + (index === activeIndex ? ' bg-indigo-50' : ' hover:bg-gray-50');
+        li.className = ROW_CLASS + (index === activeIndex ? ROW_ACTIVE_CLASS : ROW_IDLE_CLASS);
         li.addEventListener('mouseenter', function () {
             activeIndex = index;
             autoActive = false;
@@ -555,7 +560,7 @@
         var items = resultsList.querySelectorAll('[role="option"]');
         for (var i = 0; i < items.length; i++) {
             var isActive = Number(items[i].dataset.index) === activeIndex;
-            items[i].className = ROW_CLASS + (isActive ? ' bg-indigo-50' : ' hover:bg-gray-50');
+            items[i].className = ROW_CLASS + (isActive ? ROW_ACTIVE_CLASS : ROW_IDLE_CLASS);
         }
     }
 
