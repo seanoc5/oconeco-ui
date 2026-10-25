@@ -63,6 +63,32 @@
         return detailRow.querySelector('[data-table-expand-content]');
     }
 
+    // Guards the lazy-detail fetch against bindAllTables()'s own global htmx.onLoad replay below
+    // (issue #1615): that replay re-runs restoreExpandedState() after *every* htmx swap anywhere
+    // on the page, including the swap this very fetch's own response just produced, and each of
+    // those re-triggers used to re-fire 'table-expand:load' unconditionally -- an infinite
+    // fetch-swap-reload loop (visible as the detail panel continuously flickering/resizing). The
+    // flag makes the trigger idempotent per load; hideDetail() clears it so a later re-expand
+    // still refetches.
+    function triggerLazyLoad(content) {
+        if (!content || !window.htmx || content.dataset.tableExpandLoaded === 'true') return;
+        content.dataset.tableExpandLoaded = 'true';
+        // A failed fetch (network error or non-2xx) never swaps, so nothing clears the flag
+        // above on its own -- the panel would stay stuck on its spinner forever, since every
+        // later page-wide htmx load now skips it as "already loaded" (self-review, issue #1615).
+        // htmx:afterRequest fires exactly once per request on both success and failure
+        // (detail.successful), so one self-removing listener both clears the flag on failure
+        // and cleans itself up on success -- no listener pair left behind across repeated
+        // expand/collapse cycles on the same row (self-review round 2 caught the earlier
+        // two-listener version leaking one unremoved pair per successful load).
+        function onSettled(event) {
+            if (!event.detail.successful) delete content.dataset.tableExpandLoaded;
+            content.removeEventListener('htmx:afterRequest', onSettled);
+        }
+        content.addEventListener('htmx:afterRequest', onSettled);
+        window.htmx.trigger(content, 'table-expand:load');
+    }
+
     function reinitSaytComboboxes(root) {
         if (window.initSaytComboboxes) {
             try {
@@ -96,6 +122,7 @@
                     // copies of a fixed-id detail fragment (self-review, issue #1477).
                     if (window.htmx) window.htmx.trigger(content, 'htmx:abort');
                     content.innerHTML = '';
+                    delete content.dataset.tableExpandLoaded;
                 }
             }
         }
@@ -139,8 +166,7 @@
 
         detailRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         if (isLazy(table)) {
-            var content = getLazyContent(detailRow);
-            if (content && window.htmx) window.htmx.trigger(content, 'table-expand:load');
+            triggerLazyLoad(getLazyContent(detailRow));
         }
         reinitSaytComboboxes(detailRow);
         dataRow.dispatchEvent(new CustomEvent('table:expand', { bubbles: true, detail: { rowId: rowId } }));
@@ -244,10 +270,11 @@
 
         // The swap that triggered this restore re-rendered the table from scratch, so the
         // placeholder's own content div is freshly empty regardless of what the prior instance
-        // held -- re-fetch rather than leaving it blank.
+        // held -- re-fetch rather than leaving it blank. triggerLazyLoad() is what keeps this
+        // call -- made on every single htmx load anywhere on the page, not just after a real
+        // table rebuild -- from re-fetching a detail panel that's already loaded or loading.
         if (isLazy(table)) {
-            var content = getLazyContent(detailRow);
-            if (content && window.htmx) window.htmx.trigger(content, 'table-expand:load');
+            triggerLazyLoad(getLazyContent(detailRow));
         }
     }
 
