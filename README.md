@@ -8,6 +8,7 @@ civicstrata and spring-search-tempo.
 | [docs/oconeco-ui-policy.md](docs/oconeco-ui-policy.md) | The decided policy and its decision log. **Source of truth.** |
 | [docs/app-palettes.md](docs/app-palettes.md) | Each app's colours and theme support, plus the layout every app shares. |
 | [skill/SKILL.md](skill/SKILL.md) | The `oconeco-web-ui` Claude skill: the working summary that every worker loads. |
+| [oconeco-ui-lib/](oconeco-ui-lib) | The shared library: Thymeleaf fragments, JS and the Kotlin table/keymap kit. Apps use it as a git submodule; see [docs/oconeco-ui-lib.md](docs/oconeco-ui-lib.md). |
 
 ## How it's used
 
@@ -18,14 +19,16 @@ civicstrata and spring-search-tempo.
   `scripts/install-hooks.sh` once. Never edit the copy: the next commit overwrites it.
 - **Each app's CLAUDE.md** points here in one line. App-specific UI docs stay in the app,
   for example corpusminder's `docs/design/ui-table-inventory.md` and `docs/ui-forms.md`.
-- **Each app's `/admin/ui-kit` page** is the markup reference; this repo has no markup.
+- **Each app's `/admin/ui-kit` page** is the markup reference. The shared fragments and JS
+  live in `oconeco-ui-lib/`; each app pins a commit of this repo as a submodule at `oconeco-ui/`.
+  Build and test the library here with `./gradlew :oconeco-ui-lib:test`.
 - **Discussion happens in corpusminder** (forum OconEco › IT/Apps on kdeyoga). Only decided
   rules land here, each with a row in the policy's decision log.
 - **Implementation work** is filed as issues in the app repos. Epics for the shared layer
   live in corpusminder-spring, the prototype app: #1091 tables, #1324 edit in place,
   #1338 omnibar, #1339 spread to all apps, #1343 user signals.
 
-Phase 5 (#1339) extracts the shared Thymeleaf/JS library; this repo is its intended home.
+Phase 5 (#1339) moved the shared Thymeleaf/JS library here from corpusminder-spring.
 
 ## History
 

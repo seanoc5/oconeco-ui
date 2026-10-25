@@ -1,0 +1,112 @@
+# oconeco-ui-lib
+
+The shared OconEco UI library: Thymeleaf fragments, client JS and a small Kotlin table/keymap
+kit that every OconEco app uses from one copy. It lives in `oconeco-ui-lib/` in this repo.
+It started as a Gradle subproject inside corpusminder-spring (#1363) and moved here in epic
+seanoc5/corpusminder-spring#1339 phase 5, with its git history.
+
+## What's in it
+
+| Area | Library | Stays in each app |
+|---|---|---|
+| Table kit | `com.oconeco.ui.table.*` (`TableModel`, `MiniTableModel`, `PageSizePolicy`, `HoverCardMeta`, `Cell`), fragments `templates/oconeco/{table,mini-table,column-chooser,view-prefs-toolbar,entity-icons}.html`, JS `static/oconeco/js/{column-chooser,view-prefs-toolbar,table-expand,row-detail-toggle,bulk-select-kit}.js` | page-specific table JS, the app's own persistence for saved view prefs |
+| Building blocks | fragments `templates/oconeco/{panel,empty,button,composer}.html` | |
+| View prefs | `com.oconeco.ui.viewprefs.SavedViewPrefs` (interface), `ViewPrefsDefaults` | the app's own view-prefs table and service |
+| Keymap | `com.oconeco.ui.keymap.*` (`KeymapAction`, `KeymapCatalog`, `KeymapProfile`, `KeymapReservedCombos`), JS `static/oconeco/js/keymap.js` | the app's own action list |
+| Omnibar | JS `static/oconeco/js/command-palette.js` | the command registry (routes and labels) |
+| Hover card | fragment `templates/oconeco/hover-card.html`, JS `static/oconeco/js/hover-card.js` | the data at each call site |
+| Toasts | JS `static/oconeco/js/{toast,undo-toast,job-toast}.js` | the response-header helper |
+
+Not in it yet: the chrome (left menu, header, Focused/Complete toggle) and the theme-token CSS.
+Both still live in corpusminder; see "Next" below.
+
+Templates are referenced as `~{oconeco/...}` and scripts as `/oconeco/js/...`. Spring Boot serves
+them from the classpath, merged with the app's own `templates/` and `static/`, with no extra
+wiring.
+
+## Extension interfaces
+
+Two extension points let the library stay free of corpusminder's domain types while corpusminder
+still gets full behavior:
+
+- **`com.oconeco.ui.viewprefs.SavedViewPrefs`** — a plain interface (`pageSize`, `sortBy`,
+  `sortDir`, `filterPanelOpen`, `columns`, `searchEngines`, all nullable) that
+  `domain.user.ViewPrefs` implements directly (it already had all six fields). `ViewPrefsDefaults`
+  in the library takes a `SavedViewPrefs?` and knows nothing else about `User`/`ViewPrefs`;
+  `web.table.ViewPrefsDefaults` in corpusminder is a thin facade that resolves the app's
+  `User → ViewPrefs` lookup and forwards to the library function.
+- **`com.oconeco.ui.keymap.KeymapCatalog`** — a generic lookup wrapper (`find(id)`,
+  `inScope(scope, excludingId)`) over a fixed `List<KeymapAction>`. Corpusminder's
+  `web.keymap.KeymapActionCatalog` still owns the actual ~20-item action list (it's corpusminder's
+  own route/label data) and wraps one `KeymapCatalog` instance over it.
+
+No theme-resolver interface was designed in this carve — theme tokens stayed in corpusminder
+entirely (see Deferred below), so there was nothing yet to put behind an interface.
+
+`PageSizePolicy` did not need a new interface: the library's `com.oconeco.ui.table.PageSizePolicy`
+is already generic (`elevated: Boolean` rather than a `User`/`UserRole`), and corpusminder's
+`web.table.PageSizePolicy` facade just resolves `User? → elevated` before delegating.
+
+## How an app uses it
+
+Each app has this repo as a **git submodule at `oconeco-ui/`**, pinned to one commit, and
+includes the library as an ordinary subproject:
+
+```kotlin
+// settings.gradle.kts
+include("oconeco-ui-lib")
+project(":oconeco-ui-lib").projectDir = file("oconeco-ui/oconeco-ui-lib")
+```
+
+```kotlin
+// build.gradle.kts
+implementation(project(":oconeco-ui-lib"))
+```
+
+Why a submodule and not a published jar (decided in #1339 phase 5):
+
+- **No new credentials or infrastructure.** All the repos are private. Cloning the submodule
+  uses the same git access every checkout already has: Sean's host, the self-hosted CI runners,
+  swarm containers (which mount `~/.ssh` and `~/.gitconfig`) and `deploy-app.sh`'s clean build
+  checkouts. GitHub Packages would need a classic token with `read:packages` in every Gradle
+  build, a release workflow, and a per-package Actions access grant for each app's CI.
+- **The exact commit is pinned** in each app's git history, so a deploy always builds the library
+  version that app was tested with.
+- **Tailwind sees the sources.** Each app's `tailwind.config.js` globs
+  `./oconeco-ui/oconeco-ui-lib/src/main/resources/**`, so classes used only in library templates
+  are not purged. A jar would need an extract step before every CSS build.
+- **One file to change later.** If publishing ever wins, an app swaps the two `settings.gradle.kts`
+  lines for a Maven coordinate. Nothing else in the app refers to how the library arrives.
+
+The app's `settings.gradle.kts` runs `git submodule update --init oconeco-ui` itself when the
+directory is empty (a fresh clone or `git worktree add`), and re-syncs it when the pinned commit
+changed but the submodule is untouched (detached and clean, as after `deploy-app.sh` resets its
+build checkout). If the submodule has local work in it, it only warns.
+
+## Changing the library
+
+1. Make the change in a worktree of **this repo**, build and test it here:
+   `./gradlew :oconeco-ui-lib:test`.
+2. Open a PR here and merge it with a **merge commit or fast-forward**, not a squash, if an app
+   PR already pins the branch commit. Otherwise, re-pin after the merge (step 3).
+3. In each app that should take the change: `git -C oconeco-ui fetch && git -C oconeco-ui checkout
+   <commit on main>`, then commit the new pointer in the app (`git add oconeco-ui`). Rebuild the
+   app's CSS (`npm run build:css`) if templates changed, and run its tests.
+
+An app pins whatever commit it has tested. Apps don't have to move together.
+
+Plugin versions in `oconeco-ui-lib/build.gradle.kts` (Kotlin, Spring dependency-management)
+must equal the consuming app's own: Gradle rejects a second version of a plugin already on the
+build's classpath. Bump them here and in the apps together.
+
+## Next
+
+1. **Other apps adopt it**: fand-app first (#1339 carve 2), then SAMlytics, civicstrata and
+   spring-search-tempo after their Tailwind moves. Each drops its copied files (for example
+   SAMlytics' own `static/js/command-palette.js`) for the submodule.
+2. **Chrome extraction**: a nav-model interface the shared left menu and header render against,
+   each app supplying its own implementation.
+3. **Theme-token CSS**: the `[data-theme]` blocks from corpusminder's `tailwind-input.css` as a
+   Tailwind preset plus a tokens stylesheet, with a theme-resolver interface. Wants a
+   visual-regression check first.
+4. **CI here**: a small workflow running `./gradlew :oconeco-ui-lib:test` on PRs.

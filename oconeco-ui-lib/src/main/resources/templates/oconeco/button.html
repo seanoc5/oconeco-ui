@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ ui/button (issue #1509, oconeco-ui policy section 3 "Components" / section 5 "Detail pages"):
+ wraps the existing .btn-primary|secondary|quiet|danger classes so the look stays CSS-driven, not
+ re-specified per call site. [href] renders an <a> styled as a button (e.g. "Edit"); omitting it
+ renders a real <button> (e.g. a form submit) with [type] ('submit' or 'button', default
+ 'button'). A submit button gets hx-disabled-elt="this" by default, per the policy -- the one
+ escape hatch today's call sites need is omitting [type] entirely for a plain dialog-cancel
+ <button type="button">, which never wants that attribute.
+
+ [keymapId]/[keymapDefaultLabel]: the <kbd> hint is read from the keymap.js registry by binding id
+ (data-keymap-hint, keymap.js's own syncHintElements()), never a hard-coded key string -- it shows
+ the user's OWN remapped binding, Ctrl on Linux/Windows and Cmd on Mac. [keymapDefaultLabel] is
+ only the pre-JS fallback text (and the page's own JS must already register that action id
+ somewhere -- this fragment never registers one itself, so it adds no new key). Omit both to
+ render no hint at all, which is correct for the many actions (Edit, Delete, Upload, ...) this
+ issue's migration found with no existing shortcut -- adding one is out of scope (see the issue's
+ "Not in scope: New keys").
+
+ [extraClass]: appended utility classes for a call site that needs e.g. a smaller dialog button
+ (`text-xs`) or flex alignment (`self-end`) without a new .btn-* variant.
+-->
+<th:block th:fragment="btn(kind, label, href, type, extraClass, disabled, keymapId, keymapDefaultLabel)">
+    <a th:if="${href != null}" th:href="${href}"
+       th:class="|btn-${kind} ${extraClass ?: ''}|">
+        <span th:text="${label}">Label</span>
+        <kbd th:if="${keymapId != null}" class="btn-kbd-hint" th:attr="data-keymap-hint=${keymapId}" th:text="${keymapDefaultLabel}">Ctrl+Enter</kbd>
+    </a>
+    <button th:unless="${href != null}" type="button"
+            th:type="${type} ?: 'button'"
+            th:class="|btn-${kind} ${extraClass ?: ''}|"
+            th:disabled="${disabled} ?: false"
+            th:attr="hx-disabled-elt=${(type == 'submit') ? 'this' : null}">
+        <span th:text="${label}">Label</span>
+        <kbd th:if="${keymapId != null}" class="btn-kbd-hint" th:attr="data-keymap-hint=${keymapId}" th:text="${keymapDefaultLabel}">Ctrl+Enter</kbd>
+    </button>
+</th:block>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ ui/hover-card (issue #1094, UI policy section 5) -- the shared primary-field hover card.
+ A table has no id column; this is where a row's id (with a copy button), uuid and
+ created/updated (who and when) live instead. Fed by a plain
+ com.oconeco.ui.table.HoverCardMeta, never an entity; a null field is just omitted.
+
+ Placement: put this fragment right after the row's primary-field trigger element, and give
+ that trigger `data-hover-card-trigger="${meta.id == null ? null : ('hover-card-' + meta.id)}"`
+ pointing at this card's own id. static/oconeco/js/hover-card.js (vendored, no CDN) wires hover-open,
+ keyboard-open ('i' on a focused trigger, via the keymap registry) and the copy button; it also
+ toggles the `hidden` class that actually controls visibility in every browser, since the
+ `popover` attribute below is additionally used where the host browser implements it (native
+ top-layer rendering, outside-click light-dismiss) but can't be relied on alone -- this repo's
+ own functional-test browser engine (HtmlUnit) implements neither showPopover()/hidePopover()
+ nor :popover-open, so a card that depended on the UA popover stylesheet to start hidden would
+ render permanently open under that engine.
+-->
+<div th:fragment="card(meta)"
+     th:id="'hover-card-' + ${meta.id}"
+     class="hidden fixed z-50 w-64 rounded-md border border-line-strong bg-surface p-3 text-xs shadow-lg"
+     popover="auto"
+     role="group"
+     th:attr="aria-label='Details for #' + ${meta.id}">
+    <dl class="space-y-1.5">
+        <div class="flex items-start justify-between gap-2">
+            <dt class="text-ink-muted">Id</dt>
+            <dd class="flex items-center gap-1.5 text-ink tabular-nums">
+                <span th:text="${meta.id}">123</span>
+                <button type="button"
+                        class="rounded border border-line-strong px-1.5 py-0.5 text-ink-muted hover:bg-surface-2 hover:text-ink"
+                        th:attr="data-hover-card-copy=${meta.id}"
+                        aria-label="Copy id to clipboard">Copy</button>
+            </dd>
+        </div>
+        <div class="flex items-start justify-between gap-2" th:if="${meta.uuid != null}">
+            <dt class="text-ink-muted">Uuid</dt>
+            <dd class="text-ink text-right break-all" th:text="${meta.uuid}">00000000-0000-0000-0000-000000000000</dd>
+        </div>
+        <div class="flex items-start justify-between gap-2" th:if="${meta.createdAt != null}">
+            <dt class="text-ink-muted">Created</dt>
+            <dd class="text-ink text-right">
+                <span th:text="${T(com.oconeco.ui.table.HoverCardMeta).formatInstant(meta.createdAt)}">2026-01-01 00:00 UTC</span>
+                <span th:if="${meta.createdBy != null}" class="text-ink-muted" th:text="'by ' + ${meta.createdBy}">by user</span>
+            </dd>
+        </div>
+        <div class="flex items-start justify-between gap-2" th:if="${meta.updatedAt != null}">
+            <dt class="text-ink-muted">Updated</dt>
+            <dd class="text-ink text-right">
+                <span th:text="${T(com.oconeco.ui.table.HoverCardMeta).formatInstant(meta.updatedAt)}">2026-01-01 00:00 UTC</span>
+                <span th:if="${meta.updatedBy != null}" class="text-ink-muted" th:text="'by ' + ${meta.updatedBy}">by user</span>
+            </dd>
+        </div>
+    </dl>
+</div>
+</body>
+</html>
