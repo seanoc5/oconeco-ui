@@ -1,12 +1,11 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
-// Shared OconEco UI layer (issue #1363, epic #1339 phase 5 carve 1): see
-// docs/architecture/oconeco-ui-lib.md for what lives here, why, and the publishing proposal for
-// the later "move it out of this repo" carve. Plugin/Kotlin versions are duplicated from the
-// root build.gradle.kts rather than shared via pluginManagement, so this subproject stays a
-// self-contained, easy-to-extract unit when that later carve happens -- keep them in sync by hand
-// until then.
+// Shared OconEco UI library (epic seanoc5/corpusminder-spring#1339; see docs/oconeco-ui-lib.md).
+// Apps include this directory as their `:oconeco-ui-lib` subproject from a git submodule of this
+// repo, so this file must stay self-contained: plugin and Kotlin versions are declared here, not
+// inherited. They must match every consuming app's own root build.gradle.kts (Gradle refuses
+// two versions of one plugin in a build), so bump them here and in the apps together.
 plugins {
     `java-library`
     kotlin("jvm") version "2.3.21"
