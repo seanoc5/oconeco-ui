@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ ui/table (issue #1092, UI policy section 5) -- the one shared table component. A controller
+ builds a com.oconeco.ui.table.TableModel with TableModelBuilder and renders it
+ with `ui/table :: table(${table})`. See TableModel's own KDoc for the full contract; this
+ fragment only renders what the model already decided (every href, every cell's content) and
+ holds no business logic of its own.
+
+ Extension points a page can plug into without this fragment knowing about them (table.actionsFragment,
+ table.detailRowFragment): both are `template :: selector` strings, called as `(row=${row.raw})`.
+ Column-chooser (issue #1283) lives in its own `oconeco/column-chooser :: chooser(table)`
+ fragment, placed by the page wherever it likes (beside the pager or filter toggle) -- this
+ fragment itself needs no changes for it, since TableModelBuilder.build already filters
+ `table.columns` down to the resolved visible set before this template ever sees it; a hidden
+ column's cell is simply never iterated into a `<td>`.
+ Inline row expansion (table.expandable, issue #1133) and the bulk-select checkbox column plus
+ bulk-action bar (table.selectable, issue #1282) ARE built here: expansion adds a leading toggle
+ column plus `data-table-expand="kit"`, acted on by the global `table-expand.js`; selection adds
+ its own leading checkbox column plus `data-bulk-select="kit"`, acted on by `bulk-select-kit.js`
+ (header select-all-on-page checkbox, bar show/hide + count, `x` keyboard toggle via `keymap.js`).
+ Each bulk-action button is plain htmx (`hx-post`/`hx-include`/`hx-target`/`hx-swap="outerHTML"`)
+ -- htmx dispatches the response's `HX-Trigger` toast event on the button itself, which bubbles to
+ `document.body` where `undo-toast.js` already listens, so no bespoke JS is needed for the request
+ or the toast.
+-->
+<div th:fragment="table(table)" th:id="${table.tableId + '-wrap'}"
+     th:attr="data-number-mode=${table.numberToggle} ? 'compact' : null">
+
+    <div th:replace="~{:: pager(${table}, 'top')}"></div>
+
+    <!-- Compact/full number toggle (issue #1301): number-toggle.js (loaded globally) sets this
+         button's label and flips the wrapper's data-number-mode attribute above, which the
+         .cell-number-compact/.cell-number-full CSS rules key off of. -->
+    <div th:if="${table.numberToggle}" class="flex justify-end px-1 pb-1">
+        <button type="button" data-number-toggle-btn class="text-xs text-ink-muted hover:text-ink underline">Show full numbers</button>
+    </div>
+
+    <div class="htmx-indicator px-4 py-2 text-sm text-ink-muted" th:id="${table.tableId + '-loading'}">Loading&hellip;</div>
+
+    <div th:if="${table.selectable}" th:id="${table.tableId + '-bulk-bar'}" data-bulk-bar
+         th:attr="data-bulk-table=${table.tableId}"
+         th:with="includeSel=${'#' + table.tableId + ' [data-bulk-row-checkbox]:checked' + (table.bulkIncludeSelector == null ? '' : (', ' + table.bulkIncludeSelector))}"
+         class="hidden items-center gap-3 px-4 py-2 mb-2 rounded-lg border border-line-strong bg-accent-soft text-sm">
+        <span data-bulk-count class="font-medium text-ink">0 selected</span>
+        <button type="button" th:each="action : ${table.bulkActions}"
+                th:text="${action.label}"
+                th:title="${action.title}"
+                th:hx-post="${action.href}"
+                th:hx-include="${includeSel}"
+                th:attr="data-bulk-undoable=${action.undoable}"
+                th:hx-target="${'#' + table.tableId + '-wrap'}"
+                hx-swap="outerHTML"
+                class="btn-secondary">Action</button>
+        <button type="button" data-bulk-clear th:attr="data-bulk-table=${table.tableId}" class="btn-quiet ml-auto">Clear</button>
+    </div>
+
+    <!-- border-line-strong (issue #1205): this wrapper had no border at all before, relying on
+         shadow alone to separate the table from the page background. -->
+    <!-- Bounded sub-table panel (issue #1497, UI policy section 5's "Sub-tables"): overflow-y-auto
+         plus an inline max-height (not a Tailwind arbitrary-value class, since boundedHeightRem is
+         a runtime value the CSS build's class scanner would never see) lets the panel scroll
+         internally with a sticky header, instead of growing the whole detail page. -->
+    <div class="bg-surface border border-line-strong rounded-lg shadow overflow-x-auto"
+         th:classappend="${table.boundedHeightRem == null} ? '' : 'overflow-y-auto'"
+         th:style="${table.boundedHeightRem == null} ? null : |max-height:${table.boundedHeightRem}rem;|">
+        <div th:if="${table.error == null and not #lists.isEmpty(table.rows)}">
+            <table class="min-w-full divide-y divide-gray-200" th:id="${table.tableId}"
+                   th:classappend="${table.primaryColumnWidthPercent == null} ? '' : 'w-full'"
+                   th:attr="data-table-expand=${table.expandable} ? 'kit' : null,data-table-expand-lazy=${table.lazyDetail} ? 'true' : null,data-bulk-select=${table.selectable} ? 'kit' : null"
+                   th:style="${table.primaryColumnWidthPercent == null} ? null : 'table-layout:fixed;'">
+                <!-- text-label/font-semibold (issue #1205): matches ui/mini-table's own header
+                     styling, promoted here so every index page's column headers use it too. -->
+                <thead class="bg-surface-2" th:classappend="${table.boundedHeightRem == null} ? '' : 'sticky top-0 z-10'">
+                <tr>
+                    <th th:if="${table.selectable}" class="px-2 py-1 w-8">
+                        <input type="checkbox" data-bulk-select-all-page aria-label="Select all rows on this page"
+                               class="rounded border-line-strong text-accent focus:ring-accent"/>
+                    </th>
+                    <th th:if="${table.expandable}" class="px-2 py-1 w-8"><span class="sr-only">Expand</span></th>
+                    <th class="px-3 py-1 text-left text-xs font-semibold text-label uppercase"
+                        th:style="${table.primaryColumnWidthPercent != null} ? |width:${table.primaryColumnWidthPercent}%;| : (${table.primaryColumnMinWidthRem != null} ? |min-width:${table.primaryColumnMinWidthRem}rem;| : null)"
+                        th:attr="aria-sort=${table.primarySortHref == null ? null : (table.primarySortDirection == 'asc' ? 'ascending' : (table.primarySortDirection == 'desc' ? 'descending' : 'none'))}">
+                        <a th:if="${table.primarySortHref != null}" th:href="${table.primarySortHref}" class="hover:text-ink">
+                            <span th:text="${table.primaryColumnLabel}">Name</span>
+                            <span th:if="${table.primarySortDirection != null}" th:text="${table.primarySortDirection == 'asc' ? '▲' : '▼'}"> </span>
+                        </a>
+                        <span th:if="${table.primarySortHref == null}" th:text="${table.primaryColumnLabel}">Name</span>
+                    </th>
+                    <th th:each="col : ${table.columns}"
+                        th:class="'px-3 py-1 text-xs font-semibold text-label uppercase ' + (${col.align.name() == 'RIGHT'} ? 'text-right' : 'text-left')"
+                        th:style="${col.widthPercent == null} ? null : |width:${col.widthPercent}%;|"
+                        th:title="${col.title}"
+                        th:attr="aria-sort=${col.sortHref == null ? null : (col.sortDirection == 'asc' ? 'ascending' : (col.sortDirection == 'desc' ? 'descending' : 'none'))}">
+                        <a th:if="${col.sortHref != null}" th:href="${col.sortHref}" class="hover:text-ink">
+                            <span th:text="${col.label}">Column</span>
+                            <span th:if="${col.sortDirection != null}" th:text="${col.sortDirection == 'asc' ? '▲' : '▼'}"> </span>
+                        </a>
+                        <span th:if="${col.sortHref == null}" th:text="${col.label}">Column</span>
+                    </th>
+                    <th th:if="${table.actionsFragment != null}" class="px-3 py-1 text-xs font-semibold text-label uppercase" th:text="${table.actionsColumnLabel}"></th>
+                </tr>
+                </thead>
+                <tbody class="bg-surface divide-y divide-gray-200">
+                <!-- th:each and a parameterized th:replace must NOT share one tag here: on this
+                     engine version that silently leaves the called fragment's own parameters
+                     (table, row, oob below) unbound (null), throwing deep inside row() instead
+                     of at the call site. Splitting onto a nested th:block avoids it. -->
+                <th:block th:each="tableRow : ${table.rows}">
+                    <th:block th:replace="~{oconeco/table :: row(${table}, ${tableRow}, false)}"></th:block>
+                </th:block>
+                </tbody>
+            </table>
+        </div>
+
+        <div th:if="${table.error != null}" class="empty-state">
+            <p class="text-bad" th:text="${table.error}">Something went wrong loading this table.</p>
+        </div>
+
+        <div th:if="${table.error == null and #lists.isEmpty(table.rows)}" class="empty-state">
+            <div th:if="${table.emptyMessageHtml != null}" th:utext="${table.emptyMessageHtml}">No results.</div>
+            <p th:if="${table.emptyMessageHtml == null}" th:text="${table.emptyMessage}">No results.</p>
+        </div>
+    </div>
+
+    <div th:replace="~{:: pager(${table}, 'bottom')}"></div>
+</div>
+
+<!--
+ ui/table :: searchEngineChips (issue #1284, UI policy section 5) -- deliberately NOT embedded in
+ `table(table)` above: a page calls this explicitly inside its own filter `<form>`, next to its `q`
+ input, same convention as `oconeco/view-prefs-toolbar :: toolbar`. Each chip is a pre-built
+ toggle link (table.searchEngineChips, built by TableModelBuilder.searchEngines) rather than a
+ checkbox needing `hx-include` -- clicking one just navigates/HTMX-swaps like a sort-header click.
+ Renders nothing at all when the page never called `.searchEngines(...)` (table.searchEngineChips
+ is null). The hidden `engines` input (table.selectedSearchEngineKeysCsv, comma-joined) must live
+ inside the same `data-view-prefs-source` form as `size`/`sort` so view-prefs-toolbar.js's Save
+ reads the live selection the same way it reads those.
+-->
+<div th:fragment="searchEngineChips(table)" th:if="${table.searchEngineChips != null}" class="flex items-center gap-1.5">
+    <input type="hidden" name="engines" th:value="${table.selectedSearchEngineKeysCsv}"/>
+    <a th:each="chip : ${table.searchEngineChips}" th:href="${chip.href}"
+       th:text="${chip.label}"
+       th:class="'px-2.5 py-1 text-xs rounded-full border ' + (${chip.selected} ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-surface text-ink-muted border-line-strong hover:bg-surface-2')">Engine</a>
+    <a th:if="${table.compareHref != null}" th:href="${table.compareHref}"
+       class="px-2.5 py-1 text-xs rounded-full border border-indigo-300 text-indigo-600 hover:bg-indigo-50">
+        Compare &rarr;
+    </a>
+</div>
+
+<!--
+ The data `<tr>` alone, no detail row -- split out from `row()` below (issue #1498) so a row's own
+ self-poll (`row.pollHref`, `hx-swap="outerHTML"` on this `<tr>`) replaces only itself. A combined
+ fragment would also re-emit a fresh, always-collapsed detail `<tr>` on every poll, silently
+ closing an already-expanded row every cycle; the expanded detail's own content (e.g. a reused
+ `fragments/ui/job-card :: card`) already self-polls independently once visible, so it never
+ needed the outer row's poll to carry it along. `row()` below still composes this with the detail
+ `<tr>` for the normal full-table render.
+-->
+<tr th:fragment="dataRow(table, row)" class="hover:bg-surface-2" tabindex="-1" data-expanded="false"
+    th:id="${table.tableId + '-row-' + row.id}"
+    th:classappend="${row.rowCssClass}"
+    th:attr="data-row-id=${row.id}__${row.dataAttributeSpec}__"
+    th:hx-get="${row.pollHref}"
+    th:hx-trigger="${row.pollHref != null ? 'every 5s [this.offsetParent !== null]' : null}"
+    th:hx-swap="${row.pollHref != null ? 'outerHTML' : null}">
+    <td th:if="${table.selectable}" class="px-2 py-1.5">
+        <input th:if="${row.selectable}" type="checkbox" data-bulk-row-checkbox
+               th:name="${table.selectionParamName}" th:value="${row.id}"
+               class="rounded border-line-strong text-accent focus:ring-accent" aria-label="Select row"/>
+    </td>
+    <td th:if="${table.expandable}" class="px-2 py-1.5">
+        <button type="button" data-table-expand-toggle aria-expanded="false"
+                th:attr="aria-controls=${table.tableId + '-detail-row-' + row.id}"
+                class="p-0.5 text-ink-muted hover:text-ink">
+            <svg class="table-expand-chevron w-4 h-4 flex-shrink-0 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+            </svg>
+            <span class="sr-only">Expand</span>
+        </button>
+    </td>
+    <td class="px-3 py-1 text-sm">
+        <a th:if="${row.primaryHref != null}" th:href="${row.primaryHref}" class="font-medium text-indigo-600 hover:text-indigo-800"
+           th:attr="data-hover-card-trigger=${row.primaryHoverCardMeta == null ? null : ('hover-card-' + row.primaryHoverCardMeta.id)}">
+            <span th:if="${row.primaryLabelHtml != null}" th:utext="${row.primaryLabelHtml}">Label</span>
+            <span th:unless="${row.primaryLabelHtml != null}" th:text="${row.primaryLabel}">Label</span>
+        </a>
+        <span th:unless="${row.primaryHref != null}" class="font-medium"
+              th:attr="data-hover-card-trigger=${row.primaryHoverCardMeta == null ? null : ('hover-card-' + row.primaryHoverCardMeta.id)}"
+              th:text="${row.primaryLabel}">Label</span>
+        <!-- th:if and th:replace on the same tag don't compose here: fragment
+             inclusion resolves (and renders) before th:if's condition is applied,
+             so a null meta would still reach hover-card.html's own `meta.id` and
+             throw. Splitting onto two tags makes the outer th:if gate the whole
+             subtree, same as any other conditional block. -->
+        <th:block th:if="${row.primaryHoverCardMeta != null}">
+            <div th:replace="~{oconeco/hover-card :: card(${row.primaryHoverCardMeta})}"></div>
+        </th:block>
+        <span th:if="${row.primaryBadgesHtml != null}" th:utext="${row.primaryBadgesHtml}"></span>
+        <div th:if="${row.primarySnippetHtml != null}"
+             class="mt-0.5 text-xs text-ink-muted max-w-xl [&_mark]:bg-yellow-100 [&_mark]:px-0.5"
+             th:utext="${row.primarySnippetHtml}"></div>
+    </td>
+    <td th:each="col : ${table.columns}"
+        th:class="'px-3 py-1 text-sm text-ink-muted ' + (${col.align.name() == 'RIGHT'} ? 'text-right tabular-nums' : '')"
+        th:style="${col.maxWidthRem == null} ? null : ('max-width:' + col.maxWidthRem + 'rem;overflow-wrap:anywhere;')"
+        th:with="cell=${row.cells.get(col.key)}">
+        <span th:switch="${cell != null ? cell.kind.name() : 'EMPTY'}">
+            <th:block th:case="'TEXT'" th:text="${cell.text}">text</th:block>
+            <th:block th:case="'HTML'" th:utext="${cell.html}"></th:block>
+            <th:block th:case="'FRAGMENT'">
+                <span th:replace="~{__${cell.fragment}__}"></span>
+            </th:block>
+            <th:block th:case="*">&mdash;</th:block>
+        </span>
+    </td>
+    <th:block th:if="${table.actionsFragment != null}">
+        <td class="px-3 py-1 text-sm" th:replace="~{__${table.actionsFragment}__(row=${row.raw})}"></td>
+    </th:block>
+</tr>
+
+<!--
+ One row (data `<tr>` via [dataRow] above, plus, if `table.detailRowFragment` is set, its detail
+ `<tr>`) -- extracted (issue #1133) so an HTMX endpoint that updates a single row (an inline save)
+ can render exactly this same markup standalone, instead of duplicating it. `oob=true` adds
+ `hx-swap-oob="true"` to the detail row, so it rides along as an out-of-band update when the data
+ row is the primary HTMX target; `table(table)`'s own full-table render always passes `oob=false`,
+ since every row there is already part of the one normal swap.
+-->
+<th:block th:fragment="row(table, row, oob)">
+    <th:block th:replace="~{:: dataRow(${table}, ${row})}"></th:block>
+    <tr th:if="${table.detailRowFragment != null}" class="hidden" th:classappend="${table.tableId + '-detail-row'}"
+        th:id="${table.tableId + '-detail-row-' + row.id}"
+        th:attr="data-row-id=${row.id}"
+        th:hx-swap-oob="${oob} ? 'true' : null">
+        <td th:replace="~{__${table.detailRowFragment}__(row=${row.raw}, colspan=${table.columnCount})}"></td>
+    </tr>
+</th:block>
+
+<!-- Pager, top and bottom (same markup both places; position only changes the border side). -->
+<div th:fragment="pager(table, position)"
+     th:if="${table.page.totalElements > 0}"
+     th:class="'flex items-center justify-between px-4 py-2 text-sm bg-surface-2 ' + (${position == 'top'} ? 'border-b rounded-t-lg' : 'border-t rounded-b-lg')">
+    <div class="text-ink-muted">
+        <span>Showing </span>
+        <span class="font-medium" th:text="${table.page.firstIndex}">1</span>
+        <span>-</span>
+        <span class="font-medium" th:text="${table.page.lastIndex}">20</span>
+        <span> of </span>
+        <span class="font-medium" th:text="${table.page.totalElements}">100</span>
+        <span class="mx-2 text-ink-muted">|</span>
+        <span>Page </span>
+        <span class="font-medium" th:text="${table.page.number + 1}">1</span>
+        <span> of </span>
+        <span class="font-medium" th:text="${table.page.totalPages}">1</span>
+    </div>
+    <div th:if="${table.page.totalPages > 1}" class="flex items-center gap-2">
+        <a th:if="${table.page.prevHref != null}" th:href="${table.page.prevHref}" data-pager="prev"
+           class="px-3 py-1.5 text-sm border border-line-strong rounded-md bg-surface text-ink hover:bg-surface-2">Previous</a>
+        <span th:if="${table.page.prevHref == null}" class="px-3 py-1.5 text-sm border border-line-strong rounded-md bg-surface-2 text-ink-muted">Previous</span>
+        <a th:if="${table.page.nextHref != null}" th:href="${table.page.nextHref}" data-pager="next"
+           class="px-3 py-1.5 text-sm border border-line-strong rounded-md bg-surface text-ink hover:bg-surface-2">Next</a>
+        <span th:if="${table.page.nextHref == null}" class="px-3 py-1.5 text-sm border border-line-strong rounded-md bg-surface-2 text-ink-muted">Next</span>
+    </div>
+</div>
+</body>
+</html>

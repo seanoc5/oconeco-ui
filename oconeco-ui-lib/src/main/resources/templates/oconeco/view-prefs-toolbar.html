@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ ui/view-prefs-toolbar (issue #1114, epic #1091 stage 2) -- Save/Reset buttons for a table's
+ saved view (UI policy P7, section 5 "Saved preferences"). Wired by view-prefs-toolbar.js, not by
+ this fragment, which only renders markup.
+
+ Place this fragment inside the same `<form>` as the table's own size/sort/filter controls (give
+ that form `data-view-prefs-source`, same as corpora.html's filter form): Save reads the live DOM
+ values of that form's `[name=size]` and `[name=sort]` (the "field,dir" hidden input every
+ TableModelBuilder-based page already carries, issue #1092) plus, if present, the nearest
+ `[data-view-prefs-filter-panel]` element's `open` state -- never a server-rendered snapshot, so
+ it stays correct even after an HTMX swap changed the form's own fields without a full reload.
+ Reset POSTs an empty ViewPrefs (every field null), matching "last save wins"
+ (ViewPrefsService KDoc).
+
+ [canSave] false (GUEST, the existing `/view-prefs` POST's own refusal) hides the control
+ entirely rather than offering a dead click.
+-->
+<div th:fragment="toolbar(viewKey, canSave)" th:if="${canSave}"
+     class="flex items-center gap-2" data-view-prefs-toolbar th:attr="data-view-key=${viewKey}">
+    <button type="button" class="btn-quiet text-sm" data-view-prefs-action="save">Save view</button>
+    <button type="button" class="btn-quiet text-sm" data-view-prefs-action="reset">Reset view</button>
+    <span class="save-status text-xs text-ink-muted hidden" data-view-prefs-status>Saved</span>
+</div>
+</body>
+</html>

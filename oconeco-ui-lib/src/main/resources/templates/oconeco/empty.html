@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ ui/empty (issue #1509, oconeco-ui policy section 5 "Detail pages"): one muted line for a panel
+ section that currently has nothing in it ("No answers yet.", "Not shared with anyone yet.", ...).
+ With filters/search active, pass a [message] that says why ("No documents match 'foo'") -- this
+ fragment never invents that wording itself, since only the caller knows what's filtered.
+
+ [actionLabel]/[actionHref] render a trailing link (e.g. "Add" -> /some/form); [actionLabel]/
+ [actionHxGet]/[actionHxTarget] render a trailing button instead, for an in-place HTMX add action.
+ Pass at most one of the two pairs; [actionHref] wins if both are somehow set. [keyHint] renders a
+ trailing <kbd> for a key that's ALREADY bound elsewhere on the page (e.g. "a" for answer) -- this
+ fragment only displays the hint, it never registers a key itself.
+
+ Gating a call with th:if on the SAME element: use th:insert, never th:replace. Thymeleaf's
+ fragment-inclusion processors run before th:if is evaluated, and th:replace discards the host
+ element (th:if included) outright before that happens, so the th:if is silently never checked and
+ the fragment always renders (self-review finding, issue #1509, verified against this repo's exact
+ Thymeleaf version with a standalone render test). th:insert keeps the host element and is
+ correctly gated. Since every call here sits on a th:block (which never emits a tag of its own),
+ insert vs. replace renders identical HTML -- th:insert is simply the one that actually works.
+-->
+<p th:fragment="empty(message, actionLabel, actionHref, actionHxGet, actionHxTarget, keyHint)"
+   class="px-3 py-1.5 text-sm text-ink-muted">
+    <span th:text="${message}">Nothing here yet.</span>
+    <a th:if="${actionLabel != null and actionHref != null}" th:href="${actionHref}"
+       class="text-accent hover:underline ml-1" th:text="${actionLabel}">Add</a>
+    <button th:if="${actionLabel != null and actionHref == null and actionHxGet != null}" type="button"
+            th:hx-get="${actionHxGet}" th:hx-target="${actionHxTarget}" hx-swap="outerHTML"
+            class="text-accent hover:underline ml-1" th:text="${actionLabel}">Add</button>
+    <kbd th:if="${keyHint != null}" class="btn-kbd-hint ml-1" th:text="${keyHint}">a</kbd>
+</p>
+</body>
+</html>
