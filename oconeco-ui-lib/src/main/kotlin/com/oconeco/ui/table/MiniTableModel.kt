@@ -49,11 +49,20 @@ data class MiniRow(
 )
 
 /**
+ * One not-yet-linked add candidate (issue #1707): [label] is whatever the caller wants shown on
+ * the add row (e.g. "username (Full Name)" for a user picker) -- the model carries no opinion on
+ * format, only [id] (posted as [MiniTableModel.addFieldName]) and [label].
+ */
+data class MiniAddCandidate(val id: Long, val label: String)
+
+/**
  * Everything `ui/mini-table :: mini-table(table)` needs (issue #1201): the shared compact table
  * used by the forum-detail rail (Topics/Questions/Attached corpora) and the Members card. Search
- * doubles as "add" -- [addLabel] non-null and a current [query] that matches no [canSearch]
- * candidate shows a "+ &lt;addLabel&gt; '&lt;query&gt;'" row wired to [addFormUrl]; see
- * [MiniTableModelBuilder] for how a controller builds one.
+ * doubles as "add" -- [addLabel] non-null and a current [query] shows one "+ &lt;addLabel&gt;
+ * '&lt;candidate.label&gt;'" row per [addCandidates] entry, each wired to [addFormUrl] (issue
+ * #1707: was a single candidate, now a capped list -- the controller decides the cap/ordering,
+ * this model just renders whatever it's given); see [MiniTableModelBuilder] for how a controller
+ * builds one.
  */
 data class MiniTableModel(
     val tableId: String,
@@ -73,9 +82,8 @@ data class MiniTableModel(
     val addLabel: String? = null,
     val addFormUrl: String? = null,
     val addFieldName: String = "id",
-    /** First not-yet-linked candidate matching [query], if any -- the add row posts this id. Null with [addLabel] set and a non-blank [query] means no candidate matched, offered a [createHref] instead if one exists. */
-    val addCandidateId: Long? = null,
-    val addCandidateLabel: String? = null,
+    /** Not-yet-linked candidates matching [query] (issue #1707), most-relevant/alphabetical order as the controller built them. Empty with [addLabel] set and a non-blank [query] means nothing matched, offered a [createHref] instead if one exists. */
+    val addCandidates: List<MiniAddCandidate> = emptyList(),
     val createLabel: String? = null,
     val createHref: String? = null,
     val emptyMessage: String = "Nothing here yet.",
@@ -115,8 +123,7 @@ class MiniTableModelBuilder(private val tableId: String, private val baseUrl: St
     private var addLabel: String? = null
     private var addFormUrl: String? = null
     private var addFieldName: String = "id"
-    private var addCandidateId: Long? = null
-    private var addCandidateLabel: String? = null
+    private var addCandidates: List<MiniAddCandidate> = emptyList()
     private var createLabel: String? = null
     private var createHref: String? = null
     private var emptyMessage = "Nothing here yet."
@@ -142,7 +149,12 @@ class MiniTableModelBuilder(private val tableId: String, private val baseUrl: St
     fun add(label: String, formUrl: String, fieldName: String = "id") = apply {
         this.addLabel = label; this.addFormUrl = formUrl; this.addFieldName = fieldName
     }
-    fun addCandidate(id: Long?, label: String?) = apply { this.addCandidateId = id; this.addCandidateLabel = label }
+    /** Single-candidate convenience (Topics/Questions/Attached-corpora, issue #1201): a null [id] clears any previous candidate. */
+    fun addCandidate(id: Long?, label: String?) = apply {
+        this.addCandidates = if (id != null && label != null) listOf(MiniAddCandidate(id, label)) else emptyList()
+    }
+    /** Multi-candidate add (issue #1707): the controller caps/orders [candidates] -- this just renders them as given. */
+    fun addCandidates(candidates: List<MiniAddCandidate>) = apply { this.addCandidates = candidates }
     /** Fallback link ("+ Create new topic") when [query] matches no linkable candidate at all. */
     fun create(label: String, href: String) = apply { this.createLabel = label; this.createHref = href }
     fun emptyMessage(message: String) = apply { this.emptyMessage = message }
@@ -180,8 +192,7 @@ class MiniTableModelBuilder(private val tableId: String, private val baseUrl: St
             addLabel = addLabel,
             addFormUrl = addFormUrl,
             addFieldName = addFieldName,
-            addCandidateId = addCandidateId,
-            addCandidateLabel = addCandidateLabel,
+            addCandidates = addCandidates,
             createLabel = createLabel,
             createHref = createHref,
             emptyMessage = emptyMessage,
