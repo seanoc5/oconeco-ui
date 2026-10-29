@@ -193,7 +193,7 @@ Sticky header · checkbox column + bulk-action bar · column chooser · empty st
 
 ### Detail pages (decided 2026-10-22)
 
-Built and reviewed on corpusminder's question page (#1476: thread and triage layouts) and corpus page (#1492). The `ui/panel`, `ui/empty`, `ui/button` and `ui/composer` fragments named below don't exist yet. Until they do, copy the markup those two pages use.
+Built and reviewed on corpusminder's question page (#1476: thread and triage layouts) and corpus page (#1492). The `ui/panel`, `ui/empty`, `ui/button` and `ui/composer` fragments named below are built (corpusminder #1523) and live in this repo's `oconeco-ui-lib`, under `templates/oconeco/`: call `oconeco/panel :: panel(...)`, `oconeco/empty :: empty(...)`, `oconeco/button :: btn(...)` and `oconeco/composer :: composer(...)`. Use them; never copy their markup. Every state renders on corpusminder's `/admin/ui-kit`.
 
 - **Header panel.**
   - **The band:** a small type label ("Corpus", "Question"), status and version badges, the source or owner, and "edited 3h ago" (exact time in the hover card). Actions sit on the right, in the order primary › secondary › quiet › danger, with the ☰ menu last.
@@ -391,3 +391,4 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 | 2026-10-21 | Sub-tables | Lists inside a detail page are real tables: default 10 rows, scroll inside the panel, pager, sortable headers, search-as-you-type, prefixed URL params (`@Qualifier` Pageable), optional alternate views; row click selects, ↗ opens; pipeline-status glyphs empty when not run (section 5). | Sean |
 | 2026-10-22 | Detail pages | Header panel (band + title + one fact grid), wide main column + narrow rail, optional `?layout=triage` for list members, band-header panels, one-line empty sections, action rows with cost tags, accent links with ↗ open, inline errors (section 5 "Detail pages"; from the question R1–R9 and corpus L1–L5 rounds, PRs #1476/#1492). | Sean |
 | 2026-10-22 | Trailing slashes | Every app 308-redirects `/x/` to `/x` (query kept) with `UrlHandlerFilter` ahead of Spring Security; slash-free is canonical, never an in-place rewrite (section 9). | Sean |
+| 2026-10-29 | Detail-page fragments | `ui/panel`, `ui/empty`, `ui/button` and `ui/composer` are built (corpusminder #1523, now in `oconeco-ui-lib`); detail pages call them instead of copying markup from #1476/#1492 (section 5 "Detail pages"). | Sean |
