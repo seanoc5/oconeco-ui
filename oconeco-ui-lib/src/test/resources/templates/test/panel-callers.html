@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="five">
+    <th:block th:replace="~{oconeco/panel :: panel('p5', 'Jobs', ~{:: five-right}, null, ~{:: five-body})}" />
+    <span th:fragment="five-right">right-side</span>
+    <p th:fragment="five-body">five body</p>
+</div>
+<div th:fragment="six">
+    <th:block th:replace="~{oconeco/panel :: panelx('p6', 'Content', ~{:: six-aside}, null, 'px-3', ~{:: six-body})}" />
+    <th:block th:fragment="six-aside"><span class="badge">RUNNING</span><input type="search" class="flex-1"></th:block>
+    <p th:fragment="six-body">six body</p>
+</div>
+</body>
+</html>
