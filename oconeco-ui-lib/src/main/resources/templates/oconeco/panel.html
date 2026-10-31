@@ -32,13 +32,25 @@
  No collapse/actions-menu support yet (policy section 3 mentions "optional collapse" as a future
  shape, not something any of today's migrated panels need) -- left as a follow-up extension point
  rather than built speculatively.
+
+ panelx adds [titleAside] (corpusminder #1728): controls that sit right after the <h2> instead of
+ pushed right -- a status badge, a view toggle, a search box that should grow. Declare the
+ caller's fragment on a <th:block th:fragment="..."> so its children land as direct flex items of
+ the band (a search box with flex-1 then fills the gap up to headerRight).
+ panel(...) is panelx with titleAside=null, kept so the existing five-argument callers don't change
+ (Thymeleaf rejects a call whose argument count differs from the signature, so the extra
+ parameter can't just be appended to panel).
 -->
-<section th:fragment="panel(id, title, headerRight, bodyClass, body)"
+<th:block th:fragment="panel(id, title, headerRight, bodyClass, body)"
+          th:replace="~{oconeco/panel :: panelx(${id}, ${title}, null, ${headerRight}, ${bodyClass}, ${body})}"></th:block>
+
+<section th:fragment="panelx(id, title, titleAside, headerRight, bodyClass, body)"
           th:id="${id}"
           th:aria-labelledby="${id + '-title'}"
           class="rounded-lg border border-line-strong bg-surface overflow-hidden">
     <div class="flex flex-wrap items-center gap-2 px-3 py-1.5 bg-band border-b border-line-strong">
         <h2 th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h2>
+        <th:block th:if="${titleAside != null}"><th:block th:replace="${titleAside}"></th:block></th:block>
         <div th:if="${headerRight != null}" class="ml-auto flex items-center gap-2 text-xs">
             <th:block th:insert="${headerRight}"></th:block>
         </div>
