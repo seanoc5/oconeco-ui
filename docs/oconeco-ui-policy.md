@@ -91,6 +91,7 @@ Check: reloading a filtered, sorted table shows the same rows.
 
 - Colours are defined once as CSS variables (`--surface`, `--ink`, `--line`, `--accent`, `--ok/warn/bad`) and mapped into the Tailwind config. **Dark mode and named themes are coming (Q10)**, so this is binding from day one: a theme is a `[data-theme="…"]` block that redefines the variables, set on `<html>` from the user's server-side setting (with `prefers-color-scheme` as the default). Templates and components never use literal colour classes (`bg-white`, `text-gray-700`, `bg-amber-500`); only token-backed ones (`bg-surface`, `text-ink`, `bg-accent`). The CI lint flags literal colour classes. daisyUI (already in fand-app) works the same way and ships ready-made themes; evaluate it for corpusminder in phase 1 rather than hand-rolling a second theme system.
 - One accent colour per **theme**, defined as that theme's `--accent` (decided 2026-10-15, replacing the earlier fixed per-app accent: corpusminder amber, fand-app logo blue). Each app's default theme, and so its default accent, is listed in `app-palettes.md`. Buttons, links, focus rings and the selected row all use the accent; never hard-code it.
+- **Gold and amber** (decided 2026-10-31): gold reads as gold only at mid tone; darkened enough for white text it turns brown or olive. So a gold menu is mid-tone with dark text, and on a dark or light frame gold is the *highlight* (active item, buttons, indicators). Gold or amber is never text on a light page, only a fill with dark text on it. Every text/fill pair in every theme reaches 4.5:1. Shared themes: oconeco-ui#7.
 - Type scale: 11 (labels and meta) · 12.5 (tables) · 14 (body) · 16 (section heads) · 20 (page title). Nothing larger on working pages.
 - Numbers in tables use `tabular-nums` and are right-aligned; dates are relative ("3h ago") with the exact date and time in the hover card.
 
@@ -278,6 +279,14 @@ Always goes to the app's home (Q7, decided): the one control you press to escape
 
 Logo · app name · breadcrumb (which replaces the duplicate page title) · omnibar (centred, wide) · notifications · profile menu. Height 44px.
 
+### The frame: left menu and header (decided 2026-10-31)
+
+The left menu and the header bar are one **frame** around the content: they do the same job (getting around the app), so they look like one thing.
+
+- **One colour for both**, an L-shaped frame (corpusminder's CorpusMinder · Honey, · Antique gold, · Navy + amber, · Sand). Alternatively, **only the menu is coloured** and the header belongs to the page, light, with the logo stripe as its lower edge. **Never two different strong colours** for the menu and the header.
+- The frame is set apart from the content by colour or a line. Everything else (panels, bands, tables) sits on the page colour.
+- **No right-hand menu.** The right column of a page is an optional **details panel** (section 5 "Detail pages": facts, actions and lists about the open item, or an "on this page" list for a long document). It belongs to the page, can be closed or collapse below the main column, and is never the only way to reach a place.
+
 ### Sidebar command button, above the Focused/Complete toggle
 
 A box-shaped **button** at the bottom of the sidebar, directly above the Focused/Complete toggle, with the placeholder text "Go to page or action…" and a `Ctrl K` hint. Its tooltip reads "Search for pages, actions and menu options (Ctrl+K)". Clicking it opens the omnibar frozen to **Command** mode, the same as pressing `Ctrl`+`K`.
@@ -297,7 +306,7 @@ Visible to every signed-in user: app name, version, git commit, build time, depl
 
 ### Footer
 
-None on working pages (it costs vertical space). The version moves to About.
+None on working pages (it costs vertical space, and few people want what footers hold). The version moves to About; a quiet version number at the bottom of the left menu is fine. Never give a footer its own colour or emphasis.
 
 ## 9 · Thymeleaf · HTMX · Kotlin practices
 
@@ -393,3 +402,4 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 | 2026-10-22 | Trailing slashes | Every app 308-redirects `/x/` to `/x` (query kept) with `UrlHandlerFilter` ahead of Spring Security; slash-free is canonical, never an in-place rewrite (section 9). | Sean |
 | 2026-10-29 | Detail-page fragments | `ui/panel`, `ui/empty`, `ui/button` and `ui/composer` are built (corpusminder #1523, now in `oconeco-ui-lib`); detail pages call them instead of copying markup from #1476/#1492 (section 5 "Detail pages"). | Sean |
 | 2026-10-31 | Panel title slot | `oconeco/panel :: panelx(id, title, titleAside, headerRight, bodyClass, body)` adds controls right after the title (status badge, view toggle, a growing search box); `panel(...)` is unchanged and equals `panelx` with `titleAside=null`. Lets corpusminder #1728 move its last two hand-built bands. | Sean (H1) |
+| 2026-10-31 | Frame, footer, right column, gold | The left menu and header are one frame: one colour, or only the menu coloured, never two strong colours. No footer emphasis (quiet version in the menu is fine). No right-hand menu; the right column is an optional details panel. Gold is mid-tone with dark text or a highlight only, never text on a light page; every pair reaches 4.5:1 (sections 3 and 8; corpusminder PR #1785 themes; shared themes in #7). | Sean (L3) |

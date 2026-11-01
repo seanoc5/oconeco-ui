@@ -186,7 +186,9 @@ reference pages):
   pages, actions and menu options (Ctrl+K)". It opens the omnibar frozen to Command
   mode. Never label a Command-mode trigger plain "Search"; that word belongs to the
   header omnibar. An app without a palette builds one first.
-- No footer on working pages.
+- **The frame:** the left menu and header are one frame, in one colour (or only the menu coloured, with a light header). Never two different strong colours.
+- No footer on working pages; a quiet version number at the menu bottom is fine. Never colour or emphasise a footer.
+- **No right-hand menu.** The right column is an optional details panel that belongs to the page and can close; it is never the only way to reach a place.
 
 ## Colour and themes
 
@@ -202,6 +204,7 @@ reference pages):
 - A theme is a `[data-theme="…"]` block set on `<html>` from the user's setting, with
   `prefers-color-scheme` as the default. daisyUI themes are acceptable if the app
   adopts daisyUI.
+- **Gold/amber:** mid-tone gold with dark text, or gold as the highlight on a dark or light frame. Never gold text on a light page. Every text/fill pair reaches 4.5:1. Shared themes: oconeco-ui#7.
 - **Accents:** one per theme, as that theme's `--accent`; each app's default theme is in `reference/app-palettes.md`. Shared
   by buttons, links, focus rings and the selected row.
 - **Type scale:** 11 / 12.5 / 14 / 16 / 20px. Nothing larger on working pages.
