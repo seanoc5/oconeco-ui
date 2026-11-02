@@ -8,6 +8,7 @@ civicstrata and spring-search-tempo.
 | [docs/oconeco-ui-policy.md](docs/oconeco-ui-policy.md) | The decided policy and its decision log. **Source of truth.** |
 | [docs/app-palettes.md](docs/app-palettes.md) | Each app's colours and theme support, plus the layout every app shares. |
 | [skill/SKILL.md](skill/SKILL.md) | The `oconeco-web-ui` Claude skill: the working summary that every worker loads. |
+| [docs/proposals/](docs/proposals) | Reviews and proposals awaiting a decision. **Not policy**; decided items move into the policy's decision log. |
 | [oconeco-ui-lib/](oconeco-ui-lib) | The shared library: Thymeleaf fragments, JS and the Kotlin table/keymap kit. Apps use it as a git submodule; see [docs/oconeco-ui-lib.md](docs/oconeco-ui-lib.md). |
 
 ## How it's used
