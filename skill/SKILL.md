@@ -33,10 +33,16 @@ and clear hierarchy beat looks. Phones only need to not break.
   (edit in place), the chrome (left menu, header, Focused/Complete toggle) and the
   theme-token CSS (moving to the lib in oconeco-ui#7). Don't invent a one-off component
   that a shared one will replace.
+- **Tailwind 4 is the standard** for every app (decided 2026-11-05; how-to in
+  `reference/tailwind-4.md`). corpusminder (Tailwind 3.4) and fand-app (Tailwind 3 +
+  daisyUI) upgrade in place as planned projects. Don't hand-convert a page to v4 syntax inside
+  an unrelated issue, and don't add v3-only syntax (`tailwind.config.js` entries,
+  `@tailwind` directives, `flex-shrink-*`, `bg-opacity-*`).
 - **fand-app** is the second prototype. It's Tailwind + daisyUI, has a `/` omnibar and
   uses htmx-spring-boot. It adopts the shared layer after corpusminder.
 - **SAMlytics, civicstrata, spring-search-tempo** are on Bootstrap 5 today and will
-  **all move to Tailwind** (decided). That move is a planned project per app, not
+  **all move straight to Tailwind 4** (decided), with the default colour palette removed
+  (`@theme { --color-*: initial; }`) from the start, so literal colour classes don't compile. That move is a planned project per app, not
   something to do inside an unrelated issue. Until then, apply the behavioural rules
   (tables, keys, editing) with the existing CSS, and don't add new Bootstrap-only
   widgets that will be hard to port.
@@ -204,8 +210,8 @@ reference pages):
   tri-band, fand-app green, civicstrata blue, SAMlytics teal with a dark teal menu, spring-search-tempo slate/indigo (see
   `docs/app-palettes.md`).
 - Dark mode and named themes are coming, so **every colour is a token**: CSS variables
-  (`--surface`, `--ink`, `--line`, `--accent`, `--ok/--warn/--bad`) mapped into the
-  Tailwind config. Use `bg-surface`, `text-ink` and `bg-accent`, **never literal
+  (`--surface`, `--ink`, `--line`, `--accent`, `--ok/--warn/--bad`) mapped to utilities
+  with `@theme inline` in the app's entry CSS (Tailwind 4; no `tailwind.config.js`). Use `bg-surface`, `text-ink` and `bg-accent`, **never literal
   colours** (`bg-white`, `text-gray-700`, `bg-indigo-600`).
 - A theme is a `[data-theme="…"]` block set on `<html>` from the user's setting, with
   `prefers-color-scheme` as the default. daisyUI themes are acceptable if the app
@@ -215,6 +221,8 @@ reference pages):
   by buttons, links, focus rings and the selected row.
 - **Type scale:** 11 / 12.5 / 14 / 16 / 20px. Nothing larger on working pages.
 - Native `<dialog>` and `popover` for modals and menus. No Alpine.
+- **No `dark:` variant**: themes swap tokens, templates never branch on dark mode. Opacity
+  modifiers on tokens (`bg-ink/10`) work in Tailwind 4; in a v3 app they silently do nothing.
 
 ## Thymeleaf, HTMX, Kotlin
 
