@@ -26,8 +26,9 @@ The logo's colour families are green, blue, gold and teal. spring-search-tempo, 
 | SAMlytics | **Teal**: dark teal menu (dark grey until 2026-10-17) | Teal is blue + green: SAM is federal award data, government (civicstrata blue) mixed with money (fand-app green). Softer than gold; frees gold for corpusminder | remainder |
 | spring-search-tempo | **Slate / indigo**: dark slate menu, faint indigo-tinted content, indigo accent | Neutral "tool" look for a developer-facing search app; can't be mistaken for the four logo-colour apps | remainder |
 
-corpusminder also ships four alternative themes for comparison (Navy + gold, Forest + navy,
-Gold header, Logo split): corpusminder-spring PR #1356.
+corpusminder also ships alternative themes for comparison: Navy + gold, Forest + navy, Gold header
+and Logo split (corpusminder-spring PR #1356), and four gold/amber CorpusMinder themes, Honey,
+Antique gold, Navy + amber and Sand (PR #1785).
 
 **Dark menu, now (decided 2026-10-17):** fand-app, civicstrata and SAMlytics each get a dark
 left menu in their own colour, like corpusminder's charcoal menu, with white menu text. Start
@@ -45,7 +46,7 @@ FAND-blue / civicstrata-green swap was considered and declined.
 
 | App | Today | Needed |
 |---|---|---|
-| corpusminder | Light, dark, system; choice saved server-side. Five named themes, Charcoal default (PR #1356, merged). | Tokenise the leftover literal colours listed in #1356. |
+| corpusminder | Light, dark, system; choice saved server-side. Nine named themes, Charcoal default: five from PR #1356 (Charcoal, Navy + gold, Forest + navy, Gold header, Logo split) and four gold/amber from PR #1785 (Honey, Antique gold, Navy + amber, Sand). | Tokenise the leftover literal colours listed in #1356. |
 | fand-app | Themes (daisyUI), choice saved only in the browser | Save the choice server-side; add the green theme as default. fand-app#1651. |
 | SAMlytics | Light/dark toggle, saved only in the browser | Teal theme, server-side choice. Part of its Tailwind move (#1339). SAMlytics#448 (blocked). |
 | civicstrata | None | Blue theme, server-side choice. Part of its Tailwind move (#1339). civicstrata#599 (blocked). |

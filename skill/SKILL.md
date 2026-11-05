@@ -23,11 +23,16 @@ and clear hierarchy beat looks. Phones only need to not break.
 
 ## Where each app stands (check before writing markup)
 
-- **corpusminder** is the prototype. Shared components get built here first:
-  `ui/table`, `ui/field`, `keymap.js`, the omnibar and theme tokens. Until a component
-  exists, follow the rules below with the fragments that exist today
-  (`fragments/editable-list/`). Don't invent a one-off component that the shared one
-  will replace.
+- **Shared components live in `oconeco-ui-lib`** (this repo, a git submodule at
+  `oconeco-ui/` in each app): fragments `oconeco/table`, `oconeco/mini-table`,
+  `oconeco/column-chooser`, `oconeco/panel` (`panel`/`panelx`), `oconeco/empty`,
+  `oconeco/button`, `oconeco/composer`, `oconeco/hover-card`, plus `keymap.js`, the omnibar
+  (`command-palette.js`) and the toasts. See `docs/oconeco-ui-lib.md`.
+- **corpusminder** is still the prototype: a new shared piece is built and proven there,
+  then moved into the lib. Still app-local in corpusminder today: `fragments/ui/field`
+  (edit in place), the chrome (left menu, header, Focused/Complete toggle) and the
+  theme-token CSS (moving to the lib in oconeco-ui#7). Don't invent a one-off component
+  that a shared one will replace.
 - **fand-app** is the second prototype. It's Tailwind + daisyUI, has a `/` omnibar and
   uses htmx-spring-boot. It adopts the shared layer after corpusminder.
 - **SAMlytics, civicstrata, spring-search-tempo** are on Bootstrap 5 today and will
@@ -69,8 +74,9 @@ and clear hierarchy beat looks. Phones only need to not break.
    no `p-6` slabs. Numbers `tabular-nums` and right-aligned. Dates are relative, with
    the exact time in the hover card.
 10. An empty state that says why it's empty (filters active?).
-    Per-view settings live in **one "Table settings" menu** per table (corpusminder
-    `fragments/ui/table-settings`, from #1329; formerly the "Columns" chooser): a Rows per
+    Per-view settings live in **one "Table settings" menu** per table (the lib's
+    `oconeco/column-chooser :: chooser(table)`, corpusminder #1283/#1329; formerly the
+    "Columns" chooser): a Rows per
     page section, then Columns, and any future setting (density, …) as another section. Never
     a separate page-size `<select>` or another settings button.
 11. View preferences (columns, density, page size, engines, filter panel open) go
@@ -81,8 +87,8 @@ and clear hierarchy beat looks. Phones only need to not break.
     defaults, never gap-filled from saved prefs, so two tabs stay independent.
 
 Target shape, once built: the controller builds a `TableModel` with a Kotlin builder
-and the template calls `ui/table :: table(${table})`. Until then, hand-written tables
-must still meet rules 1–10.
+and the template calls `oconeco/table :: table(${table})` (shipped; corpusminder uses it on
+every list page). Hand-written tables must still meet rules 1–10.
 
 **Sub-tables** (a list inside a detail page): any list that can grow past its default size
 is a real table, never a silent "first N".
@@ -117,7 +123,7 @@ reference pages):
   to open, and a row click to select.
 - Every `hx-*` region has an indicator and an inline error with Retry.
 
-- **One `ui/field` per field** (label, value, edit control, save-status slot), reused
+- **One field fragment per field** (`ui/field`; today corpusminder's `fragments/ui/field :: field(f)`) (label, value, edit control, save-status slot), reused
   on detail pages, inline row edits and create/edit pages. Create and edit share one
   template.
 - **Edit in place with autosave:** blur or Enter sends `PATCH /x/{id}/field/{field}`
@@ -230,7 +236,7 @@ reference pages):
 - After a swap, `autofocus` the intended element. Status text goes in `aria-live`.
 - Each app has an **`/admin/ui-kit`** page rendering every component in every state.
   Copy markup from it, and render-test it.
-- **A CI grep lint flags** a raw `<table>` outside `ui/table` (once it exists),
+- **A CI grep lint flags** a raw `<table>` outside `oconeco/table`,
   `hx-confirm`, inline `<script>`, `p-6` in templates, literal colour classes, stray
   `keydown` listeners and CDN script tags.
 

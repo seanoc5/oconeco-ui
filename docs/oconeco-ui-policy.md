@@ -97,6 +97,10 @@ Check: reloading a filtered, sorted table shows the same rows.
 
 ### Components (Thymeleaf fragments, not repeated class strings)
 
+*Naming:* `ui/<name>` below is the component's conceptual name. Shipped fragments live in
+`oconeco-ui-lib` as `oconeco/<name>` (`table`, `mini-table`, `column-chooser`, `panel`, `empty`,
+`button`, `composer`, `hover-card`); `ui/field` is still corpusminder's `fragments/ui/field`.
+
 - `ui/button :: btn(kind, label, key)`: primary / secondary / danger / quiet; shows its keyboard shortcut as a `<kbd>` hint.
 - `ui/panel`: bordered region with a header band, optional collapse, optional actions on the right.
 - `ui/field`: label + value + edit control + save-status slot, used by detail pages, inline row edits and edit pages alike ([section 6](#editing)).
@@ -395,8 +399,8 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 | 2026-10-15 | spring-search-tempo colour | Slate / indigo (dark slate menu, faint indigo tint): neutral tool look, outside the four logo colours already taken. Theme rides with its Tailwind move (spring-search-tempo#176/#178). | Sean |
 | 2026-10-15 | Header height | 44px confirmed for every app (the canvas mockups used 52px); weight comes from the colour band, not height. | Sean |
 | 2026-10-15 | Accent | One accent per theme (its `--accent`), not one fixed per app; the old corpusminder-amber / fand-blue rule is retired. Matches the five corpusminder themes in PR #1356. | Sean |
-| 2026-10-17 | Dark app-colour menus now | fand-app, civicstrata, SAMlytics get a dark left menu in their own colour (SAMlytics teal, replacing dark grey), ahead of the Tailwind move for the Bootstrap apps. Starting colours in `app-palettes.md`. | Sean |
 | 2026-10-15 | Undo retention | Per user, keep the larger of the last 50 groups or the last 24 hours; nightly purge of the rest (issue #1326). The History panel shows only retained edits. | Sean |
+| 2026-10-17 | Dark app-colour menus now | fand-app, civicstrata, SAMlytics get a dark left menu in their own colour (SAMlytics teal, replacing dark grey), ahead of the Tailwind move for the Bootstrap apps. Starting colours in `app-palettes.md`. | Sean |
 | 2026-10-21 | Sub-tables | Lists inside a detail page are real tables: default 10 rows, scroll inside the panel, pager, sortable headers, search-as-you-type, prefixed URL params (`@Qualifier` Pageable), optional alternate views; row click selects, ↗ opens; pipeline-status glyphs empty when not run (section 5). | Sean |
 | 2026-10-22 | Detail pages | Header panel (band + title + one fact grid), wide main column + narrow rail, optional `?layout=triage` for list members, band-header panels, one-line empty sections, action rows with cost tags, accent links with ↗ open, inline errors (section 5 "Detail pages"; from the question R1–R9 and corpus L1–L5 rounds, PRs #1476/#1492). | Sean |
 | 2026-10-22 | Trailing slashes | Every app 308-redirects `/x/` to `/x` (query kept) with `UrlHandlerFilter` ahead of Spring Security; slash-free is canonical, never an in-place rewrite (section 9). | Sean |
