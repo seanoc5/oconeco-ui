@@ -597,10 +597,10 @@ data class TableModel(
      * page change swaps the table fragment in place and updates the URL. False (the default) leaves
      * the markup as plain links.
      *
-     * Controller contract: return the `oconeco/table :: table` fragment only when `HX-Request` is set
-     * AND `HX-History-Restore-Request` is not (htmx also sends `HX-Request` when a Back/Forward
+     * Controller contract: return the `oconeco/table :: table` fragment only when `HX-Request` is set,
+     * `HX-Boosted` is not, AND `HX-History-Restore-Request` is not (htmx also sends `HX-Request` when a Back/Forward
      * misses its history cache, and a bare fragment there would render with no page chrome), and send
-     * `Vary: HX-Request`. [TableFragmentRequest.wantsFragment] does both.
+     * `Vary` on those headers. [TableFragmentRequest.wantsFragment] does both.
      *
      * Known limitation: the page's filter `<form>` (its `sort`/`size` hidden inputs and the
      * [searchEngineChips] hrefs) sits outside the swapped wrapper, so it keeps the pre-sort values

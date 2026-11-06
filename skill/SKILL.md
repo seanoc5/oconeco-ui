@@ -219,7 +219,7 @@ reference pages):
 - Use **htmx-spring-boot** (`@HxRequest`, `HtmxResponse`) rather than reading headers
   by hand. With `hx-boost`, only return a fragment when `HX-Request` is set and
   `HX-Boosted` isn't. For an in-place table, also require `HX-History-Restore-Request`
-  to be absent (Back/Forward cache misses send `HX-Request` too) and send `Vary: HX-Request`;
+  to be absent (Back/Forward cache misses send `HX-Request` too) and send `Vary` on all three headers;
   `TableFragmentRequest.wantsFragment` does both.
 - **Trailing slashes:** `/x/` 308-redirects to `/x` via `TrailingSlashConfig`
   (`UrlHandlerFilter`, ordered ahead of Spring Security). The slash-free URL is

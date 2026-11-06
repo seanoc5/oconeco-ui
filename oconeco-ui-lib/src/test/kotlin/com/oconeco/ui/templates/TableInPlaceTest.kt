@@ -9,6 +9,7 @@ import org.thymeleaf.templatemode.TemplateMode
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 /** Issue #8: optional in-place (htmx) sort and paging on the table fragment. */
@@ -41,10 +42,10 @@ class TableInPlaceTest {
         assertContains(html, "hx-push-url=\"true\"")
         assertContains(html, "hx-indicator=\"#widgets-loading\"")
         assertContains(html, "id=\"widgets-loading\"")
-        assertContains(Regex("hx-indicator=").findAll(html).count().toString(), "6")
+        assertEquals(6, Regex("hx-indicator=").findAll(html).count(), html)
         assertContains(html, "hx-get=\"/widgets?")
         // primary sort, one column sort, prev, next on top and bottom pagers: 2 + 2*2 = 6 links
-        assertContains(Regex("hx-get=").findAll(html).count().toString(), "6")
+        assertEquals(6, Regex("hx-get=").findAll(html).count(), html)
     }
 
     @Test
@@ -79,5 +80,30 @@ class TableFragmentRequestTest {
             req("HX-Request" to "true", "HX-History-Restore-Request" to "true"), resp(vary)))
         assertFalse(com.oconeco.ui.table.TableFragmentRequest.wantsFragment(req(), resp(vary)))
         assertContains(vary, "Vary: HX-Request")
+    }
+
+    @Test
+    fun `header combinations decide fragment versus full page`() {
+        val cases = listOf(
+            emptyList<Pair<String, String>>() to false,
+            listOf("HX-Request" to "true") to true,
+            listOf("HX-Request" to "true", "HX-Boosted" to "true") to false,
+            listOf("HX-Request" to "true", "HX-History-Restore-Request" to "true") to false,
+            listOf("HX-Request" to "true", "HX-Boosted" to "true", "HX-History-Restore-Request" to "true") to false,
+            listOf("HX-Boosted" to "true") to false,
+            listOf("HX-Request" to "true", "HX-Boosted" to "false") to true,
+        )
+        for ((headers, expected) in cases) {
+            assertEquals(expected,
+                com.oconeco.ui.table.TableFragmentRequest.isFragmentRequest(req(*headers.toTypedArray())), headers.toString())
+        }
+    }
+
+    @Test
+    fun `wantsFragment varies on all three headers`() {
+        val vary = mutableListOf<String>()
+        com.oconeco.ui.table.TableFragmentRequest.wantsFragment(req(), resp(vary))
+        assertEquals(
+            listOf("Vary: HX-Request", "Vary: HX-History-Restore-Request", "Vary: HX-Boosted"), vary)
     }
 }
