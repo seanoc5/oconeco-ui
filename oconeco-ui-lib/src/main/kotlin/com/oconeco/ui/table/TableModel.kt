@@ -591,7 +591,17 @@ data class TableModel(
      * exactly as before this field existed: no height cap, no sticky header.
      */
     val boundedHeightRem: Int? = null,
+    /**
+     * Issue #8: when true, sort and pager links also carry `hx-get` + `hx-target` (the table wrapper)
+     * + `hx-swap="outerHTML"` + `hx-push-url`, so a sort or page change swaps the table fragment in
+     * place and updates the URL. The consuming controller must return the `oconeco/table :: table`
+     * fragment for an htmx request. False (the default) leaves the markup as plain links.
+     */
+    val inPlace: Boolean = false,
 ) {
+    /** CSS selector of the swappable table wrapper (stable id, see table.html). */
+    val swapTarget: String get() = "#$tableId-wrap"
+
     /** Total `<td>`s in a row, for a detail row's `colspan`: primary + columns + an actions column + an expand-toggle column + a bulk-select column, each if present. */
     val columnCount: Int get() = 1 + columns.size + (if (actionsFragment != null) 1 else 0) + (if (expandable) 1 else 0) + (if (selectable) 1 else 0)
 }
@@ -660,6 +670,7 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     private var primaryColumnMinWidthRem: Int? = null
     private var numberToggle = false
     private var boundedHeightRem: Int? = null
+    private var inPlace = false
     private var selectable = false
     private var selectionParamName = "ids"
     private var bulkIncludeSelector: String? = null
@@ -749,6 +760,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
 
     /** Opts this table into a bounded, internally-scrolling panel with a sticky header (issue #1497); see [TableModel.boundedHeightRem]. */
     fun boundedHeight(rem: Int) = apply { this.boundedHeightRem = rem }
+
+    /** Issue #8: sort and pager links swap the table in place via htmx instead of reloading the page. */
+    fun inPlace() = apply { this.inPlace = true }
 
     /**
      * Opts this table into a leading bulk-select checkbox column, a header select-all-on-page
@@ -924,6 +938,7 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
             primaryColumnMinWidthRem = primaryColumnMinWidthRem,
             numberToggle = numberToggle,
             boundedHeightRem = boundedHeightRem,
+            inPlace = inPlace,
             selectable = selectable,
             selectionParamName = selectionParamName,
             bulkIncludeSelector = bulkIncludeSelector,
