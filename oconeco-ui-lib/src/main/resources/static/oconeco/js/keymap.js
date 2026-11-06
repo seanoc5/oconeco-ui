@@ -178,8 +178,15 @@
             return false;
         }
         var tag = (target.tagName || '').toLowerCase();
-        return tag === 'input' || tag === 'textarea' || tag === 'select' || !!target.isContentEditable;
+        if (tag === 'input') {
+            // Inputs that take no typed text (a focused checkbox stays focused after a click)
+            // must not swallow page shortcuts; Space/Enter still toggle natively.
+            return !NON_TEXT_INPUT_TYPES.has((target.type || '').toLowerCase());
+        }
+        return tag === 'textarea' || tag === 'select' || !!target.isContentEditable;
     }
+
+    var NON_TEXT_INPUT_TYPES = new Set(['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file']);
 
     function rebuildDispatcher() {
         if (unsubscribe) {
