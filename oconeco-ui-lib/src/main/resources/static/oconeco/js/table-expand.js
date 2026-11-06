@@ -298,9 +298,8 @@
     }
 
     function isTypingTarget(target) {
-        if (!target) return false;
-        var tag = (target.tagName || '').toLowerCase();
-        return tag === 'input' || tag === 'textarea' || tag === 'select' || !!target.isContentEditable;
+        // Single rule lives in keymap.js (checkbox/radio/button-like inputs are not typing targets).
+        return window.keymap.isTypingTarget(target);
     }
 
     function focusedDataRow(table) {

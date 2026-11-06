@@ -82,6 +82,7 @@
             showOverlay: function () {},
             toggleOverlay: function () {},
             formatKeySeq: function (seq) { return seq; },
+            isTypingTarget: function () { return false; },
             beginCapture: function () {},
             endCapture: function () {}
         };
@@ -468,6 +469,7 @@
         showOverlay: showOverlay,
         toggleOverlay: toggleOverlay,
         formatKeySeq: formatKeySeq,
+        isTypingTarget: isTypingTarget,
         beginCapture: beginCapture,
         endCapture: endCapture
     };
