@@ -1,0 +1,30 @@
+# Builds and tests the shared UI library on its own. Apps consume it through a submodule pin,
+# so a red build here would otherwise reach four apps unnoticed. Runs on every PR (docs-only
+# PRs included: no path filter) and on pushes to main. No secrets, no publishing.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build and test oconeco-ui-lib
+        run: ./gradlew :oconeco-ui-lib:build
