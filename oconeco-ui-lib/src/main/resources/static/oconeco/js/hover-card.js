@@ -273,6 +273,15 @@
         });
     }
 
+    // Same Back-restore gap as table-expand.js: htmx's history snapshot keeps the
+    // data-hover-card-bound attribute but not the listeners, so clear it and rebind.
+    document.addEventListener('htmx:historyRestore', function () {
+        document.querySelectorAll('[data-hover-card-bound]').forEach(function (el) {
+            delete el.dataset.hoverCardBound;
+        });
+        bindAll(document);
+    });
+
     if (window.htmx) {
         window.htmx.onLoad(function (el) { bindAll(el); });
     } else {

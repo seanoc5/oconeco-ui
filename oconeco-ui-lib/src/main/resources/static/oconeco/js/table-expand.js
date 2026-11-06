@@ -319,6 +319,19 @@
         rows[next].focus();
     }
 
+    // htmx's history snapshot is an innerHTML string: the data-table-expand-bound attributes
+    // survive into a cache-hit Back restore, but the listeners do not. Without this, bindRow()
+    // and bindToggleButton() skip every restored row as "already bound" and clicks do nothing.
+    // Runs after the restore's own htmx:load pass, so it clears the stale flags and rebinds.
+    // (Stripping on htmx:beforeHistorySave instead would mutate the live page, whose rows still
+    // have listeners, and double-bind them on the next load.)
+    document.addEventListener('htmx:historyRestore', function () {
+        document.querySelectorAll('[data-table-expand-bound]').forEach(function (el) {
+            delete el.dataset.tableExpandBound;
+        });
+        bindAllTables();
+    });
+
     if (window.htmx) {
         window.htmx.onLoad(function (el) {
             bindAllTables();
