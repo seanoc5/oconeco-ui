@@ -302,6 +302,11 @@
         return window.keymap.isTypingTarget(target);
     }
 
+    // ArrowUp/ArrowDown share a binding with j/k; a focused radio or range input keeps the arrows.
+    function keepsArrow(event) {
+        return event.key.indexOf('Arrow') === 0 && window.keymap.keepsArrowKeys(event.target);
+    }
+
     function focusedDataRow(table) {
         var active = document.activeElement;
         return active && rowIdFromElement(table, active) !== null ? active : null;
@@ -355,7 +360,7 @@
             // ArrowDown isn't a single-character sequence, so keymap's own typing-target
             // guard doesn't cover it (only 'j' gets that for free) -- guard it here too, or
             // this would steal the arrow key from a textarea/select inside an open detail row.
-            if (isTypingTarget(event.target)) return;
+            if (isTypingTarget(event.target) || keepsArrow(event)) return;
             var table = currentTable(getTables());
             if (!table) return;
             event.preventDefault();
@@ -369,7 +374,7 @@
         keys: ['ArrowUp', 'k'],
         label: 'Move row cursor up',
         handler: function (event) {
-            if (isTypingTarget(event.target)) return;
+            if (isTypingTarget(event.target) || keepsArrow(event)) return;
             var table = currentTable(getTables());
             if (!table) return;
             event.preventDefault();
