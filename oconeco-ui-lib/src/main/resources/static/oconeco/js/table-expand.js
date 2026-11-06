@@ -209,10 +209,11 @@
         if (row.dataset.tableExpandBound === 'true') return;
         row.dataset.tableExpandBound = 'true';
 
-        // Keeps activeIndex in sync with whichever row actually has focus, however it got there
-        // (Tab, or a page-specific script restoring focus after its own action) -- not just a
-        // click or j/k press, both of which already called setActiveIndex explicitly.
-        row.addEventListener('focus', function () {
+        // Keeps activeIndex in sync with whichever row holds focus, however it got there (Tab, a
+        // click on a row checkbox, or a page script restoring focus). focusin, not focus: it also
+        // fires for a focused child (a row checkbox), which never fires the row's own focus event.
+        // Every reader of activeIndex (moveCursor, toggle, activeRow) relies on this one sync.
+        row.addEventListener('focusin', function () {
             setActiveIndex(table, row);
         });
 
@@ -316,13 +317,6 @@
         var st = getState(table);
         var rows = getDataRows(table);
         if (rows.length === 0) return;
-        // A focused child (a row checkbox) never fires the row's own focus listener, and the
-        // row click handler ignores inputs, so activeIndex can be stale: start from the row that
-        // actually contains focus when there is one.
-        var active = document.activeElement;
-        var focusedRow = active && active.closest ? active.closest('tbody > tr') : null;
-        var focusedIdx = focusedRow ? rows.indexOf(focusedRow) : -1;
-        if (focusedIdx >= 0) st.activeIndex = focusedIdx;
         var next = st.activeIndex + delta;
         if (next < 0) next = 0;
         if (next > rows.length - 1) next = rows.length - 1;
