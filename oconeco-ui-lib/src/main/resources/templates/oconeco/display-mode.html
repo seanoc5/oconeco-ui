@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/display-mode :: menu (oconeco-ui#4 addendum, fand-app ADR 0024 section 6): the Clean /
+ Detailed control, designed as the first row of a small "Display" settings popover so more
+ advanced settings can be added under it later without a new button.
+
+   id         : unique id prefix (several can sit on one page)
+   scope      : 'user' | 'card'
+                user -> sets data-display on <body>; two choices, Clean | Detailed
+                card -> sets data-display on the nearest [data-display-card], section or table;
+                        three choices, Same as page | Clean | Detailed (nearest ancestor wins)
+   current    : 'clean' | 'detailed' | 'inherit'  (card default 'inherit'; user default 'clean')
+   persistUrl : optional. When set, a change POSTs the form (field displayMode) with htmx and no
+                swap -- the app stores the user's default (card choices are not stored; ADR B7).
+                The app's CSRF header setup applies as for any other hx-post.
+
+ display-mode.js applies the attribute immediately (no round trip), fires a bubbling
+ 'oconeco:display-mode' event {scope, mode} on the target, and works inside htmx swaps because the
+ listener is delegated on document. Without JS the radios still post when persistUrl's form is
+ submitted by the app; the attribute is simply not applied live.
+
+ The popover is the native [popover] element: Esc and outside click close it, focus returns to the
+ button. The mode only changes decoration; it never hides or reveals data (the server decides that).
+-->
+<th:block th:fragment="menu(id, scope, current, persistUrl)">
+    <button type="button" class="btn-quiet inline-flex items-center gap-1 text-xs"
+            th:attr="popovertarget=${id + '-pop'}, aria-label=${scope == 'user' ? 'Display settings' : 'Display settings for this card'}">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7"/><circle cx="10.5" cy="4.5" r="1.5"/><circle cx="5.5" cy="11.5" r="1.5"/></svg>
+        <span>Display</span>
+    </button>
+    <div popover th:id="${id + '-pop'}" class="oc-display-menu">
+        <form th:attr="data-display-scope=${scope},
+                       hx-post=${persistUrl},
+                       hx-trigger=${persistUrl != null ? 'change' : null},
+                       hx-swap=${persistUrl != null ? 'none' : null}">
+            <fieldset>
+                <legend th:text="${scope == 'user' ? 'Detail level (my default)' : 'Detail level (this card)'}">Detail level</legend>
+                <div class="oc-display-seg">
+                    <label th:if="${scope == 'card'}">
+                        <input type="radio" name="displayMode" value="inherit" data-display-mode
+                               th:checked="${current == null or current == 'inherit'}">
+                        <span>Same as page</span>
+                    </label>
+                    <label>
+                        <input type="radio" name="displayMode" value="clean" data-display-mode
+                               th:checked="${current == 'clean' or (scope == 'user' and current == null)}">
+                        <span>Clean</span>
+                    </label>
+                    <label>
+                        <input type="radio" name="displayMode" value="detailed" data-display-mode
+                               th:checked="${current == 'detailed'}">
+                        <span>Detailed</span>
+                    </label>
+                </div>
+            </fieldset>
+            <p class="oc-display-hint">Detailed adds origin colours, denser rows and extra columns. It never shows or hides data.</p>
+        </form>
+    </div>
+</th:block>
+</body>
+</html>

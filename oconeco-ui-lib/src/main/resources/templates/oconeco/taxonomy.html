@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/taxonomy :: chips (oconeco-ui#4, fand-app ADR 0024): the visible half of the display
+ taxonomy. The other half is the container class (see static/oconeco/css/display-taxonomy.css):
+ the caller puts the matching class on the card/panel itself, and this fragment renders the words.
+
+   standing : 'exploratory' | 'official' | null   exploratory -> "Exploratory" chip (dashed outline)
+   audience : 'power'       | 'public'   | null   power       -> "Power users" lock chip (filled)
+   origin   : 'source'      | 'calculated'| null  -> "Published source" / "OconEco calculated" chip
+
+ Official, public and a null origin render nothing ("mark only what's unusual"). The origin chip is
+ always in the markup but the CSS shows it only in Detailed mode or inside .oc-detail-context.
+ Pass the values the SERVER already resolved. The audience chip must only be rendered for a
+ viewer who already received the value; this fragment is decoration, never the access check.
+
+ Container classes the caller adds alongside:
+   exploratory -> oc-standing-exploratory   source -> oc-origin-source   calculated -> oc-origin-calculated
+ Every chip carries a glyph and a word, so no cue depends on colour alone.
+-->
+<th:block th:fragment="chips(standing, audience, origin)">
+    <span th:if="${standing == 'exploratory'}" class="oc-chip oc-chip-exploratory"
+          title="Not the official FAND vintage: a candidate, scenario or alternative">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2"/></svg>
+        Exploratory
+    </span>
+    <span th:if="${audience == 'power'}" class="oc-chip oc-chip-power"
+          title="Visible to power users only">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2h1v7H4V7h1Zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2Z"/></svg>
+        Power users
+    </span>
+    <span th:if="${origin == 'source'}" class="oc-chip oc-chip-origin oc-chip-origin-source"
+          title="Published by the source agency">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 2h5l3 3v9H4V2Zm5 0v3h3"/></svg>
+        Published source
+    </span>
+    <span th:if="${origin == 'calculated'}" class="oc-chip oc-chip-origin oc-chip-origin-calculated"
+          title="Calculated by OconEco">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="2" width="10" height="12" rx="1.5"/><path d="M5.5 5h5M5.5 8h1M9.5 8h1M5.5 11h1M9.5 11h1"/></svg>
+        OconEco calculated
+    </span>
+</th:block>
+</body>
+</html>

@@ -8,6 +8,7 @@ civicstrata and spring-search-tempo.
 | [docs/oconeco-ui-policy.md](docs/oconeco-ui-policy.md) | The decided policy and its decision log. **Source of truth.** |
 | [docs/tailwind-4.md](docs/tailwind-4.md) | Tailwind 4, the CSS standard for every app: entry stylesheet shape, renames, build, migration checklist. |
 | [docs/app-palettes.md](docs/app-palettes.md) | Each app's colours and theme support, plus the layout every app shares. |
+| [docs/display-taxonomy.md](docs/display-taxonomy.md) | Origin / standing / audience cues and the Clean / Detailed display mode: the look, the CSS and the fragments (proposed convention). |
 | [skill/SKILL.md](skill/SKILL.md) | The `oconeco-web-ui` Claude skill: the working summary that every worker loads. |
 | [oconeco-ui-lib/](oconeco-ui-lib) | The shared library: Thymeleaf fragments, JS and the Kotlin table/keymap kit. Apps use it as a git submodule; see [docs/oconeco-ui-lib.md](docs/oconeco-ui-lib.md). |
 

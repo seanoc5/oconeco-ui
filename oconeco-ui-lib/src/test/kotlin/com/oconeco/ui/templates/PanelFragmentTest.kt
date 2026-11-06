@@ -34,6 +34,47 @@ class PanelFragmentTest {
     }
 
     @Test
+    fun `panelcue appends cue classes to the section and renders chips after the title`() {
+        val html = render("cue")
+        assertContains(html, """<section id="p7" aria-labelledby="p7-title" class="rounded-lg border border-line-strong bg-surface overflow-hidden oc-standing-exploratory oc-origin-calculated">""")
+        assertContains(html, """Candidate</h2> <span class="oc-chip oc-chip-exploratory"""")
+        assertContains(html, "Power users")
+        assertContains(html, "OconEco calculated")
+        assertFalse(html.contains("th:"), html)
+    }
+
+    @Test
+    fun `official public unmarked values render no chips`() {
+        assertFalse(render("plain-chips").contains("oc-chip"))
+    }
+
+    @Test
+    fun `origin chip is always in the markup, CSS decides when it shows`() {
+        val html = render("source-chip")
+        assertContains(html, "oc-chip-origin oc-chip-origin-source")
+        assertContains(html, "Published source")
+    }
+
+    @Test
+    fun `user-scope menu has two choices and posts via htmx when given a url`() {
+        val html = render("menu-user")
+        assertContains(html, """data-display-scope="user"""")
+        assertContains(html, """hx-post="/prefs/display"""")
+        assertContains(html, """hx-trigger="change"""")
+        assertFalse(html.contains("""value="inherit""""), html)
+        assertContains(html, """value="clean" data-display-mode checked""")
+    }
+
+    @Test
+    fun `card-scope menu adds Same as page and checks the current value`() {
+        val html = render("menu-card")
+        assertContains(html, """data-display-scope="card"""")
+        assertContains(html, """value="inherit"""")
+        assertContains(html, """value="detailed" data-display-mode checked""")
+        assertFalse(html.contains("hx-post"), html)
+    }
+
+    @Test
     fun `panelx puts titleAside right after the title, as direct band children`() {
         val html = render("six")
         assertContains(html, """Content</h2> <span class="badge">RUNNING</span><input type="search" class="flex-1">""")

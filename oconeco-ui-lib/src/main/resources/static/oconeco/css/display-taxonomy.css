@@ -1,0 +1,179 @@
+/*
+ * Display taxonomy cues (oconeco-ui#4, from fand-app ADR 0024): three independent axes on a value.
+ *
+ *   Standing  official | exploratory   -> BORDER SHAPE  (exploratory = dashed; official = nothing)
+ *   Origin    source | calculated      -> COLOUR + glyph (tint on the container, chip with a label)
+ *   Audience  public | power           -> LOCK BADGE     (power-user content only)
+ *
+ * Why those channels: each axis gets its own visual channel, so they never fight. Shape (dashed vs
+ * solid) survives grayscale, colour carries origin, and a text-bearing badge carries audience.
+ * Colour is never the only cue: every origin chip has a glyph and a word, the dashed border has an
+ * "Exploratory" chip beside it, and the lock badge says "Power users".
+ *
+ * Load order: import this AFTER Tailwind (`@import "tailwindcss"`). It is deliberately unlayered
+ * so its `border-style: dashed` beats Tailwind's layered `border` utility without `!important`.
+ * Colours come from the theme tokens (--surface, --ink, --line-strong); the only new tokens are
+ * the two origin hues below, with a light and a dark value. A theme may override them.
+ *
+ * Class names: `oc-*` are the shared names. `fand-*` are the placeholder names fand-app's ADR 0024
+ * ships; they are aliases here so fand-app needs no template change to get the final look, and can
+ * be dropped once fand-app renames.
+ */
+
+:root {
+    /* Hues are mid-tone and avoid the app greens/ambers/reds so they cannot be mistaken for
+       status colours (--ok/--warn/--bad). Contrast vs the page surface: >= 6:1 in both modes. */
+    --oc-origin-source: #1f5fa8;     /* blue   : agency-published */
+    --oc-origin-calculated: #7a3fb0; /* violet : OconEco-calculated */
+    --oc-origin-tint: 14%;           /* how much hue goes into a container tint (Detailed only) */
+
+    /* Display mode (see "Clean / Detailed" below). Both are inherited; nearest ancestor wins. */
+    --oc-detailed: 0;                /* 0 = Clean, 1 = Detailed; multiplies the origin tint */
+    --oc-origin-display: none;       /* display value of the inline origin chip */
+}
+
+:root[data-theme="dark"] {
+    --oc-origin-source: #6aa9e8;
+    --oc-origin-calculated: #b98ae6;
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+        --oc-origin-source: #6aa9e8;
+        --oc-origin-calculated: #b98ae6;
+    }
+}
+
+/* ---- Clean / Detailed ---------------------------------------------------------------------
+ * The mode only toggles decoration. It never hides or reveals data (the server decides that).
+ * `data-display` may sit on <body> (the user's default) and on any card or table (an override);
+ * the custom properties inherit, so the nearest ancestor wins with no specificity fights.
+ * A drill-down panel opts in with .oc-detail-context: origin is always visible there (ADR 0015
+ * Option B keeps origin in drill-down detail in both modes).
+ */
+[data-display="clean"]    { --oc-detailed: 0; --oc-origin-display: none; }
+[data-display="detailed"] { --oc-detailed: 1; --oc-origin-display: inline-flex; }
+.oc-detail-context        { --oc-detailed: 1; --oc-origin-display: inline-flex; }
+
+/* ---- Standing: exploratory = dashed border ------------------------------------------------
+ * 2px dashed in --line-strong (3:1 against the surface by the theme rules) so it reads at a
+ * glance and in grayscale. Official gets no class and keeps the normal solid 1px border. The
+ * border colour stays neutral on purpose: colour belongs to the origin axis.
+ * Marks CONTAINERS (cards, panels, columns, page headers), never table cells or rows.
+ */
+.oc-standing-exploratory,
+.fand-standing-exploratory {
+    border-style: dashed;
+    border-width: 2px;
+    border-color: var(--line-strong, currentColor);
+}
+
+/* ---- Origin: colour on the container, only when its class is present ----------------------
+ * The server adds the class only when origin differs from the page or table default ("mark only
+ * what's unusual"). In Clean mode --oc-detailed is 0, so the tint is 0% and the container looks
+ * unmarked; in Detailed mode (or inside .oc-detail-context) the tint appears.
+ */
+.oc-origin-source,
+.fand-origin-source {
+    --oc-origin: var(--oc-origin-source);
+}
+.oc-origin-calculated,
+.fand-origin-calculated {
+    --oc-origin: var(--oc-origin-calculated);
+}
+.oc-origin-source,
+.fand-origin-source,
+.oc-origin-calculated,
+.fand-origin-calculated {
+    background-image: linear-gradient(
+        color-mix(in srgb, var(--oc-origin) calc(var(--oc-detailed) * var(--oc-origin-tint)), transparent),
+        color-mix(in srgb, var(--oc-origin) calc(var(--oc-detailed) * var(--oc-origin-tint)), transparent));
+}
+
+/* ---- Chips (rendered by templates/oconeco/taxonomy.html) -----------------------------------
+ * One shape for all three: 11px label (policy type scale), 1px border, glyph + word.
+ */
+.oc-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0 0.375rem;
+    font-size: 11px;
+    line-height: 1.125rem;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--ink, inherit);
+    background: var(--surface, transparent);
+    border: 1px solid var(--line-strong, currentColor);
+    border-radius: 9999px;
+}
+.oc-chip > svg { width: 0.75rem; height: 0.75rem; flex: none; }
+
+/* Exploratory chip repeats the dashed border at chip scale, so the word and the shape agree. */
+.oc-chip-exploratory { border-style: dashed; }
+
+/* Audience: filled, so it reads as a different kind of mark from the two outlines. */
+.oc-chip-power {
+    color: var(--surface, #fff);
+    background: var(--ink, #1a1a1a);
+    border-color: var(--ink, #1a1a1a);
+}
+
+/* Origin chip: hue border and a tint of the hue behind ink text (ink on tint >= 9:1). */
+.oc-chip-origin {
+    display: var(--oc-origin-display);
+    border-color: var(--oc-chip-hue);
+    background: color-mix(in srgb, var(--oc-chip-hue) 16%, var(--surface, transparent));
+}
+.oc-chip-origin-source     { --oc-chip-hue: var(--oc-origin-source); }
+.oc-chip-origin-calculated { --oc-chip-hue: var(--oc-origin-calculated); }
+
+/* Grayscale / forced colours: keep shape and text; drop the hue-only parts. */
+@media (forced-colors: active) {
+    .oc-standing-exploratory,
+    .fand-standing-exploratory { border-color: CanvasText; }
+    .oc-chip { border-color: CanvasText; background: Canvas; color: CanvasText; }
+    .oc-chip-power { background: CanvasText; color: Canvas; }
+}
+
+/* ---- Display-mode menu (templates/oconeco/display-mode.html) -------------------------------- */
+.oc-display-menu {
+    min-width: 14rem;
+    padding: 0.5rem 0.75rem 0.75rem;
+    color: var(--ink, inherit);
+    background: var(--surface, Canvas);
+    border: 1px solid var(--line-strong, currentColor);
+    border-radius: 0.5rem;
+}
+.oc-display-menu fieldset { margin: 0; padding: 0; border: 0; }
+.oc-display-menu legend {
+    padding: 0;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--label, var(--ink-muted, inherit));
+}
+.oc-display-seg { display: flex; margin-top: 0.25rem; }
+.oc-display-seg > label {
+    flex: 1;
+    padding: 0.25rem 0.5rem;
+    font-size: 12.5px;
+    text-align: center;
+    cursor: pointer;
+    border: 1px solid var(--line-strong, currentColor);
+}
+.oc-display-seg > label + label { margin-left: -1px; }
+.oc-display-seg > label:first-child { border-radius: 0.375rem 0 0 0.375rem; }
+.oc-display-seg > label:last-child  { border-radius: 0 0.375rem 0.375rem 0; }
+.oc-display-seg input { position: absolute; opacity: 0; pointer-events: none; }
+/* Selected = filled with the accent AND a check mark, so it is not colour-only. */
+.oc-display-seg input:checked + span::before { content: "\2713\00a0"; }
+.oc-display-seg > label:has(input:checked) {
+    color: var(--accent-ink, #fff);
+    background: var(--accent, #1a1a1a);
+    border-color: var(--accent, #1a1a1a);
+    font-weight: 600;
+}
+.oc-display-seg > label:has(input:focus-visible) {
+    outline: 2px solid var(--accent, currentColor);
+    outline-offset: 2px;
+}
+.oc-display-hint { margin: 0.25rem 0 0; font-size: 11px; color: var(--ink-muted, inherit); }

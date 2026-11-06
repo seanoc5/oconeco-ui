@@ -49,17 +49,28 @@
  panel(...) is panelx with titleAside=null, kept so the existing five-argument callers don't change
  (Thymeleaf rejects a call whose argument count differs from the signature, so the extra
  parameter can't just be appended to panel).
+
+ panelcue (oconeco-ui#4, display taxonomy) adds [cueClass] and [cues] after body: cueClass is appended to
+ the <section>'s class (oc-standing-exploratory, oc-origin-source, oc-origin-calculated; see
+ static/oconeco/css/display-taxonomy.css), and cues is a fragment expression for the chips that sit
+ in the band right after the title (and after titleAside), normally
+ ~{oconeco/taxonomy :: chips(standing, audience, origin)}. panelx is panelcue with both null, so the
+ markup of every existing caller is unchanged.
 -->
 <th:block th:fragment="panel(id, title, headerRight, bodyClass, body)"
           th:replace="~{oconeco/panel :: panelx(${id}, ${title}, null, ${headerRight}, ${bodyClass}, ${body})}"></th:block>
 
-<section th:fragment="panelx(id, title, titleAside, headerRight, bodyClass, body)"
+<th:block th:fragment="panelx(id, title, titleAside, headerRight, bodyClass, body)"
+          th:replace="~{oconeco/panel :: panelcue(${id}, ${title}, ${titleAside}, ${headerRight}, ${bodyClass}, ${body}, null, null)}"></th:block>
+
+<section th:fragment="panelcue(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues)"
           th:id="${id}"
           th:aria-labelledby="${id + '-title'}"
           th:with="ps=${panelStates != null ? panelStates.get(id) : null},
                    open=${ps == null or ps.open != false},
                    h=${ps != null ? ps.heightPx : null}"
           data-panel
+          th:classappend="${cueClass}"
           class="rounded-lg border border-line-strong bg-surface overflow-hidden">
     <div class="flex flex-wrap items-center gap-2 px-3 py-1.5 bg-band">
         <button type="button" data-panel-toggle
@@ -71,6 +82,7 @@
         </button>
         <h2 th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h2>
         <th:block th:if="${titleAside != null}"><th:block th:replace="${titleAside}"></th:block></th:block>
+        <th:block th:if="${cues != null}"><th:block th:replace="${cues}"></th:block></th:block>
         <div th:if="${headerRight != null}" class="ml-auto flex items-center gap-2 text-xs">
             <th:block th:insert="${headerRight}"></th:block>
         </div>

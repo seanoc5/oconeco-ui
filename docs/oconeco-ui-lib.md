@@ -11,6 +11,7 @@ seanoc5/corpusminder-spring#1339 phase 5, with its git history.
 |---|---|---|
 | Table kit | `com.oconeco.ui.table.*` (`TableModel`, `MiniTableModel`, `PageSizePolicy`, `HoverCardMeta`, `Cell`), fragments `templates/oconeco/{table,mini-table,column-chooser,view-prefs-toolbar,entity-icons}.html`, JS `static/oconeco/js/{column-chooser,view-prefs-toolbar,table-expand,row-detail-toggle,bulk-select-kit}.js` | page-specific table JS, the app's own persistence for saved view prefs |
 | Building blocks | fragments `templates/oconeco/{panel,empty,button,composer}.html` | |
+| Display taxonomy | CSS `static/oconeco/css/display-taxonomy.css`, fragments `templates/oconeco/{taxonomy,display-mode}.html` (and `panel :: panelcue`), JS `static/oconeco/js/display-mode.js`; see `display-taxonomy.md` | the server-side resolvers and the stored preference |
 | View prefs | `com.oconeco.ui.viewprefs.SavedViewPrefs` (interface), `ViewPrefsDefaults` | the app's own view-prefs table and service |
 | Keymap | `com.oconeco.ui.keymap.*` (`KeymapAction`, `KeymapCatalog`, `KeymapProfile`, `KeymapReservedCombos`), JS `static/oconeco/js/keymap.js` | the app's own action list |
 | Omnibar | JS `static/oconeco/js/command-palette.js` | the command registry (routes and labels) |
