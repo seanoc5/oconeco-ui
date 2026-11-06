@@ -93,6 +93,8 @@ Rules for apps:
 
 - The class and the audience chip come from the **service layer's** resolved values. Never use CSS or `th:if`
   as the access gate (ADR 0015 section 5).
+- Render the Display control **outside** any other `<form>`. Forms cannot nest: the parser drops the control's own
+  form, its radios join the outer form, and the scope and save wiring stop working.
 - Put cue classes on containers only; not on `<td>`, `<tr>` or inline numbers.
 - The chip fragment draws; the app decides. Pass `null` for an axis that does not apply.
 
