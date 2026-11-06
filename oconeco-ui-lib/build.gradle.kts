@@ -18,7 +18,11 @@ plugins {
 }
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_21
+    toolchain {
+        // Pin the compiler JDK so a consuming app compiles this module on a full JDK 21, not on
+        // whatever JVM runs Gradle (a JRE-only 21 has no javac; seanoc5/fand-app#1931).
+        languageVersion.set(JavaLanguageVersion.of(21))
+    }
 }
 
 repositories {
