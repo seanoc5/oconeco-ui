@@ -26,6 +26,11 @@
 (function () {
     'use strict';
 
+    // fand-app loads this script inside <main>, which htmx swaps (and re-evaluates) on every history
+    // restore; a second run would stack a second document click listener and historyRestore handler.
+    if (window.__ocoHoverCardLoaded) return;
+    window.__ocoHoverCardLoaded = true;
+
     var OPEN_DELAY_MS = 400;
     var CLOSE_GRACE_MS = 150;
     var COPIED_FEEDBACK_MS = 1500;

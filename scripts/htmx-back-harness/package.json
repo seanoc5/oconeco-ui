@@ -1,0 +1,1 @@
+{ "name": "htmx-back-harness", "private": true, "description": "Headless-Chrome check of table-expand.js / hover-card.js across in-place paging + Back (issue #8)", "dependencies": { "puppeteer-core": "24.x" } }
