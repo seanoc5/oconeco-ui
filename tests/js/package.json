@@ -1,0 +1,14 @@
+{
+  "name": "oconeco-ui-js-tests",
+  "private": true,
+  "description": "Headless browser tests for the oconeco-ui-lib client JS. Dev tooling only: never part of the published library artifact.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "htmx-1": "npm:htmx.org@1.9.10",
+    "htmx-2": "npm:htmx.org@2.0.11",
+    "tinykeys": "2.1.0"
+  }
+}
