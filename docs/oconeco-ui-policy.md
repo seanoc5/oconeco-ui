@@ -89,15 +89,19 @@ Check: reloading a filtered, sorted table shows the same rows.
 
 ## 3 · Visual rules
 
-### Tokens (CSS variables, both Tailwind apps)
+### Tokens (CSS variables, every app; Tailwind 4)
 
-- Colours are defined once as CSS variables (`--surface`, `--ink`, `--line`, `--accent`, `--ok/warn/bad`) and mapped into the Tailwind config. **Dark mode and named themes are coming (Q10)**, so this is binding from day one: a theme is a `[data-theme="…"]` block that redefines the variables, set on `<html>` from the user's server-side setting (with `prefers-color-scheme` as the default). Templates and components never use literal colour classes (`bg-white`, `text-gray-700`, `bg-amber-500`); only token-backed ones (`bg-surface`, `text-ink`, `bg-accent`). The CI lint flags literal colour classes. daisyUI (already in fand-app) works the same way and ships ready-made themes; evaluate it for corpusminder in phase 1 rather than hand-rolling a second theme system.
+- Colours are defined once as CSS variables (`--surface`, `--ink`, `--line`, `--accent`, `--ok/warn/bad`) and mapped to utilities with Tailwind 4's `@theme inline` in the app's entry CSS (no `tailwind.config.js`; see [`tailwind-4.md`](tailwind-4.md)). **Dark mode and named themes are coming (Q10)**, so this is binding from day one: a theme is a `[data-theme="…"]` block that redefines the variables, set on `<html>` from the user's server-side setting (with `prefers-color-scheme` as the default). Templates and components never use literal colour classes (`bg-white`, `text-gray-700`, `bg-amber-500`); only token-backed ones (`bg-surface`, `text-ink`, `bg-accent`). The CI lint flags literal colour classes. daisyUI (already in fand-app) works the same way and ships ready-made themes; evaluate it for corpusminder in phase 1 rather than hand-rolling a second theme system.
 - One accent colour per **theme**, defined as that theme's `--accent` (decided 2026-10-15, replacing the earlier fixed per-app accent: corpusminder amber, fand-app logo blue). Each app's default theme, and so its default accent, is listed in `app-palettes.md`. Buttons, links, focus rings and the selected row all use the accent; never hard-code it.
 - **Gold and amber** (decided 2026-10-31): gold reads as gold only at mid tone; darkened enough for white text it turns brown or olive. So a gold menu is mid-tone with dark text, and on a dark or light frame gold is the *highlight* (active item, buttons, indicators). Gold or amber is never text on a light page, only a fill with dark text on it. Every text/fill pair in every theme reaches 4.5:1. Shared themes: oconeco-ui#7.
 - Type scale: 11 (labels and meta) · 12.5 (tables) · 14 (body) · 16 (section heads) · 20 (page title). Nothing larger on working pages.
 - Numbers in tables use `tabular-nums` and are right-aligned; dates are relative ("3h ago") with the exact date and time in the hover card.
 
 ### Components (Thymeleaf fragments, not repeated class strings)
+
+*Naming:* `ui/<name>` below is the component's conceptual name. Shipped fragments live in
+`oconeco-ui-lib` as `oconeco/<name>` (`table`, `mini-table`, `column-chooser`, `panel`, `empty`,
+`button`, `composer`, `hover-card`); `ui/field` is still corpusminder's `fragments/ui/field`.
 
 - `ui/button :: btn(kind, label, key)`: primary / secondary / danger / quiet; shows its keyboard shortcut as a `<kbd>` hint.
 - `ui/panel`: bordered region with a header band, optional collapse, optional actions on the right.
@@ -347,7 +351,7 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 - **Each repo's CLAUDE.md** keeps two lines: "UI work follows the oconeco-web-ui skill (source: the oconeco-ui repo); reference page /admin/ui-kit."
 - **This repo (oconeco-ui)** holds the policy, `app-palettes.md` and the skill, and is the intended home of the phase 5 shared library. Discussion happens in corpusminder (OconEco › IT/Apps forum); only decisions land here.
 - **Shared code** (keymap, omnibar, hover card, autosave and undo client, fragments) starts inside corpusminder. After fand-app adopts it, it's extracted into a small Gradle library jar with templates under `templates/oconeco/` and assets under `static/oconeco/`; Spring serves both from the classpath (Q2, decided).
-- **All five apps converge on Tailwind** (Q1, decided). corpusminder and fand-app are the prototypes, but they are not exempt: when building the shared layer, challenge any implementation in any app that smells (duplicated markup, inline scripts, entity-to-template, ad hoc key handlers) rather than porting it as-is.
+- **All five apps converge on Tailwind 4** (Q1, decided; the version was fixed at v4 on 2026-11-05, see [`tailwind-4.md`](tailwind-4.md)). corpusminder and fand-app are the prototypes, but they are not exempt: when building the shared layer, challenge any implementation in any app that smells (duplicated markup, inline scripts, entity-to-template, ad hoc key handlers) rather than porting it as-is.
 
 ### Rollout, corpusminder first; each phase is an epic of small worker-sized pieces
 
@@ -358,13 +362,13 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 | 2 · Tables        | `TableModel` + `ui/table` · `user_view_prefs` · hover cards · migrate the 10 busiest list pages, then the rest                                             | Tables behave the same everywhere; preferences follow you |
 | 3 · Edit in place | `ui/field` · PATCH-field endpoints · autosave · change ledger + undo/redo + History panel                                                                  | Edit pages become optional; Ctrl+Z works                  |
 | 4 · Omnibar       | Three modes, rule-based classifier, Ask side panel, Resume item; later the learned classifier                                                              | One place to go for everything                            |
-| 5 · Spread        | Extract the library; fand-app adopts it fully; SAMlytics, civicstrata and spring-search-tempo move from Bootstrap to Tailwind and adopt it (Q1), each starting with a code-smell review | The apps feel like one family                             |
+| 5 · Spread        | Extract the library; fand-app adopts it fully; SAMlytics, civicstrata and spring-search-tempo move from Bootstrap straight to Tailwind 4 and adopt it (Q1), each starting with a code-smell review | The apps feel like one family                             |
 
 ## 11 · Decisions (all twelve answered 2026-10-07)
 
 | # | Question | Decision |
 |---|----------|----------|
-| Q1 | How far do the apps converge? | **All five apps move to Tailwind** and share the component layer. corpusminder and fand-app are the prototypes; challenge any app's implementation that smells instead of porting it. |
+| Q1 | How far do the apps converge? | **All five apps move to Tailwind** (v4, decided 2026-11-05) and share the component layer. corpusminder and fand-app are the prototypes; challenge any app's implementation that smells instead of porting it. |
 | Q2 | Shared code: library jar or copy-in? | Build inside corpusminder first; extract a Gradle library once comfortable (after fand-app adopts it). |
 | Q3 | Ask (LLM/agent) hotkey | `Ctrl`+`J`. Fallback: `/` then `?` as the first character. |
 | Q4 | What does `/` do? | **Always the omnibar** (auto mode). Page-specific search moves to `Ctrl`+`/`. `?` outside inputs opens the shortcut list; `?` as the first character in the omnibar switches to Ask; `Ctrl`+`J` opens the omnibar frozen in Ask. |
@@ -397,11 +401,12 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 | 2026-10-15 | spring-search-tempo colour | Slate / indigo (dark slate menu, faint indigo tint): neutral tool look, outside the four logo colours already taken. Theme rides with its Tailwind move (spring-search-tempo#176/#178). | Sean |
 | 2026-10-15 | Header height | 44px confirmed for every app (the canvas mockups used 52px); weight comes from the colour band, not height. | Sean |
 | 2026-10-15 | Accent | One accent per theme (its `--accent`), not one fixed per app; the old corpusminder-amber / fand-blue rule is retired. Matches the five corpusminder themes in PR #1356. | Sean |
-| 2026-10-17 | Dark app-colour menus now | fand-app, civicstrata, SAMlytics get a dark left menu in their own colour (SAMlytics teal, replacing dark grey), ahead of the Tailwind move for the Bootstrap apps. Starting colours in `app-palettes.md`. | Sean |
 | 2026-10-15 | Undo retention | Per user, keep the larger of the last 50 groups or the last 24 hours; nightly purge of the rest (issue #1326). The History panel shows only retained edits. | Sean |
+| 2026-10-17 | Dark app-colour menus now | fand-app, civicstrata, SAMlytics get a dark left menu in their own colour (SAMlytics teal, replacing dark grey), ahead of the Tailwind move for the Bootstrap apps. Starting colours in `app-palettes.md`. | Sean |
 | 2026-10-21 | Sub-tables | Lists inside a detail page are real tables: default 10 rows, scroll inside the panel, pager, sortable headers, search-as-you-type, prefixed URL params (`@Qualifier` Pageable), optional alternate views; row click selects, ↗ opens; pipeline-status glyphs empty when not run (section 5). | Sean |
 | 2026-10-22 | Detail pages | Header panel (band + title + one fact grid), wide main column + narrow rail, optional `?layout=triage` for list members, band-header panels, one-line empty sections, action rows with cost tags, accent links with ↗ open, inline errors (section 5 "Detail pages"; from the question R1–R9 and corpus L1–L5 rounds, PRs #1476/#1492). | Sean |
 | 2026-10-22 | Trailing slashes | Every app 308-redirects `/x/` to `/x` (query kept) with `UrlHandlerFilter` ahead of Spring Security; slash-free is canonical, never an in-place rewrite (section 9). | Sean |
 | 2026-10-29 | Detail-page fragments | `ui/panel`, `ui/empty`, `ui/button` and `ui/composer` are built (corpusminder #1523, now in `oconeco-ui-lib`); detail pages call them instead of copying markup from #1476/#1492 (section 5 "Detail pages"). | Sean |
 | 2026-10-31 | Panel title slot | `oconeco/panel :: panelx(id, title, titleAside, headerRight, bodyClass, body)` adds controls right after the title (status badge, view toggle, a growing search box); `panel(...)` is unchanged and equals `panelx` with `titleAside=null`. Lets corpusminder #1728 move its last two hand-built bands. | Sean (H1) |
 | 2026-10-31 | Frame, footer, right column, gold | The left menu and header are one frame: one colour, or only the menu coloured, never two strong colours. No footer emphasis (quiet version in the menu is fine). No right-hand menu; the right column is an optional details panel. Gold is mid-tone with dark text or a highlight only, never text on a light page; every pair reaches 4.5:1 (sections 3 and 8; corpusminder PR #1785 themes; shared themes in #7). | Sean (L3) |
+| 2026-11-05 | Tailwind 4 is the standard | Every OconEco app uses Tailwind CSS v4: config in CSS (`@theme inline` over the existing tokens, `@source` for `oconeco-ui-lib`), no `tailwind.config.js`, `@tailwindcss/cli`. SAMlytics, civicstrata and spring-search-tempo migrate from Bootstrap **straight to v4**, with the default palette removed (`--color-*: initial`) from day one; corpusminder upgrades in place first (codemod + before/after ui-kit screenshots), then fand-app (with daisyUI 5). The shared themes (#7) ship as a CSS file apps `@import`. Details and checklist: `docs/tailwind-4.md`. From the 2026-11-01 review (PR #9, F5). | Sean |

@@ -72,9 +72,10 @@ Why a submodule and not a published jar (decided in #1339 phase 5):
   build, a release workflow, and a per-package Actions access grant for each app's CI.
 - **The exact commit is pinned** in each app's git history, so a deploy always builds the library
   version that app was tested with.
-- **Tailwind sees the sources.** Each app's `tailwind.config.js` globs
-  `./oconeco-ui/oconeco-ui-lib/src/main/resources/**`, so classes used only in library templates
-  are not purged. A jar would need an extract step before every CSS build.
+- **Tailwind sees the sources.** Each app's CSS build scans
+  `oconeco-ui/oconeco-ui-lib/src/main/resources/**`, so classes used only in library templates
+  are not purged: a `content` glob in `tailwind.config.js` on Tailwind 3, an `@source` line in the
+  entry CSS on Tailwind 4 (the standard; see `tailwind-4.md`). A jar would need an extract step before every CSS build.
 - **One file to change later.** If publishing ever wins, an app swaps the two `settings.gradle.kts`
   lines for a Maven coordinate. Nothing else in the app refers to how the library arrives.
 
@@ -99,17 +100,37 @@ Plugin versions in `oconeco-ui-lib/build.gradle.kts` (Kotlin, Spring dependency-
 must equal the consuming app's own: Gradle rejects a second version of a plugin already on the
 build's classpath. Bump them here and in the apps together.
 
+### Testing the client JS
+
+The library's browser JavaScript has its own headless suite in `tests/js/` (Playwright driving
+Google Chrome against static fixture pages; no app, no Spring context). Dev tooling only: it sits
+outside `oconeco-ui-lib/`, so nothing from it ships in the library artifact. CI runs it as the
+`js` job in `.github/workflows/ci.yml`.
+
+```
+cd tests/js && npm ci && npm test
+```
+
+Needs Node 22 and Google Chrome installed. Every spec runs twice, once against htmx 1.9.10 and
+once against 2.0.11 (the newest 2.x an app vendors), both pinned in `tests/js/package.json`.
+Today it covers `table-expand.js` (toggle, one row open at a time, `e`/`j`/`k`) and `keymap.js`
+(single-key shortcuts fire with a checkbox, radio or button focused, not with a text input,
+textarea, select or contenteditable focused).
+
+To add a script: add a fixture page under `tests/js/fixtures/` (load the script through
+`load.js`'s `data-widgets` attribute) and a `*.spec.js` under `tests/js/specs/`.
+
 ## Next
 
 1. **Other apps adopt it**: fand-app first (#1339 carve 2), then SAMlytics, civicstrata and
-   spring-search-tempo after their Tailwind moves. Each drops its copied files (for example
+   spring-search-tempo after their moves to Tailwind 4. Each drops its copied files (for example
    SAMlytics' own `static/js/command-palette.js`) for the submodule.
 2. **Chrome extraction**: a nav-model interface the shared left menu and header render against,
    each app supplying its own implementation.
-3. **Theme-token CSS**: the `[data-theme]` blocks from corpusminder's `tailwind-input.css` as a
-   Tailwind preset plus a tokens stylesheet, with a theme-resolver interface. Wants a
+3. **Theme-token CSS**: the `[data-theme]` blocks from corpusminder's `tailwind-input.css` as one
+   `static/oconeco/css/themes.css` that each app's Tailwind 4 entry CSS `@import`s (v4 has no
+   JS presets), with a theme-resolver interface (oconeco-ui#7). Wants a
    visual-regression check first.
-4. **CI here**: a small workflow running `./gradlew :oconeco-ui-lib:test` on PRs.
 
 ## In-place table (issue #8)
 
