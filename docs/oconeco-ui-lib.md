@@ -131,4 +131,3 @@ To add a script: add a fixture page under `tests/js/fixtures/` (load the script 
    `static/oconeco/css/themes.css` that each app's Tailwind 4 entry CSS `@import`s (v4 has no
    JS presets), with a theme-resolver interface (oconeco-ui#7). Wants a
    visual-regression check first.
-4. **CI here**: a small workflow running `./gradlew :oconeco-ui-lib:test` on PRs.
