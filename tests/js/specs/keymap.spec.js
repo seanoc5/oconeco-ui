@@ -1,10 +1,18 @@
 const { test, expect } = require('@playwright/test');
 const { fixtureUrl } = require('./helpers');
 
+// Any uncaught script error on the page fails the test, as in table-expand.spec.js.
+let pageErrors;
+test.beforeEach(({ page }) => {
+  pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+});
+test.afterEach(() => {
+  expect(pageErrors).toEqual([]);
+});
+
 // Registers a counting binding and returns a reader for the count.
 async function setup(page, testInfo, keys) {
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(fixtureUrl('keymap.html', testInfo));
   const want = testInfo.project.name.replace('htmx-', '');
   expect(await page.evaluate(() => window.htmx.version.replace(/^v/, ''))).toBe(want);
@@ -12,7 +20,7 @@ async function setup(page, testInfo, keys) {
     window.__fired = 0;
     window.keymap.register({ id: 't.count', scope: 'global', keys: k, label: 'count', handler: () => { window.__fired++; } });
   }, keys);
-  return { fired: () => page.evaluate(() => window.__fired), errors };
+  return { fired: () => page.evaluate(() => window.__fired) };
 }
 
 test.describe('single-character shortcut', () => {
