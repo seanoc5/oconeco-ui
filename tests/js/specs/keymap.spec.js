@@ -6,6 +6,8 @@ async function setup(page, testInfo, keys) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(fixtureUrl('keymap.html', testInfo));
+  const want = testInfo.project.name.replace('htmx-', '');
+  expect(await page.evaluate(() => window.htmx.version.replace(/^v/, ''))).toBe(want);
   await page.evaluate((k) => {
     window.__fired = 0;
     window.keymap.register({ id: 't.count', scope: 'global', keys: k, label: 'count', handler: () => { window.__fired++; } });

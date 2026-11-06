@@ -96,6 +96,10 @@ build checkout). If the submodule has local work in it, it only warns.
 
 An app pins whatever commit it has tested. Apps don't have to move together.
 
+Plugin versions in `oconeco-ui-lib/build.gradle.kts` (Kotlin, Spring dependency-management)
+must equal the consuming app's own: Gradle rejects a second version of a plugin already on the
+build's classpath. Bump them here and in the apps together.
+
 ### Testing the client JS
 
 The library's browser JavaScript has its own headless suite in `tests/js/` (Playwright driving
@@ -115,10 +119,6 @@ textarea, select or contenteditable focused).
 
 To add a script: add a fixture page under `tests/js/fixtures/` (load the script through
 `load.js`'s `data-widgets` attribute) and a `*.spec.js` under `tests/js/specs/`.
-
-Plugin versions in `oconeco-ui-lib/build.gradle.kts` (Kotlin, Spring dependency-management)
-must equal the consuming app's own: Gradle rejects a second version of a plugin already on the
-build's classpath. Bump them here and in the apps together.
 
 ## Next
 

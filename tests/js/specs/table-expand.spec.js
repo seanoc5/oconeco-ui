@@ -4,6 +4,9 @@ const { fixtureUrl } = require('./helpers');
 test.beforeEach(async ({ page }, testInfo) => {
   page.on('pageerror', (e) => { throw e; });
   await page.goto(fixtureUrl('table-expand.html', testInfo));
+  // The matrix is only worth running if the two projects really load different htmx builds.
+  const want = testInfo.project.name.replace('htmx-', '');
+  expect(await page.evaluate(() => window.htmx.version.replace(/^v/, ''))).toBe(want);
   // htmx.onLoad / DOMContentLoaded binds the rows; wait until the first one is bound.
   await expect(page.locator('#t-row-1')).toHaveAttribute('data-table-expand-bound', 'true');
 });
@@ -54,7 +57,10 @@ test('e key expands the focused row and collapses it again', async ({ page }) =>
   await row(page, 2).focus();
   await page.keyboard.press('e');
   await expect(detail(page, 2)).toBeVisible();
-  await row(page, 2).focus(); // opening moves focus into the detail's first field
+  // Opening moves focus into the detail's first field after a 50 ms timer; let that land
+  // before refocusing the row, or the timer could steal focus after the refocus.
+  await expect(page.locator('#field-2')).toBeFocused();
+  await row(page, 2).focus();
   await page.keyboard.press('e');
   await expect(detail(page, 2)).toBeHidden();
 });
