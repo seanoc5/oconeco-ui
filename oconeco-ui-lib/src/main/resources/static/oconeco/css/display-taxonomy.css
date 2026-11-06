@@ -10,10 +10,16 @@
  * Colour is never the only cue: every origin chip has a glyph and a word, the dashed border has an
  * "Exploratory" chip beside it, and the lock badge says "Power users".
  *
- * Load order: import this AFTER Tailwind (`@import "tailwindcss"`). It is deliberately unlayered
- * so its `border-style: dashed` beats Tailwind's layered `border` utility without `!important`.
- * Colours come from the theme tokens (--surface, --ink, --line-strong); the only new tokens are
- * the two origin hues below, with a light and a dark value. A theme may override them.
+ * Load order: load this AFTER the app stylesheet in both Tailwind 3 and 4. It is unlayered: under
+ * Tailwind 4 that beats the layered `border` utility; under Tailwind 3 (which emits unlayered CSS)
+ * it wins on source order against `border-2` / `border-<colour>` utilities of equal specificity.
+ *
+ * Tokens it reads as CSS custom properties: --surface, --ink, --line-strong, --accent, --accent-ink
+ * (optional: --ink-muted, --label). Each has a fallback so nothing breaks when one is missing, but
+ * the documented look and contrast only hold where they exist; see docs/display-taxonomy.md
+ * "Token dependency" for what to define when an app (e.g. Tailwind 3 + daisyUI) has colour
+ * utilities but no such custom properties. The only tokens this file adds are the two origin hues
+ * and --oc-standing-border (optional override of the dashed border colour).
  *
  * Class names: `oc-*` are the shared names. `fand-*` are the placeholder names fand-app's ADR 0024
  * ships; they are aliases here so fand-app needs no template change to get the final look, and can
@@ -32,7 +38,12 @@
     --oc-origin-display: none;       /* display value of the inline origin chip */
 }
 
-:root[data-theme="dark"] {
+/* Dark hues. Three ways in: [data-theme="dark"] on <html>, prefers-color-scheme when no theme is
+   set, or the [data-oc-scheme="dark"] hook below, which an app with its own named dark themes
+   (daisyUI "night", fand-dark, ...) sets on <html> next to its theme name, or copies these two
+   lines into its own theme block. */
+:root[data-theme="dark"],
+[data-oc-scheme="dark"] {
     --oc-origin-source: #6aa9e8;
     --oc-origin-calculated: #b98ae6;
 }
@@ -55,16 +66,18 @@
 .oc-detail-context        { --oc-detailed: 1; --oc-origin-display: inline-flex; }
 
 /* ---- Standing: exploratory = dashed border ------------------------------------------------
- * 2px dashed in --line-strong (3:1 against the surface by the theme rules) so it reads at a
- * glance and in grayscale. Official gets no class and keeps the normal solid 1px border. The
- * border colour stays neutral on purpose: colour belongs to the origin axis.
+ * 2px dashed in --oc-standing-border, else --line-strong. The border must reach 3:1 against the
+ * surface to read in grayscale; an app whose --line-strong is a faint divider colour (fand-app:
+ * 2.9:1 light, 1.6:1 dark) sets --oc-standing-border to a stronger one. Official gets no class
+ * and keeps the normal solid 1px border. The border colour stays neutral on purpose: colour
+ * belongs to the origin axis.
  * Marks CONTAINERS (cards, panels, columns, page headers), never table cells or rows.
  */
 .oc-standing-exploratory,
 .fand-standing-exploratory {
     border-style: dashed;
     border-width: 2px;
-    border-color: var(--line-strong, currentColor);
+    border-color: var(--oc-standing-border, var(--line-strong, currentColor));
 }
 
 /* ---- Origin: colour on the container, only when its class is present ----------------------
