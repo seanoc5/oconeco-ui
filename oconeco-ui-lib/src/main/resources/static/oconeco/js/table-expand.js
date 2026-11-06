@@ -316,6 +316,13 @@
         var st = getState(table);
         var rows = getDataRows(table);
         if (rows.length === 0) return;
+        // A focused child (a row checkbox) never fires the row's own focus listener, and the
+        // row click handler ignores inputs, so activeIndex can be stale: start from the row that
+        // actually contains focus when there is one.
+        var active = document.activeElement;
+        var focusedRow = active && active.closest ? active.closest('tbody > tr') : null;
+        var focusedIdx = focusedRow ? rows.indexOf(focusedRow) : -1;
+        if (focusedIdx >= 0) st.activeIndex = focusedIdx;
         var next = st.activeIndex + delta;
         if (next < 0) next = 0;
         if (next > rows.length - 1) next = rows.length - 1;
