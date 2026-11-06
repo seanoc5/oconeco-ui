@@ -275,7 +275,10 @@
 
     // Same Back-restore gap as table-expand.js: htmx's history snapshot keeps the
     // data-hover-card-bound attribute but not the listeners, so clear it and rebind.
-    document.addEventListener('htmx:historyRestore', function () {
+    // Skipped on a cache-miss restore (detail.cacheMiss): the fresh page was already bound by
+    // htmx.onLoad, so rebinding would double-bind (see table-expand.js).
+    document.addEventListener('htmx:historyRestore', function (event) {
+        if (event.detail && event.detail.cacheMiss) return;
         document.querySelectorAll('[data-hover-card-bound]').forEach(function (el) {
             delete el.dataset.hoverCardBound;
         });

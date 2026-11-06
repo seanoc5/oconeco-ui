@@ -323,9 +323,13 @@
     // survive into a cache-hit Back restore, but the listeners do not. Without this, bindRow()
     // and bindToggleButton() skip every restored row as "already bound" and clicks do nothing.
     // Runs after the restore's own htmx:load pass, so it clears the stale flags and rebinds.
+    // Skipped on a cache-miss restore (detail.cacheMiss): htmx swaps the fresh server page and
+    // settles it first, so htmx.onLoad has already bound the new rows; clearing the flags here
+    // would bind each row a second time.
     // (Stripping on htmx:beforeHistorySave instead would mutate the live page, whose rows still
     // have listeners, and double-bind them on the next load.)
-    document.addEventListener('htmx:historyRestore', function () {
+    document.addEventListener('htmx:historyRestore', function (event) {
+        if (event.detail && event.detail.cacheMiss) return;
         document.querySelectorAll('[data-table-expand-bound]').forEach(function (el) {
             delete el.dataset.tableExpandBound;
         });
