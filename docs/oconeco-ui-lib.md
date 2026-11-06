@@ -96,6 +96,26 @@ build checkout). If the submodule has local work in it, it only warns.
 
 An app pins whatever commit it has tested. Apps don't have to move together.
 
+### Testing the client JS
+
+The library's browser JavaScript has its own headless suite in `tests/js/` (Playwright driving
+Google Chrome against static fixture pages; no app, no Spring context). Dev tooling only: it sits
+outside `oconeco-ui-lib/`, so nothing from it ships in the library artifact. CI runs it as the
+`js` job in `.github/workflows/ci.yml`.
+
+```
+cd tests/js && npm ci && npm test
+```
+
+Needs Node 22 and Google Chrome installed. Every spec runs twice, once against htmx 1.9.10 and
+once against 2.0.11 (the newest 2.x an app vendors), both pinned in `tests/js/package.json`.
+Today it covers `table-expand.js` (toggle, one row open at a time, `e`/`j`/`k`) and `keymap.js`
+(single-key shortcuts fire with a checkbox, radio or button focused, not with a text input,
+textarea, select or contenteditable focused).
+
+To add a script: add a fixture page under `tests/js/fixtures/` (load the script through
+`load.js`'s `data-widgets` attribute) and a `*.spec.js` under `tests/js/specs/`.
+
 Plugin versions in `oconeco-ui-lib/build.gradle.kts` (Kotlin, Spring dependency-management)
 must equal the consuming app's own: Gradle rejects a second version of a plugin already on the
 build's classpath. Bump them here and in the apps together.
