@@ -39,6 +39,9 @@ class TableInPlaceTest {
         assertContains(html, "hx-target=\"#widgets-wrap\"")
         assertContains(html, "hx-swap=\"outerHTML\"")
         assertContains(html, "hx-push-url=\"true\"")
+        assertContains(html, "hx-indicator=\"#widgets-loading\"")
+        assertContains(html, "id=\"widgets-loading\"")
+        assertContains(Regex("hx-indicator=").findAll(html).count().toString(), "6")
         assertContains(html, "hx-get=\"/widgets?")
         // primary sort, one column sort, prev, next on top and bottom pagers: 2 + 2*2 = 6 links
         assertContains(Regex("hx-get=").findAll(html).count().toString(), "6")
@@ -49,5 +52,32 @@ class TableInPlaceTest {
         val html = render(false)
         assertFalse(html.contains("hx-get"), html)
         assertFalse(html.contains("hx-push-url"), html)
+        assertFalse(html.contains("hx-indicator"), html)
+    }
+}
+
+class TableFragmentRequestTest {
+    private fun req(vararg h: Pair<String, String>) = java.lang.reflect.Proxy.newProxyInstance(
+        javaClass.classLoader, arrayOf(jakarta.servlet.http.HttpServletRequest::class.java)
+    ) { _, m, a -> if (m.name == "getHeader") h.toMap()[a[0] as String] else null } as jakarta.servlet.http.HttpServletRequest
+
+    private fun resp(sink: MutableList<String>) = java.lang.reflect.Proxy.newProxyInstance(
+        javaClass.classLoader, arrayOf(jakarta.servlet.http.HttpServletResponse::class.java)
+    ) { _, m, a -> if (m.name == "addHeader") sink += "${a[0]}: ${a[1]}"; null } as jakarta.servlet.http.HttpServletResponse
+
+    @Test
+    fun `plain htmx request wants the fragment and sets Vary`() {
+        val vary = mutableListOf<String>()
+        kotlin.test.assertTrue(com.oconeco.ui.table.TableFragmentRequest.wantsFragment(req("HX-Request" to "true"), resp(vary)))
+        assertContains(vary, "Vary: HX-Request")
+    }
+
+    @Test
+    fun `history restore and non-htmx requests get the full page`() {
+        val vary = mutableListOf<String>()
+        assertFalse(com.oconeco.ui.table.TableFragmentRequest.wantsFragment(
+            req("HX-Request" to "true", "HX-History-Restore-Request" to "true"), resp(vary)))
+        assertFalse(com.oconeco.ui.table.TableFragmentRequest.wantsFragment(req(), resp(vary)))
+        assertContains(vary, "Vary: HX-Request")
     }
 }
