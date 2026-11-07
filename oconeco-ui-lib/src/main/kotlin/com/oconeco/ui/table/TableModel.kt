@@ -591,7 +591,31 @@ data class TableModel(
      * exactly as before this field existed: no height cap, no sticky header.
      */
     val boundedHeightRem: Int? = null,
+    /**
+     * Issue #8: when true, sort and pager links also carry `hx-get` + `hx-target` (the table wrapper)
+     * + `hx-swap="outerHTML"` + `hx-push-url` + `hx-indicator` (the `-loading` element), so a sort or
+     * page change swaps the table fragment in place and updates the URL. False (the default) leaves
+     * the markup as plain links.
+     *
+     * Controller contract: return the `oconeco/table :: table` fragment only when `HX-Request` is set,
+     * `HX-Boosted` is not, AND `HX-History-Restore-Request` is not (htmx also sends `HX-Request` when a Back/Forward
+     * misses its history cache, and a bare fragment there would render with no page chrome), and send
+     * `Vary` on those headers. [TableFragmentRequest.wantsFragment] does both.
+     *
+     * Known limitation: the page's filter `<form>` (its `sort`/`size` hidden inputs and the
+     * [searchEngineChips] hrefs) sits outside the swapped wrapper, so it keeps the pre-sort values
+     * after an in-place sort. Until those are refreshed out-of-band by the consuming page, the next
+     * filter change reverts the sort and "Save view" stores the old sort. Prefer plain links
+     * (leave this off) on a table whose page has such a filter form.
+     */
+    val inPlace: Boolean = false,
 ) {
+    /** CSS selector of the swappable table wrapper (stable id, see table.html). */
+    val swapTarget: String get() = "#$tableId-wrap"
+
+    /** CSS selector of the `htmx-indicator` "Loading" element inside the wrapper, for `hx-indicator` on in-place links. */
+    val loadingSelector: String get() = "#$tableId-loading"
+
     /** Total `<td>`s in a row, for a detail row's `colspan`: primary + columns + an actions column + an expand-toggle column + a bulk-select column, each if present. */
     val columnCount: Int get() = 1 + columns.size + (if (actionsFragment != null) 1 else 0) + (if (expandable) 1 else 0) + (if (selectable) 1 else 0)
 }
@@ -660,6 +684,7 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     private var primaryColumnMinWidthRem: Int? = null
     private var numberToggle = false
     private var boundedHeightRem: Int? = null
+    private var inPlace = false
     private var selectable = false
     private var selectionParamName = "ids"
     private var bulkIncludeSelector: String? = null
@@ -749,6 +774,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
 
     /** Opts this table into a bounded, internally-scrolling panel with a sticky header (issue #1497); see [TableModel.boundedHeightRem]. */
     fun boundedHeight(rem: Int) = apply { this.boundedHeightRem = rem }
+
+    /** Issue #8: sort and pager links swap the table in place via htmx instead of reloading the page. */
+    fun inPlace() = apply { this.inPlace = true }
 
     /**
      * Opts this table into a leading bulk-select checkbox column, a header select-all-on-page
@@ -924,6 +952,7 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
             primaryColumnMinWidthRem = primaryColumnMinWidthRem,
             numberToggle = numberToggle,
             boundedHeightRem = boundedHeightRem,
+            inPlace = inPlace,
             selectable = selectable,
             selectionParamName = selectionParamName,
             bulkIncludeSelector = bulkIncludeSelector,

@@ -26,6 +26,11 @@
 (function () {
     'use strict';
 
+    // fand-app loads this script inside <main>, which htmx swaps (and re-evaluates) on every history
+    // restore; a second run would stack a second document click listener and historyRestore handler.
+    if (window.__ocoHoverCardLoaded) return;
+    window.__ocoHoverCardLoaded = true;
+
     var OPEN_DELAY_MS = 400;
     var CLOSE_GRACE_MS = 150;
     var COPIED_FEEDBACK_MS = 1500;
@@ -272,6 +277,18 @@
             }
         });
     }
+
+    // Same Back-restore gap as table-expand.js: htmx's history snapshot keeps the
+    // data-hover-card-bound attribute but not the listeners, so clear it and rebind.
+    // Skipped on a cache-miss restore (detail.cacheMiss): the fresh page was already bound by
+    // htmx.onLoad, so rebinding would double-bind (see table-expand.js).
+    document.addEventListener('htmx:historyRestore', function (event) {
+        if (event.detail && event.detail.cacheMiss) return;
+        document.querySelectorAll('[data-hover-card-bound]').forEach(function (el) {
+            delete el.dataset.hoverCardBound;
+        });
+        bindAll(document);
+    });
 
     if (window.htmx) {
         window.htmx.onLoad(function (el) { bindAll(el); });

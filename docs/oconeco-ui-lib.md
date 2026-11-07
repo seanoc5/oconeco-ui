@@ -131,4 +131,13 @@ To add a script: add a fixture page under `tests/js/fixtures/` (load the script 
    `static/oconeco/css/themes.css` that each app's Tailwind 4 entry CSS `@import`s (v4 has no
    JS presets), with a theme-resolver interface (oconeco-ui#7). Wants a
    visual-regression check first.
-4. **CI here**: a small workflow running `./gradlew :oconeco-ui-lib:test` on PRs.
+
+## In-place table (issue #8)
+
+`TableModelBuilder.inPlace()` makes sort and pager links swap `#<tableId>-wrap` via htmx (with
+`hx-push-url` and the `-loading` indicator). The controller must return `oconeco/table :: table`
+only when `HX-Request` is set, `HX-Boosted` is not, and `HX-History-Restore-Request` is not (a history-cache-miss
+restore also sends `HX-Request`, and a bare fragment there has no page chrome), and send
+`Vary` on all three headers: call `TableFragmentRequest.wantsFragment(request, response)`. Limitation: a
+filter form outside the wrapper (its `sort`/`size` inputs, engine chips) is not refreshed by the
+swap; leave `inPlace` off on pages with one until that is done out-of-band.

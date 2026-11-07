@@ -9,6 +9,12 @@
 // collections-table.js (#1107). Keyboard shortcuts go through the shared window.keymap
 // registry (#1067); this file never adds its own `addEventListener('keydown', ...)`.
 (function () {
+    // fand-app loads this script inside <main>, which htmx swaps (and re-evaluates) on every history
+    // restore. A second run would stack another htmx.onLoad / htmx:historyRestore listener, each
+    // closing over its own row state. The first run keeps working across swaps, so later runs bow out.
+    if (window.__ocoTableExpandLoaded) return;
+    window.__ocoTableExpandLoaded = true;
+
     var stateByTableId = new Map(); // tableId -> {activeIndex, expandedRowId}
 
     function getState(table) {
@@ -323,6 +329,43 @@
         st.activeIndex = next;
         rows[next].focus();
     }
+
+    // htmx's history snapshot is an innerHTML string: the data-table-expand-bound attributes
+    // survive into a cache-hit Back restore, but the listeners do not. Without this, bindRow()
+    // and bindToggleButton() skip every restored row as "already bound" and clicks do nothing.
+    // Runs after the restore's own htmx:load pass, so it clears the stale flags and rebinds.
+    // Skipped on a cache-miss restore (detail.cacheMiss): htmx swaps the fresh server page and
+    // settles it first, so htmx.onLoad has already bound the new rows; clearing the flags here
+    // would bind each row a second time.
+    // (Stripping on htmx:beforeHistorySave instead would mutate the live page, whose rows still
+    // have listeners, and double-bind them on the next load.)
+    //
+    // The snapshot also keeps whichever row was open when the user paged away, but the in-memory
+    // state was nulled by that page change, so the row would show open yet be untracked: its first
+    // click re-"expands" it (looks dead), opening another leaves two open, and a lazy table gets a
+    // second copy of the fixed-id detail. Collapse it instead of adopting it, matching what a
+    // cache-miss restore shows (a fresh, all-collapsed page).
+    function collapseStaleOpenRows() {
+        getTables().forEach(function (table) {
+            getDataRows(table).forEach(function (row) {
+                if (row.dataset.expanded === 'true') hideDetail(table, rowIdFromElement(table, row));
+            });
+            var st = getState(table);
+            if (st.expandedRowId !== null) {
+                st.expandedRowId = null;
+                if (window.keymap) window.keymap.popLayer('table-expand.' + table.id);
+            }
+        });
+    }
+
+    document.addEventListener('htmx:historyRestore', function (event) {
+        if (event.detail && event.detail.cacheMiss) return;
+        document.querySelectorAll('[data-table-expand-bound]').forEach(function (el) {
+            delete el.dataset.tableExpandBound;
+        });
+        collapseStaleOpenRows();
+        bindAllTables();
+    });
 
     if (window.htmx) {
         window.htmx.onLoad(function (el) {
