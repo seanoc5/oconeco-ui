@@ -82,7 +82,7 @@
                     <th class="px-3 py-1 text-left text-xs font-semibold text-label uppercase"
                         th:style="${table.primaryColumnWidthPercent != null} ? |width:${table.primaryColumnWidthPercent}%;| : (${table.primaryColumnMinWidthRem != null} ? |min-width:${table.primaryColumnMinWidthRem}rem;| : null)"
                         th:attr="aria-sort=${table.primarySortHref == null ? null : (table.primarySortDirection == 'asc' ? 'ascending' : (table.primarySortDirection == 'desc' ? 'descending' : 'none'))}">
-                        <a th:if="${table.primarySortHref != null}" th:href="${table.primarySortHref}" class="hover:text-ink">
+                        <a th:if="${table.primarySortHref != null}" th:href="${table.primarySortHref}" th:attr="hx-get=${table.inPlace} ? ${table.primarySortHref} : null,hx-target=${table.inPlace} ? ${table.swapTarget} : null,hx-swap=${table.inPlace} ? 'outerHTML' : null,hx-push-url=${table.inPlace} ? 'true' : null,hx-indicator=${table.inPlace} ? ${table.loadingSelector} : null" class="hover:text-ink">
                             <span th:text="${table.primaryColumnLabel}">Name</span>
                             <span th:if="${table.primarySortDirection != null}" th:text="${table.primarySortDirection == 'asc' ? '▲' : '▼'}"> </span>
                         </a>
@@ -93,7 +93,7 @@
                         th:style="${col.widthPercent == null} ? null : |width:${col.widthPercent}%;|"
                         th:title="${col.title}"
                         th:attr="aria-sort=${col.sortHref == null ? null : (col.sortDirection == 'asc' ? 'ascending' : (col.sortDirection == 'desc' ? 'descending' : 'none'))}">
-                        <a th:if="${col.sortHref != null}" th:href="${col.sortHref}" class="hover:text-ink">
+                        <a th:if="${col.sortHref != null}" th:href="${col.sortHref}" th:attr="hx-get=${table.inPlace} ? ${col.sortHref} : null,hx-target=${table.inPlace} ? ${table.swapTarget} : null,hx-swap=${table.inPlace} ? 'outerHTML' : null,hx-push-url=${table.inPlace} ? 'true' : null,hx-indicator=${table.inPlace} ? ${table.loadingSelector} : null" class="hover:text-ink">
                             <span th:text="${col.label}">Column</span>
                             <span th:if="${col.sortDirection != null}" th:text="${col.sortDirection == 'asc' ? '▲' : '▼'}"> </span>
                         </a>
@@ -256,10 +256,10 @@
         <span class="font-medium" th:text="${table.page.totalPages}">1</span>
     </div>
     <div th:if="${table.page.totalPages > 1}" class="flex items-center gap-2">
-        <a th:if="${table.page.prevHref != null}" th:href="${table.page.prevHref}" data-pager="prev"
+        <a th:if="${table.page.prevHref != null}" th:href="${table.page.prevHref}" th:attr="hx-get=${table.inPlace} ? ${table.page.prevHref} : null,hx-target=${table.inPlace} ? ${table.swapTarget} : null,hx-swap=${table.inPlace} ? 'outerHTML' : null,hx-push-url=${table.inPlace} ? 'true' : null,hx-indicator=${table.inPlace} ? ${table.loadingSelector} : null" data-pager="prev"
            class="px-3 py-1.5 text-sm border border-line-strong rounded-md bg-surface text-ink hover:bg-surface-2">Previous</a>
         <span th:if="${table.page.prevHref == null}" class="px-3 py-1.5 text-sm border border-line-strong rounded-md bg-surface-2 text-ink-muted">Previous</span>
-        <a th:if="${table.page.nextHref != null}" th:href="${table.page.nextHref}" data-pager="next"
+        <a th:if="${table.page.nextHref != null}" th:href="${table.page.nextHref}" th:attr="hx-get=${table.inPlace} ? ${table.page.nextHref} : null,hx-target=${table.inPlace} ? ${table.swapTarget} : null,hx-swap=${table.inPlace} ? 'outerHTML' : null,hx-push-url=${table.inPlace} ? 'true' : null,hx-indicator=${table.inPlace} ? ${table.loadingSelector} : null" data-pager="next"
            class="px-3 py-1.5 text-sm border border-line-strong rounded-md bg-surface text-ink hover:bg-surface-2">Next</a>
         <span th:if="${table.page.nextHref == null}" class="px-3 py-1.5 text-sm border border-line-strong rounded-md bg-surface-2 text-ink-muted">Next</span>
     </div>
