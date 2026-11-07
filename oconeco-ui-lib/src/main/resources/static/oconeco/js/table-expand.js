@@ -264,6 +264,9 @@
         var detailRow = getDetailRow(table, st.expandedRowId);
         if (!dataRow || !detailRow) {
             st.expandedRowId = null;
+            // Paging swapped in rows without the open one: drop its Escape layer too, or the next
+            // Escape pops a layer whose callback does nothing (issue #21).
+            if (window.keymap) window.keymap.popLayer('table-expand.' + table.id);
             return;
         }
 

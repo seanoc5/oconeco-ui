@@ -20,6 +20,10 @@
  */
 (function () {
     'use strict';
+    // A page may load this inside a region htmx re-evaluates on history restore; a second run would
+    // stack another body click listener and the toggle would open then immediately close (issue #21).
+    if (window.__columnChooserWired) return;
+    window.__columnChooserWired = true;
 
     function closeAllPanels(focusToggle) {
         document.querySelectorAll('[data-column-chooser-panel]').forEach(function (panel) {

@@ -70,6 +70,13 @@
         }
     });
 
+    // htmx's history snapshot is an innerHTML string: it keeps the bar's "N selected" text and
+    // visibility but not the checkboxes' live `checked` state, so a cache-hit Back would show a bar
+    // for ticks that are gone (its buttons then POST no ids). Recompute from the boxes (issue #21).
+    document.addEventListener('htmx:historyRestore', function () {
+        document.querySelectorAll('table[data-bulk-select="kit"]').forEach(refreshBar);
+    });
+
     document.addEventListener('click', function (event) {
         var clearBtn = event.target.closest('[data-bulk-clear]');
         if (!clearBtn) return;
