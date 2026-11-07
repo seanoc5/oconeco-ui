@@ -92,3 +92,27 @@ test('Escape after paging with a row open does not need a second press', async (
   await page.keyboard.press('Escape');
   expect(await page.evaluate(() => window.__outer)).toBe(1);
 });
+
+// PR #30 review caveat: after Back on a cache hit, a row that was open before paging was claimed to
+// still show open while ignoring Escape and clicks. The handler collapses it, so assert the whole
+// chain: nothing open, a click opens a row, and one Escape closes it (not a second press).
+for (const cache of ['hit', 'miss']) {
+  test(`row open before paging: Back closes it, click reopens, one Escape closes (cache ${cache})`, async ({ page }, testInfo) => {
+    await open(page, testInfo);
+    await page.evaluate(() => { window.__outer = 0; window.keymap.pushLayer('outer', () => { window.__outer++; }); });
+    await page.click('#t-row-11 td:nth-child(2)');
+    await expect(page.locator('#t-detail-row-11')).toBeVisible();
+    await page.click('a[data-pager="next"]');
+    await expect(page.locator('#t-row-21')).toBeVisible();
+    await back(page, cache);
+
+    const openRows = () => page.locator('tr[id^="t-detail-row-"]:not(.hidden)');
+    await expect(openRows()).toHaveCount(0);
+    await page.click('#t-row-11 td:nth-child(2)');
+    await expect(openRows()).toHaveCount(1);
+    await expect(page.locator('#t-detail-row-11')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(openRows()).toHaveCount(0);
+    expect(await page.evaluate(() => window.__outer), 'Escape must close the row, not fall through to the outer layer').toBe(0);
+  });
+}
