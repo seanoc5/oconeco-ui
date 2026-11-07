@@ -8,6 +8,7 @@ const { defineConfig } = require('@playwright/test');
 // spring-search-tempo is on 2.0.7).
 const HTMX = [
   { name: 'htmx-1.9.10', dir: 'htmx-1' },
+  { name: 'htmx-2.0.7', dir: 'htmx-2-0-7' },
   { name: 'htmx-2.0.11', dir: 'htmx-2' },
 ];
 
