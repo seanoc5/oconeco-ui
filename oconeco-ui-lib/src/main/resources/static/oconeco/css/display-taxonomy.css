@@ -28,7 +28,7 @@
 
 :root {
     /* Hues are mid-tone and avoid the app greens/ambers/reds so they cannot be mistaken for
-       status colours (--ok/--warn/--bad). Contrast vs the page surface: >= 6:1 in both modes. */
+       status colours (--ok/--warn/--bad). Light hues: 6.4:1 / 6.6:1 on a white card. Dark hues (6.2:1 / 5.7:1 on fand-dark) hold only when the dark set is in force; the light hues on fand-dark are 2.4:1 / 2.3:1, see "Dark hues" in docs/display-taxonomy.md. */
     --oc-origin-source: #1f5fa8;     /* blue   : agency-published */
     --oc-origin-calculated: #7a3fb0; /* violet : OconEco-calculated */
     --oc-origin-tint: 14%;           /* how much hue goes into a container tint (Detailed only) */

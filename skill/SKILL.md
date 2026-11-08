@@ -218,7 +218,7 @@ reference pages):
   `prefers-color-scheme` as the default. daisyUI themes are acceptable if the app
   adopts daisyUI.
 - **Gold/amber:** mid-tone gold with dark text, or gold as the highlight on a dark or light frame. Never gold text on a light page. Every text/fill pair reaches 4.5:1. Shared themes: oconeco-ui#7.
-- **Display taxonomy (proposed, oconeco-ui#4):** exploratory containers get a dashed border, origin is a hue plus glyph and words (Detailed mode and drill-down only), power-user content gets a lock chip. Never colour-only; class names, Clean/Detailed and the toggle are in `docs/display-taxonomy.md`. Not yet a cross-app rule.
+- **Display taxonomy (adopted 2026-11-08, oconeco-ui#4; opt-in):** exploratory containers get a dashed border, origin is a hue plus glyph and words (Detailed mode and drill-down only), power-user content gets a lock chip. Never colour-only. Class names, Clean/Detailed, the toggle and the token dependency are in `reference/display-taxonomy.md` (shipped next to this file; `docs/` is not in worker containers). **Use `oc-standing-exploratory` / `panel :: panelcue` only where an app has a real official-versus-exploratory distinction** (today fand-app; SAMlytics candidates next). Unmarked panels count as official, and an app without that distinction adds nothing and pays nothing. The app must also render `data-display` on `<body>` on load; the control only reacts to changes.
 - **Accents:** one per theme, as that theme's `--accent`; each app's default theme is in `reference/app-palettes.md`. Shared
   by buttons, links, focus rings and the selected row.
 - **Type scale:** 11 / 12.5 / 14 / 16 / 20px. Nothing larger on working pages.
