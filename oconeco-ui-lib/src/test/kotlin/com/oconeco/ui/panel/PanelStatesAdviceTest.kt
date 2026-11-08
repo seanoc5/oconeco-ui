@@ -47,6 +47,12 @@ class PanelStatesAdviceTest {
     }
 
     @Test
+    fun `a failing lookup gives an empty map instead of an exception`() {
+        val failing = PanelStatesAdvice { throw IllegalStateException("db down") }
+        assertEquals(emptyMap(), failing.panelStates(htmx()))
+    }
+
+    @Test
     fun `a swapped card keeps its collapsed state`() {
         val html = renderSwap(advice.panelStates(htmx()))
         assertContains(html, """aria-expanded="false"""")

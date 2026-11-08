@@ -1,6 +1,7 @@
 package com.oconeco.ui.panel
 
 import jakarta.servlet.http.HttpServletRequest
+import org.slf4j.LoggerFactory
 import org.springframework.web.bind.annotation.ControllerAdvice
 import org.springframework.web.bind.annotation.ModelAttribute
 
@@ -27,10 +28,20 @@ fun interface PanelStateSource {
 class PanelStatesAdvice(private val source: PanelStateSource) {
     @ModelAttribute("panelStates")
     fun panelStates(request: HttpServletRequest): Map<String, PanelState> =
-        if (request.getHeader(HX_REQUEST).equals("true", ignoreCase = true)) source.statesFor(request)
+        if (request.getHeader(HX_REQUEST).equals("true", ignoreCase = true)) lookup(request)
         else emptyMap()
 
+    /** A failing lookup (say a database hiccup) must not turn every swap into a 500: the card falls back to open. */
+    private fun lookup(request: HttpServletRequest): Map<String, PanelState> =
+        try {
+            source.statesFor(request)
+        } catch (e: Exception) {
+            log.warn("Panel state lookup failed; rendering panels with default state", e)
+            emptyMap()
+        }
+
     companion object {
+        private val log = LoggerFactory.getLogger(PanelStatesAdvice::class.java)
         const val HX_REQUEST = "HX-Request"
     }
 }
