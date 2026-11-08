@@ -222,6 +222,7 @@ reference pages):
 - **Accents:** one per theme, as that theme's `--accent`; each app's default theme is in `reference/app-palettes.md`. Shared
   by buttons, links, focus rings and the selected row.
 - **Type scale:** 11 / 12.5 / 14 / 16 / 20px. Nothing larger on working pages.
+- **Reading mode** (public site, forum, briefs, About pages) uses a different scale: `reference/reading-mode.md`.
 - Native `<dialog>` and `popover` for modals and menus. No Alpine.
 - **No `dark:` variant**: themes swap tokens, templates never branch on dark mode. Opacity
   modifiers on tokens (`bg-ink/10`) work in Tailwind 4; in a v3 app they silently do nothing.
