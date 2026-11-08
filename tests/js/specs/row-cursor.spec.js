@@ -90,3 +90,25 @@ test.describe('keys on a checkbox in an open detail row stay in the detail row',
     });
   }
 });
+
+// Issue #41: the guard covers every non-data body row, including a row of a table nested inside an
+// open detail row (its id lacks the data-row prefix), so j/k/arrows stay put there too.
+test.describe('keys inside a nested table in an open detail row stay there', () => {
+  for (const key of ['j', 'k', 'ArrowDown', 'ArrowUp']) {
+    test(key, async ({ page }) => {
+      await page.locator('#t-row-3').focus();
+      await page.keyboard.press('e');
+      await expect(detail(page, 3)).toBeVisible();
+      // Opening focuses the first field after a 50ms timer (focusFirstField); let it land first or
+      // it steals focus back from the nested checkbox on a slow runner.
+      await expect(page.locator('#dcb-3')).toBeFocused();
+      await page.evaluate(() => {
+        document.querySelector('#dcb-3').insertAdjacentHTML('afterend',
+          '<table><tbody><tr id="nested-row"><td><input id="ncb" type="checkbox"></td></tr></tbody></table>');
+      });
+      await page.locator('#ncb').focus();
+      await page.keyboard.press(key);
+      expect(await page.evaluate(() => document.activeElement.id)).toBe('ncb');
+    });
+  }
+});
