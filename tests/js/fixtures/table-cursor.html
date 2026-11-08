@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>row cursor fixture</title>
+<!-- Real keymap.js, table-expand.js and bulk-select-kit.js on a table whose rows each carry a row
+     checkbox and a detail row with its own checkbox + text input (issues #17, #26). -->
+<style>.hidden{display:none}</style>
+<table id="t" data-table-expand="kit" data-bulk-select="kit"><tbody></tbody></table>
+<script>
+  var tb = document.querySelector('#t tbody');
+  for (var i = 0; i < 8; i++) {
+    tb.insertAdjacentHTML('beforeend',
+      '<tr id="t-row-' + i + '" tabindex="-1"><td><input type="checkbox" data-bulk-row-checkbox></td><td>row ' + i + '</td></tr>' +
+      '<tr id="t-detail-row-' + i + '" class="hidden"><td>detail ' + i +
+      ' <input id="dcb-' + i + '" type="checkbox"> <input id="dtx-' + i + '" type="text"></td></tr>');
+  }
+</script>
+<script src="load.js" data-widgets="table-expand,bulk-select-kit"></script>
