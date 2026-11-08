@@ -18,6 +18,10 @@ fun interface PanelStateSource {
  * `@Bean fun panelStatesAdvice(store: MyPrefs) = PanelStatesAdvice { req -> store.panelStates(req) }`.
  * Non-HTMX requests get an empty map, so a full-page controller that sets its own `panelStates`
  * still wins (handler model entries override advice ones).
+ *
+ * It is not scoped to particular controllers, so [PanelStateSource.statesFor] runs on every HTMX
+ * request (JSON and prefs POSTs included): keep it cheap and return an empty map when nobody is
+ * logged in.
  */
 @ControllerAdvice
 class PanelStatesAdvice(private val source: PanelStateSource) {

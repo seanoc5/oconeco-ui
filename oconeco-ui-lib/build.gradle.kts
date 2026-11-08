@@ -37,7 +37,8 @@ dependencyManagement {
 
 dependencies {
     // Rendering/href-building only (UriComponentsBuilder, HtmlUtils) -- never spring-webmvc or
-    // anything that would pull in a servlet container or MVC annotations.
+    // anything that would pull in a servlet container. The one exception: PanelStatesAdvice uses
+    // @ControllerAdvice/@ModelAttribute, which live in spring-web itself (oconeco-ui#45).
     api("org.springframework:spring-web")
     // TablePage/TableModelBuilder.page(Page<*>) takes a Spring Data Page -- this module never
     // touches spring-data-jpa itself.
