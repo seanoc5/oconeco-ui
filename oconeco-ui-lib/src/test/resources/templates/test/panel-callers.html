@@ -15,6 +15,13 @@
     <th:block th:replace="~{oconeco/panel :: panelcue('p7', 'Candidate', null, null, null, ~{:: cue-body}, 'oc-standing-exploratory oc-origin-calculated', ~{oconeco/taxonomy :: chips('exploratory', 'power', 'calculated')})}" />
     <p th:fragment="cue-body">cue body</p>
 </div>
+<div th:fragment="lvl-h4">
+    <th:block th:replace="~{oconeco/panel :: panellevel('p8', 'Similar', null, null, null, ~{:: lvl-body}, null, null, 'h4')}" />
+    <p th:fragment="lvl-body">lvl body</p>
+</div>
+<div th:fragment="lvl-bad">
+    <th:block th:replace="~{oconeco/panel :: panellevel('p9', 'Odd', null, null, null, ~{:: lvl-body}, null, null, 'div')}" />
+</div>
 <div th:fragment="plain-chips"><th:block th:replace="~{oconeco/taxonomy :: chips('official', 'public', null)}" /></div>
 <div th:fragment="source-chip"><th:block th:replace="~{oconeco/taxonomy :: chips(null, null, 'source')}" /></div>
 <div th:fragment="menu-user"><th:block th:replace="~{oconeco/display-mode :: menu('dm', 'user', null, '/prefs/display')}" /></div>

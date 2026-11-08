@@ -56,6 +56,13 @@
  in the band right after the title (and after titleAside), normally
  ~{oconeco/taxonomy :: chips(standing, audience, origin)}. panelx is panelcue with both null, so the
  markup of every existing caller is unchanged.
+
+ panellevel (oconeco-ui#5) adds a trailing [level], the heading tag of the title: 'h2' (default, and
+ what every other fragment passes) through 'h6'; null or any other value falls back to h2. A panel
+ nested inside an expanded row or another panel calls panellevel with 'h3'/'h4' so the heading
+ outline does not jump backwards. The title-adjacent slot needs nothing new: panelx's titleAside
+ already covers corpusminder #1728's Content panel (view toggle, flex-1 search, page-size select,
+ Upload) and Upload-progress panel (status badge plus conditional "refreshing" text).
 -->
 <th:block th:fragment="panel(id, title, headerRight, bodyClass, body)"
           th:replace="~{oconeco/panel :: panelx(${id}, ${title}, null, ${headerRight}, ${bodyClass}, ${body})}"></th:block>
@@ -63,7 +70,10 @@
 <th:block th:fragment="panelx(id, title, titleAside, headerRight, bodyClass, body)"
           th:replace="~{oconeco/panel :: panelcue(${id}, ${title}, ${titleAside}, ${headerRight}, ${bodyClass}, ${body}, null, null)}"></th:block>
 
-<section th:fragment="panelcue(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues)"
+<th:block th:fragment="panelcue(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues)"
+          th:replace="~{oconeco/panel :: panellevel(${id}, ${title}, ${titleAside}, ${headerRight}, ${bodyClass}, ${body}, ${cueClass}, ${cues}, 'h2')}"></th:block>
+
+<section th:fragment="panellevel(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level)"
           th:id="${id}"
           th:aria-labelledby="${id + '-title'}"
           th:with="ps=${panelStates != null ? panelStates.get(id) : null},
@@ -80,7 +90,13 @@
                 class="-ml-1 p-0.5 rounded text-ink-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent [&[aria-expanded=false]>svg]:-rotate-90">
             <svg class="w-3.5 h-3.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
         </button>
-        <h2 th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h2>
+        <th:block th:switch="${level}">
+            <h3 th:case="'h3'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h3>
+            <h4 th:case="'h4'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h4>
+            <h5 th:case="'h5'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h5>
+            <h6 th:case="'h6'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h6>
+            <h2 th:case="*" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h2>
+        </th:block>
         <th:block th:if="${titleAside != null}"><th:block th:replace="${titleAside}"></th:block></th:block>
         <th:block th:if="${cues != null}"><th:block th:replace="${cues}"></th:block></th:block>
         <div th:if="${headerRight != null}" class="ml-auto flex items-center gap-2 text-xs">
