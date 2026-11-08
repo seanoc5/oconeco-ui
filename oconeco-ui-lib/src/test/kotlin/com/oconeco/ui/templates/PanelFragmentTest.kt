@@ -36,7 +36,7 @@ class PanelFragmentTest {
     @Test
     fun `panelcue appends cue classes to the section and renders chips after the title`() {
         val html = render("cue")
-        assertContains(html, """<section id="p7" aria-labelledby="p7-title" class="rounded-lg border border-line-strong bg-surface overflow-hidden oc-standing-exploratory oc-origin-calculated">""")
+        assertContains(html, """<section id="p7" aria-labelledby="p7-title" data-panel class="rounded-lg border border-line-strong bg-surface overflow-hidden oc-standing-exploratory oc-origin-calculated">""")
         assertContains(html, """Candidate</h2> <span class="oc-chip oc-chip-exploratory"""")
         assertContains(html, "Power users")
         assertContains(html, "OconEco calculated")
