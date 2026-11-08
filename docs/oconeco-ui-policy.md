@@ -106,6 +106,7 @@ Check: reloading a filtered, sorted table shows the same rows.
 
 - `ui/button :: btn(kind, label, key)`: primary / secondary / danger / quiet; shows its keyboard shortcut as a `<kbd>` hint.
 - `ui/panel`: bordered region with a header band and actions on the right. **Every panel collapses** (chevron in the band, built into the fragment). A panel whose content varies in length, side-column panels above all, is **height-resizable**: pass `resize-y overflow-auto` plus a `min-h-*` in `bodyClass`. Open/closed and height are remembered per user, server-side (`panelStates` model attribute + `oconeco-panel-prefs-url` meta; see the fragment comment). Width resize of the side columns is backlog.
+- `oconeco/mini-table` is a `panelx` card (oconeco-ui#34): same collapse, resize and `panelStates` behaviour as `ui/panel`, keyed by `<tableId>-card` (also the htmx swap target). Entity icon in `titleAside`, row count in `headerRight`. Migration: callers need no change; apps with a local copy of the card (corpusminder's `rail-panel`/`railBody`) delete it and call the kit again. `MiniTableModel.heightPx` is now ignored (the body scrolls up to 80vh).
 - `ui/field`: label + value + edit control + save-status slot, used by detail pages, inline row edits and edit pages alike ([section 6](#editing)).
 - `ui/badge`, `ui/empty`, `ui/toast`, `ui/hovercard`, `ui/table` ([section 5](#tables)).
 - Native `<dialog>` and the HTML `popover` attribute for modals, menus and hover cards; Tippy only where precise positioning is needed. No Alpine.
