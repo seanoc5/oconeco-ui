@@ -1,0 +1,32 @@
+package com.oconeco.ui.panel
+
+import jakarta.servlet.http.HttpServletRequest
+import org.springframework.web.bind.annotation.ControllerAdvice
+import org.springframework.web.bind.annotation.ModelAttribute
+
+/** How an app looks up the current viewer's saved panel states (keyed by panel id). */
+fun interface PanelStateSource {
+    fun statesFor(request: HttpServletRequest): Map<String, PanelState>
+}
+
+/**
+ * Puts the viewer's `panelStates` on every HTMX response (`HX-Request` header), so a swapped
+ * `oconeco/panel` or `oconeco/mini-table` card keeps its collapsed / resized state without each
+ * search, sort or page endpoint remembering to add the attribute (oconeco-ui#45).
+ *
+ * The library has no auto-configuration: an app registers one bean,
+ * `@Bean fun panelStatesAdvice(store: MyPrefs) = PanelStatesAdvice { req -> store.panelStates(req) }`.
+ * Non-HTMX requests get an empty map, so a full-page controller that sets its own `panelStates`
+ * still wins (handler model entries override advice ones).
+ */
+@ControllerAdvice
+class PanelStatesAdvice(private val source: PanelStateSource) {
+    @ModelAttribute("panelStates")
+    fun panelStates(request: HttpServletRequest): Map<String, PanelState> =
+        if (request.getHeader(HX_REQUEST).equals("true", ignoreCase = true)) source.statesFor(request)
+        else emptyMap()
+
+    companion object {
+        const val HX_REQUEST = "HX-Request"
+    }
+}

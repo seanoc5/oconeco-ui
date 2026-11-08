@@ -49,6 +49,8 @@ dependencies {
     testImplementation("org.jetbrains.kotlin:kotlin-test")
     // Renders the templates/oconeco fragments in PanelFragmentTest (no Spring context needed).
     testImplementation("org.thymeleaf:thymeleaf")
+    // MockHttpServletRequest for PanelStatesAdviceTest.
+    testImplementation("org.springframework:spring-test")
     testImplementation(platform("org.junit:junit-bom:5.12.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
