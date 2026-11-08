@@ -44,6 +44,20 @@ class PanelFragmentTest {
     }
 
     @Test
+    fun `panellevel renders the requested heading tag and keeps the aria link`() {
+        val html = render("lvl-h4")
+        assertContains(html, """<h4 id="p8-title" class="text-sm font-semibold text-ink">Similar</h4>""")
+        assertContains(html, """aria-labelledby="p8-title"""")
+        assertFalse(html.contains("<h2"), html)
+        assertFalse(html.contains("th:"), html)
+    }
+
+    @Test
+    fun `panellevel falls back to h2 for an unknown level`() {
+        assertContains(render("lvl-bad"), """<h2 id="p9-title"""")
+    }
+
+    @Test
     fun `official public unmarked values render no chips`() {
         assertFalse(render("plain-chips").contains("oc-chip"))
     }
