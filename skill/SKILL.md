@@ -183,6 +183,27 @@ reference pages):
 - In corpusminder, the omnibar reads the menu registry (#875) and extends the Ctrl+K
   palette (#876). Don't build a second registry.
 
+## Menu entries and the Ctrl-K palette (policy §8 "Navigation registry and the palette")
+
+Adding or moving a page? Its menu entry and its Ctrl-K entry are the same registry row.
+
+- **One registry per app** feeds the sidebar and the palette endpoint (fand-app
+  `NavRegistry`, corpusminder `nav_entries`). Never add a second hand-written list, a
+  palette seed row for a page the registry covers, or a palette that scrapes the rendered
+  sidebar (SAMlytics and civicstrata do today; their issues replace it).
+- **Every entry has a one-line `description` and `keywords`:** the words people type
+  (verbs, nouns, abbreviations, old names). `paletteLabel` where two labels collide.
+- **Roles live in the registry,** read from one viewer object by both surfaces; no
+  `sec:authorize` on a nav link. A link must never be shown to a role whose URL returns 403.
+- **A new full-page `GET` route** is a registry row or a commented allowlist entry in the
+  coverage test (corpusminder's `NavEntryCoverageTest` is the model).
+- **Matching:** every typed word must match; label beats keywords beats description;
+  word prefix and substring both count. Reference: fand-app `score()`. Don't write another.
+- **Page actions (proposed, not yet decided):** a named job button (Refresh All, Run check
+  now, Full Load) may get a `kind=action` row that opens its page with the button focused.
+  The palette never runs it. Per-row, destructive and Save-style buttons never go in.
+- Ctrl-K goes through `keymap.js`, not a private `keydown` listener.
+
 ## App chrome (every app)
 
 - **Header, 44px:** logo (always goes home) · app name · breadcrumb · omnibar ·
@@ -260,6 +281,7 @@ reference pages):
 - [ ] Sortable headers; filter panel with count; debounced search; useful empty state
 - [ ] Dense spacing; no cards on index pages; token colours only
 - [ ] No new raw `keydown` listener; no modifier+digit or Alt+letter defaults
+- [ ] New page: one registry row with description and keywords (or an allowlist reason); Ctrl-K finds it by a prefix and by a synonym
 - [ ] View model to the template, not an entity; no inline script; JS inits in `htmx.onLoad`
 - [ ] Rendered at least one affected page (and a keyboard pass for anything interactive)
 - [ ] Smells you saw but didn't fix are listed as follow-ups in the PR
