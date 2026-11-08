@@ -1,0 +1,86 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>display-mode fixture</title>
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/display-taxonomy.css">
+<script src="load.js" data-widgets="display-mode"></script>
+<style>
+  body { margin: 0; font: 14px sans-serif; }
+  #bar { position: relative; height: 40px; padding-left: 40px; }
+  /* Pinned controls so position() can be tested at the viewport edges. */
+  .pin { position: fixed; }
+  #pin-bottom { bottom: 6px; left: 20px; }
+  #pin-right { top: 60px; right: 30px; }
+</style>
+</head><body>
+<!-- The markup oconeco/display-mode :: menu renders (see its template header), trimmed to what
+     the script reads: [popovertarget] button, .oc-display-menu popover, form[data-display-scope],
+     input[data-display-mode]. -->
+<div id="bar">
+  <button type="button" id="user-btn" popovertarget="user-pop">Display</button>
+  <div popover id="user-pop" class="oc-display-menu">
+    <form id="user-form" data-display-scope="user">
+      <fieldset><legend>Detail level</legend>
+        <label><input type="radio" name="displayMode" value="clean" data-display-mode checked> Clean</label>
+        <label><input type="radio" name="displayMode" value="detailed" data-display-mode> Detailed</label>
+      </fieldset>
+    </form>
+  </div>
+</div>
+
+<!-- A card that opts in with data-display-card, inside an outer section. -->
+<section id="outer">
+  <div id="marked" data-display-card>
+    <button type="button" id="marked-btn" popovertarget="marked-pop">Display</button>
+    <div popover id="marked-pop" class="oc-display-menu">
+      <form data-display-scope="card">
+        <label><input type="radio" name="m" value="inherit" data-display-mode checked> Same as page</label>
+        <label><input type="radio" name="m" value="clean" data-display-mode> Clean</label>
+        <label><input type="radio" name="m" value="detailed" data-display-mode> Detailed</label>
+      </form>
+    </div>
+  </div>
+
+  <!-- A plain div card with no data-display-card: the override reaches the outer section. -->
+  <div id="plain">
+    <button type="button" id="plain-btn" popovertarget="plain-pop">Display</button>
+    <div popover id="plain-pop" class="oc-display-menu">
+      <form data-display-scope="card">
+        <label><input type="radio" name="p" value="inherit" data-display-mode checked> Same as page</label>
+        <label><input type="radio" name="p" value="detailed" data-display-mode> Detailed</label>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- A panel (its own section) with a table; the control sits in the panel band. -->
+<section id="panel">
+  <div id="panel-band">
+    <button type="button" id="panel-btn" popovertarget="panel-pop">Display</button>
+    <div popover id="panel-pop" class="oc-display-menu">
+      <form data-display-scope="card">
+        <label><input type="radio" name="q" value="inherit" data-display-mode checked> Same as page</label>
+        <label><input type="radio" name="q" value="detailed" data-display-mode> Detailed</label>
+      </form>
+    </div>
+  </div>
+  <table id="panel-table"><tr><td>x</td></tr></table>
+</section>
+
+<!-- Enter on a radio must not submit this form. -->
+<form id="enter-form" onsubmit="window.__submitted = true; return false;">
+  <input type="radio" id="enter-radio" name="e" value="clean" data-display-mode>
+</form>
+
+<!-- Pinned controls, to test viewport-edge placement. -->
+<div class="pin" id="pin-bottom">
+  <button type="button" id="bottom-btn" popovertarget="bottom-pop">Display</button>
+  <div popover id="bottom-pop" class="oc-display-menu" style="height: 120px; width: 220px">
+    <form data-display-scope="user"><input type="radio" name="b" value="clean" data-display-mode></form>
+  </div>
+</div>
+<div class="pin" id="pin-right">
+  <button type="button" id="right-btn" popovertarget="right-pop">Display</button>
+  <div popover id="right-pop" class="oc-display-menu" style="height: 60px; width: 220px">
+    <form data-display-scope="user"><input type="radio" name="r" value="clean" data-display-mode></form>
+  </div>
+</div>
+</body></html>

@@ -1,6 +1,6 @@
 # Display taxonomy: origin, standing, audience, and Clean / Detailed
 
-Status: **proposed look, shipped in `oconeco-ui-lib`; the cross-app convention is awaiting Sean's call** (oconeco-ui#4).
+Status: **adopted 2026-11-08 as an opt-in cross-app convention (oconeco-ui#4, PR #22); the look ships in `oconeco-ui-lib`.**
 Source of the axes: fand-app ADR 0024
 (`docs/architecture/decisions/0024-display-taxonomy-origin-standing-audience.md` in seanoc5/fand-app).
 This file owns the *look*; the ADR owns what each axis means and how the server derives it.
@@ -89,6 +89,23 @@ where the band would be. The `fand-standing-exploratory`, `fand-origin-source` a
 placeholder classes from ADR 0024 are aliases in the CSS, so fand-app needs no template renames. It gets the final look
 only once the token bridge below is in place.
 
+**Render `data-display` on load (the app's job).** `display-mode.js` only reacts to a *change*; it never reads
+`current` and applies it. So on every full page load the app must itself write the saved value onto the target:
+`<body th:attr="data-display=${user.displayMode}">` for the user scope (omit the attribute for Clean), and the
+same on a card or table for a card override other than "Same as page". If it does not, a saved Detailed shows the
+Detailed radio checked on a Clean page, and clicking that already-checked radio again fires no `change`, so the
+user cannot even re-apply it. The radios' `checked` state and the attribute must come from the same server value.
+
+**Card scope reach.** The card control sets `data-display` on the nearest ancestor that is a `[data-display-card]`,
+else a `section`, else a `table`. In a `panel` that is the panel's own `<section>`, which is what you want. In a plain
+`div` card there is no such ancestor, so the override lands on an *outer* `section` (the whole page area) or on
+nothing. Two rules follow:
+
+- Put `data-display-card` on the element the override should cover (a plain card `div`, or the wrapper around a
+  table and its toolbar). It always wins over `section` and `table`.
+- Place the control **inside** that element. A control in a toolbar that sits outside both its panel and its table
+  resolves to whatever surrounding `section` contains the toolbar and changes that whole area.
+
 Rules for apps:
 
 - The class and the audience chip come from the **service layer's** resolved values. Never use CSS or `th:if`
@@ -113,8 +130,10 @@ The CSS reads these as **CSS custom properties** (`var(--x)`), not as Tailwind u
 | `--ink-muted`, `--label` (optional) | hint and legend text | inherit |
 | `--oc-standing-border` (optional, new) | dashed border colour | `--line-strong` |
 
-Where they exist (the Tailwind 4 apps following `tailwind-4.md`, which defines all of them), the contrast numbers above
-apply. Where they do not, the fallbacks keep the cues visible but **the contrast claims do not apply until the bridge is
+Where they exist, the contrast numbers above apply. `tailwind-4.md` maps all seven of them (`--surface`, `--ink`,
+`--line-strong`, `--accent`, `--accent-ink`, `--ink-muted`, `--label`) to utilities in its `@theme inline` block, but it
+does **not** define their values: each app keeps its own `:root` / `[data-theme]` blocks until the shared `themes.css`
+(oconeco-ui#7) ships. So a Tailwind 4 app has them only once it has written those blocks. Where they do not, the fallbacks keep the cues visible but **the contrast claims do not apply until the bridge is
 added**.
 
 **fand-app (checked 2026-11-06 with `gh api` on seanoc5/fand-app `master`)** is on Tailwind 3.4.17 + daisyUI 4.12. Its
@@ -153,14 +172,15 @@ example `<html data-theme="fand-dark" data-oc-scheme="dark">`, or copies the two
 
 Without that, `fand-dark` keeps the light hues at 2.4:1 and 2.3:1.
 
-## Cross-app convention: proposed
+## Cross-app convention: adopted (opt-in)
 
-Proposal: **adopt the standing border as the shared convention, opt-in per app.** An app uses it only where it
-has a real official-versus-exploratory distinction. Today that is fand-app (candidates, scenarios, challenges).
+Decided 2026-11-08 (operator's call on PR #22, option A): **the standing border is a shared convention, opt-in per
+app.** An app uses `oc-standing-exploratory` / `panel :: panelcue` only where it has a real official-versus-exploratory
+distinction. Unmarked panels count as official, and an app without that distinction pays nothing (official gets no
+marking, so nothing renders and no class is needed). Today that is fand-app (candidates, scenarios, challenges);
 SAMlytics candidates and estimates would be the second user. corpusminder, civicstrata and spring-search-tempo have
-no such state today and show nothing (official has no marking, so a non-user pays nothing). Origin and audience
-stay app-driven because each app defines them differently. If accepted, it becomes a policy decision-log row and a
-short rule in the skill; until then this file is the reference and the skill points to it as "proposed".
+no such state today and show nothing. Origin and audience stay app-driven because each app defines them differently.
+The decision-log row is in `oconeco-ui-policy.md` section 12 and the rule is in the skill.
 
 ## Not covered here
 
