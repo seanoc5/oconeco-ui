@@ -68,4 +68,20 @@ class MiniTablePanelTest {
         assertContains(html, """aria-expanded="false"""")
         assertContains(html, """hidden="hidden"""")
     }
+
+    @Test
+    fun `renders icon, count and body when another template calls the fragment`() {
+        val table = MiniTableModelBuilder("topics", "/forums/1/topics")
+            .heading("Topics").entityIcon("topic")
+            .rows(oneRow).page(0, 8, 1, 1, 1)
+            .build()
+        val html = engine.process("test/mini-table-callers", setOf("topics"),
+            Context().apply { setVariable("table", table) })
+            .replace(Regex("\\s+"), " ")
+        assertContains(html, """<section id="topics-card"""")
+        assertContains(html, "text-ent-discussion")
+        assertContains(html, """<span class="text-ink-muted tabular-nums">1</span>""")
+        assertContains(html, "Hello")
+        assertContains(html, """id="topics-card-body" data-panel-body""")
+    }
 }

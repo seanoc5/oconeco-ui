@@ -20,7 +20,7 @@
  (e.g. Topics' "create a new topic" escape hatch).
 -->
 <th:block th:fragment="mini-table(table)"
-          th:replace="~{oconeco/panel :: panelx(${table.tableId + '-card'}, ${table.heading}, ~{this :: mt-icon(${table})}, ${table.page.totalElements > 0} ? ~{this :: mt-count(${table})} : null, 'resize-y overflow-auto min-h-16 max-h-[80vh]', ~{this :: mt-body(${table})})}"></th:block>
+          th:replace="~{oconeco/panel :: panelx(${table.tableId + '-card'}, ${table.heading}, ~{oconeco/mini-table :: mt-icon(${table})}, ${table.page.totalElements > 0} ? ~{oconeco/mini-table :: mt-count(${table})} : null, 'resize-y overflow-auto min-h-16 max-h-[80vh]', ~{oconeco/mini-table :: mt-body(${table})})}"></th:block>
 
 <!-- Entity-group colour (issue #1201): discussion = forum/topic/question/answer/statement/
      comment, content = corpus/source/document, search = search engine/template/context,

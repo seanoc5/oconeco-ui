@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Issue #34: a real app calls mini-table from ITS OWN template, so `this ::` inside the fragment must not resolve against this caller. -->
+<div th:fragment="topics"><th:block th:replace="~{oconeco/mini-table :: mini-table(${table})}" /></div>
+</body>
+</html>
