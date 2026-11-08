@@ -4,6 +4,7 @@ import org.thymeleaf.TemplateEngine
 import org.thymeleaf.context.Context
 import org.thymeleaf.templatemode.TemplateMode
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver
+import com.oconeco.ui.panel.PanelState
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertFalse
@@ -18,8 +19,8 @@ class PanelFragmentTest {
         })
     }
 
-    private fun render(fragment: String): String =
-        engine.process("test/panel-callers", setOf(fragment), Context())
+    private fun render(fragment: String, vars: Map<String, Any> = emptyMap()): String =
+        engine.process("test/panel-callers", setOf(fragment), Context().apply { setVariables(vars) })
             .replace(Regex("\\s+"), " ")
 
     @Test
@@ -37,6 +38,29 @@ class PanelFragmentTest {
         val html = render("six")
         assertContains(html, """Content</h2> <span class="badge">RUNNING</span><input type="search" class="flex-1">""")
         assertFalse(html.contains("ml-auto"), "no headerRight wrapper when headerRight is null: $html")
-        assertTrue(html.contains("""<div class="px-3"> <p>six body</p>"""), html)
+        assertContains(html, """class="border-t border-line-strong px-3"> <p>six body</p>""")
+    }
+
+    @Test
+    fun `every panel is collapsible and open by default`() {
+        val html = render("five")
+        assertContains(html, """data-panel-toggle aria-expanded="true" aria-controls="p5-body" aria-label="Show or hide Jobs"""")
+        assertContains(html, """<div id="p5-body" data-panel-body class="border-t border-line-strong">""")
+        assertFalse(html.contains(""" hidden="hidden""""), html)
+        assertFalse(html.contains("height:"), html)
+    }
+
+    @Test
+    fun `panelStates from the model restores collapsed and height`() {
+        val states = mapOf(
+            "p5" to PanelState(open = false),
+            "p6" to PanelState(heightPx = 240),
+        )
+        val five = render("five", mapOf("panelStates" to states))
+        assertContains(five, """aria-expanded="false"""")
+        assertContains(five, """<div id="p5-body" data-panel-body class="border-t border-line-strong" hidden="hidden">""")
+        val six = render("six", mapOf("panelStates" to states))
+        assertContains(six, """aria-expanded="true"""")
+        assertContains(six, """style="height: 240px"""")
     }
 }
