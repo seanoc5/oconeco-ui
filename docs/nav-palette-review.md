@@ -155,3 +155,10 @@ Verdicts from the matching code: finds by label yes, by prefix yes (substring), 
 
 ## D. Filed issues
 
+
+One implementation issue per app, each linking back to oconeco-ui#1 and carrying that app's open questions from section C:
+
+- corpusminder: https://github.com/seanoc5/corpusminder-spring/issues/2079 (shared matcher, keyword backfill, page-action rows; C1)
+- SAMlytics: https://github.com/seanoc5/SAMlytics/issues/656 (registry, admin links gated, `keymap.js`, coverage test; C3)
+- civicstrata: https://github.com/seanoc5/civicstrata/issues/655 (registry, `paletteLabel`, coverage test; C3, C4)
+- fand-app: https://github.com/seanoc5/fand-app/issues/2069 (residual after #1661/PR #1663: uncovered pages, stored rows, page actions, coverage test; C2, C5)
