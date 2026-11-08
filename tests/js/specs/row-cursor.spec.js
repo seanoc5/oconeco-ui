@@ -99,6 +99,9 @@ test.describe('keys inside a nested table in an open detail row stay there', () 
       await page.locator('#t-row-3').focus();
       await page.keyboard.press('e');
       await expect(detail(page, 3)).toBeVisible();
+      // Opening focuses the first field after a 50ms timer (focusFirstField); let it land first or
+      // it steals focus back from the nested checkbox on a slow runner.
+      await expect(page.locator('#dcb-3')).toBeFocused();
       await page.evaluate(() => {
         document.querySelector('#dcb-3').insertAdjacentHTML('afterend',
           '<table><tbody><tr id="nested-row"><td><input id="ncb" type="checkbox"></td></tr></tbody></table>');
