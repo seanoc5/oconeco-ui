@@ -35,6 +35,12 @@ test('x on a focused row checkbox toggles that row only', async ({ page }) => {
   await expect(cb(page, 5)).not.toBeChecked();
 });
 
+test('x on a focused row (not its checkbox) checks that row', async ({ page }) => {
+  await page.locator('#t-row-2').focus();
+  await page.keyboard.press('x');
+  await expect(cb(page, 2)).toBeChecked();
+});
+
 // G2 (issue #26): the cursor is deliberately left STALE on row 2, then focus goes to row 5's
 // checkbox. Only the row's focusin listener moves the cursor to 5; with a plain `focus` listener
 // (which a child's focus never fires) `e` would act on row 2 instead. Checking row 2 (the stale
