@@ -317,10 +317,12 @@
         return event.key.indexOf('Arrow') === 0 && window.keymap.keepsArrowKeys(event.target);
     }
 
-    // True for an element inside a detail row (a tbody row that is not a data row). Its checkboxes,
-    // buttons and links belong to the form in that row, so the row-cursor keys must leave them alone
-    // instead of pulling focus back out to the data rows (issue #26).
-    function inDetailRow(table, target) {
+    // True for an element inside ANY tbody row that is not a data row: an open detail row, an
+    // empty-state row, a group header, or a row of a table nested in a detail form. That breadth is
+    // deliberate: such rows' checkboxes, buttons and links belong to their own content, so the
+    // row-cursor keys must leave them alone instead of pulling focus back out to the data rows
+    // (issues #26, #41).
+    function inNonDataRow(table, target) {
         var tr = target && target.closest ? target.closest('tbody > tr') : null;
         return !!tr && table.contains(tr) && rowIdFromElement(table, tr) === null;
     }
@@ -418,7 +420,7 @@
             if (isTypingTarget(event.target) || keepsArrow(event)) return;
             var table = currentTable(getTables());
             if (!table) return;
-            if (inDetailRow(table, event.target)) return;
+            if (inNonDataRow(table, event.target)) return;
             event.preventDefault();
             moveCursor(table, 1);
         }
@@ -433,7 +435,7 @@
             if (isTypingTarget(event.target) || keepsArrow(event)) return;
             var table = currentTable(getTables());
             if (!table) return;
-            if (inDetailRow(table, event.target)) return;
+            if (inNonDataRow(table, event.target)) return;
             event.preventDefault();
             moveCursor(table, -1);
         }
