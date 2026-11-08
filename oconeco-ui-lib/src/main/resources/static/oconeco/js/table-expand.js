@@ -215,10 +215,11 @@
         if (row.dataset.tableExpandBound === 'true') return;
         row.dataset.tableExpandBound = 'true';
 
-        // Keeps activeIndex in sync with whichever row actually has focus, however it got there
-        // (Tab, or a page-specific script restoring focus after its own action) -- not just a
-        // click or j/k press, both of which already called setActiveIndex explicitly.
-        row.addEventListener('focus', function () {
+        // Keeps activeIndex in sync with whichever row holds focus, however it got there (Tab, a
+        // click on a row checkbox, or a page script restoring focus). focusin, not focus: it also
+        // fires for a focused child (a row checkbox), which never fires the row's own focus event.
+        // Every reader of activeIndex (moveCursor, toggle, activeRow) relies on this one sync.
+        row.addEventListener('focusin', function () {
             setActiveIndex(table, row);
         });
 
@@ -307,9 +308,13 @@
     }
 
     function isTypingTarget(target) {
-        if (!target) return false;
-        var tag = (target.tagName || '').toLowerCase();
-        return tag === 'input' || tag === 'textarea' || tag === 'select' || !!target.isContentEditable;
+        // Single rule lives in keymap.js (checkbox/radio/button-like inputs are not typing targets).
+        return window.keymap.isTypingTarget(target);
+    }
+
+    // ArrowUp/ArrowDown share a binding with j/k; a focused radio or range input keeps the arrows.
+    function keepsArrow(event) {
+        return event.key.indexOf('Arrow') === 0 && window.keymap.keepsArrowKeys(event.target);
     }
 
     function focusedDataRow(table) {
@@ -402,7 +407,7 @@
             // ArrowDown isn't a single-character sequence, so keymap's own typing-target
             // guard doesn't cover it (only 'j' gets that for free) -- guard it here too, or
             // this would steal the arrow key from a textarea/select inside an open detail row.
-            if (isTypingTarget(event.target)) return;
+            if (isTypingTarget(event.target) || keepsArrow(event)) return;
             var table = currentTable(getTables());
             if (!table) return;
             event.preventDefault();
@@ -416,7 +421,7 @@
         keys: ['ArrowUp', 'k'],
         label: 'Move row cursor up',
         handler: function (event) {
-            if (isTypingTarget(event.target)) return;
+            if (isTypingTarget(event.target) || keepsArrow(event)) return;
             var table = currentTable(getTables());
             if (!table) return;
             event.preventDefault();
