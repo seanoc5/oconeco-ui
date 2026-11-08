@@ -29,9 +29,18 @@
  [headerRight] and [body] are fragment expressions (~{::name} or ~{page :: name}), not strings --
  callers pass null explicitly when there's nothing to render, matching this codebase's existing
  convention of explicit-null positional fragment params (e.g. attachments-section's trailing null).
- No collapse/actions-menu support yet (policy section 3 mentions "optional collapse" as a future
- shape, not something any of today's migrated panels need) -- left as a follow-up extension point
- rather than built speculatively.
+ Collapse and height resize (forum redesign, Nov 2026): every panel can collapse. The
+ band starts with a chevron <button data-panel-toggle aria-expanded aria-controls="{id}-body">;
+ oconeco/js/panel.js flips the body's [hidden] and aria-expanded. Height resize is opt-in through
+ bodyClass: add `resize-y overflow-auto` (plus a min-h-*) and the body gets the browser's own
+ drag handle; panel.js notices the new height on pointerup. Neither needs a new parameter.
+ Remembering state is the app's job, never localStorage (policy: view prefs live server-side):
+   - render: put `panelStates` (Map<String, com.oconeco.ui.panel.PanelState>, keyed by panel id)
+     in the model; a missing map or entry means open, natural height.
+   - save: add <meta name="oconeco-panel-prefs-url" content="/me/panel-prefs"> to the page;
+     panel.js then PUTs {panelId, open} or {panelId, heightPx} there (CSRF meta honoured). No
+     meta = state lasts until the next page load.
+ The band's bottom line lives on the body (border-t) so a collapsed panel has no double rule.
 
  panelx adds [titleAside] (corpusminder #1728): controls that sit right after the <h2> instead of
  pushed right -- a status badge, a view toggle, a search box that should grow. Declare the
@@ -47,15 +56,29 @@
 <section th:fragment="panelx(id, title, titleAside, headerRight, bodyClass, body)"
           th:id="${id}"
           th:aria-labelledby="${id + '-title'}"
+          th:with="ps=${panelStates != null ? panelStates.get(id) : null},
+                   open=${ps == null or ps.open != false},
+                   h=${ps != null ? ps.heightPx : null}"
+          data-panel
           class="rounded-lg border border-line-strong bg-surface overflow-hidden">
-    <div class="flex flex-wrap items-center gap-2 px-3 py-1.5 bg-band border-b border-line-strong">
+    <div class="flex flex-wrap items-center gap-2 px-3 py-1.5 bg-band">
+        <button type="button" data-panel-toggle
+                th:aria-expanded="${open}"
+                th:aria-controls="${id + '-body'}"
+                th:aria-label="${'Show or hide ' + title}"
+                class="-ml-1 p-0.5 rounded text-ink-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent [&[aria-expanded=false]>svg]:-rotate-90">
+            <svg class="w-3.5 h-3.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
         <h2 th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h2>
         <th:block th:if="${titleAside != null}"><th:block th:replace="${titleAside}"></th:block></th:block>
         <div th:if="${headerRight != null}" class="ml-auto flex items-center gap-2 text-xs">
             <th:block th:insert="${headerRight}"></th:block>
         </div>
     </div>
-    <div th:class="${bodyClass} ?: ''">
+    <div th:id="${id + '-body'}" data-panel-body
+         th:hidden="${!open}"
+         th:style="${h != null} ? |height: ${h}px|"
+         class="border-t border-line-strong" th:classappend="${bodyClass}">
         <th:block th:insert="${body}"></th:block>
     </div>
 </section>

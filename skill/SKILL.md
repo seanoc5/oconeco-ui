@@ -25,7 +25,8 @@ and clear hierarchy beat looks. Phones only need to not break.
 
 - **Shared components live in `oconeco-ui-lib`** (this repo, a git submodule at
   `oconeco-ui/` in each app): fragments `oconeco/table`, `oconeco/mini-table`,
-  `oconeco/column-chooser`, `oconeco/panel` (`panel`/`panelx`), `oconeco/empty`,
+  `oconeco/column-chooser`, `oconeco/panel` (`panel`/`panelx`; every panel collapses, side panels add
+  `resize-y overflow-auto` to `bodyClass` for height resize; load `oconeco/js/panel.js`), `oconeco/empty`,
   `oconeco/button`, `oconeco/composer`, `oconeco/hover-card`, plus `keymap.js`, the omnibar
   (`command-palette.js`) and the toasts. See `docs/oconeco-ui-lib.md`.
 - **corpusminder** is still the prototype: a new shared piece is built and proven there,
