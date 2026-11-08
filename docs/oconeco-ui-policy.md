@@ -95,6 +95,7 @@ Check: reloading a filtered, sorted table shows the same rows.
 - One accent colour per **theme**, defined as that theme's `--accent` (decided 2026-10-15, replacing the earlier fixed per-app accent: corpusminder amber, fand-app logo blue). Each app's default theme, and so its default accent, is listed in `app-palettes.md`. Buttons, links, focus rings and the selected row all use the accent; never hard-code it.
 - **Gold and amber** (decided 2026-10-31): gold reads as gold only at mid tone; darkened enough for white text it turns brown or olive. So a gold menu is mid-tone with dark text, and on a dark or light frame gold is the *highlight* (active item, buttons, indicators). Gold or amber is never text on a light page, only a fill with dark text on it. Every text/fill pair in every theme reaches 4.5:1. Shared themes: oconeco-ui#7.
 - Type scale: 11 (labels and meta) · 12.5 (tables) · 14 (body) · 16 (section heads) · 20 (page title). Nothing larger on working pages.
+- **Reading mode** (the site, public forum pages, briefs and PDFs, About pages) has its own type, measure and spacing scale: see [`reading-mode.md`](reading-mode.md). The "nothing larger" cap above is for working pages only.
 - Numbers in tables use `tabular-nums` and are right-aligned; dates are relative ("3h ago") with the exact date and time in the hover card.
 
 ### Components (Thymeleaf fragments, not repeated class strings)
