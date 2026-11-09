@@ -235,8 +235,8 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
   (`--surface`, `--ink`, `--line`, `--accent`, `--ok/--warn/--bad`) mapped to utilities
   with `@theme inline` in the app's entry CSS (Tailwind 4; no `tailwind.config.js`). Use `bg-surface`, `text-ink` and `bg-accent`, **never literal
   colours** (`bg-white`, `text-gray-700`, `bg-indigo-600`).
-- A theme is a `[data-theme="…"]` block set on `<html>` from the user's setting, with
-  `prefers-color-scheme` as the default. daisyUI themes are acceptable if the app
+- A theme is a `[data-theme="…"]` block set on `<html>` from the user's setting, falling
+  back to the app's default theme (the lib does not read `prefers-color-scheme`). daisyUI themes are acceptable if the app
   adopts daisyUI.
 - **Gold/amber:** mid-tone gold with dark text, or gold as the highlight on a dark or light frame. Never gold text on a light page. Every text/fill pair reaches 4.5:1. **Themes live only in `oconeco-ui-lib`** (`themes.css`, `OconEcoThemes`, the `oconeco/theme-picker` fragment); never copy token blocks into an app (oconeco-ui#7).
 - **Colour meanings (decided 2026-11-08, policy section 3):** when a colour means several things, precedence is **app frame identity › action accent › status (`--ok/--warn/--bad`) › category (`--ent-*`, section colours)**; the lower meaning must stay distinguishable. E.g. a green `--ok` badge on a green-framed page is not the frame green (fand-app uses a teal-leaning `--ok`), and `--warn` is never gold where gold is a category. Status always carries a word or glyph too. Data and check: `tests/colour/`.
