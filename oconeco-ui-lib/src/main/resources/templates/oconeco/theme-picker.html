@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/theme-picker (oconeco-ui#7): the theme list for the profile menu. Renders one POST form
+ with a button per theme; the clicked button's name/value pair is the choice, so no JS is needed
+ and it works inside a popover menu. The app's endpoint saves the id in its own user_settings and
+ redirects back (or returns the page); the lib stores nothing.
+
+ Call:  th:replace="~{oconeco/theme-picker :: themePicker(${themes}, ${currentThemeId}, @{/settings/theme})}"
+   [themes]   List<OconEcoTheme>, normally OconEcoThemes.forApp(appDefault, hidden)
+   [current]  the id in effect (OconEcoThemes.resolve(...).id); that item gets aria-current
+   [action]   the app's POST URL; the form field is named "theme"
+
+ Each item shows a three-band swatch painted by the theme itself (data-theme on the swatch makes
+ the menu/header/page tokens resolve to that theme, so no colour is repeated here), and an
+ "experimental" badge when the theme's tier is EXPERIMENTAL (the badge is text, not colour only).
+ CSRF: th:action adds the token under Spring Security; with it off nothing is added.
+-->
+<th:block th:fragment="themePicker(themes, current, action)">
+    <form method="post" th:action="${action}" class="oc-theme-picker rounded-md bg-surface py-1" aria-label="Theme">
+        <ul class="m-0 list-none p-0" role="list">
+            <li th:each="t : ${themes}">
+                <button type="submit" name="theme" th:value="${t.id}"
+                        th:attr="aria-current=${t.id == current} ? 'true' : null"
+                        class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-ink hover:bg-band"
+                        th:classappend="${t.id == current} ? 'font-semibold'">
+                    <span th:attr="data-theme=${t.id}" aria-hidden="true"
+                          class="inline-flex h-4 w-8 shrink-0 overflow-hidden rounded-sm border border-line-strong">
+                        <span class="w-1/3 bg-sidebar-bg"></span><span class="w-1/3 bg-page"></span><span class="w-1/3 bg-accent"></span>
+                    </span>
+                    <span th:text="${t.label}">Charcoal</span>
+                    <span th:if="${t.experimental}" class="ml-auto rounded-sm border border-line-strong px-1 text-xs text-ink-muted">experimental</span>
+                    <span th:if="${t.id == current}" class="sr-only">(current)</span>
+                </button>
+            </li>
+        </ul>
+    </form>
+</th:block>
+</body>
+</html>

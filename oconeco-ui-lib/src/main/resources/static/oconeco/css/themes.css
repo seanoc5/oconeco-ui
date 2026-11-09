@@ -1,0 +1,333 @@
+/*
+ * OconEco shared themes (oconeco-ui#7). The one place theme colours live.
+ *
+ * Use: in the app's Tailwind 4 entry stylesheet, `@import` this file AFTER `@import "tailwindcss"`
+ * and BEFORE the app's own CSS (path shown in docs/tailwind-4.md). Then render
+ * `<html data-theme="<id>">` on every page, where <id> comes from OconEcoThemes.resolve(...) in
+ * the lib: it never returns an id this file lacks, so the attribute is always valid. There is no
+ * :root fallback on purpose; a page without data-theme has no colours, which shows up at once.
+ *
+ * Supported themes (ruling 2026-11-08 on oconeco-ui PR #9, F4; carry the contrast test and the
+ * corpusminder before/after screenshots): charcoal, ledger-green, public-record-blue,
+ * federal-teal, slate-indigo (one default per app), night (dark), high-contrast.
+ * Experimental themes (picker shows an "experimental" badge; promoted to supported at go-live):
+ * honey-gold (the gold demo theme, card K1 on the theme options page) and paper (light menu).
+ * They pass the same contrast test anyway, because an unreadable theme is never worth shipping.
+ *
+ * Token groups (every theme defines every token; ThemesCssContrastTest enforces that):
+ *   page content    --page --surface --surface-2 --band --line --line-strong
+ *   text            --ink --ink-muted --label --link
+ *   accent          --accent --accent-ink --accent-soft
+ *   status          --ok --warn --bad (text colours) and --ok-soft --warn-soft --bad-soft (fills)
+ *   left menu       --sidebar-bg --sidebar-hover --sidebar-ink --sidebar-muted
+ *                   --sidebar-active-bg --sidebar-active-ink
+ *   header          --header-bg --header-ink --header-muted
+ *   header stripe   --stripe-1 --stripe-2 --stripe-3 (decoration; corpusminder shows the logo's
+ *                   green/blue/gold, the other apps repeat their one colour)
+ *
+ * Contrast rule (policy section 3): every text/background pair reaches 4.5:1. Gold or amber is a
+ * fill with dark text on it, or a highlight on a dark frame; never text on a light page.
+ * Stripes, borders (--line, --line-strong) and hover fills are decoration and are not text pairs.
+ *
+ * Editing: keep one `[data-theme="id"]` block per theme with all its own tokens, and put only
+ * values several themes share in the grouped blocks at the top. The contrast test parses this file
+ * with a small reader (comma selector lists and plain `--name: #hex;` declarations only), so don't
+ * use var(), calc() or colour functions in token values.
+ */
+
+/* ---- Shared by every theme: Tailwind 4 utility mapping (docs/tailwind-4.md) ----------------- */
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-band: var(--band);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-label: var(--label);
+  --color-link: var(--link);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad-soft: var(--bad-soft);
+  --color-sidebar-bg: var(--sidebar-bg);
+  --color-sidebar-hover: var(--sidebar-hover);
+  --color-sidebar-ink: var(--sidebar-ink);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-active-bg: var(--sidebar-active-bg);
+  --color-sidebar-active-ink: var(--sidebar-active-ink);
+  --color-header-bg: var(--header-bg);
+  --color-header-ink: var(--header-ink);
+  --color-header-muted: var(--header-muted);
+  --color-stripe-1: var(--stripe-1);
+  --color-stripe-2: var(--stripe-2);
+  --color-stripe-3: var(--stripe-3);
+}
+
+/* ---- Values the light themes share ----------------------------------------------------------- */
+[data-theme="charcoal"],
+[data-theme="ledger-green"],
+[data-theme="public-record-blue"],
+[data-theme="federal-teal"],
+[data-theme="slate-indigo"],
+[data-theme="honey-gold"],
+[data-theme="paper"] {
+  --surface: #FFFFFF;
+  --ink: #1B1E22;
+  --ink-muted: #52585F;
+  --label: #52585F;
+  --accent-ink: #FFFFFF;
+  --ok: #2F5E10;
+  --warn: #8A4A00;
+  --bad: #A61B1B;
+  --ok-soft: #E3F1DA;
+  --warn-soft: #FBEBD0;
+  --bad-soft: #FBE1E1;
+  --header-ink: #FFFFFF;
+}
+
+/* ---- charcoal: corpusminder's default (supported) ------------------------------------------- */
+[data-theme="charcoal"] {
+  --page: #EDEDE8;
+  --surface-2: #F6F6F2;
+  --band: #DFDFD7;
+  --line: #D6D6CF;
+  --line-strong: #7A7A70;
+  --link: #0D5BA6;
+  --accent: #0D5BA6;
+  --accent-soft: #DCE8F4;
+  --sidebar-bg: #2B3138;
+  --sidebar-hover: #363D46;
+  --sidebar-ink: #ECEFF2;
+  --sidebar-muted: #A3ACB6;
+  --sidebar-active-bg: #ECEFF2;
+  --sidebar-active-ink: #1B1E22;
+  --header-bg: #22272E;
+  --header-muted: #AEB6BF;
+  --stripe-1: #58AC1C;
+  --stripe-2: #0057A3;
+  --stripe-3: #F7A21B;
+}
+
+/* ---- ledger-green: fand-app's default (supported) ------------------------------------------- */
+[data-theme="ledger-green"] {
+  --page: #EEF3E8;
+  --surface-2: #F7FAF3;
+  --band: #DCEACF;
+  --line: #D2DEC6;
+  --line-strong: #748A63;
+  --link: #2F6B12;
+  --accent: #2F6B12;
+  --accent-soft: #DCEACF;
+  /* Status OK is teal-leaning here, not the frame green (policy section 3 "Colour meanings"). */
+  --ok: #00695C;
+  --ok-soft: #E4F4F1;
+  --sidebar-bg: #28500D;
+  --sidebar-hover: #336414;
+  --sidebar-ink: #F0F6EA;
+  --sidebar-muted: #C6DBB4;
+  --sidebar-active-bg: #9BD36A;
+  --sidebar-active-ink: #132806;
+  --header-bg: #1F3F0A;
+  --header-muted: #B4CCA0;
+  --stripe-1: #58AC1C;
+  --stripe-2: #58AC1C;
+  --stripe-3: #58AC1C;
+}
+
+/* ---- public-record-blue: civicstrata's default (supported) ---------------------------------- */
+[data-theme="public-record-blue"] {
+  --page: #ECF1F6;
+  --surface-2: #F5F8FB;
+  --band: #D6E3F0;
+  --line: #CCD8E4;
+  --line-strong: #6C819A;
+  --link: #0057A3;
+  --accent: #0057A3;
+  --accent-soft: #D6E3F0;
+  --sidebar-bg: #002849;
+  --sidebar-hover: #0A3760;
+  --sidebar-ink: #E8F0F8;
+  --sidebar-muted: #9DB6CF;
+  --sidebar-active-bg: #7FB3E6;
+  --sidebar-active-ink: #00172B;
+  --header-bg: #001D36;
+  --header-muted: #9DB6CF;
+  --stripe-1: #0057A3;
+  --stripe-2: #0057A3;
+  --stripe-3: #0057A3;
+}
+
+/* ---- federal-teal: SAMlytics' default (supported) ------------------------------------------- */
+[data-theme="federal-teal"] {
+  --page: #EBF3F3;
+  --surface-2: #F5FAFA;
+  --band: #D3E9E9;
+  --line: #C9DDDD;
+  --line-strong: #6A8A8A;
+  --link: #1A6B6C;
+  --accent: #1A6B6C;
+  --accent-soft: #D3E9E9;
+  --sidebar-bg: #235454;
+  --sidebar-hover: #2C6666;
+  --sidebar-ink: #E9F5F5;
+  --sidebar-muted: #C4E0E0;
+  --sidebar-active-bg: #7FD3D4;
+  --sidebar-active-ink: #0C2B2B;
+  --header-bg: #1A4242;
+  --header-muted: #A3C9C9;
+  --stripe-1: #4DBABB;
+  --stripe-2: #4DBABB;
+  --stripe-3: #4DBABB;
+}
+
+/* ---- slate-indigo: spring-search-tempo's default (supported) --------------------------------
+   No card on the options page (the app's colour was decided in words, app-palettes.md): dark
+   slate menu, faint indigo-tinted content, indigo accent. Swap values here if Sean picks others. */
+[data-theme="slate-indigo"] {
+  --page: #EEEFF6;
+  --surface-2: #F6F7FB;
+  --band: #DEE1F0;
+  --line: #D4D8E8;
+  --line-strong: #747C9C;
+  --link: #4338CA;
+  --accent: #4338CA;
+  --accent-soft: #E0E3F8;
+  --sidebar-bg: #2A3042;
+  --sidebar-hover: #353C52;
+  --sidebar-ink: #E9ECF5;
+  --sidebar-muted: #A5ADC4;
+  --sidebar-active-bg: #A5B4FC;
+  --sidebar-active-ink: #1B1F33;
+  --header-bg: #20253A;
+  --header-muted: #A5ADC4;
+  --stripe-1: #6366F1;
+  --stripe-2: #6366F1;
+  --stripe-3: #6366F1;
+}
+
+/* ---- night: the shared dark theme (supported) ----------------------------------------------- */
+[data-theme="night"] {
+  --page: #0F1216;
+  --surface: #171B21;
+  --surface-2: #1D232A;
+  --band: #242C36;
+  --line: #2C343E;
+  --line-strong: #4A5563;
+  --ink: #E6E9ED;
+  --ink-muted: #9AA4B0;
+  --label: #9AA4B0;
+  --link: #7DB6F0;
+  --accent: #F2B33D;
+  --accent-ink: #1C1203;
+  --accent-soft: #3A2D12;
+  --ok: #9BD36A;
+  --warn: #FF8F5A; /* orange, not the gold accent (Colour meanings) */
+  --bad: #FF8A80;
+  --ok-soft: #1E3314;
+  --warn-soft: #3A2A10;
+  --bad-soft: #3D1A1A;
+  --sidebar-bg: #0B0E12;
+  --sidebar-hover: #171B21;
+  --sidebar-ink: #E6E9ED;
+  --sidebar-muted: #8792A0;
+  --sidebar-active-bg: #F2B33D;
+  --sidebar-active-ink: #1C1203;
+  --header-bg: #0B0E12;
+  --header-ink: #FFFFFF;
+  --header-muted: #8792A0;
+  --stripe-1: #F2B33D;
+  --stripe-2: #F2B33D;
+  --stripe-3: #F2B33D;
+}
+
+/* ---- high-contrast: black and white, strong lines (supported) -------------------------------- */
+[data-theme="high-contrast"] {
+  --page: #FFFFFF;
+  --surface: #FFFFFF;
+  --surface-2: #FFFFFF;
+  --band: #E6E6E6;
+  --line: #8C8C8C;
+  --line-strong: #000000;
+  --ink: #000000;
+  --ink-muted: #2E2E2E;
+  --label: #2E2E2E;
+  --link: #0033CC;
+  --accent: #0033CC;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #E3E9FF;
+  --ok: #0B5A00;
+  --warn: #7A3E00;
+  --bad: #B00000;
+  --ok-soft: #E3F3DF;
+  --warn-soft: #FFF0D6;
+  --bad-soft: #FFE3E3;
+  --sidebar-bg: #000000;
+  --sidebar-hover: #1A1A1A;
+  --sidebar-ink: #FFFFFF;
+  --sidebar-muted: #CFCFCF;
+  --sidebar-active-bg: #FFD500;
+  --sidebar-active-ink: #000000;
+  --header-bg: #000000;
+  --header-ink: #FFFFFF;
+  --header-muted: #CFCFCF;
+  --stripe-1: #FFD500;
+  --stripe-2: #FFD500;
+  --stripe-3: #FFD500;
+}
+
+/* ---- honey-gold: the gold demo theme (EXPERIMENTAL; card K1) --------------------------------
+   Mid-tone gold menu and header (one frame) with deep navy text. Gold is the fill, navy is the
+   text, so it stays gold and passes contrast; darkening gold for white text turns it brown. */
+[data-theme="honey-gold"] {
+  --page: #F7F2E7;
+  --surface-2: #FCF9F2;
+  --band: #F2E2BC;
+  --line: #E6DAC0;
+  --line-strong: #9C8559;
+  --link: #0B4C8C;
+  --accent: #0C2340;
+  --accent-soft: #F2E2BC;
+  --sidebar-bg: #D89B2B;
+  --sidebar-hover: #C98C1F;
+  --sidebar-ink: #0C2340;
+  --sidebar-muted: #3A2808;
+  --sidebar-active-bg: #0C2340;
+  --sidebar-active-ink: #F7C55A;
+  --header-bg: #D89B2B;
+  --header-ink: #0C2340;
+  --header-muted: #3A2808;
+  --stripe-1: #0C2340;
+  --stripe-2: #0C2340;
+  --stripe-3: #0C2340;
+}
+
+/* ---- paper: light menu, quiet bands (EXPERIMENTAL; card C2) ---------------------------------- */
+[data-theme="paper"] {
+  --page: #F7F5EF;
+  --surface-2: #FBFAF6;
+  --band: #EEEBE2;
+  --line: #E2DED3;
+  --line-strong: #8A8679;
+  --link: #1F5FA8;
+  --accent: #2A2A26;
+  --accent-soft: #EEEBE2;
+  --sidebar-bg: #EFEBE1;
+  --sidebar-hover: #E4DFD2;
+  --sidebar-ink: #2A2A26;
+  --sidebar-muted: #55524A;
+  --sidebar-active-bg: #2A2A26;
+  --sidebar-active-ink: #FFFFFF;
+  --header-bg: #FAF8F3;
+  --header-ink: #2A2A26;
+  --header-muted: #6A675E;
+  --stripe-1: #2A2A26;
+  --stripe-2: #2A2A26;
+  --stripe-3: #2A2A26;
+}
