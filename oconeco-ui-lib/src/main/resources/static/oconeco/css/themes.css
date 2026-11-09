@@ -125,6 +125,9 @@
   --link: #2F6B12;
   --accent: #2F6B12;
   --accent-soft: #DCEACF;
+  /* Status OK is teal-leaning here, not the frame green (policy section 3 "Colour meanings"). */
+  --ok: #00796B;
+  --ok-soft: #E4F4F1;
   --sidebar-bg: #28500D;
   --sidebar-hover: #336414;
   --sidebar-ink: #F0F6EA;
@@ -225,7 +228,7 @@
   --accent-ink: #1C1203;
   --accent-soft: #3A2D12;
   --ok: #9BD36A;
-  --warn: #F0B060;
+  --warn: #FF8F5A; /* orange, not the gold accent (Colour meanings) */
   --bad: #FF8A80;
   --ok-soft: #1E3314;
   --warn-soft: #3A2A10;
