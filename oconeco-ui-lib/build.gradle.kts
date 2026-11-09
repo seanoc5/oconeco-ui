@@ -37,7 +37,8 @@ dependencyManagement {
 
 dependencies {
     // Rendering/href-building only (UriComponentsBuilder, HtmlUtils) -- never spring-webmvc or
-    // anything that would pull in a servlet container or MVC annotations.
+    // anything that would pull in a servlet container. The one exception: PanelStatesAdvice uses
+    // @ControllerAdvice/@ModelAttribute, which live in spring-web itself (oconeco-ui#45).
     api("org.springframework:spring-web")
     // TablePage/TableModelBuilder.page(Page<*>) takes a Spring Data Page -- this module never
     // touches spring-data-jpa itself.
@@ -49,6 +50,8 @@ dependencies {
     testImplementation("org.jetbrains.kotlin:kotlin-test")
     // Renders the templates/oconeco fragments in PanelFragmentTest (no Spring context needed).
     testImplementation("org.thymeleaf:thymeleaf")
+    // MockHttpServletRequest for PanelStatesAdviceTest.
+    testImplementation("org.springframework:spring-test")
     testImplementation(platform("org.junit:junit-bom:5.12.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
