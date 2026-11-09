@@ -17,6 +17,10 @@ fun interface PanelStateSource {
  *
  * The library has no auto-configuration: an app registers one bean,
  * `@Bean fun panelStatesAdvice(store: MyPrefs) = PanelStatesAdvice { req -> store.panelStates(req) }`.
+ * Register it only through that `@Bean`, and never widen an app's component scan (`scanBasePackages`,
+ * `@ComponentScan`) to `com.oconeco.ui`: `@ControllerAdvice` is also a stereotype, so a scan would
+ * pick the class up itself, failing at startup with no [PanelStateSource] bean or registering twice
+ * beside the `@Bean`.
  * Non-HTMX requests get an empty map, so a full-page controller that sets its own `panelStates`
  * still wins (handler model entries override advice ones).
  *
