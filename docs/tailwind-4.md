@@ -65,7 +65,7 @@ submodule sits.
   --color-bad: var(--bad);
   /* ...sidebar-*, header-*, stripe-*, ent-* the same way. */
 
-  --font-sans: "DM Sans", system-ui, sans-serif;     /* until the brand fonts are decided (PR #9, F1) */
+  --font-sans: "DM Sans", system-ui, sans-serif;     /* corpusminder pair; brand/brand.css recommends the site pair, switch is a follow-up (#51) */
   --font-display: "DM Serif Display", serif;
 }
 

@@ -112,7 +112,7 @@ Both modes are one family. These carry over unchanged.
 | `--color-accent` | `#1f5b3b` | links, active nav, kicker, focus ring, primary button |
 | `--color-accent-deep` | `#143d27` | link hover, headings of cards, current nav text |
 
-Working mode defines the same ideas as theme tokens (`--surface`, `--ink`, `--line`, `--accent`, `--ok/--warn/--bad`; policy section 3). Rule for both: one accent, applied to links, focus and primary actions, and never hard-coded in a template. The site's accent (a deep green) is *not* the logo green (`#58AC1C`) listed in `app-palettes.md`; choosing the brand colours is finding F1 and is not settled here.
+Working mode defines the same ideas as theme tokens (`--surface`, `--ink`, `--line`, `--accent`, `--ok/--warn/--bad`; policy section 3). Rule for both: one accent, applied to links, focus and primary actions, and never hard-coded in a template. The site's accent (a deep green) is *not* the logo green (`#58AC1C`) listed in `app-palettes.md`; the brand colours are now settled in `brand/brand.css` (F1, oconeco-ui#51).
 
 **Link style.** Accent colour, underlined (1px, 2px offset); on hover the deep accent and a 2px underline (`site.css:48-49`). Navigation and call-to-action links drop the underline in favour of the accent colour and a bottom border (`site.css:98-101`, `:142-147`). This matches Working mode's rule: underline in running text, accent colour without underline in nav and tables, underline on hover or focus (policy section 5, "Links").
 

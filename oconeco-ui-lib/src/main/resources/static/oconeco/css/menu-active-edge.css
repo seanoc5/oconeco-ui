@@ -5,8 +5,10 @@
  * The stripe is a non-text decoration, so it carries no 4.5:1 text-contrast requirement; the
  * item's text must still reach 4.5:1 on the menu background.
  *
- * Each app sets --menu-active-edge once (values in docs/app-palettes.md), e.g.
- *   [data-theme="green"] { --menu-active-edge: #5AAC1F; }
+ * Each app sets --menu-active-edge once (values in docs/app-palettes.md, which are the logo
+ * colours in brand/brand.css), e.g.
+ *   [data-theme="green"] { --menu-active-edge: var(--brand-green); }  (app imports brand.css)
+ *   [data-theme="green"] { --menu-active-edge: #5AAC1F; }             (app does not yet)
  * and marks the current item with aria-current="page" (or .active, for Bootstrap markup).
  * Unset, the stripe is transparent, so apps that have not adopted the token look as before.
  *
