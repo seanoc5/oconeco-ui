@@ -48,3 +48,16 @@ jobs:
       - run: npm ci
       - name: Test client JS
         run: npm test
+
+  # Colour-precedence rule (policy section 3, issue #53): status colours must stay readable on
+  # each app's page tint and distinct from frame/accent. Dependency-free node:test, so no install.
+  colour:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test colour precedence
+        run: node --test "tests/colour/*.test.mjs"

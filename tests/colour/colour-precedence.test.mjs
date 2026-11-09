@@ -1,5 +1,5 @@
 // Colour-precedence check (policy section 3 "Colour meanings"; issue #53).
-// Run: node --test tests/colour/    (no dependencies)
+// Run: node --test "tests/colour/*.test.mjs"    (no dependencies)
 // All rules read palettes.json: change the order, a threshold, a colour or an exception there.
 import { test } from "node:test";
 import assert from "node:assert/strict";
