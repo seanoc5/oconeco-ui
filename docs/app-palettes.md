@@ -31,12 +31,34 @@ and Logo split (corpusminder-spring PR #1356), and four gold/amber CorpusMinder 
 Antique gold, Navy + amber and Sand (PR #1785).
 
 **Dark menu, now (decided 2026-10-17):** fand-app, civicstrata and SAMlytics each get a dark
-left menu in their own colour, like corpusminder's charcoal menu, with white menu text. Start
-from the logo colour mixed about 45% with black: green `#28500D`, blue `#002849`, teal
-`#235454` (logo colours: green `#58AC1C`, blue `#0057A3`, teal `#4DBABB`). The active item is a
-lighter shade of the same colour. Menu text must reach 4.5:1 contrast. SAMlytics and civicstrata
+left menu in their own colour, like corpusminder's charcoal menu, with white menu text. The
+menu values are the logo colour at about 45% of its brightness (about 55% mixed with black):
+green `#28500D`, blue `#002849`, teal `#235454` (logo colours: green `#58AC1C`, blue `#0057A3`,
+teal `#4DBABB`). The active item is a lighter shade of the same colour. Menu text must reach
+4.5:1 contrast. SAMlytics and civicstrata
 do this now on Bootstrap, through one CSS variable that the move to Tailwind 4 keeps, instead of
 waiting for that move.
+
+**Active-item stripe (decided 2026-11-08, PR #9 finding F2, option b):** the menu background
+stays as listed above. The active item also gets a 4px left-edge stripe in the app's true logo
+colour, so the real brand colour is visible without lightening the menu. Set the token
+`--menu-active-edge` once per app; the shared rule is `oconeco-ui-lib`'s
+`static/oconeco/css/menu-active-edge.css` (inset shadow on `.oc-menu-item[aria-current="page"]`
+or `.active`, no text shift; transparent while the token is unset). The stripe is a non-text
+decoration, so it has no text-contrast requirement; the active item's text still needs 4.5:1.
+No shared menu fragment exists yet (the chrome extraction is still to come), so each app marks
+its current item with `aria-current="page"` and adds the `oc-menu-item` class.
+
+| App | `--menu-active-edge` | Stripe vs menu background |
+|---|---|---|
+| fand-app (green) | `#5AAC1F` | 3.3:1 |
+| civicstrata (blue) | `#02589F` | 2.1:1 (weakest; the stripe is visible mainly beside the lighter active-item background) |
+| SAMlytics (teal) | `#4CBABD` | 3.7:1 |
+| corpusminder, spring-search-tempo | not set | corpusminder's charcoal menu keeps its tri-band; slate has no logo colour |
+
+Gold stays a highlight only, never a stripe. These hex values are the logo values from PR #9
+finding F1; they differ by 1 to 3 per channel from the logo colours quoted above, which should be
+reconciled with `brand/brand.css` once that merges.
 
 Where one colour must stand for corpusminder (the oconeco.com Tools cards), use **gold**: what a
 miner digs for, and the Insight colour inside the app. Reaffirmed 2026-10-16 after a
