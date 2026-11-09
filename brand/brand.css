@@ -1,0 +1,28 @@
+/*
+ * OconEco brand: the one official source for logo colours and font stacks.
+ * Hand-written (oconeco-ui#51, PR #9 finding F1). Nothing imports this yet;
+ * switching the site and the apps to it is a follow-up.
+ *
+ * Source for the four colours: median pixel per hue, sampled from
+ * oconeco-site/public/OconEco.logo.png. No vector logo (SVG/AI/PDF) was
+ * reachable when this was written; if one turns up, its fill values win.
+ */
+:root {
+  /* Logo colours */
+  --brand-green: #5AAC1F; /* logo PNG sample, green hue */
+  --brand-blue:  #02589F; /* logo PNG sample, blue hue */
+  --brand-teal:  #4CBABD; /* logo PNG sample, teal hue */
+  --brand-gold:  #FCB806; /* logo PNG sample, gold hue */
+
+  /* Font stacks: the two pairs in use today. Recommendation: pair A (see PR #51). */
+  /* A: oconeco-site today (site.css:15 serif; system sans) */
+  --font-serif-a: "Source Serif 4", "Source Serif Pro", Georgia, "Iowan Old Style", serif;
+  --font-sans-a:  system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* B: corpusminder today (docs/tailwind-4.md --font-display / --font-sans) */
+  --font-serif-b: "DM Serif Display", serif;
+  --font-sans-b:  "DM Sans", system-ui, sans-serif;
+
+  /* Official picks; apps keep their own fonts until they import this file. */
+  --font-display: var(--font-serif-a); /* recommended serif */
+  --font-sans:    var(--font-sans-a);  /* recommended sans */
+}
