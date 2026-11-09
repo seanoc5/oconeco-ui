@@ -18,7 +18,7 @@
  CSRF: th:action adds the token under Spring Security; with it off nothing is added.
 -->
 <th:block th:fragment="themePicker(themes, current, action)">
-    <form method="post" th:action="${action}" class="oc-theme-picker" aria-label="Theme">
+    <form method="post" th:action="${action}" class="oc-theme-picker rounded-md bg-surface py-1" aria-label="Theme">
         <ul class="m-0 list-none p-0" role="list">
             <li th:each="t : ${themes}">
                 <button type="submit" name="theme" th:value="${t.id}"

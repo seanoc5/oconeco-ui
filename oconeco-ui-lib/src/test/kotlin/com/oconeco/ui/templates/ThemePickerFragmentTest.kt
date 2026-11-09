@@ -37,6 +37,14 @@ class ThemePickerFragmentTest {
     }
 
     @Test
+    fun `the form paints its own surface so the ink colours stay readable on a dark host`() {
+        val form = Regex("""<form[^>]*>""").find(render("night"))!!.value
+        assertContains(form, "bg-surface")
+        assertContains(form, "rounded-md")
+        assertContains(form, "py-1")
+    }
+
+    @Test
     fun `only the two experimental themes carry the experimental badge`() {
         assertEquals(2, Regex(">experimental<").findAll(render("charcoal")).count())
     }
