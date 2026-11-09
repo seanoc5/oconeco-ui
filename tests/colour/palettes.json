@@ -1,0 +1,53 @@
+{
+  "_about": "Data for colour-precedence.test.mjs (policy section 3, 'Colour meanings'; issue #53, PR #9 F3). Edit the order, thresholds, palettes or exceptions here; the test code needs no change. Hex values marked provisional are placeholders until themes.css (oconeco-ui#7) lands; then regenerate this file from it.",
+  "precedence": ["frame", "accent", "status", "category"],
+  "checkedPairs": [["frame", "status"], ["accent", "status"], ["status", "category"]],
+  "thresholds": {
+    "statusOnPageContrast": 3.0,
+    "higherVsLowerDeltaE": 25,
+    "_pairsNote": "Frame vs accent is excluded on purpose: the accent is chosen in the frame family."
+  },
+  "apps": {
+    "fand-app": {
+      "source": "frame/accent: app-palettes.md + display-taxonomy.md (accent #5a8a2e); tint and status provisional",
+      "page": "#eef5e6",
+      "frame":    { "menu": "#28500D", "logo": "#58AC1C" },
+      "accent":   { "accent": "#5a8a2e" },
+      "status":   { "ok": "#00796b", "warn": "#9a6700", "bad": "#c62828" },
+      "category": {}
+    },
+    "corpusminder": {
+      "source": "frame: charcoal default theme; sections: app-palettes.md (Engage green, Evidence blue, Insight gold); tint, accent and status provisional",
+      "page": "#f1f2f4",
+      "frame":    { "menu": "#2b2f33" },
+      "accent":   { "accent": "#1f5fa8" },
+      "status":   { "ok": "#1a7f37", "warn": "#b45309", "bad": "#c62828" },
+      "category": { "engage": "#58AC1C", "evidence": "#0057A3", "insight": "#C9A227" }
+    },
+    "civicstrata": {
+      "source": "frame: app-palettes.md (menu #002849, logo blue #0057A3); rest provisional",
+      "page": "#e8f0f8",
+      "frame":    { "menu": "#002849", "logo": "#0057A3" },
+      "accent":   { "accent": "#0057A3" },
+      "status":   { "ok": "#1a7f37", "warn": "#9a6700", "bad": "#c62828" },
+      "category": {}
+    },
+    "SAMlytics": {
+      "source": "frame: app-palettes.md (menu #235454, logo teal #4DBABB); rest provisional",
+      "page": "#e6f3f3",
+      "frame":    { "menu": "#235454", "logo": "#4DBABB" },
+      "accent":   { "accent": "#1d6f70" },
+      "status":   { "ok": "#1a7f37", "warn": "#9a6700", "bad": "#c62828" },
+      "category": {}
+    },
+    "spring-search-tempo": {
+      "source": "frame: slate/indigo per app-palettes.md; all hex values provisional",
+      "page": "#eef0f8",
+      "frame":    { "menu": "#2a3347" },
+      "accent":   { "accent": "#4f46e5" },
+      "status":   { "ok": "#1a7f37", "warn": "#9a6700", "bad": "#c62828" },
+      "category": {}
+    }
+  },
+  "exceptions": []
+}
