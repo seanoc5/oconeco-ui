@@ -54,14 +54,16 @@ object OconEcoThemes {
 
     /**
      * The themes one app offers, in picker order: its own default first, then the shared themes
-     * (night, high contrast, then the experimental ones), minus anything in [hidden]. The default
-     * is never hidden, because [resolve] must always have something to fall back to.
+     * (night, high contrast, then the experimental ones), minus anything in [hidden]. Only
+     * experimental themes can be hidden: the app default, night and high contrast are the three
+     * supported themes every app offers (ruling 2026-11-08), and high contrast is the
+     * accessibility choice, so a [hidden] entry naming one of them is ignored.
      *
      * @throws IllegalArgumentException if [appDefault] is not one of the five app-default themes.
      */
     fun forApp(appDefault: OconEcoTheme, hidden: Set<String> = emptySet()): List<OconEcoTheme> {
         require(appDefault.appDefault && appDefault in ALL) { "${appDefault.id} is not an app-default theme" }
-        return ALL.filter { it == appDefault || (!it.appDefault && it.id !in hidden) }
+        return ALL.filter { it == appDefault || (!it.appDefault && (it.tier == ThemeTier.SUPPORTED || it.id !in hidden)) }
     }
 
     /**

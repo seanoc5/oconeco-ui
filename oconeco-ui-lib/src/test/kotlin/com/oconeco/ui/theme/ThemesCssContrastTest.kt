@@ -66,22 +66,33 @@ class ThemesCssContrastTest {
         "stripe-1", "stripe-2", "stripe-3",
     )
 
-    /** Text token to the backgrounds it is drawn on. */
-    private val pairs: List<Pair<String, String>> = listOf(
-        "ink" to "page", "ink" to "surface", "ink" to "surface-2", "ink" to "band", "ink" to "accent-soft",
-        "ink-muted" to "page", "ink-muted" to "surface", "ink-muted" to "surface-2", "ink-muted" to "band",
-        "label" to "page", "label" to "surface", "label" to "band",
-        "link" to "page", "link" to "surface", "link" to "surface-2",
-        "accent" to "page", "accent" to "surface", "accent" to "surface-2", "accent" to "band", "accent" to "accent-soft",
-        "link" to "band", "link" to "accent-soft", "ink-muted" to "accent-soft",
-        "accent-ink" to "accent",
-        "ok" to "page", "ok" to "surface", "ok" to "ok-soft",
-        "warn" to "page", "warn" to "surface", "warn" to "warn-soft",
-        "bad" to "page", "bad" to "surface", "bad" to "bad-soft",
-        "sidebar-ink" to "sidebar-bg", "sidebar-ink" to "sidebar-hover", "sidebar-muted" to "sidebar-bg",
-        "sidebar-active-ink" to "sidebar-active-bg",
-        "header-ink" to "header-bg", "header-muted" to "header-bg",
-    ).map { it.first to it.second }
+    /**
+     * The pairs are DERIVED, not hand-listed, so a new token or background cannot slip past.
+     * Every text colour is checked on every surface a page can put text on; status colours also on
+     * their own soft fill (and only their own: "ok on warn-soft" never occurs); the menu and
+     * header have their own text/background groups.
+     */
+    private val contentText = listOf("ink", "ink-muted", "label", "link", "accent", "ok", "warn", "bad")
+    private val contentBackgrounds = listOf("page", "surface", "surface-2", "band", "accent-soft")
+    private val statusFills = mapOf("ok" to "ok-soft", "warn" to "warn-soft", "bad" to "bad-soft")
+
+    private val pairs: List<Pair<String, String>> = buildList {
+        for (fg in contentText) for (bg in contentBackgrounds) add(fg to bg)
+        for ((fg, bg) in statusFills) add(fg to bg)
+        add("ink" to "ok-soft"); add("ink" to "warn-soft"); add("ink" to "bad-soft")
+        add("accent-ink" to "accent")
+        for (fg in listOf("sidebar-ink", "sidebar-muted")) for (bg in listOf("sidebar-bg", "sidebar-hover")) add(fg to bg)
+        add("sidebar-active-ink" to "sidebar-active-bg")
+        for (fg in listOf("header-ink", "header-muted")) add(fg to "header-bg")
+    }
+
+    @Test
+    fun `every colour token is either in a checked pair or a documented decoration`() {
+        val decoration = setOf("line", "line-strong", "stripe-1", "stripe-2", "stripe-3")
+        val covered = pairs.flatMap { listOf(it.first, it.second) }.toSet()
+        val loose = requiredTokens.filter { it !in covered && it !in decoration }
+        assertTrue(loose.isEmpty(), "tokens in no contrast pair (add a pair or list as decoration): $loose")
+    }
 
     @Test
     fun `themes css defines exactly the themes in the Kotlin list`() {

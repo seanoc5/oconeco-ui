@@ -156,6 +156,8 @@ One shared set; the colours are in `themes.css`, nowhere else.
 they pass the same contrast test already. Anything else (corpusminder's other seven named themes,
 the `System` choice) is no longer offered.
 
+An app may hide only the experimental themes (a `hidden` entry naming the default, Night or High contrast is ignored: every app offers those three).
+
 An app wires it in four steps:
 
 1. `@import` `themes.css` in its Tailwind 4 entry CSS (`tailwind-4.md`).

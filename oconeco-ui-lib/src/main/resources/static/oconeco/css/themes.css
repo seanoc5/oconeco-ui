@@ -126,12 +126,12 @@
   --accent: #2F6B12;
   --accent-soft: #DCEACF;
   /* Status OK is teal-leaning here, not the frame green (policy section 3 "Colour meanings"). */
-  --ok: #00796B;
+  --ok: #00695C;
   --ok-soft: #E4F4F1;
   --sidebar-bg: #28500D;
   --sidebar-hover: #336414;
   --sidebar-ink: #F0F6EA;
-  --sidebar-muted: #B4CCA0;
+  --sidebar-muted: #C6DBB4;
   --sidebar-active-bg: #9BD36A;
   --sidebar-active-ink: #132806;
   --header-bg: #1F3F0A;
@@ -177,7 +177,7 @@
   --sidebar-bg: #235454;
   --sidebar-hover: #2C6666;
   --sidebar-ink: #E9F5F5;
-  --sidebar-muted: #A3C9C9;
+  --sidebar-muted: #C4E0E0;
   --sidebar-active-bg: #7FD3D4;
   --sidebar-active-ink: #0C2B2B;
   --header-bg: #1A4242;
@@ -321,7 +321,7 @@
   --sidebar-bg: #EFEBE1;
   --sidebar-hover: #E4DFD2;
   --sidebar-ink: #2A2A26;
-  --sidebar-muted: #6A675E;
+  --sidebar-muted: #55524A;
   --sidebar-active-bg: #2A2A26;
   --sidebar-active-ink: #FFFFFF;
   --header-bg: #FAF8F3;

@@ -24,8 +24,8 @@ class OconEcoThemesTest {
     }
 
     @Test
-    fun `an app can hide shared themes but never its own default`() {
-        val ids = OconEcoThemes.forApp(OconEcoThemes.FEDERAL_TEAL, hidden = setOf("paper", "federal-teal")).map { it.id }
+    fun `an app can hide experimental themes but never a supported one`() {
+        val ids = OconEcoThemes.forApp(OconEcoThemes.FEDERAL_TEAL, hidden = setOf("paper", "federal-teal", "night", "high-contrast")).map { it.id }
         assertEquals(listOf("federal-teal", "night", "high-contrast", "honey-gold"), ids)
     }
 
@@ -35,7 +35,7 @@ class OconEcoThemesTest {
         assertEquals(d, OconEcoThemes.resolve(null, d))
         assertEquals(d, OconEcoThemes.resolve("navy-gold", d))          // retired corpusminder theme
         assertEquals(d, OconEcoThemes.resolve("ledger-green", d))       // another app's default
-        assertEquals(d, OconEcoThemes.resolve("night", d, hidden = setOf("night")))
+        assertEquals(d, OconEcoThemes.resolve("paper", d, hidden = setOf("paper")))
         assertEquals(OconEcoThemes.NIGHT, OconEcoThemes.resolve("night", d))
         assertEquals(OconEcoThemes.PAPER, OconEcoThemes.resolve("paper", d))
     }
