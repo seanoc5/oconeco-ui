@@ -26,7 +26,9 @@ The logo's colour families are green, blue, gold and teal. spring-search-tempo, 
 | SAMlytics | **Teal**: dark teal menu (dark grey until 2026-10-17) | Teal is blue + green: SAM is federal award data, government (civicstrata blue) mixed with money (fand-app green). Softer than gold; frees gold for corpusminder | remainder |
 | spring-search-tempo | **Slate / indigo**: dark slate menu, faint indigo-tinted content, indigo accent | Neutral "tool" look for a developer-facing search app; can't be mistaken for the four logo-colour apps | remainder |
 
-corpusminder also ships alternative themes for comparison: Navy + gold, Forest + navy, Gold header
+**Themes live in one place: `oconeco-ui-lib`** (`themes.css` + `OconEcoThemes`; oconeco-ui#7, table in `oconeco-ui-lib.md` "Themes"). Ruling 2026-11-08: each app supports three themes (its default, Night, High contrast) plus two shared experimental ones (Honey gold, Paper). The paragraph below is the history of corpusminder's old per-app themes, which the lib replaces.
+
+corpusminder also shipped alternative themes for comparison: Navy + gold, Forest + navy, Gold header
 and Logo split (corpusminder-spring PR #1356), and four gold/amber CorpusMinder themes, Honey,
 Antique gold, Navy + amber and Sand (PR #1785).
 
@@ -73,3 +75,5 @@ FAND-blue / civicstrata-green swap was considered and declined.
 | SAMlytics | Light/dark toggle, saved only in the browser | Teal theme, server-side choice. Part of its move to Tailwind 4 (#1339). SAMlytics#448 (blocked). |
 | civicstrata | None | Blue theme, server-side choice. Part of its move to Tailwind 4 (#1339). civicstrata#599 (blocked). |
 | spring-search-tempo | None (Bootstrap via webjars) | Slate/indigo theme, server-side choice. Part of its move to Tailwind 4 (spring-search-tempo#176). spring-search-tempo#178 (blocked). |
+
+The "Today" column is the state at 2026-10-15. Each row's "Needed" now means: switch to the lib's shared themes (oconeco-ui#7) with the app's default from the table above, and save the chosen id in the app's own `user_settings`.

@@ -16,11 +16,12 @@ seanoc5/corpusminder-spring#1339 phase 5, with its git history.
 | View prefs | `com.oconeco.ui.viewprefs.SavedViewPrefs` (interface), `ViewPrefsDefaults` | the app's own view-prefs table and service |
 | Keymap | `com.oconeco.ui.keymap.*` (`KeymapAction`, `KeymapCatalog`, `KeymapProfile`, `KeymapReservedCombos`), JS `static/oconeco/js/keymap.js` | the app's own action list |
 | Omnibar | JS `static/oconeco/js/command-palette.js` | the command registry (routes and labels) |
+| Themes | CSS `static/oconeco/css/themes.css`, Kotlin `com.oconeco.ui.theme.{OconEcoTheme,OconEcoThemes}`, fragment `templates/oconeco/theme-picker.html`; see "Themes" below | the app's default theme, the hidden list, the saved choice in its own `user_settings`, the POST endpoint |
 | Hover card | fragment `templates/oconeco/hover-card.html`, JS `static/oconeco/js/hover-card.js` | the data at each call site |
 | Toasts | JS `static/oconeco/js/{toast,undo-toast,job-toast}.js` | the response-header helper |
 
-Not in it yet: the chrome (left menu, header, Focused/Complete toggle) and the theme-token CSS.
-Both still live in corpusminder; see "Next" below.
+Not in it yet: the chrome (left menu, header, Focused/Complete toggle), which still lives in
+corpusminder; see "Next" below.
 
 Templates are referenced as `~{oconeco/...}` and scripts as `/oconeco/js/...`. Spring Boot serves
 them from the classpath, merged with the app's own `templates/` and `static/`, with no extra
@@ -42,8 +43,8 @@ still gets full behavior:
   `web.keymap.KeymapActionCatalog` still owns the actual ~20-item action list (it's corpusminder's
   own route/label data) and wraps one `KeymapCatalog` instance over it.
 
-No theme-resolver interface was designed in this carve — theme tokens stayed in corpusminder
-entirely (see Deferred below), so there was nothing yet to put behind an interface.
+Themes (oconeco-ui#7) need no interface: an app passes its default to `OconEcoThemes` and keeps the
+saved id wherever it likes (see "Themes" below).
 
 `PageSizePolicy` did not need a new interface: the library's `com.oconeco.ui.table.PageSizePolicy`
 is already generic (`elevated: Boolean` rather than a `User`/`UserRole`), and corpusminder's
@@ -129,10 +130,47 @@ To add a script: add a fixture page under `tests/js/fixtures/` (load the script 
    SAMlytics' own `static/js/command-palette.js`) for the submodule.
 2. **Chrome extraction**: a nav-model interface the shared left menu and header render against,
    each app supplying its own implementation.
-3. **Theme-token CSS**: the `[data-theme]` blocks from corpusminder's `tailwind-input.css` as one
-   `static/oconeco/css/themes.css` that each app's Tailwind 4 entry CSS `@import`s (v4 has no
-   JS presets), with a theme-resolver interface (oconeco-ui#7). Wants a
-   visual-regression check first.
+3. **Switch corpusminder, then fand-app, to the lib's themes** (oconeco-ui#7 rollout): corpusminder
+   first with before/after screenshots of `/admin/ui-kit` and the corpus page; fand-app next,
+   replacing daisyUI's browser-only choice (closes fand-app#1651) and deleting its local
+   stopgap token definitions from PR #1887.
+
+## Themes (issue #7)
+
+One shared set; the colours are in `themes.css`, nowhere else.
+
+| Id | Label | Tier | Offered by |
+|---|---|---|---|
+| `charcoal` | Charcoal | supported | corpusminder (its default) |
+| `ledger-green` | Ledger green | supported | fand-app (default) |
+| `public-record-blue` | Public-record blue | supported | civicstrata (default) |
+| `federal-teal` | Federal teal | supported | SAMlytics (default) |
+| `slate-indigo` | Slate indigo | supported | spring-search-tempo (default) |
+| `night` | Night (dark) | supported | every app |
+| `high-contrast` | High contrast | supported | every app |
+| `honey-gold` | Honey gold (the gold demo theme) | **experimental** | every app |
+| `paper` | Paper (light menu) | **experimental** | every app |
+
+**Supported** themes carry the contrast test and the corpusminder before/after screenshots.
+**Experimental** themes show an "experimental" badge in the picker and are promoted at go-live;
+they pass the same contrast test already. Anything else (corpusminder's other seven named themes,
+the `System` choice) is no longer offered.
+
+An app wires it in four steps:
+
+1. `@import` `themes.css` in its Tailwind 4 entry CSS (`tailwind-4.md`).
+2. Resolve once per request: `OconEcoThemes.resolve(savedId, appDefault, hidden)`. A null, retired,
+   hidden or foreign id gives the app default without error. Render `<html th:attr="data-theme=${theme.id}">`.
+3. In the profile menu: `th:replace="~{oconeco/theme-picker :: themePicker(${themes}, ${theme.id}, @{/settings/theme})}"`
+   with `themes = OconEcoThemes.forApp(appDefault, hidden)`.
+4. A POST endpoint reads the `theme` form field, checks it against `forApp(...)`, and saves it in
+   the app's own `user_settings`.
+
+`prefers-color-scheme` is not read by the lib: an app that wants "follow the system" for a user
+with no saved choice picks `night` or its default in step 2.
+
+Adding or changing a theme: edit `themes.css` and `OconEcoThemes` together. `ThemesCssContrastTest`
+fails if the two disagree, a token is missing, or any text/background pair is under 4.5:1.
 
 ## In-place table (issue #8)
 

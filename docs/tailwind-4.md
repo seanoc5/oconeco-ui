@@ -35,16 +35,18 @@ submodule sits.
 
 ```css
 @import "tailwindcss";
-/* Shared OconEco themes: every [data-theme] block, once oconeco-ui#7 ships. Until then the
-   app keeps its own :root / [data-theme] blocks in this file. */
-/* @import "../../../../../oconeco-ui/oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css"; */
+/* Shared OconEco themes (oconeco-ui#7): every [data-theme] block plus the @theme inline token
+   mapping below, so the app does not repeat that mapping. Import it after tailwindcss and before
+   the app's own CSS. */
+@import "../../../../../oconeco-ui/oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css";
 
 /* Scan the lib's templates and JS (replaces the v3 `content` glob). Explicit so the lib is
    scanned whatever directory the CLI runs from and whatever .gitignore says; automatic
    detection skips .gitignore'd paths. */
 @source "../../../../../oconeco-ui/oconeco-ui-lib/src/main/resources";
 
-/* Semantic tokens -> utilities. `inline` makes each utility emit var(--surface) etc. directly,
+/* Semantic tokens -> utilities. themes.css already ships this mapping for the shared tokens; an
+   app adds only its own extra tokens here (e.g. corpusminder's --ent-*). Shown in full for reference. `inline` makes each utility emit var(--surface) etc. directly,
    so a [data-theme] set on any element (not just <html>) re-themes that subtree. The ui-kit's
    side-by-side theme preview needs that. */
 @theme inline {
