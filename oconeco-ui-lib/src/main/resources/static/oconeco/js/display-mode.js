@@ -50,10 +50,17 @@
     }
 
     // `beforetoggle` and `toggle` do not bubble; capture them on document. First pass places the
-    // menu before it paints, second pass (once it has a size) flips/clamps it.
+    // menu before it has a size (a guess, so it is kept invisible), second pass (once it has a
+    // size) flips/clamps it and reveals it. Without the hiding, a menu near the right or bottom
+    // edge can paint once at the guessed spot and then jump.
     document.addEventListener('beforetoggle', function (event) {
-        if (event.newState === 'open' && event.target.classList && event.target.classList.contains('oc-display-menu')) {
-            position(event.target);
+        if (event.target.classList && event.target.classList.contains('oc-display-menu')) {
+            if (event.newState === 'open') {
+                event.target.style.visibility = 'hidden';
+                position(event.target);
+            } else {
+                event.target.style.visibility = '';
+            }
         }
     }, true);
     document.addEventListener('toggle', function (event) {
@@ -62,6 +69,7 @@
         if (event.newState === 'open') {
             openMenu = menu;
             position(menu);
+            menu.style.visibility = '';
         } else if (openMenu === menu) {
             openMenu = null;
         }

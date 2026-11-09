@@ -159,6 +159,33 @@ test.describe('position()', () => {
     expect(m.right).toBeLessThanOrEqual(800 - 8 + 0.5);
   });
 
+  // The menu has no size until it is shown, so the first (beforetoggle) pass can only guess. Between
+  // that pass and the second (toggle) pass the browser may paint, so what is visible then must
+  // already be the final position, or be hidden. Sampled at the start of `toggle` (a window-capture
+  // listener runs before display-mode.js's document-capture one), i.e. the state that could paint.
+  for (const [name, btn, pop] of [['right edge', '#right-btn', '#right-pop'], ['bottom edge', '#bottom-btn', '#bottom-pop']]) {
+    test(`no visible jump between the two placement passes near the ${name}`, async ({ page }, testInfo) => {
+      await open(page, testInfo);
+      await page.evaluate((sel) => {
+        window.__firstPass = null;
+        window.addEventListener('toggle', (e) => {
+          if (e.newState !== 'open' || !e.target.matches(sel)) return;
+          const r = e.target.getBoundingClientRect();
+          window.__firstPass = { left: r.left, top: r.top, visibility: getComputedStyle(e.target).visibility };
+        }, true);
+      }, pop);
+      await page.click(btn);
+      const first = await page.evaluate(() => window.__firstPass);
+      expect(first).not.toBeNull();
+      const m = await box(page, pop);
+      expect(await page.locator(pop).evaluate((el) => getComputedStyle(el).visibility)).toBe('visible');
+      if (first.visibility === 'visible') {
+        expect(first.left).toBeCloseTo(m.left, 0);
+        expect(first.top).toBeCloseTo(m.top, 0);
+      }
+    });
+  }
+
   test('a resize while open re-places the menu', async ({ page }, testInfo) => {
     await open(page, testInfo);
     await page.click('#bottom-btn');
