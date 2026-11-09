@@ -175,8 +175,10 @@ test.describe('position()', () => {
         }, true);
       }, pop);
       await page.click(btn);
+      // `toggle` is queued as its own task after the click, so it can still be pending when click()
+      // resolves; wait for the sample instead of reading it immediately.
+      await page.waitForFunction(() => window.__firstPass !== null);
       const first = await page.evaluate(() => window.__firstPass);
-      expect(first).not.toBeNull();
       const m = await box(page, pop);
       expect(await page.locator(pop).evaluate((el) => getComputedStyle(el).visibility)).toBe('visible');
       if (first.visibility === 'visible') {
