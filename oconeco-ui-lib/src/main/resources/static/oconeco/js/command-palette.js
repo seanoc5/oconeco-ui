@@ -277,24 +277,67 @@
             .catch(function () { return []; });
     }
 
-    /** Substring match on one field: 1 for a prefix match, 0.5 elsewhere, 0 for no match. */
-    function fieldScore(value, query) {
-        if (!value) {
+    // BEGIN score (extracted and run by tests/js/palette-score.test.js; keep it free of DOM and page globals)
+    // Policy section 8, rule 5. Splits the query on spaces and requires EVERY word to match
+    // something ("mat ref" finds "Materialize Refresh"). Each word takes its best field, in this
+    // order: label (exact, prefix, word prefix, substring), keywords (word prefix, substring),
+    // description (same), path, then letters-in-order on the label for words of 3+ characters.
+    // A label hit always outranks a keyword hit, which outranks a description hit. Returns 0
+    // when any word matches nothing. Field names: the wire format's label/path/description, or
+    // corpusminder's name/route/summary (+ description) for the same things.
+    function matchScore(entry, query) {
+        var q = String(query || '').toLowerCase().trim();
+        var terms = q.split(/\s+/).filter(function (t) { return t.length > 0; });
+        if (terms.length === 0) {
             return 0;
         }
-        var idx = value.toLowerCase().indexOf(query);
-        if (idx === -1) {
-            return 0;
-        }
-        return idx === 0 ? 1 : 0.5;
-    }
+        var words = function (s) { return s.split(/[^a-z0-9]+/).filter(function (w) { return w.length > 0; }); };
+        var wordPrefix = function (text, term) { return words(text).some(function (w) { return w.indexOf(term) === 0; }); };
+        // Letters of term appear in order in text ("mtrl" in "materialize").
+        var inOrder = function (text, term) {
+            var i = 0;
+            for (var c = 0; c < text.length && i < term.length; c++) {
+                if (text.charAt(c) === term.charAt(i)) {
+                    i++;
+                }
+            }
+            return i === term.length;
+        };
 
-    /** name > keywords > summary > description (issue #876 match-weight spec). */
+        var label = String(entry.label || entry.name || '').toLowerCase();
+        var desc = (String(entry.summary || '') + ' ' + String(entry.description || '')).toLowerCase();
+        var kw = String(entry.keywords || '').toLowerCase();
+        var path = String(entry.path || entry.route || '').toLowerCase();
+
+        var total = 0;
+        for (var t = 0; t < terms.length; t++) {
+            var term = terms[t];
+            var best = 0;
+            if (label === term) { best = 140; }
+            else if (label.indexOf(term) === 0) { best = 120; }
+            else if (wordPrefix(label, term)) { best = 100; }
+            else if (label.indexOf(term) !== -1) { best = 80; }
+            else if (wordPrefix(kw, term)) { best = 60; }
+            else if (kw.indexOf(term) !== -1) { best = 45; }
+            else if (wordPrefix(desc, term)) { best = 40; }
+            else if (desc.indexOf(term) !== -1) { best = 30; }
+            else if (path.indexOf(term) !== -1) { best = 25; }
+            else if (term.length >= 3 && inOrder(label, term)) { best = 15; }
+            if (best === 0) {
+                return 0; // every word must match something
+            }
+            total += best;
+        }
+        // Typing the label's own words in order ("full load") beats scattered hits.
+        if (terms.length > 1 && label.indexOf(terms.join(' ')) !== -1) {
+            total += 30;
+        }
+        return total;
+    }
+    // END score
+
     function scoreEntry(entry, query) {
-        var score = fieldScore(entry.name, query) * 100
-            + fieldScore(entry.keywords, query) * 50
-            + fieldScore(entry.summary, query) * 20
-            + fieldScore(entry.description, query) * 5;
+        var score = matchScore(entry, query);
         if (score === 0) {
             return 0;
         }
