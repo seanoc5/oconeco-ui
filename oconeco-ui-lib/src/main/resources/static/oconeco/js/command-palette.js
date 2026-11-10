@@ -113,7 +113,7 @@
     // grouped by type. Auto (unfrozen) mode only asks when the query matches no screen; a frozen
     // Search mode (`#`, Tab) always asks.
     var SEARCH_ENDPOINT = '/api/v1/query/omnibar';
-    var SEARCH_OVERRIDE_ENDPOINT = '/api/v1/query/omnibar/override';
+    var SEARCH_OVERRIDE_ENDPOINT = '/discover/omnibar/override';
     var SEARCH_MIN_CHARS = 2;
     var SEARCH_DEBOUNCE_MS = 300;
     var searchGroups = []; // {key, label, count, items[]}[] from the server
