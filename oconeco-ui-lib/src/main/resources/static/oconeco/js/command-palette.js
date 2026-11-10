@@ -4,8 +4,10 @@
  * living in the header's centre slot, with a mode chip (Command/Search/Ask) and this same results
  * popover. Client-side only for Command mode: the server already did every role/tier filtering
  * decision in NavPaletteController's response, so this file never re-checks access -- it just
- * fuzzy-matches and renders what it was given. Search and Ask modes have no implementation yet
- * (carves 2 and 4): choosing either shows a "coming soon" row instead.
+ * fuzzy-matches and renders what it was given. Ask mode has no implementation yet
+ * (carve 4): choosing it shows a "coming soon" row instead. Search mode (issue #2150, carve 2 via
+ * epic #1834) posts to `/api/v1/query/omnibar`: the Discover router decides, the server groups the
+ * rows by type, and a last "Open in Discover" row carries the query and ticked channels over.
  *
  * The payload is fetched once per browser session (sessionStorage, revalidated via `If-None-Match`
  * against the registry's version stamp so a stale cache across page loads costs one 304, never a
@@ -20,7 +22,7 @@
  * re-checks access in Postgres); this file renders them as text and never builds a route itself.
  *
  * Mode rules (docs/design/oconeco-ui-policy.md section 7): `/` opens the omnibar unfrozen in Command
- * mode (auto mode stays Command until carve 3's classifier exists); Ctrl-K/Ctrl-J open it frozen to
+ * mode (auto mode stays Command until the query matches no screen, then the Discover router decides: processAutoQuery); Ctrl-K/Ctrl-J open it frozen to
  * Command/Ask; the header and sidebar command buttons open it frozen to Command; a `>`/`?`/`#` typed
  * as the first character freezes Command/Ask/Search and is stripped from the query; Tab cycles and
  * freezes the mode. Frozen or not, Esc and a click outside both close it -- never navigate.
@@ -98,12 +100,77 @@
     };
     var MODE_PLACEHOLDER = {
         command: 'Go to a page or action…',
-        search: 'Search mode is coming soon…',
+        search: 'Search your content…',
         ask: 'Ask mode is coming soon…'
     };
     var PREFIX_MODES = { '>': 'command', '?': 'ask', '#': 'search' };
     var currentMode = 'command';
     var frozen = false;
+
+    // --- Search mode (issue #2150, epic #1338 carve 2 via #1834) ---
+    // One POST to the server's omnibar endpoint answers both questions: what the Discover router
+    // says about this query (`verdict`: search or command) and, for search, the results already
+    // grouped by type. Auto (unfrozen) mode only asks when the query matches no screen; a frozen
+    // Search mode (`#`, Tab) always asks.
+    var SEARCH_ENDPOINT = '/api/v1/query/omnibar';
+    var SEARCH_OVERRIDE_ENDPOINT = '/api/v1/query/omnibar/override';
+    var SEARCH_MIN_CHARS = 2;
+    var SEARCH_DEBOUNCE_MS = 300;
+    var searchGroups = []; // {key, label, count, items[]}[] from the server
+    var searchStatus = 'idle'; // idle | pending | ok | error
+    var searchDiscoverUrl = null; // "Open in Discover" target for the last answer
+    var searchNote = null; // server-side per-channel errors, shown muted under the groups
+    var searchTimer = null;
+    var searchSeq = 0; // a response for an older query never lands over a newer one
+    var autoVerdict = null; // 'search' | 'command' | null: what auto mode concluded for the current query
+
+    // BEGIN search (extracted and run by tests/js/search-mode.test.js; keep it free of DOM and page globals)
+    // Whether auto mode should ask the router at all: only for a real query that no screen matched
+    // and that is not the record-jump grammar (those stay Command).
+    function shouldAutoSearch(query, screenCount, shorthand) {
+        return query.length >= 2 && screenCount === 0 && !shorthand;
+    }
+
+    // The flat, selectable list for the dropdown: every group's rows in order, then a last
+    // "Open in Discover" row when the server gave a target.
+    function flattenSearchGroups(groups, discoverUrl) {
+        var rows = [];
+        (groups || []).forEach(function (group) {
+            (group.items || []).forEach(function (item) {
+                rows.push({ kind: 'search', item: { title: item.title, snippet: item.snippet, route: item.url, channel: item.channel, group: group.key } });
+            });
+        });
+        if (discoverUrl) {
+            rows.push({ kind: 'discover', item: { title: 'Open in Discover →', route: discoverUrl } });
+        }
+        return rows;
+    }
+
+    // Search scope follows the search-context pills (issue #876): the body data attributes the
+    // server sets only for an id the user explicitly chose. A missing or non-numeric one is omitted.
+    function searchScope(dataset) {
+        var scope = {};
+        ['forumId', 'contextId', 'templateId'].forEach(function (key) {
+            var n = dataset && dataset[key] ? Number(dataset[key]) : NaN;
+            if (isFinite(n) && n > 0) {
+                scope[key] = n;
+            }
+        });
+        return scope;
+    }
+
+    // An override is the user choosing a frozen mode that differs from what auto mode concluded
+    // for the same non-empty query.
+    function isModeOverride(verdict, modeUsed, query) {
+        return !!verdict && query.trim() !== '' && modeUsed !== verdict;
+    }
+
+    // "Content (5 of 23)" when the group is capped, "Content (3)" when it is not.
+    function groupLabel(group) {
+        var shown = (group.items || []).length;
+        return group.label + ' (' + (group.count > shown ? shown + ' of ' + group.count : group.count) + ')';
+    }
+    // END search
 
     function updateModeChip() {
         var meta = MODE_META[currentMode];
@@ -128,9 +195,15 @@
         if (currentMode === mode && frozen === isFrozen && !hasPrefill) {
             return;
         }
+        // Choosing a frozen mode that differs from auto mode's own verdict for this query is a
+        // mode override: logged once, best-effort, the way Discover logs a channel-box override.
+        if (isFrozen && !hasPrefill && isModeOverride(autoVerdict, mode, input ? input.value : '')) {
+            logModeOverride(mode);
+        }
         currentMode = mode;
         frozen = isFrozen;
         cancelRecordRequest();
+        cancelSearch();
         updateModeChip();
         if (hasPrefill) {
             applyPrefill(prefill);
@@ -143,7 +216,14 @@
             recordsStatus = 'idle';
             currentResults = [];
             activeIndex = -1;
+            searchGroups = [];
+            searchStatus = 'idle';
+            searchDiscoverUrl = null;
+            searchNote = null;
             renderResults();
+            if (mode === 'search') {
+                scheduleSearch();
+            }
         }
     }
 
@@ -517,8 +597,13 @@
     function renderResults() {
         resultsList.innerHTML = '';
 
+        if (currentMode === 'search') {
+            renderSearch();
+            return;
+        }
+
         if (currentMode !== 'command') {
-            // Search/Ask have no implementation yet (carves 2 and 4): a non-interactive row, not a
+            // Ask has no implementation yet (carve 4): a non-interactive row, not a
             // dead input -- the input itself stays typable so a frozen-mode query is ready to go
             // once that carve lands, it just does nothing with it yet.
             emptyState.classList.add('hidden');
@@ -635,16 +720,212 @@
             return;
         }
         var route = result.item.route;
+        if (result.kind === 'search' && typeof route === 'string' && /^https?:\/\//i.test(route)) {
+            // An external engine's link (the "Web & other" group): never in this tab, never with an opener.
+            window.open(route, '_blank', 'noopener');
+            return;
+        }
         if (!isSafeRoute(route)) {
             return;
         }
-        var via = result.kind === 'record' ? 'PALETTE_ENTITY' : 'PALETTE';
-        var url = withVia(route, via);
+        // Search rows and the Discover row carry no ?via= marker: PageVisitSource has no value for them
+        // (the Referer heuristic files them as LINK), and 'PALETTE' would count them as picked screens.
+        var url = result.kind === 'search' || result.kind === 'discover'
+            ? route
+            : withVia(route, result.kind === 'record' ? 'PALETTE_ENTITY' : 'PALETTE');
         if (inNewTab) {
             window.open(url, '_blank', 'noopener');
         } else {
             window.location.href = url;
         }
+    }
+
+    // --- Search mode request and rendering (issue #2150) ---
+
+    function csrfHeaders() {
+        var token = document.querySelector('meta[name="_csrf"]');
+        var header = document.querySelector('meta[name="_csrf_header"]');
+        var h = {};
+        if (token && header) {
+            h[header.content] = token.content;
+        }
+        return h;
+    }
+
+    function cancelSearch() {
+        if (searchTimer !== null) {
+            clearTimeout(searchTimer);
+            searchTimer = null;
+        }
+        searchSeq++; // any response still in flight is now stale
+    }
+
+    function scheduleSearch() {
+        cancelSearch();
+        var query = input.value.trim();
+        if (query.length < SEARCH_MIN_CHARS) {
+            searchGroups = [];
+            searchStatus = 'idle';
+            searchDiscoverUrl = null;
+            searchNote = null;
+            if (currentMode === 'search') {
+                currentResults = [];
+                activeIndex = -1;
+                renderResults();
+            }
+            return;
+        }
+        var mine = searchSeq;
+        searchStatus = 'pending';
+        if (currentMode === 'search') {
+            currentResults = [];
+            activeIndex = -1;
+            renderResults();
+        }
+        searchTimer = setTimeout(function () {
+            searchTimer = null;
+            runSearch(query, mine);
+        }, SEARCH_DEBOUNCE_MS);
+    }
+
+    function runSearch(query, mine) {
+        var body = searchScope(document.body ? document.body.dataset : null);
+        body.q = query;
+        var headers = Object.assign({ 'Content-Type': 'application/json' }, csrfHeaders());
+        fetch(SEARCH_ENDPOINT, { method: 'POST', headers: headers, credentials: 'same-origin', body: JSON.stringify(body) })
+            .then(function (response) {
+                if (!response.ok) {
+                    throw new Error('omnibar search ' + response.status);
+                }
+                return response.json();
+            })
+            .then(function (answer) {
+                if (mine !== searchSeq || !isOpen) {
+                    return; // a newer keystroke, a mode change or a close got there first
+                }
+                applySearchAnswer(answer);
+            })
+            .catch(function (e) {
+                if (mine !== searchSeq || !isOpen) {
+                    return;
+                }
+                console.warn('omnibar search failed', e);
+                searchStatus = 'error';
+                if (currentMode === 'search') {
+                    renderResults();
+                }
+            });
+    }
+
+    function applySearchAnswer(answer) {
+        var verdict = answer.verdict === 'search' ? 'search' : 'command';
+        if (!frozen) {
+            autoVerdict = verdict;
+            if (verdict === 'command') {
+                return; // stay in Command: nothing here to search, the command list already shows
+            }
+            // The router says Search: flip the chip. Command-mode state is dropped so no leftover
+            // Command row can be acted on while the search list is what is on screen.
+            cancelRecordRequest();
+            currentMode = 'search';
+            screenResults = [];
+            recordResults = [];
+            recordsStatus = 'idle';
+            updateModeChip();
+        }
+        searchGroups = answer.groups || [];
+        searchDiscoverUrl = answer.discoverUrl || null;
+        searchNote = answer.errors && answer.errors.length > 0 ? answer.errors.join('; ') : null;
+        searchStatus = 'ok';
+        currentResults = flattenSearchGroups(searchGroups, searchDiscoverUrl);
+        activeIndex = currentResults.length > 0 ? 0 : -1;
+        autoActive = true;
+        renderResults();
+    }
+
+    function logModeOverride(modeUsed) {
+        var body = new URLSearchParams();
+        body.set('autoVerdict', autoVerdict);
+        body.set('modeUsed', modeUsed);
+        body.set('q', input.value.trim());
+        autoVerdict = null; // once per query: cycling on through the modes is not three overrides
+        var headers = Object.assign({ 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, csrfHeaders());
+        fetch(SEARCH_OVERRIDE_ENDPOINT, { method: 'POST', headers: headers, credentials: 'same-origin', body: body.toString(), keepalive: true })
+            .catch(function () { /* best-effort, never blocks the user */ });
+    }
+
+    function createSearchRow(result, index) {
+        var li = document.createElement('li');
+        li.id = 'command-palette-row-' + index;
+        li.setAttribute('role', 'option');
+        li.dataset.index = String(index);
+        var left = document.createElement('div');
+        left.className = 'min-w-0 flex flex-col';
+        var title = document.createElement('div');
+        title.className = result.kind === 'discover' ? 'text-accent font-medium truncate' : 'text-ink font-medium truncate';
+        title.textContent = result.item.title;
+        left.appendChild(title);
+        if (result.item.snippet) {
+            var snippet = document.createElement('div');
+            snippet.className = 'text-xs text-ink-muted truncate';
+            snippet.textContent = result.item.snippet;
+            left.appendChild(snippet);
+        }
+        li.appendChild(left);
+        return li;
+    }
+
+    function appendSearchMessage(text) {
+        var li = document.createElement('li');
+        li.setAttribute('role', 'presentation');
+        li.className = 'px-4 py-3 text-xs text-ink-muted';
+        li.textContent = text;
+        resultsList.appendChild(li);
+    }
+
+    function renderSearch() {
+        resultsList.innerHTML = '';
+        var hasQuery = input.value.trim().length >= SEARCH_MIN_CHARS;
+        emptyState.classList.add('hidden');
+        if (!hasQuery) {
+            appendSearchMessage('Type to search. Content, concepts, forums and terms appear here, grouped.');
+        } else if (searchStatus === 'pending' || searchStatus === 'idle') {
+            appendSearchMessage('Searching…');
+        } else if (searchStatus === 'error') {
+            appendSearchMessage('Search is unavailable right now.');
+        } else {
+            var flatIndex = 0;
+            searchGroups.forEach(function (group) {
+                var wrapper = appendGroup(groupLabel(group));
+                group.items.forEach(function () {
+                    var result = currentResults[flatIndex];
+                    var li = createSearchRow(result, flatIndex);
+                    bindRow(li, result, flatIndex);
+                    wrapper.appendChild(li);
+                    flatIndex++;
+                });
+            });
+            if (searchGroups.length === 0) {
+                appendSearchMessage(searchNote ? 'No results. ' + searchNote : 'No results for this query.');
+            } else if (searchNote) {
+                appendSearchMessage(searchNote);
+            }
+            var discover = currentResults[flatIndex];
+            if (discover && discover.kind === 'discover') {
+                var discoverLi = createSearchRow(discover, flatIndex);
+                bindRow(discoverLi, discover, flatIndex);
+                var rule = document.createElement('li');
+                rule.setAttribute('role', 'presentation');
+                rule.className = 'border-t border-line-strong';
+                resultsList.appendChild(rule);
+                resultsList.appendChild(discoverLi);
+            }
+        }
+        if (statusEl) {
+            var total = searchGroups.reduce(function (n, g) { return n + g.count; }, 0);
+            statusEl.textContent = searchStatus === 'ok' ? total + (total === 1 ? ' result' : ' results') : '';
+        }
+        syncActiveDescendant();
     }
 
     // --- Records (entity jump) request: debounced, one in flight, last keystroke wins ---
@@ -815,11 +1096,41 @@
         if (checkPrefix()) {
             return; // setMode already recomputed/re-rendered for the new mode.
         }
-        if (currentMode === 'command') {
+        if (!frozen && currentMode !== 'ask') {
+            processAutoQuery();
+        } else if (currentMode === 'command') {
             recomputeCommandResults();
+        } else if (currentMode === 'search') {
+            scheduleSearch();
         } else {
             renderResults();
         }
+    }
+
+    /**
+     * Auto (unfrozen) mode, issue #2150: Command until the query matches no screen; then, from 2
+     * characters, the Discover router decides. The chip only flips to Search when the answer says
+     * so (applySearchAnswer); a query that matches a screen again flips it straight back.
+     */
+    function processAutoQuery() {
+        var value = input.value.trim();
+        var shorthand = entityJumpEnabled && !!parseShorthand(input.value);
+        var screenCount = value === '' ? 0 : computeResults(input.value).length;
+        if (!shouldAutoSearch(value, screenCount, shorthand)) {
+            cancelSearch();
+            autoVerdict = value === '' ? null : 'command';
+            if (currentMode === 'search') {
+                currentMode = 'command';
+                updateModeChip();
+            }
+            recomputeCommandResults();
+            return;
+        }
+        autoVerdict = null; // unknown until the router answers
+        if (currentMode !== 'search') {
+            recomputeCommandResults(); // keep the (empty) command list current meanwhile
+        }
+        scheduleSearch();
     }
 
     function handleInput() {
@@ -946,6 +1257,7 @@
         }
         isOpen = false;
         cancelRecordRequest(); // Esc/close also aborts the in-flight record request (design 4.6)
+        cancelSearch(); // ... and the pending or in-flight search (issue #2150)
         overlay.classList.add('hidden');
         input.setAttribute('aria-expanded', 'false');
         input.removeAttribute('aria-activedescendant');
