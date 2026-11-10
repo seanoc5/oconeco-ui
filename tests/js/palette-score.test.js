@@ -13,7 +13,9 @@ const src = fs.readFileSync(file, 'utf8');
 const m = src.match(/\/\/ BEGIN score[^\n]*\n([\s\S]*?)\/\/ END score/);
 assert.ok(m, 'BEGIN score / END score markers not found in command-palette.js');
 const ctx = {};
-vm.runInNewContext(m[1] + '\nthis.matchScore = matchScore;', ctx);
+const v = src.match(/\/\/ BEGIN via[^\n]*\n([\s\S]*?)\/\/ END via/);
+assert.ok(v, 'BEGIN via / END via markers not found in command-palette.js');
+vm.runInNewContext(m[1] + v[1] + '\nthis.matchScore = matchScore; this.withVia = withVia;', ctx);
 const score = (entry, q) => ctx.matchScore(entry, q);
 
 const refresh = { label: 'Materialize Refresh', description: 'Rebuild the materialized views', keywords: 'refresh reload sync rebuild', path: '/admin/refresh' };
@@ -56,4 +58,11 @@ test('typing the label words in order beats scattered hits', () => {
 test('an empty query scores 0 (the caller shows Resume/recent instead)', () => {
   assert.equal(score(refresh, ''), 0);
   assert.equal(score(refresh, '   '), 0);
+});
+
+test('withVia puts the query before a #fragment, never inside it', () => {
+  assert.equal(ctx.withVia('/admin/batch#run-parity-check', 'PALETTE'), '/admin/batch?via=PALETTE#run-parity-check');
+  assert.equal(ctx.withVia('/forums?x=1#a', 'PALETTE'), '/forums?x=1&via=PALETTE#a');
+  assert.equal(ctx.withVia('/forums', 'PALETTE_ENTITY'), '/forums?via=PALETTE_ENTITY');
+  assert.equal(ctx.withVia('/forums?x=1', 'PALETTE'), '/forums?x=1&via=PALETTE');
 });

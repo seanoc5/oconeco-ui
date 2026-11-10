@@ -616,6 +616,20 @@
         return typeof route === 'string' && /^\/(?![\/\\])[^\u0000-\u001f\u007f]*$/.test(route);
     }
 
+    // BEGIN via (extracted and run by tests/js/palette-score.test.js; keep it free of DOM and page globals)
+    // Appends the ?via= tracking parameter to a route. A route may end in a #fragment (a page
+    // action opens its page with a button focused: "/admin/batch#run-parity-check"); the query
+    // string has to go BEFORE the fragment, or it becomes part of the fragment and the server
+    // never sees it.
+    function withVia(route, via) {
+        var hashAt = route.indexOf('#');
+        var base = hashAt === -1 ? route : route.slice(0, hashAt);
+        var fragment = hashAt === -1 ? '' : route.slice(hashAt);
+        var separator = base.indexOf('?') === -1 ? '?' : '&';
+        return base + separator + 'via=' + via + fragment;
+    }
+    // END via
+
     function navigateTo(result, inNewTab) {
         if (!result) {
             return;
@@ -625,8 +639,7 @@
             return;
         }
         var via = result.kind === 'record' ? 'PALETTE_ENTITY' : 'PALETTE';
-        var separator = route.indexOf('?') === -1 ? '?' : '&';
-        var url = route + separator + 'via=' + via;
+        var url = withVia(route, via);
         if (inNewTab) {
             window.open(url, '_blank', 'noopener');
         } else {
