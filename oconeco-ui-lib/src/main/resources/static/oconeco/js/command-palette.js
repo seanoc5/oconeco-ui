@@ -121,6 +121,7 @@
     var searchDiscoverUrl = null; // "Open in Discover" target for the last answer
     var searchNote = null; // server-side per-channel errors, shown muted under the groups
     var searchTimer = null;
+    var searchAbort = null; // AbortController of the request in flight, where the browser has one
     var searchSeq = 0; // a response for an older query never lands over a newer one
     var autoVerdict = null; // 'search' | 'command' | null: what auto mode concluded for the current query
 
@@ -165,10 +166,10 @@
         return !!verdict && query.trim() !== '' && modeUsed !== verdict;
     }
 
-    // "Content (5 of 23)" when the group is capped, "Content (3)" when it is not.
+    // The server fetches a few rows per channel, so a count is exact only while no contributing channel
+    // hit its limit: "Content (8+)" when one did (`capped`), "Content (3)" when none did.
     function groupLabel(group) {
-        var shown = (group.items || []).length;
-        return group.label + ' (' + (group.count > shown ? shown + ' of ' + group.count : group.count) + ')';
+        return group.label + ' (' + group.count + (group.capped ? '+' : '') + ')';
     }
     // END search
 
@@ -757,6 +758,10 @@
             clearTimeout(searchTimer);
             searchTimer = null;
         }
+        if (searchAbort !== null) {
+            searchAbort.abort(); // the previous keystroke's request is dead weight: stop it, not just ignore it
+            searchAbort = null;
+        }
         searchSeq++; // any response still in flight is now stale
     }
 
@@ -792,7 +797,13 @@
         var body = searchScope(document.body ? document.body.dataset : null);
         body.q = query;
         var headers = Object.assign({ 'Content-Type': 'application/json' }, csrfHeaders());
-        fetch(SEARCH_ENDPOINT, { method: 'POST', headers: headers, credentials: 'same-origin', body: JSON.stringify(body) })
+        var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        searchAbort = controller;
+        var init = { method: 'POST', headers: headers, credentials: 'same-origin', body: JSON.stringify(body) };
+        if (controller) {
+            init.signal = controller.signal;
+        }
+        fetch(SEARCH_ENDPOINT, init)
             .then(function (response) {
                 if (!response.ok) {
                     throw new Error('omnibar search ' + response.status);

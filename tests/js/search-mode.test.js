@@ -17,7 +17,7 @@ const ctx = {};
 vm.runInNewContext(m[1] + '\nthis.shouldAutoSearch = shouldAutoSearch; this.flattenSearchGroups = flattenSearchGroups; this.searchScope = searchScope; this.isModeOverride = isModeOverride; this.groupLabel = groupLabel;', ctx);
 
 const groups = [
-  { key: 'content', label: 'Content', count: 23, items: [
+  { key: 'content', label: 'Content', count: 8, capped: true, items: [
     { title: 'Annexation petition', snippet: 'filed in 2019', url: '/content/7', channel: 'full-text' },
     { title: 'County boundaries', snippet: null, url: '/content/9', channel: 'solr' } ] },
   { key: 'other', label: 'Web & other', count: 1, items: [ { title: 'Overview', snippet: null, url: 'https://example.org/a', channel: 'full-text' } ] },
@@ -35,9 +35,10 @@ test('no results still offers Open in Discover; no target means no row', () => {
   assert.equal(ctx.flattenSearchGroups([], '/discover?q=x').length, 1);
   assert.equal(ctx.flattenSearchGroups([], null).length, 0);
 });
-test('group label shows "5 of 23" only when capped', () => {
-  assert.equal(ctx.groupLabel(groups[0]), 'Content (2 of 23)');
+test('group label shows "8+" only when a channel hit its limit, never "of N"', () => {
+  assert.equal(ctx.groupLabel(groups[0]), 'Content (8+)');
   assert.equal(ctx.groupLabel(groups[1]), 'Web & other (1)');
+  assert.equal(ctx.groupLabel({ label: 'Content', count: 7, capped: false, items: [] }), 'Content (7)', 'more than shown but exact');
 });
 test('auto mode asks the router only for a real query that no screen matched', () => {
   assert.equal(ctx.shouldAutoSearch('annexation', 0, false), true);
