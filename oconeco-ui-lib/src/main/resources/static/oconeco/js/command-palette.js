@@ -110,6 +110,19 @@
     var currentMode = 'command';
     var frozen = false;
 
+    // --- Smarter search: auto mode label and the mode menu (oconeco-ui smarter-search) ---
+    // Unfrozen (auto) mode is what users know as "Anything": the chip says so instead of the
+    // internal resting mode (Command), and the placeholder is whatever the app's markup put on the
+    // input (each app words its own). Once auto mode has concluded Search or Ask for the query the
+    // chip says "Anything: Search" so the verdict stays visible.
+    var AUTO_META = { icon: '✳', label: 'Anything' };
+    var autoPlaceholder = null; // the input's placeholder attribute as rendered, read once at init
+    // Optional mode menu: an app that renders `#command-palette-mode-menu` (a [popover] holding
+    // buttons with data-omnibar-mode="auto|command|search|web|ask") gets a dropdown on the chip
+    // instead of the click-to-cycle chip. The menu's entries, groups and "coming soon" items are the
+    // app's markup; this file only wires the live ones. Tab still cycles, prefixes still freeze.
+    var modeMenu = null;
+
     // --- Search mode (issue #2150, epic #1338 carve 2 via #1834) ---
     // One POST to the server's omnibar endpoint answers both questions: what the Discover router
     // says about this query (`verdict`: search or command) and, for search, the results already
@@ -253,20 +266,89 @@
     }
     // END search
 
+    // BEGIN chiplabel (pure: tests/js/smarter-search.test.js runs this block alone)
+    /** The chip text: the frozen mode, or "Anything" (plus auto mode's verdict once it has one). */
+    function chipLabel(mode, isFrozen, modeMeta, autoMeta) {
+        var meta = modeMeta[mode];
+        if (isFrozen) {
+            return meta.icon + ' ' + meta.label;
+        }
+        return autoMeta.icon + ' ' + autoMeta.label + (mode === 'command' ? '' : ': ' + meta.label);
+    }
+
+    /** Which mode-menu entry is current: auto, web (Search with the web flag on), or the frozen mode. */
+    function menuChoice(mode, isFrozen, web) {
+        if (!isFrozen) {
+            return 'auto';
+        }
+        return mode === 'search' && web ? 'web' : mode;
+    }
+    // END chiplabel
+
     function updateModeChip() {
         var meta = MODE_META[currentMode];
         if (modeChip) {
-            modeChip.textContent = meta.icon + ' ' + meta.label;
+            modeChip.textContent = chipLabel(currentMode, frozen, MODE_META, AUTO_META);
         }
         if (input) {
-            input.placeholder = MODE_PLACEHOLDER[currentMode];
+            input.placeholder = (!frozen && autoPlaceholder) ? autoPlaceholder : MODE_PLACEHOLDER[currentMode];
         }
         if (modeLive) {
-            modeLive.textContent = meta.label + ' mode';
+            modeLive.textContent = (frozen ? meta.label : AUTO_META.label) + ' mode';
         }
         if (webToggle) {
             webToggle.classList.toggle('hidden', currentMode !== 'search');
         }
+        syncModeMenu();
+    }
+
+    function syncModeMenu() {
+        if (!modeMenu) {
+            return;
+        }
+        var choice = menuChoice(currentMode, frozen, webOnly);
+        Array.prototype.forEach.call(modeMenu.querySelectorAll('[data-omnibar-mode]'), function (item) {
+            item.setAttribute('aria-checked', item.getAttribute('data-omnibar-mode') === choice ? 'true' : 'false');
+        });
+    }
+
+    /** A live mode-menu entry was picked: switch mode (frozen, except "auto"), then back to typing. */
+    function chooseMenuMode(choice) {
+        var mode = choice === 'auto' ? 'command' : (choice === 'web' ? 'search' : choice);
+        if (MODE_ORDER.indexOf(mode) === -1) {
+            return;
+        }
+        if (mode === 'search' && webOnly !== (choice === 'web')) {
+            webOnly = choice === 'web';
+            syncWebToggle();
+            if (isOpen && currentMode === 'search' && frozen) {
+                scheduleSearch(); // same mode, new web flag: setMode below would be a no-op
+            }
+        }
+        if (isOpen) {
+            setMode(mode, choice !== 'auto');
+        } else {
+            openOmnibar({ mode: mode, frozen: choice !== 'auto', preserveQuery: true });
+        }
+        syncModeMenu();
+        if (modeMenu && modeMenu.hidePopover) {
+            try { modeMenu.hidePopover(); } catch (e) { /* already closed */ }
+        }
+        if (input) {
+            input.focus();
+        }
+    }
+
+    /** Puts the (top-layer) menu just under the chip; a popover is otherwise centred on the screen. */
+    function placeModeMenu() {
+        if (!modeMenu || !modeChip) {
+            return;
+        }
+        var r = modeChip.getBoundingClientRect();
+        modeMenu.style.position = 'fixed';
+        modeMenu.style.margin = '0';
+        modeMenu.style.top = Math.round(r.bottom + 6) + 'px';
+        modeMenu.style.left = Math.round(Math.max(8, r.left - 8)) + 'px';
     }
 
     // The Web toggle (issue #2303): flips the forced-web flag and re-runs the current Search query.
@@ -289,6 +371,7 @@
         webToggle.className = 'shrink-0 text-xs font-medium px-1.5 py-0.5 rounded-sm '
             + (webOnly ? 'bg-accent text-accent-ink' : 'text-ink-muted hover:text-ink hover:bg-surface-2')
             + (currentMode === 'search' ? '' : ' hidden');
+        syncModeMenu();
     }
 
     /**
@@ -1764,6 +1847,8 @@
         }
 
         resumeEntry = buildResumeEntry();
+        autoPlaceholder = input.getAttribute('placeholder');
+        modeMenu = document.getElementById('command-palette-mode-menu');
         updateModeChip();
 
         // Both the header trigger and the sidebar command button (issue #1099) share this
@@ -1806,8 +1891,27 @@
             }
         });
 
-        if (modeChip) {
+        if (modeChip && modeMenu && typeof modeMenu.showPopover === 'function') {
+            // Dropdown chip: the browser opens/closes the popover (Esc and outside click included).
+            modeChip.setAttribute('popovertarget', modeMenu.id);
+            modeChip.setAttribute('aria-haspopup', 'menu');
+            modeMenu.addEventListener('beforetoggle', function (event) {
+                if (event.newState === 'open') {
+                    placeModeMenu();
+                    syncModeMenu();
+                }
+            });
+            modeMenu.addEventListener('click', function (event) {
+                var item = event.target.closest('[data-omnibar-mode]');
+                if (item && !item.disabled && item.getAttribute('aria-disabled') !== 'true') {
+                    chooseMenuMode(item.getAttribute('data-omnibar-mode'));
+                }
+            });
+        } else if (modeChip) {
+            modeMenu = null; // no menu markup (or no popover support): the chip cycles, as before
             modeChip.addEventListener('click', cycleMode);
+        }
+        if (modeChip) {
             // Web toggle (issue #2303): built here so the header markup in each app stays unchanged.
             // Visible only in Search mode; a button, so Enter/Space work once it has focus.
             webToggle = document.createElement('button');
