@@ -1342,11 +1342,13 @@
 
         var form = document.createElement('form');
         form.className = 'border-t border-line-strong p-2 flex items-end gap-2';
-        askInput = document.createElement('textarea');
-        askInput.rows = 2;
+        // A single-line input inside the form: Enter submits natively, so no raw keydown listener is needed.
+        askInput = document.createElement('input');
+        askInput.type = 'text';
+        askInput.autocomplete = 'off';
         askInput.placeholder = 'Follow-up question…';
         askInput.setAttribute('aria-label', 'Follow-up question');
-        askInput.className = 'flex-1 min-w-0 text-sm text-ink bg-surface border border-line-strong rounded-sm px-2 py-1 resize-none';
+        askInput.className = 'flex-1 min-w-0 text-sm text-ink bg-surface border border-line-strong rounded-sm px-2 py-1';
         askSendBtn = document.createElement('button');
         askSendBtn.type = 'submit';
         askSendBtn.className = ASK_BTN_CLASS;
@@ -1357,25 +1359,11 @@
             event.preventDefault();
             sendAskFollowUp();
         });
-        askInput.addEventListener('keydown', function (event) {
-            if (event.key === 'Enter' && !event.shiftKey) {
-                event.preventDefault();
-                sendAskFollowUp();
-            }
-        });
 
         panel.appendChild(head);
         panel.appendChild(askLog);
         panel.appendChild(askStatusEl);
         panel.appendChild(form);
-        // Esc closes the panel from anywhere inside it; it never navigates.
-        panel.addEventListener('keydown', function (event) {
-            if (event.key === 'Escape') {
-                event.preventDefault();
-                event.stopPropagation();
-                closeAskPanel();
-            }
-        });
         document.body.appendChild(panel);
         askPanel = panel;
     }
@@ -1431,6 +1419,10 @@
             return;
         }
         askPanel.classList.add('hidden');
+        // Esc goes through the shared registry's layer stack (keymap.js), never a raw keydown listener.
+        if (window.keymap) {
+            window.keymap.popLayer('omnibar-ask-panel');
+        }
         if (input) {
             input.focus();
         }
@@ -1442,6 +1434,9 @@
             buildAskPanel();
         }
         askPanel.classList.remove('hidden');
+        if (window.keymap) {
+            window.keymap.pushLayer('omnibar-ask-panel', closeAskPanel);
+        }
     }
 
     /** Handles one answer's SSE stream until `done`; a dropped connection is reported, never silently retried. */
@@ -1734,14 +1729,6 @@
         if (modeChip) {
             modeChip.addEventListener('click', cycleMode);
         }
-
-        // Esc closes the Ask panel when focus is outside both it and the omnibar (the omnibar's own Esc,
-        // above, only closes the list; the panel handles Esc itself while focus is inside it).
-        document.addEventListener('keydown', function (event) {
-            if (event.key === 'Escape' && !isOpen && isAskPanelOpen() && !event.defaultPrevented) {
-                closeAskPanel();
-            }
-        });
 
         input.addEventListener('input', handleInput);
         input.addEventListener('keydown', handlePaletteKeydown);
