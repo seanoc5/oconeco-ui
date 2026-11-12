@@ -14,7 +14,7 @@ const src = fs.readFileSync(file, 'utf8');
 const m = src.match(/\/\/ BEGIN search[^\n]*\n([\s\S]*?)\/\/ END search/);
 assert.ok(m, 'BEGIN search / END search markers not found in command-palette.js');
 const ctx = {};
-vm.runInNewContext(m[1] + '\nthis.shouldAutoSearch = shouldAutoSearch; this.flattenSearchGroups = flattenSearchGroups; this.searchScope = searchScope; this.isModeOverride = isModeOverride; this.groupLabel = groupLabel;', ctx);
+vm.runInNewContext(m[1] + '\nthis.shouldAutoSearch = shouldAutoSearch; this.flattenSearchGroups = flattenSearchGroups; this.searchScope = searchScope; this.isModeOverride = isModeOverride; this.groupLabel = groupLabel; this.isQuestionShaped = isQuestionShaped; this.askContext = askContext; this.discoverAskUrl = discoverAskUrl;', ctx);
 
 const groups = [
   { key: 'content', label: 'Content', count: 8, capped: true, items: [
@@ -58,4 +58,32 @@ test('a mode override is a different mode than the auto verdict, for a non-empty
   assert.equal(ctx.isModeOverride('search', 'search', 'annexation'), false);
   assert.equal(ctx.isModeOverride(null, 'search', 'annexation'), false, 'no verdict yet: nothing to override');
   assert.equal(ctx.isModeOverride('search', 'command', '  '), false);
+});
+
+// --- Ask mode (issue #2302): auto mode's question rules. Same cases as OmnibarModeRulesTest.kt in corpusminder-spring. ---
+test('a trailing question mark makes a question', () => {
+  assert.equal(ctx.isQuestionShaped('annexation timeline?'), true);
+  assert.equal(ctx.isQuestionShaped('  zoning?  '), true);
+});
+test('a question word first plus another word makes a question, in any case', () => {
+  ['who funded this', 'What changed in 2019', 'WHY did it fail', 'how do I add a corpus', 'should we merge these',
+    'can I export this', 'is this forum public', 'does it index pdfs', 'explain boilerplate detection',
+    'summarize the annexation thread', 'summarise the thread', 'compare forum 4 and forum 9']
+    .forEach((q) => assert.equal(ctx.isQuestionShaped(q), true, q));
+});
+test('plain topics, page names, a lone question word and blanks are not questions', () => {
+  ['annexation', 'corpora', 'security clearance', 'what', 'compare', '?', '', '   ', 'island hopping', 'canal zoning', 'issue 12', 'whatever works']
+    .forEach((q) => assert.equal(ctx.isQuestionShaped(q), false, "'" + q + "'"));
+  assert.equal(ctx.isQuestionShaped(null), false);
+});
+test('ask context carries the page path and only the explicitly chosen scope ids', () => {
+  const c = ctx.askContext({ forumId: '12', contextId: '', templateId: 'x' }, '/forums/12');
+  assert.deepEqual(JSON.parse(JSON.stringify(c)), { forumId: 12, path: '/forums/12' });
+  assert.equal(ctx.askContext({}, 'https://evil.example/').path, undefined, 'only a site-relative path');
+  assert.equal(ctx.askContext({}, '//evil.example/').path, undefined);
+  assert.equal(ctx.askContext({}, '/' + 'a'.repeat(500)).path.length, 200);
+});
+test('Open in Discover for an Ask ticks channel 3 and keeps the scope', () => {
+  assert.equal(ctx.discoverAskUrl('why & how?', { forumId: 12 }), '/discover?q=why%20%26%20how%3F&channels=3&forumId=12');
+  assert.equal(ctx.discoverAskUrl('x', null), '/discover?q=x&channels=3');
 });

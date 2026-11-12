@@ -4,8 +4,11 @@
  * living in the header's centre slot, with a mode chip (Command/Search/Ask) and this same results
  * popover. Client-side only for Command mode: the server already did every role/tier filtering
  * decision in NavPaletteController's response, so this file never re-checks access -- it just
- * fuzzy-matches and renders what it was given. Ask mode has no implementation yet
- * (carve 4): choosing it shows a "coming soon" row instead. Search mode (issue #2150, carve 2 via
+ * fuzzy-matches and renders what it was given. Ask mode (issue #2302, carve 4): Enter opens a
+ * right-hand side panel that sends the typed text plus the page context to the agent
+ * (`POST /api/agent/sessions`), streams the answer over `GET /api/agent/sessions/{id}/events`, and
+ * keeps the session so the panel's own input sends follow-ups (`POST /api/agent/sessions/{id}/messages`).
+ * Esc closes the panel without navigating. Search mode (issue #2150, carve 2 via
  * epic #1834) posts to `/api/v1/query/omnibar`: the Discover router decides, the server groups the
  * rows by type, and a last "Open in Discover" row carries the query and ticked channels over.
  *
@@ -22,7 +25,7 @@
  * re-checks access in Postgres); this file renders them as text and never builds a route itself.
  *
  * Mode rules (docs/design/oconeco-ui-policy.md section 7): `/` opens the omnibar unfrozen in Command
- * mode (auto mode stays Command until the query matches no screen, then the Discover router decides: processAutoQuery); Ctrl-K/Ctrl-J open it frozen to
+ * mode (auto mode, processAutoQuery: a question-shaped query picks Ask; otherwise Command until the query matches no screen, then the Discover router decides Search); Ctrl-K/Ctrl-J open it frozen to
  * Command/Ask; the header and sidebar command buttons open it frozen to Command; a `>`/`?`/`#` typed
  * as the first character freezes Command/Ask/Search and is stripped from the query; Tab cycles and
  * freezes the mode. Frozen or not, Esc and a click outside both close it -- never navigate.
@@ -101,7 +104,7 @@
     var MODE_PLACEHOLDER = {
         command: 'Go to a page or action…',
         search: 'Search your content…',
-        ask: 'Ask mode is coming soon…'
+        ask: 'Ask a question, then press Enter…'
     };
     var PREFIX_MODES = { '>': 'command', '?': 'ask', '#': 'search' };
     var currentMode = 'command';
@@ -123,13 +126,65 @@
     var searchTimer = null;
     var searchAbort = null; // AbortController of the request in flight, where the browser has one
     var searchSeq = 0; // a response for an older query never lands over a newer one
-    var autoVerdict = null; // 'search' | 'command' | null: what auto mode concluded for the current query
+    var autoVerdict = null; // 'search' | 'command' | 'ask' | null: what auto mode concluded for the current query
+
+    // --- Ask mode (issue #2302, epic #1338 carve 4) ---
+    var AGENT_ENDPOINT = '/api/agent/sessions';
+    var askSessionId = null; // the panel keeps one agent session; follow-ups continue it
+    var askBusy = false; // an answer is streaming: the follow-up form waits
+    var askSource = null; // EventSource of the answer in flight
+    var askPanel = null;
+    var askLog = null;
+    var askInput = null;
+    var askSendBtn = null;
+    var askStatusEl = null;
+    var askDiscoverLink = null;
+    var askAnswerEl = null; // the answer node tokens are appended to
+    var askLastQuery = '';
 
     // BEGIN search (extracted and run by tests/js/search-mode.test.js; keep it free of DOM and page globals)
     // Whether auto mode should ask the router at all: only for a real query that no screen matched
     // and that is not the record-jump grammar (those stay Command).
     function shouldAutoSearch(query, screenCount, shorthand) {
         return query.length >= 2 && screenCount === 0 && !shorthand;
+    }
+
+    // Auto mode picks Ask for a question-shaped query (issue #2302): ends in '?', or at least two words
+    // starting with one of these. Rules only, never an LLM call. The server-side statement of the same
+    // rules is OmnibarModeRules.kt (exposed as `suggestedMode`); change both, and both unit tests.
+    var QUESTION_WORDS = ['who', 'what', 'why', 'how', 'should', 'can', 'is', 'does', 'explain', 'summarize', 'summarise', 'compare'];
+    function isQuestionShaped(query) {
+        var q = String(query || '').trim();
+        if (q === '') {
+            return false;
+        }
+        if (q.length > 1 && q.charAt(q.length - 1) === '?') {
+            return true;
+        }
+        var words = q.split(/\s+/);
+        return words.length >= 2 && QUESTION_WORDS.indexOf(words[0].toLowerCase()) !== -1;
+    }
+
+    // What the Ask panel sends along with the question: the current page path plus the search-context
+    // pills' ids (the same ones Search mode uses). Only a site-relative path is sent.
+    function askContext(dataset, pathname) {
+        var ctx = searchScope(dataset);
+        if (typeof pathname === 'string' && pathname.charAt(0) === '/' && pathname.charAt(1) !== '/') {
+            ctx.path = pathname.slice(0, 200);
+        }
+        return ctx;
+    }
+
+    // "Open in Discover" for an Ask: the query in Discover's search box with channel 3 (RAG / Chat,
+    // the "Ask an LLM" box) ticked, plus the same scope ids.
+    function discoverAskUrl(query, scope) {
+        var url = '/discover?q=' + encodeURIComponent(query) + '&channels=3';
+        ['forumId', 'contextId', 'templateId'].forEach(function (key) {
+            if (scope && scope[key]) {
+                url += '&' + key + '=' + encodeURIComponent(scope[key]);
+            }
+        });
+        return url;
     }
 
     // The flat, selectable list for the dropdown: every group's rows in order, then a last
@@ -595,6 +650,34 @@
         });
     }
 
+    // Ask mode's list (issue #2302): one actionable row, or a sign-in / hint line. The sign-in case never calls anything.
+    function askAvailable() {
+        return !anchorEl || anchorEl.getAttribute('data-omnibar-ask') !== 'signin';
+    }
+
+    function renderAsk() {
+        emptyState.classList.add('hidden');
+        var query = input.value.trim();
+        currentResults = [];
+        activeIndex = -1;
+        if (!askAvailable()) {
+            appendSearchMessage('Sign in with a full account to ask questions.');
+        } else if (query === '') {
+            appendSearchMessage('Type a question and press Enter. The answer opens in a side panel.');
+        } else {
+            currentResults = [{ kind: 'ask', item: { title: 'Ask: ' + query, query: query } }];
+            activeIndex = 0;
+            var li = createSearchRow(currentResults[0], 0);
+            bindRow(li, currentResults[0], 0);
+            resultsList.appendChild(li);
+            appendSearchMessage('Enter asks the LLM with your access. Esc closes.');
+        }
+        syncActiveDescendant();
+        if (statusEl) {
+            statusEl.textContent = '';
+        }
+    }
+
     function renderResults() {
         resultsList.innerHTML = '';
 
@@ -604,19 +687,7 @@
         }
 
         if (currentMode !== 'command') {
-            // Ask has no implementation yet (carve 4): a non-interactive row, not a
-            // dead input -- the input itself stays typable so a frozen-mode query is ready to go
-            // once that carve lands, it just does nothing with it yet.
-            emptyState.classList.add('hidden');
-            var comingSoon = document.createElement('li');
-            comingSoon.setAttribute('role', 'presentation');
-            comingSoon.className = 'px-4 py-8 text-center text-sm text-ink-muted';
-            comingSoon.textContent = MODE_META[currentMode].label + ' mode is coming soon.';
-            resultsList.appendChild(comingSoon);
-            syncActiveDescendant();
-            if (statusEl) {
-                statusEl.textContent = '';
-            }
+            renderAsk();
             return;
         }
 
@@ -718,6 +789,10 @@
 
     function navigateTo(result, inNewTab) {
         if (!result) {
+            return;
+        }
+        if (result.kind === 'ask') {
+            openAskPanel(result.item.query);
             return;
         }
         var route = result.item.route;
@@ -873,7 +948,7 @@
         var left = document.createElement('div');
         left.className = 'min-w-0 flex flex-col';
         var title = document.createElement('div');
-        title.className = result.kind === 'discover' ? 'text-accent font-medium truncate' : 'text-ink font-medium truncate';
+        title.className = result.kind === 'discover' || result.kind === 'ask' ? 'text-accent font-medium truncate' : 'text-ink font-medium truncate';
         title.textContent = result.item.title;
         left.appendChild(title);
         if (result.item.snippet) {
@@ -1107,7 +1182,7 @@
         if (checkPrefix()) {
             return; // setMode already recomputed/re-rendered for the new mode.
         }
-        if (!frozen && currentMode !== 'ask') {
+        if (!frozen) {
             processAutoQuery();
         } else if (currentMode === 'command') {
             recomputeCommandResults();
@@ -1126,6 +1201,28 @@
     function processAutoQuery() {
         var value = input.value.trim();
         var shorthand = entityJumpEnabled && !!parseShorthand(input.value);
+        // A question-shaped query picks Ask, whatever the screens say (issue #2302); the record-jump
+        // grammar stays Command. The chip flips back on its own when the text stops being a question.
+        if (!shorthand && isQuestionShaped(value)) {
+            cancelSearch();
+            cancelRecordRequest();
+            autoVerdict = 'ask';
+            if (currentMode !== 'ask') {
+                screenResults = [];
+                recordResults = [];
+                recordsStatus = 'idle';
+                currentMode = 'ask';
+                updateModeChip();
+            }
+            renderResults();
+            return;
+        }
+        if (currentMode === 'ask') {
+            currentMode = 'command';
+            currentResults = [];
+            activeIndex = -1;
+            updateModeChip();
+        }
         var screenCount = value === '' ? 0 : computeResults(input.value).length;
         if (!shouldAutoSearch(value, screenCount, shorthand)) {
             cancelSearch();
@@ -1202,6 +1299,296 @@
                 navigateTo(currentResults[activeIndex], event.ctrlKey || event.metaKey);
             }
         }
+    }
+
+    // --- Ask panel (issue #2302) ---
+
+    var ASK_BTN_CLASS = 'shrink-0 text-xs font-medium px-2 py-1 rounded-sm border border-line-strong text-ink hover:bg-surface-2';
+
+    function buildAskPanel() {
+        var panel = document.createElement('aside');
+        panel.id = 'omnibar-ask-panel';
+        panel.setAttribute('role', 'complementary');
+        panel.setAttribute('aria-label', 'Ask');
+        panel.className = 'hidden fixed top-11 bottom-0 right-0 z-50 w-full sm:w-96 flex flex-col bg-surface border-l border-line-strong shadow-2xl';
+
+        var head = document.createElement('div');
+        head.className = 'flex items-center gap-2 px-3 py-2 border-b border-line-strong';
+        var title = document.createElement('span');
+        title.className = 'text-sm font-medium text-ink';
+        title.textContent = MODE_META.ask.icon + ' Ask';
+        askDiscoverLink = document.createElement('a');
+        askDiscoverLink.className = 'ml-auto text-xs text-accent hover:underline';
+        askDiscoverLink.textContent = 'Open in Discover →';
+        askDiscoverLink.href = '/discover';
+        var close = document.createElement('button');
+        close.type = 'button';
+        close.setAttribute('aria-label', 'Close the Ask panel (Esc)');
+        close.title = 'Close (Esc)';
+        close.className = 'text-ink-muted hover:text-ink px-1';
+        close.textContent = '×';
+        close.addEventListener('click', closeAskPanel);
+        head.appendChild(title);
+        head.appendChild(askDiscoverLink);
+        head.appendChild(close);
+
+        askLog = document.createElement('div');
+        askLog.setAttribute('role', 'log');
+        askLog.setAttribute('aria-live', 'polite');
+        askLog.className = 'flex-1 overflow-y-auto px-3 py-2 space-y-3 text-sm text-ink';
+
+        askStatusEl = document.createElement('div');
+        askStatusEl.className = 'px-3 py-1 text-xs text-ink-muted';
+
+        var form = document.createElement('form');
+        form.className = 'border-t border-line-strong p-2 flex items-end gap-2';
+        askInput = document.createElement('textarea');
+        askInput.rows = 2;
+        askInput.placeholder = 'Follow-up question…';
+        askInput.setAttribute('aria-label', 'Follow-up question');
+        askInput.className = 'flex-1 min-w-0 text-sm text-ink bg-surface border border-line-strong rounded-sm px-2 py-1 resize-none';
+        askSendBtn = document.createElement('button');
+        askSendBtn.type = 'submit';
+        askSendBtn.className = ASK_BTN_CLASS;
+        askSendBtn.textContent = 'Send';
+        form.appendChild(askInput);
+        form.appendChild(askSendBtn);
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            sendAskFollowUp();
+        });
+        askInput.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendAskFollowUp();
+            }
+        });
+
+        panel.appendChild(head);
+        panel.appendChild(askLog);
+        panel.appendChild(askStatusEl);
+        panel.appendChild(form);
+        // Esc closes the panel from anywhere inside it; it never navigates.
+        panel.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                closeAskPanel();
+            }
+        });
+        document.body.appendChild(panel);
+        askPanel = panel;
+    }
+
+    function isAskPanelOpen() {
+        return !!askPanel && !askPanel.classList.contains('hidden');
+    }
+
+    function setAskBusy(busy) {
+        askBusy = busy;
+        if (askSendBtn) {
+            askSendBtn.disabled = busy;
+        }
+        if (askInput) {
+            askInput.disabled = busy;
+        }
+    }
+
+    function setAskStatus(text) {
+        if (askStatusEl) {
+            askStatusEl.textContent = text || '';
+        }
+    }
+
+    function addAskTurn(userText) {
+        var q = document.createElement('div');
+        q.className = 'ml-6 rounded-sm bg-surface-2 px-2 py-1 text-ink whitespace-pre-wrap break-words';
+        q.textContent = userText;
+        askAnswerEl = document.createElement('div');
+        askAnswerEl.className = 'text-ink whitespace-pre-wrap break-words';
+        askLog.appendChild(q);
+        askLog.appendChild(askAnswerEl);
+        askLog.scrollTop = askLog.scrollHeight;
+    }
+
+    function addAskNote(text) {
+        var note = document.createElement('div');
+        note.className = 'text-xs text-ink-muted';
+        note.textContent = text;
+        askLog.appendChild(note);
+        askLog.scrollTop = askLog.scrollHeight;
+    }
+
+    function closeAskStream() {
+        if (askSource) {
+            askSource.close();
+            askSource = null;
+        }
+    }
+
+    function closeAskPanel() {
+        if (!isAskPanelOpen()) {
+            return;
+        }
+        askPanel.classList.add('hidden');
+        if (input) {
+            input.focus();
+        }
+        // The stream and the session are kept: an answer still arriving lands in the (hidden) log.
+    }
+
+    function showAskPanel() {
+        if (!askPanel) {
+            buildAskPanel();
+        }
+        askPanel.classList.remove('hidden');
+    }
+
+    /** Handles one answer's SSE stream until `done`; a dropped connection is reported, never silently retried. */
+    function streamAnswer(sessionId) {
+        closeAskStream();
+        if (typeof EventSource === 'undefined') {
+            addAskNote('This browser cannot stream answers.');
+            setAskBusy(false);
+            return;
+        }
+        var source = new EventSource(AGENT_ENDPOINT + '/' + sessionId + '/events', { withCredentials: true });
+        askSource = source;
+        var answered = false;
+        function onJson(handler) {
+            return function (event) {
+                try {
+                    handler(JSON.parse(event.data));
+                } catch (e) {
+                    /* a malformed frame is skipped */
+                }
+            };
+        }
+        source.addEventListener('status', onJson(function (d) { setAskStatus(d.message === 'connected' ? 'Thinking…' : d.message); }));
+        source.addEventListener('tool_call', onJson(function (d) { setAskStatus('Looking things up (' + d.toolName + ')…'); }));
+        source.addEventListener('token', onJson(function (d) {
+            answered = true;
+            setAskStatus('');
+            if (askAnswerEl) {
+                askAnswerEl.textContent += d.content;
+                askLog.scrollTop = askLog.scrollHeight;
+            }
+        }));
+        source.addEventListener('error', onJson(function (d) {
+            if (d && d.message) {
+                addAskNote('The answer failed: ' + d.message);
+            }
+        }));
+        source.addEventListener('done', onJson(function (d) {
+            closeAskStream();
+            setAskStatus('');
+            setAskBusy(false);
+            if (d && d.answeredAtCap) {
+                addAskNote('Stopped searching at the step limit and answered from what was found.');
+            }
+            if (!answered && d && d.status !== 'ERROR') {
+                addAskNote('No answer came back.');
+            }
+            if (isAskPanelOpen() && askInput) {
+                askInput.focus();
+            }
+        }));
+        // EventSource fires a bare 'error' (no data) on a dropped connection and would reconnect forever.
+        source.onerror = function () {
+            if (askSource === source && source.readyState === 2) {
+                closeAskStream();
+                setAskStatus('');
+                setAskBusy(false);
+                addAskNote('The connection dropped. Send a follow-up to try again.');
+            }
+        };
+    }
+
+    function askFailureText(response) {
+        if (response.status === 503) {
+            return 'Ask is not switched on for this server.';
+        }
+        if (response.status === 401 || response.status === 403) {
+            return 'Sign in with a full account to ask questions.';
+        }
+        if (response.status === 429) {
+            return 'Too many questions just now. Try again later.';
+        }
+        if (response.status === 409) {
+            return 'The previous answer is still running.';
+        }
+        return 'Ask failed (' + response.status + ').';
+    }
+
+    function postJson(url, payload) {
+        return fetch(url, {
+            method: 'POST',
+            headers: Object.assign({ 'Content-Type': 'application/json', 'Accept': 'application/json' }, csrfHeaders()),
+            credentials: 'same-origin',
+            body: JSON.stringify(payload)
+        });
+    }
+
+    /** A new question: starts a new agent session, with the page context, and streams its answer. */
+    function openAskPanel(query) {
+        query = String(query || '').trim();
+        if (query === '' || !askAvailable()) {
+            return;
+        }
+        closeOmnibar();
+        closeAskStream();
+        showAskPanel();
+        askSessionId = null;
+        askLastQuery = query;
+        askLog.innerHTML = '';
+        askDiscoverLink.href = discoverAskUrl(query, searchScope(document.body ? document.body.dataset : null));
+        addAskTurn(query);
+        setAskBusy(true);
+        setAskStatus('Starting…');
+        var payload = { task: query, pageContext: askContext(document.body ? document.body.dataset : null, window.location.pathname) };
+        postJson(AGENT_ENDPOINT, payload)
+            .then(function (response) {
+                if (!response.ok) {
+                    throw new Error(askFailureText(response));
+                }
+                return response.json();
+            })
+            .then(function (created) {
+                askSessionId = created.sessionId;
+                streamAnswer(askSessionId);
+            })
+            .catch(function (e) {
+                setAskStatus('');
+                setAskBusy(false);
+                addAskNote(e && e.message ? e.message : 'Ask is unavailable right now.');
+            });
+        if (askInput) {
+            askInput.value = '';
+        }
+    }
+
+    /** A follow-up typed in the panel: continues the same agent session. */
+    function sendAskFollowUp() {
+        var text = askInput ? askInput.value.trim() : '';
+        if (text === '' || askBusy || askSessionId === null) {
+            return;
+        }
+        askInput.value = '';
+        addAskTurn(text);
+        setAskBusy(true);
+        setAskStatus('Thinking…');
+        postJson(AGENT_ENDPOINT + '/' + askSessionId + '/messages', { message: text })
+            .then(function (response) {
+                if (!response.ok) {
+                    throw new Error(askFailureText(response));
+                }
+                streamAnswer(askSessionId);
+            })
+            .catch(function (e) {
+                setAskStatus('');
+                setAskBusy(false);
+                addAskNote(e && e.message ? e.message : 'Ask is unavailable right now.');
+            });
     }
 
     /**
@@ -1347,6 +1734,14 @@
         if (modeChip) {
             modeChip.addEventListener('click', cycleMode);
         }
+
+        // Esc closes the Ask panel when focus is outside both it and the omnibar (the omnibar's own Esc,
+        // above, only closes the list; the panel handles Esc itself while focus is inside it).
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && !isOpen && isAskPanelOpen() && !event.defaultPrevented) {
+                closeAskPanel();
+            }
+        });
 
         input.addEventListener('input', handleInput);
         input.addEventListener('keydown', handlePaletteKeydown);
