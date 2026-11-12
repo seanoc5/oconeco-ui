@@ -110,7 +110,7 @@
     var currentMode = 'command';
     var frozen = false;
 
-    // --- Smarter search: auto mode label and the mode menu (oconeco-ui smarter-search) ---
+    // --- Omnibar auto-mode label and mode menu ("Search and ask" is the user-facing name) ---
     // Unfrozen (auto) mode is what users know as "Anything": the chip says so instead of the
     // internal resting mode (Command), and the placeholder is whatever the app's markup put on the
     // input (each app words its own). Once auto mode has concluded Search or Ask for the query the
