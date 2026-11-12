@@ -25,8 +25,10 @@ and clear hierarchy beat looks. Phones only need to not break.
 
 - **Shared components live in `oconeco-ui-lib`** (this repo, a git submodule at
   `oconeco-ui/` in each app): fragments `oconeco/table`, `oconeco/mini-table`,
-  `oconeco/column-chooser`, `oconeco/panel` (`panel`/`panelx`/`panellevel` for a non-h2 title; every panel collapses, side panels add
-  `resize-y overflow-auto` to `bodyClass` for height resize; load `oconeco/js/panel.js`), `oconeco/empty`,
+  `oconeco/column-chooser`, `oconeco/panel` (`panel`/`panelx`/`panellevel` for a non-h2 title; **every card is a panel**,
+  main column included, never hand-built; every panel collapses; height resize on by default via
+  `resize-y overflow-auto` in `bodyClass`, opt out with a comment only when content can't grow; never width:
+  multi-column layouts get a column splitter at `lg`+; load `oconeco/js/panel.js`), `oconeco/empty`,
   `oconeco/button`, `oconeco/composer`, `oconeco/hover-card`, `oconeco/view-prefs-toolbar`,
   `oconeco/entity-icons`, `oconeco/taxonomy`, `oconeco/display-mode`, plus `keymap.js`, the omnibar
   (`command-palette.js`) and the toasts. See `docs/oconeco-ui-lib.md`.
@@ -123,7 +125,7 @@ reference pages):
 - **A wide main column** (contents, threads, jobs) plus **a narrow rail** (settings,
   sharing, links, launch actions), flex-wrap so they stack on narrow screens. A list-member
   entity can add a `?layout=triage` toggle with a sibling column and `j`/`k`.
-- **Panels:** bordered, with the same thin `bg-band` header. Empty sections are one line with
+- **Panels:** every card is an `oconeco/panel` (collapses, height-resizable), bordered, with the same thin `bg-band` header. Empty sections are one line with
   their add action, and at most one composer is open by default.
 - **Action lists** are rows with a cost tag (free · LLM $ · local LLM · eval), never a
   button wall.
@@ -281,6 +283,7 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
 - [ ] Primary field first and linked; no id column; hover card (or a follow-up noted)
 - [ ] `page`/`size`/`sort=field,dir` via `Pageable`; pager top + bottom; URL keeps state
 - [ ] Sortable headers; filter panel with count; debounced search; useful empty state
+- [ ] Every titled card is an `oconeco/panel` (collapses; height resize unless content cannot grow)
 - [ ] Dense spacing; no cards on index pages; token colours only
 - [ ] No new raw `keydown` listener; no modifier+digit or Alt+letter defaults
 - [ ] New page: one registry row with description and keywords (or an allowlist reason); Ctrl-K finds it by a prefix and by a synonym
