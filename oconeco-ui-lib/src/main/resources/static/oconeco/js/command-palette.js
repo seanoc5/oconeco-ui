@@ -123,6 +123,10 @@
     var searchStatus = 'idle'; // idle | pending | ok | error
     var searchDiscoverUrl = null; // "Open in Discover" target for the last answer
     var searchNote = null; // server-side per-channel errors, shown muted under the groups
+    // Web toggle (issue #2303): forces channel 1's external engines (Brave etc.) for Search mode. Session-only, off by default.
+    var webOnly = false;
+    var searchWebNotice = null; // {message, settingsUrl} the server returns for a forced run with no Web rows
+    var webToggle = null;
     var searchTimer = null;
     var searchAbort = null; // AbortController of the request in flight, where the browser has one
     var searchSeq = 0; // a response for an older query never lands over a newer one
@@ -193,13 +197,34 @@
         var rows = [];
         (groups || []).forEach(function (group) {
             (group.items || []).forEach(function (item) {
-                rows.push({ kind: 'search', item: { title: item.title, snippet: item.snippet, route: item.url, channel: item.channel, group: group.key } });
+                rows.push({ kind: 'search', item: { title: item.title, snippet: item.snippet, route: item.url, channel: item.channel, group: group.key, domain: item.domain || null } });
             });
         });
         if (discoverUrl) {
             rows.push({ kind: 'discover', item: { title: 'Open in Discover →', route: discoverUrl } });
         }
         return rows;
+    }
+
+    // The POST body for one Search-mode query: the scope ids, the text, and `web: true` only while the
+    // Web toggle is on (the server then ticks channel 1 and lifts its own-content-only limit).
+    function buildSearchBody(scope, query, web) {
+        var body = Object.assign({}, scope);
+        body.q = query;
+        if (web) {
+            body.web = true;
+        }
+        return body;
+    }
+
+    // The server's `webNotice` is {message, settingsUrl}; anything else (absent, malformed) means no notice.
+    // A settings link is kept only when it is a site-relative path.
+    function normalizeWebNotice(raw) {
+        if (!raw || typeof raw.message !== 'string' || raw.message === '') {
+            return null;
+        }
+        var url = typeof raw.settingsUrl === 'string' && raw.settingsUrl.charAt(0) === '/' && raw.settingsUrl.charAt(1) !== '/' ? raw.settingsUrl : null;
+        return { message: raw.message, settingsUrl: url };
     }
 
     // Search scope follows the search-context pills (issue #876): the body data attributes the
@@ -239,6 +264,31 @@
         if (modeLive) {
             modeLive.textContent = meta.label + ' mode';
         }
+        if (webToggle) {
+            webToggle.classList.toggle('hidden', currentMode !== 'search');
+        }
+    }
+
+    // The Web toggle (issue #2303): flips the forced-web flag and re-runs the current Search query.
+    function toggleWeb() {
+        webOnly = !webOnly;
+        syncWebToggle();
+        if (isOpen && currentMode === 'search') {
+            scheduleSearch();
+        }
+        if (input) {
+            input.focus();
+        }
+    }
+
+    function syncWebToggle() {
+        if (!webToggle) {
+            return;
+        }
+        webToggle.setAttribute('aria-pressed', webOnly ? 'true' : 'false');
+        webToggle.className = 'shrink-0 text-xs font-medium px-1.5 py-0.5 rounded-sm '
+            + (webOnly ? 'bg-accent text-accent-ink' : 'text-ink-muted hover:text-ink hover:bg-surface-2')
+            + (currentMode === 'search' ? '' : ' hidden');
     }
 
     /**
@@ -276,6 +326,7 @@
             searchStatus = 'idle';
             searchDiscoverUrl = null;
             searchNote = null;
+            searchWebNotice = null;
             renderResults();
             if (mode === 'search') {
                 scheduleSearch();
@@ -848,6 +899,7 @@
             searchStatus = 'idle';
             searchDiscoverUrl = null;
             searchNote = null;
+            searchWebNotice = null;
             if (currentMode === 'search') {
                 currentResults = [];
                 activeIndex = -1;
@@ -869,8 +921,7 @@
     }
 
     function runSearch(query, mine) {
-        var body = searchScope(document.body ? document.body.dataset : null);
-        body.q = query;
+        var body = buildSearchBody(searchScope(document.body ? document.body.dataset : null), query, webOnly);
         var headers = Object.assign({ 'Content-Type': 'application/json' }, csrfHeaders());
         var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
         searchAbort = controller;
@@ -922,6 +973,7 @@
         searchGroups = answer.groups || [];
         searchDiscoverUrl = answer.discoverUrl || null;
         searchNote = answer.errors && answer.errors.length > 0 ? answer.errors.join('; ') : null;
+        searchWebNotice = normalizeWebNotice(answer.webNotice);
         searchStatus = 'ok';
         currentResults = flattenSearchGroups(searchGroups, searchDiscoverUrl);
         activeIndex = currentResults.length > 0 ? 0 : -1;
@@ -951,6 +1003,12 @@
         title.className = result.kind === 'discover' || result.kind === 'ask' ? 'text-accent font-medium truncate' : 'text-ink font-medium truncate';
         title.textContent = result.item.title;
         left.appendChild(title);
+        if (result.item.domain) {
+            var site = document.createElement('div');
+            site.className = 'text-xs text-accent truncate';
+            site.textContent = result.item.domain + ' ↗';
+            left.appendChild(site);
+        }
         if (result.item.snippet) {
             var snippet = document.createElement('div');
             snippet.className = 'text-xs text-ink-muted truncate';
@@ -967,6 +1025,25 @@
         li.className = 'px-4 py-3 text-xs text-ink-muted';
         li.textContent = text;
         resultsList.appendChild(li);
+    }
+
+    // The "Web" group's explanatory row (issue #2303): shown only on a forced web run that found no web
+    // rows, so it sits under its own Web header. Not selectable; its link goes to the template settings.
+    function appendWebNotice(notice) {
+        var wrapper = appendGroup('Web');
+        var li = document.createElement('li');
+        li.setAttribute('role', 'presentation');
+        li.className = 'px-4 py-3 text-xs text-ink-muted';
+        li.appendChild(document.createTextNode(notice.message));
+        if (notice.settingsUrl) {
+            li.appendChild(document.createTextNode(' '));
+            var link = document.createElement('a');
+            link.href = notice.settingsUrl;
+            link.className = 'text-accent hover:underline';
+            link.textContent = 'Open search templates →';
+            li.appendChild(link);
+        }
+        wrapper.appendChild(li);
     }
 
     function renderSearch() {
@@ -991,7 +1068,10 @@
                     flatIndex++;
                 });
             });
-            if (searchGroups.length === 0) {
+            if (searchWebNotice) {
+                appendWebNotice(searchWebNotice);
+            }
+            if (searchGroups.length === 0 && !searchWebNotice) {
                 appendSearchMessage(searchNote ? 'No results. ' + searchNote : 'No results for this query.');
             } else if (searchNote) {
                 appendSearchMessage(searchNote);
@@ -1728,6 +1808,16 @@
 
         if (modeChip) {
             modeChip.addEventListener('click', cycleMode);
+            // Web toggle (issue #2303): built here so the header markup in each app stays unchanged.
+            // Visible only in Search mode; a button, so Enter/Space work once it has focus.
+            webToggle = document.createElement('button');
+            webToggle.type = 'button';
+            webToggle.id = 'command-palette-web-toggle';
+            webToggle.textContent = 'Web';
+            webToggle.title = 'Also search the web (Ctrl+Shift+F)';
+            modeChip.insertAdjacentElement('afterend', webToggle);
+            webToggle.addEventListener('click', toggleWeb);
+            syncWebToggle();
         }
 
         input.addEventListener('input', handleInput);
@@ -1754,6 +1844,18 @@
                 handler: function (event) {
                     event.preventDefault();
                     isOpen ? closeOmnibar() : openOmnibar({ mode: 'ask', frozen: true });
+                }
+            });
+            window.keymap.register({
+                id: 'omnibar.web-toggle',
+                scope: 'global',
+                keys: ['$mod+Shift+F'],
+                label: 'Omnibar Search mode: toggle web results',
+                handler: function (event) {
+                    if (isOpen && currentMode === 'search') {
+                        event.preventDefault();
+                        toggleWeb();
+                    }
                 }
             });
             window.keymap.register({

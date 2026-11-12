@@ -14,13 +14,13 @@ const src = fs.readFileSync(file, 'utf8');
 const m = src.match(/\/\/ BEGIN search[^\n]*\n([\s\S]*?)\/\/ END search/);
 assert.ok(m, 'BEGIN search / END search markers not found in command-palette.js');
 const ctx = {};
-vm.runInNewContext(m[1] + '\nthis.shouldAutoSearch = shouldAutoSearch; this.flattenSearchGroups = flattenSearchGroups; this.searchScope = searchScope; this.isModeOverride = isModeOverride; this.groupLabel = groupLabel; this.isQuestionShaped = isQuestionShaped; this.askContext = askContext; this.discoverAskUrl = discoverAskUrl;', ctx);
+vm.runInNewContext(m[1] + '\nthis.shouldAutoSearch = shouldAutoSearch; this.flattenSearchGroups = flattenSearchGroups; this.searchScope = searchScope; this.isModeOverride = isModeOverride; this.groupLabel = groupLabel; this.isQuestionShaped = isQuestionShaped; this.askContext = askContext; this.discoverAskUrl = discoverAskUrl; this.buildSearchBody = buildSearchBody; this.normalizeWebNotice = normalizeWebNotice;', ctx);
 
 const groups = [
   { key: 'content', label: 'Content', count: 8, capped: true, items: [
     { title: 'Annexation petition', snippet: 'filed in 2019', url: '/content/7', channel: 'full-text' },
     { title: 'County boundaries', snippet: null, url: '/content/9', channel: 'solr' } ] },
-  { key: 'other', label: 'Web & other', count: 1, items: [ { title: 'Overview', snippet: null, url: 'https://example.org/a', channel: 'full-text' } ] },
+  { key: 'other', label: 'Other', count: 1, items: [ { title: 'Overview', snippet: null, url: 'https://example.org/a', channel: 'full-text' } ] },
 ];
 
 test('`#annexation` style input: grouped answer flattens to rows in group order, Discover row last', () => {
@@ -37,7 +37,7 @@ test('no results still offers Open in Discover; no target means no row', () => {
 });
 test('group label shows "8+" only when a channel hit its limit, never "of N"', () => {
   assert.equal(ctx.groupLabel(groups[0]), 'Content (8+)');
-  assert.equal(ctx.groupLabel(groups[1]), 'Web & other (1)');
+  assert.equal(ctx.groupLabel(groups[1]), 'Other (1)');
   assert.equal(ctx.groupLabel({ label: 'Content', count: 7, capped: false, items: [] }), 'Content (7)', 'more than shown but exact');
 });
 test('auto mode asks the router only for a real query that no screen matched', () => {
@@ -86,4 +86,27 @@ test('ask context carries the page path and only the explicitly chosen scope ids
 test('Open in Discover for an Ask ticks channel 3 and keeps the scope', () => {
   assert.equal(ctx.discoverAskUrl('why & how?', { forumId: 12 }), '/discover?q=why%20%26%20how%3F&channels=3&forumId=12');
   assert.equal(ctx.discoverAskUrl('x', null), '/discover?q=x&channels=3');
+});
+
+test('Web rows carry their source site through flattening; own-content rows carry none (issue #2303)', () => {
+  const web = [{ key: 'web', label: 'Web', count: 1, items: [{ title: 'Overview', snippet: null, url: 'https://example.org/a', channel: 'full-text', domain: 'example.org' }] }];
+  const rows = Array.from(ctx.flattenSearchGroups(web, null));
+  assert.equal(rows[0].item.domain, 'example.org');
+  assert.equal(rows[0].item.group, 'web');
+  assert.equal(Array.from(ctx.flattenSearchGroups(groups, null))[0].item.domain, null);
+});
+test('request body sends web:true only while the toggle is on, and keeps scope and text', () => {
+  const on = ctx.buildSearchBody({ forumId: 3 }, 'brave news', true);
+  assert.equal(on.web, true);
+  assert.equal(on.q, 'brave news');
+  assert.equal(on.forumId, 3);
+  assert.equal('web' in ctx.buildSearchBody({ forumId: 3 }, 'x', false), false);
+});
+test('web notice: message required, settings link kept only when site-relative', () => {
+  assert.equal(ctx.normalizeWebNotice(null), null);
+  assert.equal(ctx.normalizeWebNotice({ message: '' }), null);
+  assert.equal(ctx.normalizeWebNotice({ message: 'No web results for this query.' }).settingsUrl, null);
+  assert.equal(ctx.normalizeWebNotice({ message: 'm', settingsUrl: '/search/templates' }).settingsUrl, '/search/templates');
+  assert.equal(ctx.normalizeWebNotice({ message: 'm', settingsUrl: 'https://evil.example/x' }).settingsUrl, null);
+  assert.equal(ctx.normalizeWebNotice({ message: 'm', settingsUrl: '//evil.example/x' }).settingsUrl, null);
 });
