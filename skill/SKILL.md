@@ -28,7 +28,8 @@ and clear hierarchy beat looks. Phones only need to not break.
   `oconeco/column-chooser`, `oconeco/panel` (`panel`/`panelx`/`panellevel` for a non-h2 title; **every card is a panel**,
   main column included, never hand-built; every panel collapses; height resize on by default via
   `resize-y overflow-auto` in `bodyClass`, opt out with a comment only when content can't grow; never width:
-  multi-column layouts get a column splitter at `lg`+; load `oconeco/js/panel.js`), `oconeco/empty`,
+  multi-column layouts get `oconeco/split :: handle` between columns at `lg`+ (row markup in the fragment comment);
+  load `oconeco/js/panel.js` and `oconeco/js/split.js`), `oconeco/empty`,
   `oconeco/button`, `oconeco/composer`, `oconeco/hover-card`, `oconeco/view-prefs-toolbar`,
   `oconeco/entity-icons`, `oconeco/taxonomy`, `oconeco/display-mode`, plus `keymap.js`, the omnibar
   (`command-palette.js`) and the toasts. See `docs/oconeco-ui-lib.md`.

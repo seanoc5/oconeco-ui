@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/split (oconeco-ui policy, "every card is a panel", 2026-11-12): a drag handle between the
+ two columns of a content area, so the viewer sets how wide the main column is. Large screens only
+ (lg, 64rem and up); below that the handle is hidden and the columns stack as before. Panels
+ themselves never get a width handle: only the column boundary moves.
+
+ The app writes the row; this fragment is only the handle. Copy this shape (id 'forum-cols',
+ default 70% here):
+
+   <div data-oc-split="forum-cols" data-oc-split-default="70"
+        th:with="splitPs=${panelStates != null ? panelStates.get('forum-cols') : null}"
+        th:style="|--oc-split-start: ${splitPs != null and splitPs.widthPct != null ? splitPs.widthPct : 70}%|"
+        class="flex flex-wrap lg:flex-nowrap gap-2 items-start">
+       <div data-oc-split-start class="min-w-0 w-full lg:w-auto lg:flex-[0_0_var(--oc-split-start)]">main</div>
+       <th:block th:replace="~{oconeco/split :: handle('forum-cols', 70)}"></th:block>
+       <div class="min-w-0 w-full lg:w-auto lg:flex-1">rail</div>
+   </div>
+
+ The th:with + th:style put the saved width on the row on first paint, so there is no jump (written
+ without SpEL's ?. so it also works under plain OGNL Thymeleaf). The id and the
+ default appear three times (row attribute, th:style, handle call): keep them equal.
+
+ oconeco/js/split.js does the rest: pointer drag, double-click back to the default, and the arrow
+ keys (2% a step) plus Home/End on the focused handle. It clamps the start column to 30-80% unless
+ the row sets data-oc-split-min / data-oc-split-max. With <meta name="oconeco-panel-prefs-url">
+ it PUTs {panelId: <split id>, widthPct} there, the same store as panel collapse and height
+ (com.oconeco.ui.panel.PanelState.widthPct). Never localStorage.
+-->
+<div th:fragment="handle(id, defaultPct)"
+     th:with="ps=${panelStates != null ? panelStates.get(id) : null},
+              pct=${ps != null and ps.widthPct != null ? ps.widthPct : defaultPct}"
+     data-oc-split-handle
+     role="separator"
+     aria-orientation="vertical"
+     tabindex="0"
+     aria-valuemin="30"
+     aria-valuemax="80"
+     th:aria-valuenow="${pct}"
+     aria-label="Resize columns (drag, or arrow keys; double-click resets)"
+     class="group hidden lg:flex self-stretch w-2 shrink-0 cursor-col-resize touch-none select-none items-center justify-center rounded-sm hover:bg-band focus-visible:outline-2 focus-visible:outline-accent">
+    <span aria-hidden="true" class="h-12 w-1 rounded-full bg-line-strong group-hover:bg-accent group-focus-visible:bg-accent group-[.is-dragging]:bg-accent"></span>
+</div>
+</body>
+</html>
