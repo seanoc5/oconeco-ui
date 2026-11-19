@@ -58,8 +58,8 @@ and clear hierarchy beat looks. Phones only need to not break.
 ## Tables (index/list pages)
 
 1. **Primary field first:** label, then name, then title, then url, then
-   "Untitled #id". It's always column 1, links to the detail page, and is the default
-   sort.
+   "Untitled #id". It's always column 1 (after the leading type glyph, which is the
+   row's link to the detail page; the field's text is not a link) and is the default sort.
 2. **No id column.** id, uuid, created and updated go in a hover card on the primary
    field. It opens after ~400ms hover or on keyboard focus (`i`) and is an HTML
    `popover`, never `title=`.
@@ -82,8 +82,10 @@ and clear hierarchy beat looks. Phones only need to not break.
    search bar offers a **side-by-side narrow compare**: one column per engine showing
    rank, primary field and snippet, with items only one engine found highlighted.
 9. **Dense:** table text 12.5px, cells about `px-3 py-1.5`, no cards on index pages,
-   no `p-6` slabs. Numbers `tabular-nums` and right-aligned. Dates are relative, with
-   the exact time in the hover card.
+   no `p-6` slabs. Numbers `tabular-nums` and right-aligned. Dates: "3 h ago",
+   "yesterday", "4 days ago", "3 weeks ago", then `yyyy-MM-dd` from one month on; exact
+   time in the hover card; fading-green freshness tokens `--fresh-1`…`--fresh-4` on a
+   fast (days/weeks) or slow (months/years) scale, never red.
 10. An empty state that says why it's empty (filters active?).
     Per-view settings live in **one "Table settings" menu** per table (the lib's
     `oconeco/column-chooser :: chooser(table)`, corpusminder #1283/#1329; formerly the
@@ -96,6 +98,24 @@ and clear hierarchy beat looks. Phones only need to not break.
     view (blank = app default, last save wins). Saved prefs apply only on a fresh load:
     a request with *any* table parameter uses only its own parameters plus app
     defaults, never gap-filled from saved prefs, so two tabs stay independent.
+
+**Full by default; rows are one line** (decided 2026-11-19, policy §5):
+- Every table is full (settings menu, sort, filters, search, pager, click-to-expand). A
+  simple list is a `TableModel` opt-out with a one-line reason; lint counts opt-outs.
+- `table-layout: fixed; width: 100%`; every non-primary column has a width; content never
+  sets the table's width.
+- A collapsed row is **one line**: every text cell `truncate` (+ `min-w-0` on flex
+  children), never wrapped or `line-clamp`; fuller text in the hover card.
+- The leading type glyph is the only link (replaces the trailing ↗). A click anywhere else
+  expands the row to 3–5 lines, one row open at a time; a click ending a text selection
+  does nothing. `x` toggles, Enter opens, `e`/F2 edits.
+- Row actions are glyphs in a narrow last column, each with a hover card (name + key) and
+  `aria-label`; more than three go in a ⋯ menu. Badges never wrap: short label or glyph +
+  word, full wording in the hover card.
+- Columns: pick, drag to reorder, drag the edge to resize (double-click resets), saved as
+  view prefs. Built last.
+- Build order: one-line rows › expand › dates › glyph actions › column reorder/resize.
+  Every option ships with a `tests/js/specs` browser test.
 
 Target shape, once built: the controller builds a `TableModel` with a Kotlin builder
 and the template calls `oconeco/table :: table(${table})` (shipped; corpusminder uses it on
@@ -110,8 +130,8 @@ is a real table, never a silent "first N".
 - Its URL params carry a prefix via `@Qualifier("x") Pageable` (`x_page`, `x_size`,
   `x_sort`, `x_q`, `x_view`).
 - Alternate views (fat/thin, table/tree) are a header toggle, saved as a view pref.
-- A row click selects it; a ↗ glyph or Enter opens the detail page; an expanding row shows
-  more fields and a preview.
+- A row click expands it (more fields and a preview); the leading type glyph or Enter
+  opens the detail page.
 - Pipeline stages show as compact glyphs. The cell is empty when the stage hasn't run, and
   the last-run date goes in the hover card.
 
@@ -130,8 +150,8 @@ reference pages):
   their add action, and at most one composer is open by default.
 - **Action lists** are rows with a cost tag (free · LLM $ · local LLM · eval), never a
   button wall.
-- **Links:** underline only in running text. Elsewhere use the accent colour, a ↗ glyph
-  to open, and a row click to select.
+- **Links:** underline only in running text. Elsewhere use the accent colour; in a table
+  the leading type glyph opens and a row click expands.
 - Every `hx-*` region has an indicator and an inline error with Retry.
 
 - **One field fragment per field** (`ui/field`; today corpusminder's `fragments/ui/field :: field(f)`) (label, value, edit control, save-status slot), reused
