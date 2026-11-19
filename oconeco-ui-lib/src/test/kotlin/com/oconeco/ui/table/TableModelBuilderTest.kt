@@ -781,4 +781,17 @@ class TableModelBuilderTest {
         assertTrue(href.contains("engines=pgvector"))
         assertTrue(href.contains("q=climate"))
     }
+
+    @Test
+    fun `one-line rows is off by default and carried through build when opted in`() {
+        val plain = builder().column("c", "C").build()
+        assertFalse(plain.oneLineRows)
+        assertNull(plain.actionsColumnWidthRem)
+        assertNull(plain.columns.single().widthRem)
+
+        val table = builder().column("c", "C", widthRem = 7).oneLineRows().actionsColumnWidth(6).build()
+        assertTrue(table.oneLineRows)
+        assertEquals(6, table.actionsColumnWidthRem)
+        assertEquals(7, table.columns.single().widthRem)
+    }
 }

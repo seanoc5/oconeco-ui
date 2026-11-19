@@ -67,9 +67,9 @@
          th:style="${table.boundedHeightRem == null} ? null : |max-height:${table.boundedHeightRem}rem;|">
         <div th:if="${table.error == null and not #lists.isEmpty(table.rows)}">
             <table class="min-w-full divide-y divide-gray-200" th:id="${table.tableId}"
-                   th:classappend="${table.primaryColumnWidthPercent == null} ? '' : 'w-full'"
-                   th:attr="data-table-expand=${table.expandable} ? 'kit' : null,data-table-expand-lazy=${table.lazyDetail} ? 'true' : null,data-bulk-select=${table.selectable} ? 'kit' : null"
-                   th:style="${table.primaryColumnWidthPercent == null} ? null : 'table-layout:fixed;'">
+                   th:classappend="${table.primaryColumnWidthPercent == null and !table.oneLineRows} ? '' : 'w-full'"
+                   th:attr="data-table-expand=${table.expandable} ? 'kit' : null,data-table-expand-lazy=${table.lazyDetail} ? 'true' : null,data-bulk-select=${table.selectable} ? 'kit' : null,data-one-line=${table.oneLineRows} ? 'true' : null"
+                   th:style="${table.oneLineRows} ? 'table-layout:fixed;width:100%;' : (${table.primaryColumnWidthPercent == null} ? null : 'table-layout:fixed;')">
                 <!-- text-label/font-semibold (issue #1205): matches ui/mini-table's own header
                      styling, promoted here so every index page's column headers use it too. -->
                 <thead class="bg-surface-2" th:classappend="${table.boundedHeightRem == null} ? '' : 'sticky top-0 z-10'">
@@ -90,7 +90,7 @@
                     </th>
                     <th th:each="col : ${table.columns}"
                         th:class="'px-3 py-1 text-xs font-semibold text-label uppercase ' + (${col.align.name() == 'RIGHT'} ? 'text-right' : 'text-left')"
-                        th:style="${col.widthPercent == null} ? null : |width:${col.widthPercent}%;|"
+                        th:style="${col.widthPercent != null} ? |width:${col.widthPercent}%;| : (${col.widthRem != null} ? |width:${col.widthRem}rem;| : null)"
                         th:title="${col.title}"
                         th:attr="aria-sort=${col.sortHref == null ? null : (col.sortDirection == 'asc' ? 'ascending' : (col.sortDirection == 'desc' ? 'descending' : 'none'))}">
                         <a th:if="${col.sortHref != null}" th:href="${col.sortHref}" th:attr="hx-get=${table.inPlace} ? ${col.sortHref} : null,hx-target=${table.inPlace} ? ${table.swapTarget} : null,hx-swap=${table.inPlace} ? 'outerHTML' : null,hx-push-url=${table.inPlace} ? 'true' : null,hx-indicator=${table.inPlace} ? ${table.loadingSelector} : null" class="hover:text-ink">
@@ -99,7 +99,8 @@
                         </a>
                         <span th:if="${col.sortHref == null}" th:text="${col.label}">Column</span>
                     </th>
-                    <th th:if="${table.actionsFragment != null}" class="px-3 py-1 text-xs font-semibold text-label uppercase" th:text="${table.actionsColumnLabel}"></th>
+                    <th th:if="${table.actionsFragment != null}" class="px-3 py-1 text-xs font-semibold text-label uppercase" th:text="${table.actionsColumnLabel}"
+                        th:style="${table.actionsColumnWidthRem == null} ? null : |width:${table.actionsColumnWidthRem}rem;|"></th>
                 </tr>
                 </thead>
                 <tbody class="bg-surface divide-y divide-gray-200">
@@ -123,6 +124,13 @@
             <p th:if="${table.emptyMessageHtml == null}" th:text="${table.emptyMessage}">No results.</p>
         </div>
     </div>
+
+    <!-- One-line rows (UI policy §5): the one shared hover card for cut-off cells. hover-card.js
+         fills it with the hovered cell's fuller text, but only when that cell is really cut off.
+         Outside the scroll box, so its overflow never clips the card. -->
+    <div th:if="${table.oneLineRows}" th:id="${table.tableId + '-clip-card'}" data-hover-card-clip-card
+         class="hidden fixed z-50 max-w-md rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs text-ink shadow-lg whitespace-normal break-words"
+         popover="auto" role="tooltip"></div>
 
     <div th:replace="~{:: pager(${table}, 'bottom')}"></div>
 </div>
@@ -180,7 +188,11 @@
             <span class="sr-only">Expand</span>
         </button>
     </td>
-    <td class="px-3 py-1 text-sm">
+    <td class="px-3 py-1 text-sm" th:classappend="${table.oneLineRows} ? 'overflow-hidden' : ''">
+        <!-- One-line rows: the label line and the snippet line are each one clip box (truncate);
+             th:remove="tag" drops the wrapper in the default rendering, keeping its children. -->
+        <div th:remove="${table.oneLineRows} ? none : tag" class="truncate min-w-0 [&_*]:min-w-0" data-hover-card-clip
+             th:attr="data-hover-card-trigger=${table.tableId + '-clip-card'}">
         <a th:if="${row.primaryHref != null}" th:href="${row.primaryHref}" class="font-medium text-indigo-600 hover:text-indigo-800"
            th:attr="data-hover-card-trigger=${row.primaryHoverCardMeta == null ? null : ('hover-card-' + row.primaryHoverCardMeta.id)}">
             <span th:if="${row.primaryLabelHtml != null}" th:utext="${row.primaryLabelHtml}">Label</span>
@@ -198,14 +210,20 @@
             <div th:replace="~{oconeco/hover-card :: card(${row.primaryHoverCardMeta})}"></div>
         </th:block>
         <span th:if="${row.primaryBadgesHtml != null}" th:utext="${row.primaryBadgesHtml}"></span>
+        </div>
         <div th:if="${row.primarySnippetHtml != null}"
              class="mt-0.5 text-xs text-ink-muted max-w-xl [&_mark]:bg-yellow-100 [&_mark]:px-0.5"
+             th:classappend="${table.oneLineRows} ? 'truncate min-w-0' : ''"
+             th:attr="data-hover-card-clip=${table.oneLineRows} ? 'true' : null,data-hover-card-trigger=${table.oneLineRows} ? ${table.tableId + '-clip-card'} : null"
              th:utext="${row.primarySnippetHtml}"></div>
     </td>
     <td th:each="col : ${table.columns}"
         th:class="'px-3 py-1 text-sm text-ink-muted ' + (${col.align.name() == 'RIGHT'} ? 'text-right tabular-nums' : '')"
-        th:style="${col.maxWidthRem == null} ? null : ('max-width:' + col.maxWidthRem + 'rem;overflow-wrap:anywhere;')"
+        th:classappend="${table.oneLineRows} ? 'overflow-hidden' : ''"
+        th:style="${col.maxWidthRem == null or table.oneLineRows} ? null : |max-width:${col.maxWidthRem}rem;overflow-wrap:anywhere;|"
         th:with="cell=${row.cells.get(col.key)}">
+        <div th:remove="${table.oneLineRows} ? none : tag" class="truncate min-w-0 [&_*]:min-w-0" data-hover-card-clip
+             th:attr="data-hover-card-trigger=${table.tableId + '-clip-card'}">
         <span th:switch="${cell != null ? cell.kind.name() : 'EMPTY'}">
             <th:block th:case="'TEXT'" th:text="${cell.text}">text</th:block>
             <th:block th:case="'HTML'" th:utext="${cell.html}"></th:block>
@@ -214,6 +232,7 @@
             </th:block>
             <th:block th:case="*">&mdash;</th:block>
         </span>
+        </div>
     </td>
     <th:block th:if="${table.actionsFragment != null}">
         <td class="px-3 py-1 text-sm" th:replace="~{__${table.actionsFragment}__(row=${row.raw})}"></td>

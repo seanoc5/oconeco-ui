@@ -183,3 +183,33 @@ restore also sends `HX-Request`, and a bare fragment there has no page chrome), 
 `Vary` on all three headers: call `TableFragmentRequest.wantsFragment(request, response)`. Limitation: a
 filter form outside the wrapper (its `sort`/`size` inputs, engine chips) is not refreshed by the
 swap; leave `inPlace` off on pages with one until that is done out-of-band.
+
+## One-line rows (UI policy §5, opt-in)
+
+`TableModelBuilder.oneLineRows()` puts a table under the policy's "rows are one line" rule. It is
+off by default, so a table changes only when its controller opts in.
+
+```kotlin
+TableModelBuilder("posts", "/posts")
+    .primaryColumn("Title")                        // takes whatever width is left
+    .column("linked", "Linked to", widthPercent = 25)
+    .column("created", "Created", widthRem = 7)    // new: fixed width in rem
+    .oneLineRows()
+    .actionsColumnWidth(6)                         // new: fixed actions-column width in rem
+```
+
+What it does:
+
+- The `<table>` gets `table-layout:fixed; width:100%`, so cell content can no longer set the
+  table's width and the actions column always stays in view. Give every column except the primary
+  one a width (`widthRem` or `widthPercent`, and `actionsColumnWidth` for actions); the primary
+  column takes the rest. Unsized columns split the remainder evenly with it.
+- Each cell's content sits in a one-line clip box (`truncate`, `min-width:0` on its children):
+  cut off with "…", never wrapped. The primary cell has two such lines when it has a search
+  snippet (label line, snippet line). `maxWidthRem`'s wrapping is ignored in this mode.
+- A clip box whose text really is cut off (`scrollWidth > clientWidth`) shows its fuller text, up
+  to 400 characters then "…", in a hover card: after ~400ms of hover, or with `i` on the focused
+  row (first cut-off cell). Short cells show nothing. It is one shared `popover` per table
+  (`#<tableId>-clip-card`), driven by `hover-card.js` via `[data-hover-card-clip]`; never `title=`.
+- The actions cell comes from the app's `actionsFragment`, so the lib doesn't wrap it; keep its
+  content to glyph buttons that fit `actionsColumnWidth`.

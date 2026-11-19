@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>table-one-line fixture</title>
+<script src="load.js" data-widgets="hover-card"></script>
+<body>
+  <!-- Mirrors oconeco/table.html with TableModelBuilder.oneLineRows(): fixed layout, a <th> width on
+       every column but the primary one, a clip box per cell, one shared card per table. -->
+  <div style="width:600px">
+    <table id="t" style="table-layout:fixed;width:100%" data-one-line="true">
+      <thead><tr><th>Title</th><th style="width:7rem">Created</th><th id="actions-th" style="width:6rem">Actions</th></tr></thead>
+      <tbody>
+        <tr id="t-row-1" tabindex="0">
+          <td class="overflow-hidden"><div id="long" class="truncate clip" data-hover-card-clip data-hover-card-trigger="t-clip-card"><a href="#1">A very long title that goes on and on, well past the width of its column, so it must be cut off with an ellipsis rather than wrap onto a second line</a></div></td>
+          <td class="overflow-hidden"><div id="short" class="truncate clip" data-hover-card-clip data-hover-card-trigger="t-clip-card"><span>2026-11-16</span></div></td>
+          <td id="actions"><button type="button">Edit</button> <button type="button">Del</button></td>
+        </tr>
+        <tr id="t-row-2" tabindex="0">
+          <td class="overflow-hidden"><div id="huge" class="truncate clip" data-hover-card-clip data-hover-card-trigger="t-clip-card"></div></td>
+          <td class="overflow-hidden"><div class="truncate clip" data-hover-card-clip data-hover-card-trigger="t-clip-card">ok</div></td>
+          <td></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div id="t-clip-card" class="hidden card" popover="auto" role="tooltip"></div>
+  <script>document.getElementById('huge').textContent = 'word '.repeat(200);</script>
+  <style>
+    .hidden{display:none}
+    .overflow-hidden{overflow:hidden}
+    .truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .clip *{min-width:0}
+    td{padding:2px 8px;font-size:14px;line-height:20px}
+    .card{max-width:28rem;white-space:normal}
+  </style>
+</body>
