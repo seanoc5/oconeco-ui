@@ -116,6 +116,18 @@ and clear hierarchy beat looks. Phones only need to not break.
   view prefs. Built last.
 - Build order: one-line rows › expand › dates › glyph actions › column reorder/resize.
   Every option ships with a `tests/js/specs` browser test.
+- Long text: cut off; hover card up to ~a paragraph; full content in a `<dialog>` opened
+  from the expanded row (`o`). Search/match tables may add **one** full-width snippet line
+  per row (highlighted matches) — the only exception to one line.
+- Header hover cards for any non-obvious or glyph column (what, values, why blank). A
+  near-constant column (Active = Yes) is hidden and becomes a filter defaulting to it.
+- Future dates "in 3 days", absolute beyond a month either way; deadlines use urgency
+  (`--warn` under 7 days, muted "closed" when past), not freshness.
+- Per-row notes/verdicts/tags are edited on the row, never in a form above the list.
+  In a workspace with a details panel, a row click loads the panel instead of expanding.
+- Fact/metadata grids: labels in a ~20% left column on `bg-band`, semibold; values in ink.
+  Long text fields: label above, text fills the width, plain ink on surface, matches
+  highlighted. Main/rail about 2/3 : 1/3 on `lg`+, stacked below.
 
 Target shape, once built: the controller builds a `TableModel` with a Kotlin builder
 and the template calls `oconeco/table :: table(${table})` (shipped; corpusminder uses it on
