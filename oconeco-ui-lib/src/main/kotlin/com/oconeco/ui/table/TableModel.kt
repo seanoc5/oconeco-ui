@@ -77,6 +77,14 @@ data class TableColumn(
      * special-casing any one page.
      */
     val pinned: Boolean = false,
+    /**
+     * A fixed width in rem for this column's `<th>` (UI policy §5 "Full by default; rows are one
+     * line"). Meant for [TableModel.oneLineRows] tables, where every column but the primary one
+     * should declare a width so the primary column takes what is left: dates, counts, badges and
+     * glyph columns read better at a fixed rem than at a percentage of a table whose width varies.
+     * When both are set, [widthPercent] wins. Null (the default) leaves the header unsized.
+     */
+    val widthRem: Int? = null,
 )
 
 /**
@@ -592,6 +600,15 @@ data class TableModel(
      */
     val boundedHeightRem: Int? = null,
     /**
+     * Why this table opts out of one-line rows (UI policy §5 "Full by default; rows are one line":
+     * "opt-out with a one-line reason"). Null (the default) means one-line rows; see [oneLineRows].
+     * Set it with [TableModelBuilder.wrapRows]; it is rendered as `data-wrap-rows-reason` on the
+     * `<table>` so the exception is visible in the page source.
+     */
+    val wrapRowsReason: String? = null,
+    /** Fixed width in rem of the actions column's `<th>`; see [oneLineRows]. Null leaves it unsized. */
+    val actionsColumnWidthRem: Int? = null,
+    /**
      * Issue #8: when true, sort and pager links also carry `hx-get` + `hx-target` (the table wrapper)
      * + `hx-swap="outerHTML"` + `hx-push-url` + `hx-indicator` (the `-loading` element), so a sort or
      * page change swaps the table fragment in place and updates the URL. False (the default) leaves
@@ -618,6 +635,27 @@ data class TableModel(
 
     /** Total `<td>`s in a row, for a detail row's `colspan`: primary + columns + an actions column + an expand-toggle column + a bulk-select column, each if present. */
     val columnCount: Int get() = 1 + columns.size + (if (actionsFragment != null) 1 else 0) + (if (expandable) 1 else 0) + (if (selectable) 1 else 0)
+
+    /**
+     * One-line rows (UI policy §5 "Full by default; rows are one line"), on unless [wrapRowsReason]
+     * is set. The table renders with `table-layout:fixed; width:100%`, and every cell's content sits in
+     * a one-line clip box (`truncate`, `min-width:0` on its children): never wrapped, never
+     * scrolled, cut off with "…". A cell whose text really is cut off shows its fuller text (up to
+     * ~400 characters) in a hover card after ~400ms, or on `i` with the row focused
+     * (`hover-card.js`). Content can then never set the table's width, so the actions column stays
+     * in view. Give every non-primary column a width ([TableColumn.widthRem] or
+     * [TableColumn.widthPercent]) and the actions column [actionsColumnWidthRem]; the primary column
+     * takes the rest. This is the default; [wrapRowsReason] turns it off.
+     */
+    val oneLineRows: Boolean get() = wrapRowsReason == null
+
+    /**
+     * The primary column's `<th>` width in one-line mode: [primaryColumnWidthPercent] if set, else
+     * whatever the columns' [TableColumn.widthPercent]s leave (at least 10%), so under the table's
+     * auto layout it takes the rest of the width without squeezing percentage columns out.
+     */
+    val oneLinePrimaryWidthPercent: Int
+        get() = primaryColumnWidthPercent ?: (100 - columns.sumOf { it.widthPercent ?: 0 }).coerceAtLeast(10)
 }
 
 /**
@@ -684,6 +722,8 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     private var primaryColumnMinWidthRem: Int? = null
     private var numberToggle = false
     private var boundedHeightRem: Int? = null
+    private var wrapRowsReason: String? = null
+    private var actionsColumnWidthRem: Int? = null
     private var inPlace = false
     private var selectable = false
     private var selectionParamName = "ids"
@@ -723,7 +763,8 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         hiddenByDefault: Boolean = false,
         chooserLabel: String? = null,
         pinned: Boolean = false,
-    ) = apply { columns.add(TableColumn(key, label, sortable, align, title, maxWidthRem, widthPercent, hiddenByDefault = hiddenByDefault, chooserLabel = chooserLabel, pinned = pinned)) }
+        widthRem: Int? = null,
+    ) = apply { columns.add(TableColumn(key, label, sortable, align, title, maxWidthRem, widthPercent, hiddenByDefault = hiddenByDefault, chooserLabel = chooserLabel, pinned = pinned, widthRem = widthRem)) }
 
     fun rows(rows: List<TableRow>) = apply { this.rows = rows }
 
@@ -774,6 +815,19 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
 
     /** Opts this table into a bounded, internally-scrolling panel with a sticky header (issue #1497); see [TableModel.boundedHeightRem]. */
     fun boundedHeight(rem: Int) = apply { this.boundedHeightRem = rem }
+
+    /**
+     * Opts this table out of one-line rows (UI policy §5: "opt-out with a one-line reason"), so its
+     * cells wrap as before. [reason] is required: say in one line why this table can't be one line,
+     * e.g. "multi-line address cells are the point of this table". See [TableModel.oneLineRows].
+     */
+    fun wrapRows(reason: String) = apply {
+        require(reason.isNotBlank()) { "wrapRows needs a one-line reason (UI policy §5)" }
+        this.wrapRowsReason = reason.trim()
+    }
+
+    /** Fixed width in rem for the actions column; see [TableModel.actionsColumnWidthRem]. */
+    fun actionsColumnWidth(rem: Int) = apply { this.actionsColumnWidthRem = rem }
 
     /** Issue #8: sort and pager links swap the table in place via htmx instead of reloading the page. */
     fun inPlace() = apply { this.inPlace = true }
@@ -952,6 +1006,8 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
             primaryColumnMinWidthRem = primaryColumnMinWidthRem,
             numberToggle = numberToggle,
             boundedHeightRem = boundedHeightRem,
+            wrapRowsReason = wrapRowsReason,
+            actionsColumnWidthRem = actionsColumnWidthRem,
             inPlace = inPlace,
             selectable = selectable,
             selectionParamName = selectionParamName,

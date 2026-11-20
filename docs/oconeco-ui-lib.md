@@ -183,3 +183,42 @@ restore also sends `HX-Request`, and a bare fragment there has no page chrome), 
 `Vary` on all three headers: call `TableFragmentRequest.wantsFragment(request, response)`. Limitation: a
 filter form outside the wrapper (its `sort`/`size` inputs, engine chips) is not refreshed by the
 swap; leave `inPlace` off on pages with one until that is done out-of-band.
+
+## One-line rows (UI policy §5, the default)
+
+Every `oconeco/table` follows the policy's "rows are one line" rule. A table that truly can't,
+opts out with a one-line reason:
+
+```kotlin
+TableModelBuilder("posts", "/posts")
+    .primaryColumn("Title")                        // takes whatever width is left
+    .column("linked", "Linked to", widthPercent = 25)
+    .column("created", "Created", widthRem = 7)    // fixed width in rem
+    .actionsColumnWidth(6)                         // fixed actions-column width in rem
+
+TableModelBuilder("addresses", "/addresses")
+    .wrapRows("each address is three lines and they are the point of the page")
+```
+
+`wrapRows(reason)` requires a non-blank reason. It renders the old wrapping table and writes the
+reason to `data-wrap-rows-reason` on the `<table>`, so the exception shows in the page source.
+
+What one-line rows do:
+
+- The `<table>` is `width:100%` with auto layout. The primary column takes what is left (its
+  `<th>` is `100% − sum(widthPercent)`, or `primaryColumnWidthPercent`); a `widthRem` column gets
+  exactly that width; a `widthPercent` column its share; an unsized column fits its content up to
+  its `maxWidthRem` (else 16rem), then cuts off. Cells of sized columns carry `max-width:0`, so content can't widen them.
+  The last cell in a row (usually actions) doesn't wrap. If the unsized columns' content plus the
+  fixed widths exceed the page, the table scrolls sideways as before; give those columns widths.
+- Each cell's content sits in a one-line clip box (`truncate`, `max-height:1lh`, `min-width:0`
+  on its children): cut off with "…", never wrapped. App markup that stacks lines (`<br/>`,
+  `<div>`s) shows its first line only. The primary cell has two such lines when it has a search
+  snippet (label line, snippet line). `maxWidthRem` caps the column instead of wrapping it.
+- A clip box whose text really is cut off (wider or taller than its box) shows its fuller text, up
+  to 400 characters then "…", in a hover card: after ~400ms of hover, or with `i` on the focused
+  row (first cut-off cell). Stacked lines are joined with " · ". Short cells show nothing. It is
+  one shared `popover` per table (`#<tableId>-clip-card`), driven by `hover-card.js` via
+  `[data-hover-card-clip]`; never `title=`.
+- The actions cell comes from the app's `actionsFragment`, so the lib doesn't wrap it; keep its
+  content to glyph buttons that fit `actionsColumnWidth`.
