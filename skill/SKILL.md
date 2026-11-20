@@ -117,13 +117,14 @@ and clear hierarchy beat looks. Phones only need to not break.
 - Build order: one-line rows › expand › dates › glyph actions › column reorder/resize.
   Every option ships with a `tests/js/specs` browser test.
 - Long text: cut off; hover card up to ~a paragraph; full content in a `<dialog>` opened
-  from the expanded row (`o`). Search/match tables may add **one** full-width snippet line
-  per row (highlighted matches) — the only exception to one line.
+  from the expanded row (`o`). Density yields to importance only for named exceptions;
+  today one: search/match tables may add **one** full-width snippet line (highlighted).
 - Header hover cards for any non-obvious or glyph column (what, values, why blank). A
   near-constant column (Active = Yes) is hidden and becomes a filter defaulting to it.
-- Future dates "in 3 days", absolute beyond a month either way; deadlines use urgency
-  (`--warn` under 7 days, muted "closed" when past), not freshness.
+- Future dates "in 3 days", absolute beyond a month either way. Deadlines: future green
+  (`--due-open`), past brown + "closed" (`--due-closed`); never blue or red.
 - Per-row notes/verdicts/tags are edited on the row, never in a form above the list.
+  Boost · Bury · Note works on hand-selected text and on search highlights (one signal).
   In a workspace with a details panel, a row click loads the panel instead of expanding.
 - Fact/metadata grids: labels in a ~20% left column on `bg-band`, semibold; values in ink.
   Long text fields: label above, text fills the width, plain ink on surface, matches
