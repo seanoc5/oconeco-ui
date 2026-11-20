@@ -102,8 +102,9 @@ and clear hierarchy beat looks. Phones only need to not break.
 **Full by default; rows are one line** (decided 2026-11-19, policy §5):
 - Every table is full (settings menu, sort, filters, search, pager, click-to-expand). A
   simple list is a `TableModel` opt-out with a one-line reason; lint counts opt-outs.
-- `table-layout: fixed; width: 100%`; every non-primary column has a width; content never
-  sets the table's width.
+- Content never sets the table's width: `width: 100%`, primary column takes the rest, sized
+  columns keep their width, others fit content up to a cap (`maxWidthRem`, else 16rem).
+  `oconeco/table` does this by default; opt out with `wrapRows(reason)`.
 - A collapsed row is **one line**: every text cell `truncate` (+ `min-w-0` on flex
   children), never wrapped or `line-clamp`; fuller text in the hover card.
 - The leading type glyph is the only link (replaces the trailing ↗). A click anywhere else
