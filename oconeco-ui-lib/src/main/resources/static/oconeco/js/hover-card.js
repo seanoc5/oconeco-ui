@@ -55,9 +55,13 @@
         return trigger.hasAttribute('data-hover-card-clip');
     }
 
-    // True when the clip box, or anything inside it, is wider than the space it is shown in. Inline
-    // elements report clientWidth 0, so only boxes are compared.
+    // True when the clip box is taller than its one line (a <br/> or stacked blocks in the cell),
+    // or it or anything inside it is wider than the space it is shown in. Inline elements report
+    // clientWidth 0, so only boxes are compared.
     function isClipped(box) {
+        if (box.clientHeight > 0 && box.scrollHeight > box.clientHeight + 1) {
+            return true;
+        }
         var els = [box].concat(Array.prototype.slice.call(box.querySelectorAll('*')));
         for (var i = 0; i < els.length; i++) {
             var el = els[i];
@@ -72,6 +76,9 @@
         // Leave out any id card or screen-reader-only text that sits inside the cell.
         var copy = box.cloneNode(true);
         copy.querySelectorAll('[popover], .sr-only, .hidden').forEach(function (el) { el.remove(); });
+        // Lines the cell stacked (<br/>, blocks) read as separate parts, not run together.
+        copy.querySelectorAll('br').forEach(function (el) { el.replaceWith(' \u00b7 '); });
+        copy.querySelectorAll('div, p, li, pre').forEach(function (el) { el.append(' '); });
         var text = (copy.textContent || '').replace(/\s+/g, ' ').trim();
         return text.length > CLIP_MAX_CHARS ? text.slice(0, CLIP_MAX_CHARS).trimEnd() + '\u2026' : text;
     }

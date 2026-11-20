@@ -783,15 +783,21 @@ class TableModelBuilderTest {
     }
 
     @Test
-    fun `one-line rows is off by default and carried through build when opted in`() {
-        val plain = builder().column("c", "C").build()
-        assertFalse(plain.oneLineRows)
-        assertNull(plain.actionsColumnWidthRem)
-        assertNull(plain.columns.single().widthRem)
+    fun `one-line rows is the default and wrapRows turns it off with its reason`() {
+        val plain = builder().column("c", "C", widthRem = 7).actionsColumnWidth(6).build()
+        assertTrue(plain.oneLineRows)
+        assertNull(plain.wrapRowsReason)
+        assertEquals(6, plain.actionsColumnWidthRem)
+        assertEquals(7, plain.columns.single().widthRem)
 
-        val table = builder().column("c", "C", widthRem = 7).oneLineRows().actionsColumnWidth(6).build()
-        assertTrue(table.oneLineRows)
-        assertEquals(6, table.actionsColumnWidthRem)
-        assertEquals(7, table.columns.single().widthRem)
+        val wrapped = builder().wrapRows("  addresses span lines ").build()
+        assertFalse(wrapped.oneLineRows)
+        assertEquals("addresses span lines", wrapped.wrapRowsReason)
+    }
+
+    @Test
+    fun `wrapRows needs a non-blank reason`() {
+        org.junit.jupiter.api.assertThrows<IllegalArgumentException> { builder().wrapRows("") }
+        org.junit.jupiter.api.assertThrows<IllegalArgumentException> { builder().wrapRows("   ") }
     }
 }
