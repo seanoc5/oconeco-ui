@@ -11,6 +11,7 @@ civicstrata and spring-search-tempo.
 | [docs/display-taxonomy.md](docs/display-taxonomy.md) | Origin / standing / audience cues and the Clean / Detailed display mode: the look, the CSS and the fragments (adopted 2026-11-08 as an opt-in convention). |
 | [docs/citation-snapshots.md](docs/citation-snapshots.md) | Cross-app contract for `/cite/{id}` citation snapshots: frozen numbers with vintage, source and method that corpusminder can footnote (proposed spec, not UI). |
 | [skill/SKILL.md](skill/SKILL.md) | The `oconeco-web-ui` Claude skill: the working summary that every worker loads. |
+| [docs/proposals/](docs/proposals) | Reviews and proposals awaiting a decision. **Not policy**; decided items move into the policy's decision log. |
 | [oconeco-ui-lib/](oconeco-ui-lib) | The shared library: Thymeleaf fragments, JS and the Kotlin table/keymap kit. Apps use it as a git submodule; see [docs/oconeco-ui-lib.md](docs/oconeco-ui-lib.md). |
 
 ## How it's used
