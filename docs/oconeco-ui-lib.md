@@ -19,6 +19,7 @@ seanoc5/corpusminder-spring#1339 phase 5, with its git history.
 | Themes | CSS `static/oconeco/css/themes.css`, Kotlin `com.oconeco.ui.theme.{OconEcoTheme,OconEcoThemes}`, fragment `templates/oconeco/theme-picker.html`; see "Themes" below | the app's default theme, the hidden list, the saved choice in its own `user_settings`, the POST endpoint |
 | Hover card | fragment `templates/oconeco/hover-card.html`, JS `static/oconeco/js/hover-card.js` | the data at each call site |
 | Toasts | JS `static/oconeco/js/{toast,undo-toast,job-toast}.js` | the response-header helper |
+| Text annotations (Boost / Bury / Note) | fragment `templates/oconeco/text-annotate.html` (`popover`), JS `static/oconeco/js/text-annotate.js`, CSS `static/oconeco/css/text-annotate.css`, pure Kotlin `com.oconeco.ui.annotate.{AnnotatableText,TextAnchor,Reanchorer}`; see "Text annotations" below | the `text_annotation` table and service, the endpoints and roles, per-document caps, what search does with the signals |
 
 Not in it yet: the chrome (left menu, header, Focused/Complete toggle), which still lives in
 corpusminder; see "Next" below.
@@ -116,7 +117,7 @@ cd tests/js && npm ci && npm test
 
 Needs Node 22 and Google Chrome installed. Every spec runs twice, once against htmx 1.9.10 and
 once against 2.0.11 (the newest 2.x an app vendors), both pinned in `tests/js/package.json`.
-Today it covers `table-expand.js` (toggle, one row open at a time, `e`/`j`/`k`) and `keymap.js`
+Today it covers `text-annotate.js` (popover, ENGINE vs MANUAL, painting, keys), `table-expand.js` (toggle, one row open at a time, `e`/`j`/`k`) and `keymap.js`
 (single-key shortcuts fire with a checkbox, radio or button focused, not with a text input,
 textarea, select or contenteditable focused).
 
@@ -134,6 +135,35 @@ To add a script: add a fixture page under `tests/js/fixtures/` (load the script 
    first with before/after screenshots of `/admin/ui-kit` and the corpus page; fand-app next,
    replacing daisyUI's browser-only choice (closes fand-app#1651) and deleting its local
    stopgap token definitions from PR #1887.
+
+## Text annotations (SAMlytics#807)
+
+Select text in a `[data-annotatable]` container and a popover offers Boost, Bury or Note. It was built in SAMlytics
+(SAMlytics#833 to #836) and upstreamed here verbatim apart from the points below (SAMlytics#838); the design is
+`docs/design/text-annotations.md` in that repo. The lib holds no route, table or domain type: the page says where to POST
+through data attributes.
+
+- **Page contract** (data attributes on the container; the full list is the header of `text-annotate.js`):
+  `data-annotatable`, `data-annotate-url` (absent means a read-only viewer: painting only), `data-annotate-notice`,
+  `data-annotate-doc`, `data-annotate-base`, and optionally `data-annotate-engine` / `data-annotate-query`,
+  `data-annotate-offsets="none"` (a fragment such as a search snippet), and `data-concept` on a `<mark>`.
+  Saved spans are painted from any `[data-notice-id][data-doc-key][data-anchors]` element holding a JSON list of
+  `{action, start, end, status}`. The page also provides `#annotation-toast` (an `aria-live` region) and a
+  `[data-annotations-host]` element that receives the `annotations-changed` event after a save.
+- **Wiring:** one `th:replace="~{oconeco/text-annotate :: popover}"` per page, `oconeco/css/text-annotate.css` loaded
+  after the app stylesheet (unlayered), and `oconeco/js/text-annotate.js` after `keymap.js`.
+  Keys (`a`, `m`, `Shift+M`, popover-local `b` `u` `n`, `Ctrl+Enter`) register through `keymap.js`.
+- **Kotlin:** `AnnotatableText.of(html)` is the one definition of the text the browser selects in and the server
+  re-anchors against. `Reanchorer` re-finds a span after the text changed (exact, moved, duplicate quote, fuzzy, orphan).
+- **Colour is never the only cue:** boost is a solid underline, bury dotted, note wavy, each also a hue. Painting uses the
+  CSS Custom Highlight API; a browser without it shows the notes list but no in-text painting.
+- **Differences from the SAMlytics copy:** the fragment uses the lib's own `ta-*` classes (SAMlytics' copy uses its
+  `ui-*` ones), and the painter finds anchor lists by data attributes rather than SAMlytics' `.wl-annotations` class.
+  Markup that carries the data attributes works with either.
+- **Tests:** `tests/js/specs/text-annotate.spec.js` (fixture `tests/js/fixtures/text-annotate.html`, twelve cases on
+  each htmx line), `AnnotatableTextTest`, `ReanchorerTest`, `TextAnnotateFragmentTest`.
+- **Not here yet:** a ui-kit page case. The lib has no ui-kit page (apps host their own `/admin/ui-kit`); the fixture above
+  is the nearest thing until an app adds the case.
 
 ## Themes (issue #7)
 

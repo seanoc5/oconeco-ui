@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!--/* Boost / Bury / Note popover. oconeco/js/text-annotate.js drives it and positions it under the selection; oconeco/css/text-annotate.css
+     styles it from theme tokens, so it needs no app class names. One per page. Native popover, no title=. The selected text is written with
+     textContent by the script, never as markup. Page contract (data attributes, the aria-live region #annotation-toast) is in the script's header. */-->
+<div th:fragment="popover" id="text-annotate-pop" popover="manual" role="dialog" aria-label="Annotate selected text" aria-describedby="text-annotate-quote" class="text-annotate-pop">
+    <p id="text-annotate-quote" class="ta-text"><q data-ta-quote></q></p>
+    <p class="ta-text ta-muted" data-ta-source></p>
+    <div class="ta-bar">
+        <button type="button" class="ta-btn" data-ta-action="BOOST"><span aria-hidden="true">&#9650;</span> Boost <kbd>b</kbd></button>
+        <button type="button" class="ta-btn" data-ta-action="BURY"><span aria-hidden="true">&#9660;</span> Bury <kbd>u</kbd></button>
+        <button type="button" class="ta-btn" data-ta-action="NOTE"><span aria-hidden="true">&#9998;</span> Note <kbd>n</kbd></button>
+    </div>
+    <form data-ta-note-form hidden>
+        <label class="sr-only" for="text-annotate-note">Note (up to 280 characters)</label>
+        <textarea id="text-annotate-note" rows="3" maxlength="280" class="ta-field" placeholder="Remember this because..."></textarea>
+        <div class="ta-bar">
+            <button type="submit" class="ta-btn ta-btn-primary">Save note</button>
+            <button type="button" class="ta-btn" data-ta-cancel>Cancel</button>
+            <span class="ta-text ta-muted">Ctrl+Enter saves, Esc closes.</span>
+        </div>
+    </form>
+    <p class="ta-text" data-ta-status></p>
+</div>
+</body>
+</html>
