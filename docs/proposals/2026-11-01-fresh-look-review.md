@@ -1,8 +1,8 @@
 # Fresh-look review of OconEco styling — 2026-11-01
 
-**Status: proposal, not decided.** Nothing here is policy until Sean decides an item and it lands
-in `oconeco-ui-policy.md` §12 (decision log) and, where it applies, `app-palettes.md` and
-`skill/SKILL.md`. Workers: don't implement from this file; implement from decided issues.
+**Status: kept as a record (2026-11-21).** Every finding (F1–F8) has been decided; the decisions
+live in `oconeco-ui-policy.md` §12 (decision log), `app-palettes.md` and `skill/SKILL.md`, and
+§5 below links each one. Workers: implement from the policy and the linked issues, never from this file.
 
 Reviewed: `oconeco-ui` @ 5c7939f, `corpusminder-spring` @ ec48f83 (`tailwind-input.css`,
 `tailwind.config.js`), `oconeco-site` @ 437cc98 (`site.css`, `two-col-trial.css`, `products.md`,
