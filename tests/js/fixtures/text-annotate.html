@@ -1,0 +1,41 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>text-annotate fixture</title>
+<script src="load.js" data-widgets="text-annotate"></script>
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/text-annotate.css">
+<style>
+  /* The theme tokens the lib CSS reads; an app gets them from themes.css. */
+  :root { --surface: #fff; --ink: #111; --line-strong: #888; --accent: #1565c0; --accent-ink: #fff; --ok: #2e7d32; --warn: #b26a00; --accent-text: #0d47a1; }
+  body { margin: 16px; font: 16px/1.5 sans-serif; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head><body>
+<!-- A document container: the text is the server's normalized text; the second mark carries its own concept. -->
+<div id="doc" data-annotatable data-annotate-notice="N1" data-annotate-doc="description" data-annotate-base="0"
+     data-annotate-url="/annotations" data-annotate-engine="solr" data-annotate-query="cloud">Cloud migration of legacy systems. Provide <mark id="m1">air traffic</mark> support and <mark id="m2" data-concept="radar">radar upgrade</mark> work.</div>
+<!-- A fragment container (a search snippet): offsets mean nothing here, so none are sent. -->
+<div id="snippet" data-annotatable data-annotate-offsets="none" data-annotate-notice="N1" data-annotate-doc="description"
+     data-annotate-url="/annotations">Snippet about legacy systems.</div>
+<!-- A read-only viewer: no data-annotate-url, painting only. -->
+<div id="readonly" data-annotatable data-annotate-notice="N2" data-annotate-doc="description">Read only text here.</div>
+<!-- The notes list the painter reads; the BURY span is orphaned and must not paint. -->
+<div id="notes" data-notice-id="N1" data-doc-key="description"
+     data-anchors='[{"action":"BOOST","start":0,"end":5,"status":"ANCHORED"},{"action":"BURY","start":6,"end":15,"status":"ANCHORED"},{"action":"NOTE","start":19,"end":25,"status":"ORPHANED"}]'></div>
+<!-- The markup oconeco/text-annotate :: popover renders (TextAnnotateFragmentTest keeps them in step). -->
+<div id="text-annotate-pop" popover="manual" role="dialog" aria-label="Annotate selected text" aria-describedby="text-annotate-quote" class="text-annotate-pop">
+  <p id="text-annotate-quote" class="ta-text"><q data-ta-quote></q></p>
+  <p class="ta-text ta-muted" data-ta-source></p>
+  <div class="ta-bar">
+    <button type="button" class="ta-btn" data-ta-action="BOOST">Boost <kbd>b</kbd></button>
+    <button type="button" class="ta-btn" data-ta-action="BURY">Bury <kbd>u</kbd></button>
+    <button type="button" class="ta-btn" data-ta-action="NOTE">Note <kbd>n</kbd></button>
+  </div>
+  <form data-ta-note-form hidden>
+    <label class="sr-only" for="text-annotate-note">Note</label>
+    <textarea id="text-annotate-note" rows="3" maxlength="280" class="ta-field"></textarea>
+    <div class="ta-bar"><button type="submit" class="ta-btn ta-btn-primary">Save note</button><button type="button" class="ta-btn" data-ta-cancel>Cancel</button></div>
+  </form>
+  <p class="ta-text" data-ta-status></p>
+</div>
+<div data-annotations-host></div>
+<div id="annotation-toast" role="status" aria-live="polite"></div>
+</body></html>

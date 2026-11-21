@@ -1,0 +1,38 @@
+/*
+ * Boost / Bury / Note text annotations (seanoc5/SAMlytics#833, design docs/design/text-annotations.md section 9.3 in that repo).
+ * Pairs with templates/oconeco/text-annotate.html and js/text-annotate.js.
+ *
+ * Saved spans are painted with the CSS Custom Highlight API, which only takes colour and underline styles, so each action has its own
+ * underline STYLE as well as hue (boost solid, bury dotted, note wavy): colour is never the only cue. Browsers without the API show no
+ * painting and nothing else breaks.
+ *
+ * Load order: unlayered, so load it after the app stylesheet (same as display-taxonomy.css).
+ * Tokens it reads: --surface, --ink, --line-strong, --accent, --accent-ink, --ok, --warn, --accent-text (optional: --ink-muted).
+ * Each has a fallback so a missing token degrades instead of vanishing.
+ */
+::highlight(ta-boost) { color: inherit; background-color: color-mix(in srgb, var(--ok, #2e7d32) 14%, transparent); text-decoration: underline solid var(--ok, #2e7d32) 2px; }
+::highlight(ta-bury) { color: inherit; background-color: color-mix(in srgb, var(--warn, #b26a00) 12%, transparent); text-decoration: underline dotted var(--warn, #b26a00) 2px; }
+::highlight(ta-note) { color: inherit; background-color: color-mix(in srgb, var(--accent, #1565c0) 16%, transparent); text-decoration: underline wavy var(--accent-text, var(--accent, #1565c0)) 1px; }
+
+.text-annotate-pop {
+  position: fixed; inset: auto; margin: 0; width: 18rem; max-width: calc(100vw - 16px); padding: 0.5rem;
+  color: var(--ink, CanvasText); background: var(--surface, Canvas); border: 1px solid var(--line-strong, currentColor); border-radius: 0.375rem;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--ink, #000) 25%, transparent);
+}
+.text-annotate-pop:not([data-open]) { display: none; }
+.text-annotate-pop kbd { font-size: 11px; opacity: 0.75; }
+.text-annotate-pop .ta-text { margin: 0; font-size: 0.8125rem; }
+.text-annotate-pop .ta-muted { color: var(--ink-muted, var(--ink, CanvasText)); opacity: 0.8; }
+.text-annotate-pop .ta-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin-top: 0.375rem; }
+.text-annotate-pop .ta-btn {
+  display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.25rem 0.5rem; font-size: 0.8125rem; cursor: pointer;
+  color: var(--ink, ButtonText); background: var(--surface, ButtonFace); border: 1px solid var(--line-strong, currentColor); border-radius: 0.25rem;
+}
+.text-annotate-pop .ta-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.text-annotate-pop .ta-btn:focus-visible, .text-annotate-pop .ta-field:focus-visible { outline: 2px solid var(--accent, Highlight); outline-offset: 1px; }
+.text-annotate-pop .ta-btn-primary { color: var(--accent-ink, #fff); background: var(--accent, Highlight); border-color: var(--accent, Highlight); }
+.text-annotate-pop .ta-field {
+  box-sizing: border-box; width: 100%; margin-top: 0.375rem; padding: 0.25rem 0.375rem; font: inherit; font-size: 0.8125rem;
+  color: var(--ink, FieldText); background: var(--surface, Field); border: 1px solid var(--line-strong, currentColor); border-radius: 0.25rem;
+}
+@media (forced-colors: active) { .text-annotate-pop { border-color: CanvasText; } }
