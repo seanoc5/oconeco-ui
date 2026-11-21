@@ -87,6 +87,7 @@ data class MiniTableModel(
     val createLabel: String? = null,
     val createHref: String? = null,
     val emptyMessage: String = "Nothing here yet.",
+    /** Deprecated since oconeco-ui#34: the panel body is now the one scroller (`max-h-[80vh]`, drag-resizable), so this no longer caps anything. Kept so existing callers compile. */
     val heightPx: Int = 280,
     /** A persistent note (issue #1201) shown regardless of whether [rows] is empty -- e.g. attached-but-not-visible-to-this-viewer corpora, which [emptyMessage] alone would hide once at least one row IS visible. Null renders nothing. */
     val hiddenNote: String? = null,

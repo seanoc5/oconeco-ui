@@ -4,6 +4,7 @@ import org.thymeleaf.TemplateEngine
 import org.thymeleaf.context.Context
 import org.thymeleaf.templatemode.TemplateMode
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver
+import com.oconeco.ui.panel.PanelState
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertFalse
@@ -18,8 +19,8 @@ class PanelFragmentTest {
         })
     }
 
-    private fun render(fragment: String): String =
-        engine.process("test/panel-callers", setOf(fragment), Context())
+    private fun render(fragment: String, vars: Map<String, Any> = emptyMap()): String =
+        engine.process("test/panel-callers", setOf(fragment), Context().apply { setVariables(vars) })
             .replace(Regex("\\s+"), " ")
 
     @Test
@@ -33,10 +34,88 @@ class PanelFragmentTest {
     }
 
     @Test
+    fun `panelcue appends cue classes to the section and renders chips after the title`() {
+        val html = render("cue")
+        assertContains(html, """<section id="p7" aria-labelledby="p7-title" data-panel class="rounded-lg border border-line-strong bg-surface overflow-hidden oc-standing-exploratory oc-origin-calculated">""")
+        assertContains(html, """Candidate</h2> <span class="oc-chip oc-chip-exploratory"""")
+        assertContains(html, "Power users")
+        assertContains(html, "OconEco calculated")
+        assertFalse(html.contains("th:"), html)
+    }
+
+    @Test
+    fun `panellevel renders the requested heading tag and keeps the aria link`() {
+        val html = render("lvl-h4")
+        assertContains(html, """<h4 id="p8-title" class="text-sm font-semibold text-ink">Similar</h4>""")
+        assertContains(html, """aria-labelledby="p8-title"""")
+        assertFalse(html.contains("<h2"), html)
+        assertFalse(html.contains("th:"), html)
+    }
+
+    @Test
+    fun `panellevel falls back to h2 for an unknown level`() {
+        assertContains(render("lvl-bad"), """<h2 id="p9-title"""")
+    }
+
+    @Test
+    fun `official public unmarked values render no chips`() {
+        assertFalse(render("plain-chips").contains("oc-chip"))
+    }
+
+    @Test
+    fun `origin chip is always in the markup, CSS decides when it shows`() {
+        val html = render("source-chip")
+        assertContains(html, "oc-chip-origin oc-chip-origin-source")
+        assertContains(html, "Published source")
+    }
+
+    @Test
+    fun `user-scope menu has two choices and posts via htmx when given a url`() {
+        val html = render("menu-user")
+        assertContains(html, """data-display-scope="user"""")
+        assertContains(html, """hx-post="/prefs/display"""")
+        assertContains(html, """hx-trigger="change"""")
+        assertFalse(html.contains("""value="inherit""""), html)
+        assertContains(html, """value="clean" data-display-mode checked""")
+    }
+
+    @Test
+    fun `card-scope menu adds Same as page and checks the current value`() {
+        val html = render("menu-card")
+        assertContains(html, """data-display-scope="card"""")
+        assertContains(html, """value="inherit"""")
+        assertContains(html, """value="detailed" data-display-mode checked""")
+        assertFalse(html.contains("hx-post"), html)
+    }
+
+    @Test
     fun `panelx puts titleAside right after the title, as direct band children`() {
         val html = render("six")
         assertContains(html, """Content</h2> <span class="badge">RUNNING</span><input type="search" class="flex-1">""")
         assertFalse(html.contains("ml-auto"), "no headerRight wrapper when headerRight is null: $html")
-        assertTrue(html.contains("""<div class="px-3"> <p>six body</p>"""), html)
+        assertContains(html, """class="border-t border-line-strong px-3"> <p>six body</p>""")
+    }
+
+    @Test
+    fun `every panel is collapsible and open by default`() {
+        val html = render("five")
+        assertContains(html, """data-panel-toggle aria-expanded="true" aria-controls="p5-body" aria-label="Show or hide Jobs"""")
+        assertContains(html, """<div id="p5-body" data-panel-body class="border-t border-line-strong">""")
+        assertFalse(html.contains(""" hidden="hidden""""), html)
+        assertFalse(html.contains("height:"), html)
+    }
+
+    @Test
+    fun `panelStates from the model restores collapsed and height`() {
+        val states = mapOf(
+            "p5" to PanelState(open = false),
+            "p6" to PanelState(heightPx = 240),
+        )
+        val five = render("five", mapOf("panelStates" to states))
+        assertContains(five, """aria-expanded="false"""")
+        assertContains(five, """<div id="p5-body" data-panel-body class="border-t border-line-strong" hidden="hidden">""")
+        val six = render("six", mapOf("panelStates" to states))
+        assertContains(six, """aria-expanded="true"""")
+        assertContains(six, """style="height: 240px"""")
     }
 }

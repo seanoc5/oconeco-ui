@@ -1,0 +1,20 @@
+/* Active-item stripe for the dark left menus (oconeco-ui#52, PR #9 finding F2 option b).
+ *
+ * The menu background stays the dark shade from docs/app-palettes.md. The active item keeps its
+ * lighter-shade background and gains a 4px left-edge stripe in the app's real logo colour.
+ * The stripe is a non-text decoration, so it carries no 4.5:1 text-contrast requirement; the
+ * item's text must still reach 4.5:1 on the menu background.
+ *
+ * Each app sets --menu-active-edge once (values in docs/app-palettes.md, which are the logo
+ * colours in brand/brand.css), e.g.
+ *   [data-theme="green"] { --menu-active-edge: var(--brand-green); }  (app imports brand.css)
+ *   [data-theme="green"] { --menu-active-edge: #5AAC1F; }             (app does not yet)
+ * and marks the current item with aria-current="page" (or .active, for Bootstrap markup).
+ * Unset, the stripe is transparent, so apps that have not adopted the token look as before.
+ *
+ * Drawn as an inset box-shadow, not a border, so the item's text does not shift by 4px.
+ */
+.oc-menu-item[aria-current="page"],
+.oc-menu-item.active {
+  box-shadow: inset 4px 0 0 0 var(--menu-active-edge, transparent);
+}

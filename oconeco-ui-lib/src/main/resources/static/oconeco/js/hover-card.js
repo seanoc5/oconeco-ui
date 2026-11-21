@@ -17,6 +17,13 @@
  * listener resyncs the `hidden` class (and keymap layer) if a real browser's own light-dismiss
  * or Escape closes the popover without going through this module's own closeCard().
  *
+ * Cut-off cells (one-line rows, UI policy §5): a `[data-hover-card-clip]` trigger is a table cell's
+ * one-line clip box, pointing at its table's one shared `[data-hover-card-clip-card]`. It opens
+ * like any other trigger (hover ~400ms, or `i` with the row focused), but only when the box's text
+ * is really cut off, and the card is filled with that text, capped at CLIP_MAX_CHARS. A cell that
+ * holds its own id-card trigger (the primary field's link) leaves the hover to that card while the
+ * pointer is on it.
+ *
  * The copy button best-effort writes the id to the clipboard (async Clipboard API, falling
  * back to a hidden-textarea execCommand('copy') where neither is available) and always shows a
  * visible "Copied" confirmation regardless of whether the underlying write actually succeeded --
@@ -26,9 +33,15 @@
 (function () {
     'use strict';
 
+    // fand-app loads this script inside <main>, which htmx swaps (and re-evaluates) on every history
+    // restore; a second run would stack a second document click listener and historyRestore handler.
+    if (window.__ocoHoverCardLoaded) return;
+    window.__ocoHoverCardLoaded = true;
+
     var OPEN_DELAY_MS = 400;
     var CLOSE_GRACE_MS = 150;
     var COPIED_FEEDBACK_MS = 1500;
+    var CLIP_MAX_CHARS = 400;
     var openTimers = new WeakMap(); // trigger -> pending open setTimeout id
     var closeTimers = new WeakMap(); // trigger -> pending close setTimeout id
     var clickDelegationBound = false;
@@ -36,6 +49,46 @@
     function cardFor(trigger) {
         var targetId = trigger.getAttribute('data-hover-card-trigger');
         return targetId ? document.getElementById(targetId) : null;
+    }
+
+    function isClipTrigger(trigger) {
+        return trigger.hasAttribute('data-hover-card-clip');
+    }
+
+    // True when the clip box is taller than its one line (a <br/> or stacked blocks in the cell),
+    // or it or anything inside it is wider than the space it is shown in. Inline elements report
+    // clientWidth 0, so only boxes are compared.
+    function isClipped(box) {
+        if (box.clientHeight > 0 && box.scrollHeight > box.clientHeight + 1) {
+            return true;
+        }
+        var els = [box].concat(Array.prototype.slice.call(box.querySelectorAll('*')));
+        for (var i = 0; i < els.length; i++) {
+            var el = els[i];
+            if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function clipText(box) {
+        // Leave out any id card or screen-reader-only text that sits inside the cell.
+        var copy = box.cloneNode(true);
+        copy.querySelectorAll('[popover], .sr-only, .hidden').forEach(function (el) { el.remove(); });
+        // Lines the cell stacked (<br/>, blocks) read as separate parts, not run together.
+        copy.querySelectorAll('br').forEach(function (el) { el.replaceWith(' \u00b7 '); });
+        copy.querySelectorAll('div, p, li, pre').forEach(function (el) { el.append(' '); });
+        var text = (copy.textContent || '').replace(/\s+/g, ' ').trim();
+        return text.length > CLIP_MAX_CHARS ? text.slice(0, CLIP_MAX_CHARS).trimEnd() + '\u2026' : text;
+    }
+
+    function nestedTriggerHovered(trigger) {
+        try {
+            return !!trigger.querySelector('[data-hover-card-trigger]:hover');
+        } catch (e) {
+            return false;
+        }
     }
 
     function layerId(card) {
@@ -71,7 +124,24 @@
 
     function openCard(trigger) {
         var card = cardFor(trigger);
-        if (!card || !card.classList.contains('hidden')) {
+        if (!card) {
+            return;
+        }
+        if (isClipTrigger(trigger)) {
+            if (!isClipped(trigger) || nestedTriggerHovered(trigger)) {
+                return;
+            }
+            // One card per table: move it from whichever cell had it.
+            if (!card.classList.contains('hidden')) {
+                if (openTrigger === trigger) {
+                    return;
+                }
+                if (openTrigger) {
+                    closeCard(openTrigger);
+                }
+            }
+            card.textContent = clipText(trigger);
+        } else if (!card.classList.contains('hidden')) {
             return;
         }
         card.classList.remove('hidden');
@@ -94,6 +164,10 @@
     function closeCard(trigger) {
         var card = cardFor(trigger);
         if (!card || card.classList.contains('hidden')) {
+            return;
+        }
+        // A shared clip card belongs to whichever cell opened it last.
+        if (isClipTrigger(trigger) && openTrigger !== trigger) {
             return;
         }
         if (openTrigger === trigger) {
@@ -229,7 +303,18 @@
         trigger.addEventListener('mouseleave', onLeave);
         trigger.addEventListener('focusin', onEnter);
         trigger.addEventListener('focusout', onLeave);
-        if (card) {
+        if (card && isClipTrigger(trigger)) {
+            // The shared clip card is plain text with nothing to reach inside it, so it gets no
+            // per-cell enter/leave listeners; only one toggle resync per card.
+            if (!card.dataset.hoverCardClipBound) {
+                card.dataset.hoverCardClipBound = 'true';
+                card.addEventListener('toggle', function (event) {
+                    if (event.newState === 'closed' && openTrigger && cardFor(openTrigger) === card) {
+                        closeCard(openTrigger);
+                    }
+                });
+            }
+        } else if (card) {
             card.addEventListener('mouseenter', onEnter);
             card.addEventListener('mouseleave', onLeave);
             card.addEventListener('focusin', onEnter);
@@ -273,6 +358,18 @@
         });
     }
 
+    // Same Back-restore gap as table-expand.js: htmx's history snapshot keeps the
+    // data-hover-card-bound attribute but not the listeners, so clear it and rebind.
+    // Skipped on a cache-miss restore (detail.cacheMiss): the fresh page was already bound by
+    // htmx.onLoad, so rebinding would double-bind (see table-expand.js).
+    document.addEventListener('htmx:historyRestore', function (event) {
+        if (event.detail && event.detail.cacheMiss) return;
+        document.querySelectorAll('[data-hover-card-bound]').forEach(function (el) {
+            delete el.dataset.hoverCardBound;
+        });
+        bindAll(document);
+    });
+
     if (window.htmx) {
         window.htmx.onLoad(function (el) { bindAll(el); });
     } else {
@@ -284,14 +381,27 @@
             id: 'hover-card.open',
             scope: 'table',
             keys: ['i'],
-            label: 'Show id, uuid and created/updated for the focused row',
+            label: 'Show details or the full text of cut-off cells for the focused row',
             handler: function (event) {
-                var trigger = document.activeElement;
-                if (!trigger || !trigger.hasAttribute || !trigger.hasAttribute('data-hover-card-trigger')) {
+                var active = document.activeElement;
+                if (active && active.hasAttribute && active.hasAttribute('data-hover-card-trigger')) {
+                    event.preventDefault();
+                    openCard(active);
                     return;
                 }
-                event.preventDefault();
-                openCard(trigger);
+                // A focused row in a one-line table: show its first cut-off cell.
+                var row = active && active.closest ? active.closest('tr') : null;
+                if (!row) {
+                    return;
+                }
+                var boxes = row.querySelectorAll('[data-hover-card-clip]');
+                for (var i = 0; i < boxes.length; i++) {
+                    if (isClipped(boxes[i])) {
+                        event.preventDefault();
+                        openCard(boxes[i]);
+                        return;
+                    }
+                }
             }
         });
     }

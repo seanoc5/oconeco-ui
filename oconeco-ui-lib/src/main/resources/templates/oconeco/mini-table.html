@@ -5,9 +5,11 @@
  ui/mini-table (issue #1201) -- the shared compact table behind the forum-detail rail
  (Topics/Questions/Attached corpora) and Members card: a controller builds a
  com.oconeco.ui.table.MiniTableModel with MiniTableModelBuilder and renders it with
- `ui/mini-table :: mini-table(${table})`. The whole card (heading band, fixed-height scroll body,
- compact pager) lives here, not split across a page-level wrapper -- every caller wants the same
- shape. Every interaction (search, sort, page) is a full fragment outerHTML swap targeting this
+ `ui/mini-table :: mini-table(${table})`. The card is an `oconeco/panel :: panelx` (oconeco-ui#34): collapse chevron, opt-in drag
+ resize and remembered state (`panelStates` keyed by `<tableId>-card`, see panel.html) come from
+ the panel. The entity icon rides in titleAside, the row count in headerRight. The panel body is
+ the one scroller (`resize-y overflow-auto min-h-16 max-h-[80vh]`, no inner max-height), so
+ MiniTableModel.heightPx no longer caps anything. Search, table, add rows and pager are the body. Every interaction (search, sort, page) is a full fragment outerHTML swap targeting this
  same `<div>`, same convention as ui/table.
 
  The search box doubles as "add" (issue #1201): when the current query matches nothing already
@@ -17,21 +19,26 @@
  candidates either, [table.createHref] (if set) offers a plain "+ <createLabel>" link instead
  (e.g. Topics' "create a new topic" escape hatch).
 -->
-<div th:fragment="mini-table(table)" th:id="${table.tableId + '-card'}" class="rounded-lg border border-line-strong bg-surface overflow-hidden">
-    <div class="flex items-center gap-2 px-3 py-1.5 bg-band border-b border-line-strong">
-        <!-- Entity-group colour (issue #1201): discussion = forum/topic/question/answer/statement/
-             comment, content = corpus/source/document, search = search engine/template/context,
-             language = vocabulary/term/concept. Members has no colour group, stays ink-muted. -->
-        <span th:class="${#sets.contains({'forum','topic','question','answer','statement','comment'}, table.entityIcon) ? 'text-ent-discussion'
-                       : (#sets.contains({'corpus','source','document'}, table.entityIcon) ? 'text-ent-content'
-                       : (#sets.contains({'search','template','context'}, table.entityIcon) ? 'text-ent-search'
-                       : (#sets.contains({'vocabulary','term','concept'}, table.entityIcon) ? 'text-ent-language' : 'text-ink-muted')))}">
-            <span th:replace="~{oconeco/entity-icons :: icon(${table.entityIcon})}"></span>
-        </span>
-        <h2 class="text-sm font-semibold text-ink" th:text="${table.heading}">Heading</h2>
-        <span class="ml-auto text-xs text-ink-muted tabular-nums" th:if="${table.page.totalElements > 0}" th:text="${table.page.totalElements}">0</span>
-    </div>
+<th:block th:fragment="mini-table(table)"
+          th:replace="~{oconeco/panel :: panelx(${table.tableId + '-card'}, ${table.heading}, ~{oconeco/mini-table :: mt-icon(${table})}, ${table.page.totalElements > 0} ? ~{oconeco/mini-table :: mt-count(${table})} : null, 'resize-y overflow-auto min-h-16 max-h-[80vh]', ~{oconeco/mini-table :: mt-body(${table})})}"></th:block>
 
+<!-- Entity-group colour (issue #1201): discussion = forum/topic/question/answer/statement/
+     comment, content = corpus/source/document, search = search engine/template/context,
+     language = vocabulary/term/concept. Members has no colour group, stays ink-muted. -->
+<th:block th:fragment="mt-icon(table)">
+    <span th:class="${#lists.contains({'forum','topic','question','answer','statement','comment'}, table.entityIcon) ? 'text-ent-discussion'
+                   : (#lists.contains({'corpus','source','document'}, table.entityIcon) ? 'text-ent-content'
+                   : (#lists.contains({'search','template','context'}, table.entityIcon) ? 'text-ent-search'
+                   : (#lists.contains({'vocabulary','term','concept'}, table.entityIcon) ? 'text-ent-language' : 'text-ink-muted')))}">
+        <span th:replace="~{oconeco/entity-icons :: icon(${table.entityIcon})}"></span>
+    </span>
+</th:block>
+
+<th:block th:fragment="mt-count(table)">
+    <span class="text-ink-muted tabular-nums" th:text="${table.page.totalElements}">0</span>
+</th:block>
+
+<th:block th:fragment="mt-body(table)">
     <div class="px-3 py-1.5 border-b border-line-strong">
         <form th:hx-get="${table.baseUrl}" th:hx-target="${'#' + table.tableId + '-card'}" hx-swap="outerHTML"
               class="flex items-center gap-2">
@@ -44,9 +51,9 @@
         </form>
     </div>
 
-    <!-- max-height, not a fixed height: an empty or short table collapses to its rows instead of
-         reserving heightPx of blank panel (policy §5: an empty section is one line). -->
-    <div th:id="${table.tableId + '-scroll'}" class="overflow-auto" th:style="'max-height:' + ${table.heightPx} + 'px;'">
+    <!-- No inner max-height: the panel body is the scroller, and an empty or short table collapses
+         to its rows (policy §5: an empty section is one line). -->
+    <div th:id="${table.tableId + '-scroll'}">
         <table class="min-w-full w-full text-xs" th:style="'table-layout:fixed;'" th:if="${not #lists.isEmpty(table.rows)}">
             <thead class="bg-surface-2 sticky top-0">
             <tr>
@@ -138,7 +145,7 @@
     </div>
 
     <div th:if="${table.page.totalElements > 0 and table.page.totalPages > 1}"
-         class="flex items-center justify-between px-3 py-1 text-xs bg-surface-2 border-t border-line-strong text-ink-muted">
+         class="flex items-center justify-between px-3 py-1 text-xs bg-surface-2 border-t border-line-strong text-ink-muted sticky bottom-0">
         <span>
             <span class="tabular-nums" th:text="${table.page.firstIndex}">1</span>&ndash;<span class="tabular-nums" th:text="${table.page.lastIndex}">8</span>
             of <span class="tabular-nums" th:text="${table.page.totalElements}">0</span>
@@ -152,6 +159,6 @@
             <span th:unless="${table.page.nextHref != null}" aria-hidden="true">&rsaquo;</span>
         </span>
     </div>
-</div>
+</th:block>
 </body>
 </html>

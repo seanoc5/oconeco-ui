@@ -6,7 +6,10 @@ civicstrata and spring-search-tempo.
 | File | What it is |
 |---|---|
 | [docs/oconeco-ui-policy.md](docs/oconeco-ui-policy.md) | The decided policy and its decision log. **Source of truth.** |
+| [docs/tailwind-4.md](docs/tailwind-4.md) | Tailwind 4, the CSS standard for every app: entry stylesheet shape, renames, build, migration checklist. |
 | [docs/app-palettes.md](docs/app-palettes.md) | Each app's colours and theme support, plus the layout every app shares. |
+| [docs/display-taxonomy.md](docs/display-taxonomy.md) | Origin / standing / audience cues and the Clean / Detailed display mode: the look, the CSS and the fragments (adopted 2026-11-08 as an opt-in convention). |
+| [docs/citation-snapshots.md](docs/citation-snapshots.md) | Cross-app contract for `/cite/{id}` citation snapshots: frozen numbers with vintage, source and method that corpusminder can footnote (proposed spec, not UI). |
 | [skill/SKILL.md](skill/SKILL.md) | The `oconeco-web-ui` Claude skill: the working summary that every worker loads. |
 | [docs/proposals/](docs/proposals) | Reviews and proposals awaiting a decision. **Not policy**; decided items move into the policy's decision log. |
 | [oconeco-ui-lib/](oconeco-ui-lib) | The shared library: Thymeleaf fragments, JS and the Kotlin table/keymap kit. Apps use it as a git submodule; see [docs/oconeco-ui-lib.md](docs/oconeco-ui-lib.md). |

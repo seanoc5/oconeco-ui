@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>menu-active-edge fixture</title>
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/menu-active-edge.css">
+<style>
+  :root { --menu-bg: #28500D; }
+  nav { background: var(--menu-bg); width: 200px; }
+  .oc-menu-item { display: block; color: #fff; padding: 8px 12px; }
+  .oc-menu-item[aria-current="page"], .oc-menu-item.active { background: #3b7414; }
+  #themed { --menu-active-edge: #5AAC1F; }
+</style>
+</head>
+<body>
+<nav id="themed">
+  <a class="oc-menu-item" id="plain" href="#a">Plain</a>
+  <a class="oc-menu-item" id="current" href="#b" aria-current="page">Current</a>
+  <a class="oc-menu-item active" id="bs" href="#c">Bootstrap active</a>
+</nav>
+<nav id="untokened">
+  <a class="oc-menu-item" id="untokened-current" href="#d" aria-current="page">No token</a>
+</nav>
+</body>
+</html>

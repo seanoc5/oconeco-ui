@@ -9,6 +9,12 @@
 // collections-table.js (#1107). Keyboard shortcuts go through the shared window.keymap
 // registry (#1067); this file never adds its own `addEventListener('keydown', ...)`.
 (function () {
+    // fand-app loads this script inside <main>, which htmx swaps (and re-evaluates) on every history
+    // restore. A second run would stack another htmx.onLoad / htmx:historyRestore listener, each
+    // closing over its own row state. The first run keeps working across swaps, so later runs bow out.
+    if (window.__ocoTableExpandLoaded) return;
+    window.__ocoTableExpandLoaded = true;
+
     var stateByTableId = new Map(); // tableId -> {activeIndex, expandedRowId}
 
     function getState(table) {
@@ -209,10 +215,11 @@
         if (row.dataset.tableExpandBound === 'true') return;
         row.dataset.tableExpandBound = 'true';
 
-        // Keeps activeIndex in sync with whichever row actually has focus, however it got there
-        // (Tab, or a page-specific script restoring focus after its own action) -- not just a
-        // click or j/k press, both of which already called setActiveIndex explicitly.
-        row.addEventListener('focus', function () {
+        // Keeps activeIndex in sync with whichever row holds focus, however it got there (Tab, a
+        // click on a row checkbox, or a page script restoring focus). focusin, not focus: it also
+        // fires for a focused child (a row checkbox), which never fires the row's own focus event.
+        // Every reader of activeIndex (moveCursor, toggle, activeRow) relies on this one sync.
+        row.addEventListener('focusin', function () {
             setActiveIndex(table, row);
         });
 
@@ -258,6 +265,9 @@
         var detailRow = getDetailRow(table, st.expandedRowId);
         if (!dataRow || !detailRow) {
             st.expandedRowId = null;
+            // Paging swapped in rows without the open one: drop its Escape layer too, or the next
+            // Escape pops a layer whose callback does nothing (issue #21).
+            if (window.keymap) window.keymap.popLayer('table-expand.' + table.id);
             return;
         }
 
@@ -298,9 +308,23 @@
     }
 
     function isTypingTarget(target) {
-        if (!target) return false;
-        var tag = (target.tagName || '').toLowerCase();
-        return tag === 'input' || tag === 'textarea' || tag === 'select' || !!target.isContentEditable;
+        // Single rule lives in keymap.js (checkbox/radio/button-like inputs are not typing targets).
+        return window.keymap.isTypingTarget(target);
+    }
+
+    // ArrowUp/ArrowDown share a binding with j/k; a focused radio or range input keeps the arrows.
+    function keepsArrow(event) {
+        return event.key.indexOf('Arrow') === 0 && window.keymap.keepsArrowKeys(event.target);
+    }
+
+    // True for an element inside ANY tbody row that is not a data row: an open detail row, an
+    // empty-state row, a group header, or a row of a table nested in a detail form. That breadth is
+    // deliberate: such rows' checkboxes, buttons and links belong to their own content, so the
+    // row-cursor keys must leave them alone instead of pulling focus back out to the data rows
+    // (issues #26, #41).
+    function inNonDataRow(table, target) {
+        var tr = target && target.closest ? target.closest('tbody > tr') : null;
+        return !!tr && table.contains(tr) && rowIdFromElement(table, tr) === null;
     }
 
     function focusedDataRow(table) {
@@ -318,6 +342,43 @@
         st.activeIndex = next;
         rows[next].focus();
     }
+
+    // htmx's history snapshot is an innerHTML string: the data-table-expand-bound attributes
+    // survive into a cache-hit Back restore, but the listeners do not. Without this, bindRow()
+    // and bindToggleButton() skip every restored row as "already bound" and clicks do nothing.
+    // Runs after the restore's own htmx:load pass, so it clears the stale flags and rebinds.
+    // Skipped on a cache-miss restore (detail.cacheMiss): htmx swaps the fresh server page and
+    // settles it first, so htmx.onLoad has already bound the new rows; clearing the flags here
+    // would bind each row a second time.
+    // (Stripping on htmx:beforeHistorySave instead would mutate the live page, whose rows still
+    // have listeners, and double-bind them on the next load.)
+    //
+    // The snapshot also keeps whichever row was open when the user paged away, but the in-memory
+    // state was nulled by that page change, so the row would show open yet be untracked: its first
+    // click re-"expands" it (looks dead), opening another leaves two open, and a lazy table gets a
+    // second copy of the fixed-id detail. Collapse it instead of adopting it, matching what a
+    // cache-miss restore shows (a fresh, all-collapsed page).
+    function collapseStaleOpenRows() {
+        getTables().forEach(function (table) {
+            getDataRows(table).forEach(function (row) {
+                if (row.dataset.expanded === 'true') hideDetail(table, rowIdFromElement(table, row));
+            });
+            var st = getState(table);
+            if (st.expandedRowId !== null) {
+                st.expandedRowId = null;
+                if (window.keymap) window.keymap.popLayer('table-expand.' + table.id);
+            }
+        });
+    }
+
+    document.addEventListener('htmx:historyRestore', function (event) {
+        if (event.detail && event.detail.cacheMiss) return;
+        document.querySelectorAll('[data-table-expand-bound]').forEach(function (el) {
+            delete el.dataset.tableExpandBound;
+        });
+        collapseStaleOpenRows();
+        bindAllTables();
+    });
 
     if (window.htmx) {
         window.htmx.onLoad(function (el) {
@@ -356,9 +417,10 @@
             // ArrowDown isn't a single-character sequence, so keymap's own typing-target
             // guard doesn't cover it (only 'j' gets that for free) -- guard it here too, or
             // this would steal the arrow key from a textarea/select inside an open detail row.
-            if (isTypingTarget(event.target)) return;
+            if (isTypingTarget(event.target) || keepsArrow(event)) return;
             var table = currentTable(getTables());
             if (!table) return;
+            if (inNonDataRow(table, event.target)) return;
             event.preventDefault();
             moveCursor(table, 1);
         }
@@ -370,9 +432,10 @@
         keys: ['ArrowUp', 'k'],
         label: 'Move row cursor up',
         handler: function (event) {
-            if (isTypingTarget(event.target)) return;
+            if (isTypingTarget(event.target) || keepsArrow(event)) return;
             var table = currentTable(getTables());
             if (!table) return;
+            if (inNonDataRow(table, event.target)) return;
             event.preventDefault();
             moveCursor(table, -1);
         }

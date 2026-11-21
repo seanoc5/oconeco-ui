@@ -29,9 +29,18 @@
  [headerRight] and [body] are fragment expressions (~{::name} or ~{page :: name}), not strings --
  callers pass null explicitly when there's nothing to render, matching this codebase's existing
  convention of explicit-null positional fragment params (e.g. attachments-section's trailing null).
- No collapse/actions-menu support yet (policy section 3 mentions "optional collapse" as a future
- shape, not something any of today's migrated panels need) -- left as a follow-up extension point
- rather than built speculatively.
+ Collapse and height resize (forum redesign, Nov 2026): every panel can collapse. The
+ band starts with a chevron <button data-panel-toggle aria-expanded aria-controls="{id}-body">;
+ oconeco/js/panel.js flips the body's [hidden] and aria-expanded. Height resize is opt-in through
+ bodyClass: add `resize-y overflow-auto` (plus a min-h-*) and the body gets the browser's own
+ drag handle; panel.js notices the new height on pointerup. Neither needs a new parameter.
+ Remembering state is the app's job, never localStorage (policy: view prefs live server-side):
+   - render: put `panelStates` (Map<String, com.oconeco.ui.panel.PanelState>, keyed by panel id)
+     in the model; a missing map or entry means open, natural height.
+   - save: add <meta name="oconeco-panel-prefs-url" content="/me/panel-prefs"> to the page;
+     panel.js then PUTs {panelId, open} or {panelId, heightPx} there (CSRF meta honoured). No
+     meta = state lasts until the next page load.
+ The band's bottom line lives on the body (border-t) so a collapsed panel has no double rule.
 
  panelx adds [titleAside] (corpusminder #1728): controls that sit right after the <h2> instead of
  pushed right -- a status badge, a view toggle, a search box that should grow. Declare the
@@ -40,22 +49,64 @@
  panel(...) is panelx with titleAside=null, kept so the existing five-argument callers don't change
  (Thymeleaf rejects a call whose argument count differs from the signature, so the extra
  parameter can't just be appended to panel).
+
+ panelcue (oconeco-ui#4, display taxonomy) adds [cueClass] and [cues] after body: cueClass is appended to
+ the <section>'s class (oc-standing-exploratory, oc-origin-source, oc-origin-calculated; see
+ static/oconeco/css/display-taxonomy.css), and cues is a fragment expression for the chips that sit
+ in the band right after the title (and after titleAside), normally
+ ~{oconeco/taxonomy :: chips(standing, audience, origin)}. panelx is panelcue with both null, so the
+ markup of every existing caller is unchanged.
+
+ panellevel (oconeco-ui#5) adds a trailing [level], the heading tag of the title: 'h2' (default, and
+ what every other fragment passes) through 'h6'; null or any other value falls back to h2. A panel
+ nested inside an expanded row or another panel calls panellevel with 'h3'/'h4' so the heading
+ outline does not jump backwards. The title-adjacent slot needs nothing new: panelx's titleAside
+ already covers corpusminder #1728's Content panel (view toggle, flex-1 search, page-size select,
+ Upload) and Upload-progress panel (status badge plus conditional "refreshing" text).
 -->
 <th:block th:fragment="panel(id, title, headerRight, bodyClass, body)"
           th:replace="~{oconeco/panel :: panelx(${id}, ${title}, null, ${headerRight}, ${bodyClass}, ${body})}"></th:block>
 
-<section th:fragment="panelx(id, title, titleAside, headerRight, bodyClass, body)"
+<th:block th:fragment="panelx(id, title, titleAside, headerRight, bodyClass, body)"
+          th:replace="~{oconeco/panel :: panelcue(${id}, ${title}, ${titleAside}, ${headerRight}, ${bodyClass}, ${body}, null, null)}"></th:block>
+
+<th:block th:fragment="panelcue(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues)"
+          th:replace="~{oconeco/panel :: panellevel(${id}, ${title}, ${titleAside}, ${headerRight}, ${bodyClass}, ${body}, ${cueClass}, ${cues}, 'h2')}"></th:block>
+
+<section th:fragment="panellevel(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level)"
           th:id="${id}"
           th:aria-labelledby="${id + '-title'}"
+          th:with="ps=${panelStates != null ? panelStates.get(id) : null},
+                   open=${ps == null or ps.open != false},
+                   h=${ps != null ? ps.heightPx : null}"
+          data-panel
+          th:classappend="${cueClass}"
           class="rounded-lg border border-line-strong bg-surface overflow-hidden">
-    <div class="flex flex-wrap items-center gap-2 px-3 py-1.5 bg-band border-b border-line-strong">
-        <h2 th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h2>
+    <div class="flex flex-wrap items-center gap-2 px-3 py-1.5 bg-band">
+        <button type="button" data-panel-toggle
+                th:aria-expanded="${open}"
+                th:aria-controls="${id + '-body'}"
+                th:aria-label="${'Show or hide ' + title}"
+                class="-ml-1 p-0.5 rounded text-ink-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent [&[aria-expanded=false]>svg]:-rotate-90">
+            <svg class="w-3.5 h-3.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <th:block th:switch="${level}">
+            <h3 th:case="'h3'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h3>
+            <h4 th:case="'h4'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h4>
+            <h5 th:case="'h5'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h5>
+            <h6 th:case="'h6'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h6>
+            <h2 th:case="*" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h2>
+        </th:block>
         <th:block th:if="${titleAside != null}"><th:block th:replace="${titleAside}"></th:block></th:block>
+        <th:block th:if="${cues != null}"><th:block th:replace="${cues}"></th:block></th:block>
         <div th:if="${headerRight != null}" class="ml-auto flex items-center gap-2 text-xs">
             <th:block th:insert="${headerRight}"></th:block>
         </div>
     </div>
-    <div th:class="${bodyClass} ?: ''">
+    <div th:id="${id + '-body'}" data-panel-body
+         th:hidden="${!open}"
+         th:style="${h != null} ? |height: ${h}px|"
+         class="border-t border-line-strong" th:classappend="${bodyClass}">
         <th:block th:insert="${body}"></th:block>
     </div>
 </section>

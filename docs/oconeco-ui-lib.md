@@ -10,15 +10,18 @@ seanoc5/corpusminder-spring#1339 phase 5, with its git history.
 | Area | Library | Stays in each app |
 |---|---|---|
 | Table kit | `com.oconeco.ui.table.*` (`TableModel`, `MiniTableModel`, `PageSizePolicy`, `HoverCardMeta`, `Cell`), fragments `templates/oconeco/{table,mini-table,column-chooser,view-prefs-toolbar,entity-icons}.html`, JS `static/oconeco/js/{column-chooser,view-prefs-toolbar,table-expand,row-detail-toggle,bulk-select-kit}.js` | page-specific table JS, the app's own persistence for saved view prefs |
-| Building blocks | fragments `templates/oconeco/{panel,empty,button,composer}.html` | |
+| Building blocks | fragments `templates/oconeco/{panel,split,empty,button,composer}.html`, JS `static/oconeco/js/{panel,split}.js`, `com.oconeco.ui.panel.{PanelState,PanelStateUpdate,PanelStatesAdvice}` | storing panel state per user (open, height, splitter width) behind its prefs endpoint |
+| Menu active edge | CSS `static/oconeco/css/menu-active-edge.css` (token `--menu-active-edge`; see `app-palettes.md`) | the per-app token value and the menu markup |
+| Display taxonomy | CSS `static/oconeco/css/display-taxonomy.css`, fragments `templates/oconeco/{taxonomy,display-mode}.html` (and `panel :: panelcue`), JS `static/oconeco/js/display-mode.js`; see `display-taxonomy.md` | the server-side resolvers and the stored preference |
 | View prefs | `com.oconeco.ui.viewprefs.SavedViewPrefs` (interface), `ViewPrefsDefaults` | the app's own view-prefs table and service |
 | Keymap | `com.oconeco.ui.keymap.*` (`KeymapAction`, `KeymapCatalog`, `KeymapProfile`, `KeymapReservedCombos`), JS `static/oconeco/js/keymap.js` | the app's own action list |
 | Omnibar | JS `static/oconeco/js/command-palette.js` | the command registry (routes and labels) |
+| Themes | CSS `static/oconeco/css/themes.css`, Kotlin `com.oconeco.ui.theme.{OconEcoTheme,OconEcoThemes}`, fragment `templates/oconeco/theme-picker.html`; see "Themes" below | the app's default theme, the hidden list, the saved choice in its own `user_settings`, the POST endpoint |
 | Hover card | fragment `templates/oconeco/hover-card.html`, JS `static/oconeco/js/hover-card.js` | the data at each call site |
 | Toasts | JS `static/oconeco/js/{toast,undo-toast,job-toast}.js` | the response-header helper |
 
-Not in it yet: the chrome (left menu, header, Focused/Complete toggle) and the theme-token CSS.
-Both still live in corpusminder; see "Next" below.
+Not in it yet: the chrome (left menu, header, Focused/Complete toggle), which still lives in
+corpusminder; see "Next" below.
 
 Templates are referenced as `~{oconeco/...}` and scripts as `/oconeco/js/...`. Spring Boot serves
 them from the classpath, merged with the app's own `templates/` and `static/`, with no extra
@@ -40,8 +43,8 @@ still gets full behavior:
   `web.keymap.KeymapActionCatalog` still owns the actual ~20-item action list (it's corpusminder's
   own route/label data) and wraps one `KeymapCatalog` instance over it.
 
-No theme-resolver interface was designed in this carve — theme tokens stayed in corpusminder
-entirely (see Deferred below), so there was nothing yet to put behind an interface.
+Themes (oconeco-ui#7) need no interface: an app passes its default to `OconEcoThemes` and keeps the
+saved id wherever it likes (see "Themes" below).
 
 `PageSizePolicy` did not need a new interface: the library's `com.oconeco.ui.table.PageSizePolicy`
 is already generic (`elevated: Boolean` rather than a `User`/`UserRole`), and corpusminder's
@@ -72,9 +75,10 @@ Why a submodule and not a published jar (decided in #1339 phase 5):
   build, a release workflow, and a per-package Actions access grant for each app's CI.
 - **The exact commit is pinned** in each app's git history, so a deploy always builds the library
   version that app was tested with.
-- **Tailwind sees the sources.** Each app's `tailwind.config.js` globs
-  `./oconeco-ui/oconeco-ui-lib/src/main/resources/**`, so classes used only in library templates
-  are not purged. A jar would need an extract step before every CSS build.
+- **Tailwind sees the sources.** Each app's CSS build scans
+  `oconeco-ui/oconeco-ui-lib/src/main/resources/**`, so classes used only in library templates
+  are not purged: a `content` glob in `tailwind.config.js` on Tailwind 3, an `@source` line in the
+  entry CSS on Tailwind 4 (the standard; see `tailwind-4.md`). A jar would need an extract step before every CSS build.
 - **One file to change later.** If publishing ever wins, an app swaps the two `settings.gradle.kts`
   lines for a Maven coordinate. Nothing else in the app refers to how the library arrives.
 
@@ -99,14 +103,122 @@ Plugin versions in `oconeco-ui-lib/build.gradle.kts` (Kotlin, Spring dependency-
 must equal the consuming app's own: Gradle rejects a second version of a plugin already on the
 build's classpath. Bump them here and in the apps together.
 
+### Testing the client JS
+
+The library's browser JavaScript has its own headless suite in `tests/js/` (Playwright driving
+Google Chrome against static fixture pages; no app, no Spring context). Dev tooling only: it sits
+outside `oconeco-ui-lib/`, so nothing from it ships in the library artifact. CI runs it as the
+`js` job in `.github/workflows/ci.yml`.
+
+```
+cd tests/js && npm ci && npm test
+```
+
+Needs Node 22 and Google Chrome installed. Every spec runs twice, once against htmx 1.9.10 and
+once against 2.0.11 (the newest 2.x an app vendors), both pinned in `tests/js/package.json`.
+Today it covers `table-expand.js` (toggle, one row open at a time, `e`/`j`/`k`) and `keymap.js`
+(single-key shortcuts fire with a checkbox, radio or button focused, not with a text input,
+textarea, select or contenteditable focused).
+
+To add a script: add a fixture page under `tests/js/fixtures/` (load the script through
+`load.js`'s `data-widgets` attribute) and a `*.spec.js` under `tests/js/specs/`.
+
 ## Next
 
 1. **Other apps adopt it**: fand-app first (#1339 carve 2), then SAMlytics, civicstrata and
-   spring-search-tempo after their Tailwind moves. Each drops its copied files (for example
+   spring-search-tempo after their moves to Tailwind 4. Each drops its copied files (for example
    SAMlytics' own `static/js/command-palette.js`) for the submodule.
 2. **Chrome extraction**: a nav-model interface the shared left menu and header render against,
    each app supplying its own implementation.
-3. **Theme-token CSS**: the `[data-theme]` blocks from corpusminder's `tailwind-input.css` as a
-   Tailwind preset plus a tokens stylesheet, with a theme-resolver interface. Wants a
-   visual-regression check first.
-4. **CI here**: a small workflow running `./gradlew :oconeco-ui-lib:test` on PRs.
+3. **Switch corpusminder, then fand-app, to the lib's themes** (oconeco-ui#7 rollout): corpusminder
+   first with before/after screenshots of `/admin/ui-kit` and the corpus page; fand-app next,
+   replacing daisyUI's browser-only choice (closes fand-app#1651) and deleting its local
+   stopgap token definitions from PR #1887.
+
+## Themes (issue #7)
+
+One shared set; the colours are in `themes.css`, nowhere else.
+
+| Id | Label | Tier | Offered by |
+|---|---|---|---|
+| `charcoal` | Charcoal | supported | corpusminder (its default) |
+| `ledger-green` | Ledger green | supported | fand-app (default) |
+| `public-record-blue` | Public-record blue | supported | civicstrata (default) |
+| `federal-teal` | Federal teal | supported | SAMlytics (default) |
+| `slate-indigo` | Slate indigo | supported | spring-search-tempo (default) |
+| `night` | Night (dark) | supported | every app |
+| `high-contrast` | High contrast | supported | every app |
+| `honey-gold` | Honey gold (the gold demo theme) | **experimental** | every app |
+| `paper` | Paper (light menu) | **experimental** | every app |
+
+**Supported** themes carry the contrast test and the corpusminder before/after screenshots.
+**Experimental** themes show an "experimental" badge in the picker and are promoted at go-live;
+they pass the same contrast test already. Anything else (corpusminder's other seven named themes,
+the `System` choice) is no longer offered.
+
+An app may hide only the experimental themes (a `hidden` entry naming the default, Night or High contrast is ignored: every app offers those three).
+
+An app wires it in four steps:
+
+1. `@import` `themes.css` in its Tailwind 4 entry CSS (`tailwind-4.md`).
+2. Resolve once per request: `OconEcoThemes.resolve(savedId, appDefault, hidden)`. A null, retired,
+   hidden or foreign id gives the app default without error. Render `<html th:attr="data-theme=${theme.id}">`.
+3. In the profile menu: `th:replace="~{oconeco/theme-picker :: themePicker(${themes}, ${theme.id}, @{/settings/theme})}"`
+   with `themes = OconEcoThemes.forApp(appDefault, hidden)`.
+4. A POST endpoint reads the `theme` form field, checks it against `forApp(...)`, and saves it in
+   the app's own `user_settings`.
+
+`prefers-color-scheme` is not read by the lib: an app that wants "follow the system" for a user
+with no saved choice picks `night` or its default in step 2.
+
+Adding or changing a theme: edit `themes.css` and `OconEcoThemes` together. `ThemesCssContrastTest`
+fails if the two disagree, a token is missing, or any text/background pair is under 4.5:1.
+
+## In-place table (issue #8)
+
+`TableModelBuilder.inPlace()` makes sort and pager links swap `#<tableId>-wrap` via htmx (with
+`hx-push-url` and the `-loading` indicator). The controller must return `oconeco/table :: table`
+only when `HX-Request` is set, `HX-Boosted` is not, and `HX-History-Restore-Request` is not (a history-cache-miss
+restore also sends `HX-Request`, and a bare fragment there has no page chrome), and send
+`Vary` on all three headers: call `TableFragmentRequest.wantsFragment(request, response)`. Limitation: a
+filter form outside the wrapper (its `sort`/`size` inputs, engine chips) is not refreshed by the
+swap; leave `inPlace` off on pages with one until that is done out-of-band.
+
+## One-line rows (UI policy §5, the default)
+
+Every `oconeco/table` follows the policy's "rows are one line" rule. A table that truly can't,
+opts out with a one-line reason:
+
+```kotlin
+TableModelBuilder("posts", "/posts")
+    .primaryColumn("Title")                        // takes whatever width is left
+    .column("linked", "Linked to", widthPercent = 25)
+    .column("created", "Created", widthRem = 7)    // fixed width in rem
+    .actionsColumnWidth(6)                         // fixed actions-column width in rem
+
+TableModelBuilder("addresses", "/addresses")
+    .wrapRows("each address is three lines and they are the point of the page")
+```
+
+`wrapRows(reason)` requires a non-blank reason. It renders the old wrapping table and writes the
+reason to `data-wrap-rows-reason` on the `<table>`, so the exception shows in the page source.
+
+What one-line rows do:
+
+- The `<table>` is `width:100%` with auto layout. The primary column takes what is left (its
+  `<th>` is `100% − sum(widthPercent)`, or `primaryColumnWidthPercent`); a `widthRem` column gets
+  exactly that width; a `widthPercent` column its share; an unsized column fits its content up to
+  its `maxWidthRem` (else 16rem), then cuts off. Cells of sized columns carry `max-width:0`, so content can't widen them.
+  The last cell in a row (usually actions) doesn't wrap. If the unsized columns' content plus the
+  fixed widths exceed the page, the table scrolls sideways as before; give those columns widths.
+- Each cell's content sits in a one-line clip box (`truncate`, `max-height:1lh`, `min-width:0`
+  on its children): cut off with "…", never wrapped. App markup that stacks lines (`<br/>`,
+  `<div>`s) shows its first line only. The primary cell has two such lines when it has a search
+  snippet (label line, snippet line). `maxWidthRem` caps the column instead of wrapping it.
+- A clip box whose text really is cut off (wider or taller than its box) shows its fuller text, up
+  to 400 characters then "…", in a hover card: after ~400ms of hover, or with `i` on the focused
+  row (first cut-off cell). Stacked lines are joined with " · ". Short cells show nothing. It is
+  one shared `popover` per table (`#<tableId>-clip-card`), driven by `hover-card.js` via
+  `[data-hover-card-clip]`; never `title=`.
+- The actions cell comes from the app's `actionsFragment`, so the lib doesn't wrap it; keep its
+  content to glyph buttons that fit `actionsColumnWidth`.

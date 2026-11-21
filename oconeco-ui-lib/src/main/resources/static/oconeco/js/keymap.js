@@ -82,6 +82,8 @@
             showOverlay: function () {},
             toggleOverlay: function () {},
             formatKeySeq: function (seq) { return seq; },
+            isTypingTarget: function () { return false; },
+            keepsArrowKeys: function () { return false; },
             beginCapture: function () {},
             endCapture: function () {}
         };
@@ -178,8 +180,26 @@
             return false;
         }
         var tag = (target.tagName || '').toLowerCase();
-        return tag === 'input' || tag === 'textarea' || tag === 'select' || !!target.isContentEditable;
+        if (tag === 'input') {
+            // Inputs that take no typed text (a focused checkbox stays focused after a click)
+            // must not swallow page shortcuts; Space/Enter still toggle natively.
+            return !NON_TEXT_INPUT_TYPES.has((target.type || '').toLowerCase());
+        }
+        return tag === 'textarea' || tag === 'select' || !!target.isContentEditable;
     }
+
+    // Controls that use the arrow keys natively although they take no typed text: a radio group
+    // moves/selects with Up/Down, a slider changes value. Page-level arrow shortcuts must leave
+    // these alone (keyboard accessibility); letter shortcuts like 'j' are unaffected.
+    function keepsArrowKeys(target) {
+        if (!target || (target.tagName || '').toLowerCase() !== 'input') {
+            return false;
+        }
+        var type = (target.type || '').toLowerCase();
+        return type === 'radio' || type === 'range';
+    }
+
+    var NON_TEXT_INPUT_TYPES = new Set(['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file']);
 
     function rebuildDispatcher() {
         if (unsubscribe) {
@@ -461,6 +481,8 @@
         showOverlay: showOverlay,
         toggleOverlay: toggleOverlay,
         formatKeySeq: formatKeySeq,
+        isTypingTarget: isTypingTarget,
+        keepsArrowKeys: keepsArrowKeys,
         beginCapture: beginCapture,
         endCapture: endCapture
     };

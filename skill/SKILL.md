@@ -23,15 +23,31 @@ and clear hierarchy beat looks. Phones only need to not break.
 
 ## Where each app stands (check before writing markup)
 
-- **corpusminder** is the prototype. Shared components get built here first:
-  `ui/table`, `ui/field`, `keymap.js`, the omnibar and theme tokens. Until a component
-  exists, follow the rules below with the fragments that exist today
-  (`fragments/editable-list/`). Don't invent a one-off component that the shared one
-  will replace.
+- **Shared components live in `oconeco-ui-lib`** (this repo, a git submodule at
+  `oconeco-ui/` in each app): fragments `oconeco/table`, `oconeco/mini-table`,
+  `oconeco/column-chooser`, `oconeco/panel` (`panel`/`panelx`/`panellevel` for a non-h2 title; **every card is a panel**,
+  main column included, never hand-built; every panel collapses; height resize on by default via
+  `resize-y overflow-auto` in `bodyClass`, opt out with a comment only when content can't grow; never width:
+  multi-column layouts get `oconeco/split :: handle` between columns at `lg`+ (row markup in the fragment comment);
+  load `oconeco/js/panel.js` and `oconeco/js/split.js`), `oconeco/empty`,
+  `oconeco/button`, `oconeco/composer`, `oconeco/hover-card`, `oconeco/view-prefs-toolbar`,
+  `oconeco/entity-icons`, `oconeco/taxonomy`, `oconeco/display-mode`, plus `keymap.js`, the omnibar
+  (`command-palette.js`) and the toasts. See `docs/oconeco-ui-lib.md`.
+- **corpusminder** is still the prototype: a new shared piece is built and proven there,
+  then moved into the lib. Still app-local in corpusminder today: `fragments/ui/field`
+  (edit in place), the chrome (left menu, header, Focused/Complete toggle) and the
+  theme-token CSS (moving to the lib in oconeco-ui#7). Don't invent a one-off component
+  that a shared one will replace.
+- **Tailwind 4 is the standard** for every app (decided 2026-11-05; how-to in
+  `reference/tailwind-4.md`). corpusminder (Tailwind 3.4) and fand-app (Tailwind 3 +
+  daisyUI) upgrade in place as planned projects. Don't hand-convert a page to v4 syntax inside
+  an unrelated issue, and don't add v3-only syntax (`tailwind.config.js` entries,
+  `@tailwind` directives, `flex-shrink-*`, `bg-opacity-*`).
 - **fand-app** is the second prototype. It's Tailwind + daisyUI, has a `/` omnibar and
   uses htmx-spring-boot. It adopts the shared layer after corpusminder.
 - **SAMlytics, civicstrata, spring-search-tempo** are on Bootstrap 5 today and will
-  **all move to Tailwind** (decided). That move is a planned project per app, not
+  **all move straight to Tailwind 4** (decided), with the default colour palette removed
+  (`@theme { --color-*: initial; }`) from the start, so literal colour classes don't compile. That move is a planned project per app, not
   something to do inside an unrelated issue. Until then, apply the behavioural rules
   (tables, keys, editing) with the existing CSS, and don't add new Bootstrap-only
   widgets that will be hard to port.
@@ -42,8 +58,8 @@ and clear hierarchy beat looks. Phones only need to not break.
 ## Tables (index/list pages)
 
 1. **Primary field first:** label, then name, then title, then url, then
-   "Untitled #id". It's always column 1, links to the detail page, and is the default
-   sort.
+   "Untitled #id". It's always column 1 (after the leading type glyph, which is the
+   row's link to the detail page; the field's text is not a link) and is the default sort.
 2. **No id column.** id, uuid, created and updated go in a hover card on the primary
    field. It opens after ~400ms hover or on keyboard focus (`i`) and is an HTML
    `popover`, never `title=`.
@@ -66,11 +82,14 @@ and clear hierarchy beat looks. Phones only need to not break.
    search bar offers a **side-by-side narrow compare**: one column per engine showing
    rank, primary field and snippet, with items only one engine found highlighted.
 9. **Dense:** table text 12.5px, cells about `px-3 py-1.5`, no cards on index pages,
-   no `p-6` slabs. Numbers `tabular-nums` and right-aligned. Dates are relative, with
-   the exact time in the hover card.
+   no `p-6` slabs. Numbers `tabular-nums` and right-aligned. Dates: "3 h ago",
+   "yesterday", "4 days ago", "3 weeks ago", then `yyyy-MM-dd` from one month on; exact
+   time in the hover card; fading-green freshness tokens `--fresh-1`…`--fresh-4` on a
+   fast (days/weeks) or slow (months/years) scale, never red.
 10. An empty state that says why it's empty (filters active?).
-    Per-view settings live in **one "Table settings" menu** per table (corpusminder
-    `fragments/ui/table-settings`, from #1329; formerly the "Columns" chooser): a Rows per
+    Per-view settings live in **one "Table settings" menu** per table (the lib's
+    `oconeco/column-chooser :: chooser(table)`, corpusminder #1283/#1329; formerly the
+    "Columns" chooser): a Rows per
     page section, then Columns, and any future setting (density, …) as another section. Never
     a separate page-size `<select>` or another settings button.
 11. View preferences (columns, density, page size, engines, filter panel open) go
@@ -80,9 +99,41 @@ and clear hierarchy beat looks. Phones only need to not break.
     a request with *any* table parameter uses only its own parameters plus app
     defaults, never gap-filled from saved prefs, so two tabs stay independent.
 
+**Full by default; rows are one line** (decided 2026-11-19, policy §5):
+- Every table is full (settings menu, sort, filters, search, pager, click-to-expand). A
+  simple list is a `TableModel` opt-out with a one-line reason; lint counts opt-outs.
+- Content never sets the table's width: `width: 100%`, primary column takes the rest, sized
+  columns keep their width, others fit content up to a cap (`maxWidthRem`, else 16rem).
+  `oconeco/table` does this by default; opt out with `wrapRows(reason)`.
+- A collapsed row is **one line**: every text cell `truncate` (+ `min-w-0` on flex
+  children), never wrapped or `line-clamp`; fuller text in the hover card.
+- The leading type glyph is the only link (replaces the trailing ↗). A click anywhere else
+  expands the row to 3–5 lines, one row open at a time; a click ending a text selection
+  does nothing. `x` toggles, Enter opens, `e`/F2 edits.
+- Row actions are glyphs in a narrow last column, each with a hover card (name + key) and
+  `aria-label`; more than three go in a ⋯ menu. Badges never wrap: short label or glyph +
+  word, full wording in the hover card.
+- Columns: pick, drag to reorder, drag the edge to resize (double-click resets), saved as
+  view prefs. Built last.
+- Build order: one-line rows › expand › dates › glyph actions › column reorder/resize.
+  Every option ships with a `tests/js/specs` browser test.
+- Long text: cut off; hover card up to ~a paragraph; full content in a `<dialog>` opened
+  from the expanded row (`o`). Density yields to importance only for named exceptions;
+  today one: search/match tables may add **one** full-width snippet line (highlighted).
+- Header hover cards for any non-obvious or glyph column (what, values, why blank). A
+  near-constant column (Active = Yes) is hidden and becomes a filter defaulting to it.
+- Future dates "in 3 days", absolute beyond a month either way. Deadlines: future green
+  (`--due-open`), past brown + "closed" (`--due-closed`); never blue or red.
+- Per-row notes/verdicts/tags are edited on the row, never in a form above the list.
+  Boost · Bury · Note works on hand-selected text and on search highlights (one signal).
+  In a workspace with a details panel, a row click loads the panel instead of expanding.
+- Fact/metadata grids: labels in a ~20% left column on `bg-band`, semibold; values in ink.
+  Long text fields: label above, text fills the width, plain ink on surface, matches
+  highlighted. Main/rail about 2/3 : 1/3 on `lg`+, stacked below.
+
 Target shape, once built: the controller builds a `TableModel` with a Kotlin builder
-and the template calls `ui/table :: table(${table})`. Until then, hand-written tables
-must still meet rules 1–10.
+and the template calls `oconeco/table :: table(${table})` (shipped; corpusminder uses it on
+every list page). Hand-written tables must still meet rules 1–10.
 
 **Sub-tables** (a list inside a detail page): any list that can grow past its default size
 is a real table, never a silent "first N".
@@ -93,8 +144,8 @@ is a real table, never a silent "first N".
 - Its URL params carry a prefix via `@Qualifier("x") Pageable` (`x_page`, `x_size`,
   `x_sort`, `x_q`, `x_view`).
 - Alternate views (fat/thin, table/tree) are a header toggle, saved as a view pref.
-- A row click selects it; a ↗ glyph or Enter opens the detail page; an expanding row shows
-  more fields and a preview.
+- A row click expands it (more fields and a preview); the leading type glyph or Enter
+  opens the detail page.
 - Pipeline stages show as compact glyphs. The cell is empty when the stage hasn't run, and
   the last-run date goes in the hover card.
 
@@ -109,15 +160,15 @@ reference pages):
 - **A wide main column** (contents, threads, jobs) plus **a narrow rail** (settings,
   sharing, links, launch actions), flex-wrap so they stack on narrow screens. A list-member
   entity can add a `?layout=triage` toggle with a sibling column and `j`/`k`.
-- **Panels:** bordered, with the same thin `bg-band` header. Empty sections are one line with
+- **Panels:** every card is an `oconeco/panel` (collapses, height-resizable), bordered, with the same thin `bg-band` header. Empty sections are one line with
   their add action, and at most one composer is open by default.
 - **Action lists** are rows with a cost tag (free · LLM $ · local LLM · eval), never a
   button wall.
-- **Links:** underline only in running text. Elsewhere use the accent colour, a ↗ glyph
-  to open, and a row click to select.
+- **Links:** underline only in running text. Elsewhere use the accent colour; in a table
+  the leading type glyph opens and a row click expands.
 - Every `hx-*` region has an indicator and an inline error with Retry.
 
-- **One `ui/field` per field** (label, value, edit control, save-status slot), reused
+- **One field fragment per field** (`ui/field`; today corpusminder's `fragments/ui/field :: field(f)`) (label, value, edit control, save-status slot), reused
   on detail pages, inline row edits and create/edit pages. Create and edit share one
   template.
 - **Edit in place with autosave:** blur or Enter sends `PATCH /x/{id}/field/{field}`
@@ -170,6 +221,27 @@ reference pages):
 - In corpusminder, the omnibar reads the menu registry (#875) and extends the Ctrl+K
   palette (#876). Don't build a second registry.
 
+## Menu entries and the Ctrl-K palette (policy §8 "Navigation registry and the palette")
+
+Adding or moving a page? Its menu entry and its Ctrl-K entry are the same registry row.
+
+- **One registry per app** feeds the sidebar and the palette endpoint (fand-app
+  `NavRegistry`, corpusminder `nav_entries`). Never add a second hand-written list, a
+  palette seed row for a page the registry covers, or a palette that scrapes the rendered
+  sidebar (SAMlytics and civicstrata do today; their issues replace it).
+- **Every entry has a one-line `description` and `keywords`:** the words people type
+  (verbs, nouns, abbreviations, old names). `paletteLabel` where two labels collide.
+- **Roles live in the registry,** read from one viewer object by both surfaces; no
+  `sec:authorize` on a nav link. A link must never be shown to a role whose URL returns 403.
+- **A new full-page `GET` route** is a registry row or a commented allowlist entry in the
+  coverage test (corpusminder's `NavEntryCoverageTest` is the model).
+- **Matching:** every typed word must match; label beats keywords beats description;
+  word prefix and substring both count. Reference: fand-app `score()`. Don't write another.
+- **Page actions (proposed, not yet decided):** a named job button (Refresh All, Run check
+  now, Full Load) may get a `kind=action` row that opens its page with the button focused.
+  The palette never runs it. Per-row, destructive and Save-style buttons never go in.
+- Ctrl-K goes through `keymap.js`, not a private `keydown` listener.
+
 ## App chrome (every app)
 
 - **Header, 44px:** logo (always goes home) · app name · breadcrumb · omnibar ·
@@ -198,17 +270,22 @@ reference pages):
   tri-band, fand-app green, civicstrata blue, SAMlytics teal with a dark teal menu, spring-search-tempo slate/indigo (see
   `docs/app-palettes.md`).
 - Dark mode and named themes are coming, so **every colour is a token**: CSS variables
-  (`--surface`, `--ink`, `--line`, `--accent`, `--ok/--warn/--bad`) mapped into the
-  Tailwind config. Use `bg-surface`, `text-ink` and `bg-accent`, **never literal
+  (`--surface`, `--ink`, `--line`, `--accent`, `--ok/--warn/--bad`) mapped to utilities
+  with `@theme inline` in the app's entry CSS (Tailwind 4; no `tailwind.config.js`). Use `bg-surface`, `text-ink` and `bg-accent`, **never literal
   colours** (`bg-white`, `text-gray-700`, `bg-indigo-600`).
-- A theme is a `[data-theme="…"]` block set on `<html>` from the user's setting, with
-  `prefers-color-scheme` as the default. daisyUI themes are acceptable if the app
+- A theme is a `[data-theme="…"]` block set on `<html>` from the user's setting, falling
+  back to the app's default theme (the lib does not read `prefers-color-scheme`). daisyUI themes are acceptable if the app
   adopts daisyUI.
-- **Gold/amber:** mid-tone gold with dark text, or gold as the highlight on a dark or light frame. Never gold text on a light page. Every text/fill pair reaches 4.5:1. Shared themes: oconeco-ui#7.
+- **Gold/amber:** mid-tone gold with dark text, or gold as the highlight on a dark or light frame. Never gold text on a light page. Every text/fill pair reaches 4.5:1. **Themes live only in `oconeco-ui-lib`** (`themes.css`, `OconEcoThemes`, the `oconeco/theme-picker` fragment); never copy token blocks into an app (oconeco-ui#7).
+- **Colour meanings (decided 2026-11-08, policy section 3):** when a colour means several things, precedence is **app frame identity › action accent › status (`--ok/--warn/--bad`) › category (`--ent-*`, section colours)**; the lower meaning must stay distinguishable. E.g. a green `--ok` badge on a green-framed page is not the frame green (fand-app uses a teal-leaning `--ok`), and `--warn` is never gold where gold is a category. Status always carries a word or glyph too. Data and check: `tests/colour/`.
+- **Display taxonomy (adopted 2026-11-08, oconeco-ui#4; opt-in):** exploratory containers get a dashed border, origin is a hue plus glyph and words (Detailed mode and drill-down only), power-user content gets a lock chip. Never colour-only. Class names, Clean/Detailed, the toggle and the token dependency are in `reference/display-taxonomy.md` (shipped next to this file; `docs/` is not in worker containers). **Use `oc-standing-exploratory` / `panel :: panelcue` only where an app has a real official-versus-exploratory distinction** (today fand-app; SAMlytics candidates next). Unmarked panels count as official, and an app without that distinction adds nothing and pays nothing. The app must also render `data-display` on `<body>` on load; the control only reacts to changes.
 - **Accents:** one per theme, as that theme's `--accent`; each app's default theme is in `reference/app-palettes.md`. Shared
   by buttons, links, focus rings and the selected row.
 - **Type scale:** 11 / 12.5 / 14 / 16 / 20px. Nothing larger on working pages.
+- **Reading mode** (public site, forum, briefs, About pages) uses a different scale: `reference/reading-mode.md`.
 - Native `<dialog>` and `popover` for modals and menus. No Alpine.
+- **No `dark:` variant**: themes swap tokens, templates never branch on dark mode. Opacity
+  modifiers on tokens (`bg-ink/10`) work in Tailwind 4; in a v3 app they silently do nothing.
 
 ## Thymeleaf, HTMX, Kotlin
 
@@ -218,7 +295,9 @@ reference pages):
   its own page (`"concepts/list :: rows"`).
 - Use **htmx-spring-boot** (`@HxRequest`, `HtmxResponse`) rather than reading headers
   by hand. With `hx-boost`, only return a fragment when `HX-Request` is set and
-  `HX-Boosted` isn't.
+  `HX-Boosted` isn't. For an in-place table, also require `HX-History-Restore-Request`
+  to be absent (Back/Forward cache misses send `HX-Request` too) and send `Vary` on all three headers;
+  `TableFragmentRequest.wantsFragment` does both.
 - **Trailing slashes:** `/x/` 308-redirects to `/x` via `TrailingSlashConfig`
   (`UrlHandlerFilter`, ordered ahead of Spring Security). The slash-free URL is
   canonical; never declare a route ending in `/`, and never rewrite the path in place.
@@ -230,7 +309,7 @@ reference pages):
 - After a swap, `autofocus` the intended element. Status text goes in `aria-live`.
 - Each app has an **`/admin/ui-kit`** page rendering every component in every state.
   Copy markup from it, and render-test it.
-- **A CI grep lint flags** a raw `<table>` outside `ui/table` (once it exists),
+- **A CI grep lint flags** a raw `<table>` outside `oconeco/table`,
   `hx-confirm`, inline `<script>`, `p-6` in templates, literal colour classes, stray
   `keydown` listeners and CDN script tags.
 
@@ -239,8 +318,10 @@ reference pages):
 - [ ] Primary field first and linked; no id column; hover card (or a follow-up noted)
 - [ ] `page`/`size`/`sort=field,dir` via `Pageable`; pager top + bottom; URL keeps state
 - [ ] Sortable headers; filter panel with count; debounced search; useful empty state
+- [ ] Every titled card is an `oconeco/panel` (collapses; height resize unless content cannot grow)
 - [ ] Dense spacing; no cards on index pages; token colours only
 - [ ] No new raw `keydown` listener; no modifier+digit or Alt+letter defaults
+- [ ] New page: one registry row with description and keywords (or an allowlist reason); Ctrl-K finds it by a prefix and by a synonym
 - [ ] View model to the template, not an entity; no inline script; JS inits in `htmx.onLoad`
 - [ ] Rendered at least one affected page (and a keyboard pass for anything interactive)
 - [ ] Smells you saw but didn't fix are listed as follow-ups in the PR

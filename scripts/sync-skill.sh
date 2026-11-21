@@ -12,5 +12,6 @@ rsync -a --delete --exclude reference "$repo/skill/" "$dest/"
 # The policy docs ride along as skill reference files: workers in containers can't
 # read this repo directly, but they can read anything under ~/.claude.
 mkdir -p "$dest/reference"
-rsync -a --delete "$repo/docs/" "$dest/reference/"
+# docs/proposals/ holds undecided reviews; workers must not load them as rules.
+rsync -a --delete --exclude proposals "$repo/docs/" "$dest/reference/"
 echo "oconeco-ui: synced skill -> $dest ($(git -C "$repo" rev-parse --short HEAD))"

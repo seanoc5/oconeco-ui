@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>split fixture</title>
+<meta name="oconeco-panel-prefs-url" content="/me/panel-prefs">
+<script src="load.js" data-widgets="split"></script>
+<style>
+  /* What the app's Tailwind classes compile to (see oconeco/split :: handle's comment). */
+  body { margin: 0; }
+  #row { display: flex; width: 1000px; }
+  #start { flex: 0 0 var(--oc-split-start); min-width: 0; }
+  #handle { width: 10px; flex: 0 0 10px; }
+  #rest { flex: 1; min-width: 0; }
+  @media (max-width: 63.99rem) { #handle { display: none; } }
+</style>
+</head><body>
+<!-- The markup oconeco/split renders (see SplitFragmentTest), with a saved width of 60. -->
+<div id="row" data-oc-split="cols" data-oc-split-default="70" style="--oc-split-start: 60%">
+  <div id="start" data-oc-split-start>main</div>
+  <div id="handle" data-oc-split-handle role="separator" aria-orientation="vertical" tabindex="0"
+       aria-valuemin="30" aria-valuemax="80" aria-valuenow="60"></div>
+  <div id="rest">rail</div>
+</div>
+<div id="swap-target"></div>
+</body></html>

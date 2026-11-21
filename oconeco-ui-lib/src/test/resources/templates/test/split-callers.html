@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="row" data-oc-split="cols" data-oc-split-default="70"
+     th:with="splitPs=${panelStates != null ? panelStates.get('cols') : null}"
+     th:style="|--oc-split-start: ${splitPs != null and splitPs.widthPct != null ? splitPs.widthPct : 70}%|">
+    <div data-oc-split-start>main</div>
+    <th:block th:replace="~{oconeco/split :: handle('cols', 70)}"></th:block>
+    <div>rail</div>
+</div>
+</body>
+</html>
