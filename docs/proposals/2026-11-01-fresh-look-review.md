@@ -140,7 +140,7 @@ applies (site, public forum pages, briefs/PDFs, About pages), and what it shares
 
 Each line is a candidate issue; tick when filed (link it) or rejected (say why).
 Status as of 2026-11-21: F1–F8 are all decided (see the policy decision log); what is left is
-two site items in 9 and the per-theme screenshots in 8.
+the per-theme screenshots in 8.
 
 1. [x] **Decide F5:** Tailwind 4 for every app, decided 2026-11-05 (policy decision log; `docs/tailwind-4.md`).
 2. [x] **Brand basics** (F1): `brand/brand.css`, decided 2026-11-08 (#51). Importing it into the site and apps is a follow-up.
@@ -150,7 +150,7 @@ two site items in 9 and the per-theme screenshots in 8.
 6. [x] **Doc drift fixes** (F6): #50, fixed in #54.
 7. [x] **Reading mode doc** (F8): `docs/reading-mode.md` (#35).
 8. [ ] **Visual regression**: Playwright screenshots of `/admin/ui-kit` per theme per app. Partly covered by #7's app-side before/after screenshots; no standing per-theme check filed yet.
-9. [ ] **oconeco-site issues** (§4): the undefined `--color-fg` and literal colours were fixed (oconeco-site#235, #247); the `/products/` layout trial ran (#228). Still open and unfiled: the accent `#1f5b3b` is not a logo colour, and the `products.md` intro paragraph is garbled.
+9. [x] **oconeco-site issues** (§4): the undefined `--color-fg` and literal colours were fixed (oconeco-site#235, #247); the `/products/` layout trial ran (#228); the accent colour is oconeco-site#304 and the garbled `products.md` intro is #305.
 10. [x] **Confirm F7** scope: five apps; spring-search-tempo has its own palette (decision log 2026-10-15).
 
 — drafted by Claude (claude.ai session, 2026-11-01)
