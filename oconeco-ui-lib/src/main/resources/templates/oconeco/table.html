@@ -15,6 +15,8 @@
  fragment itself needs no changes for it, since TableModelBuilder.build already filters
  `table.columns` down to the resolved visible set before this template ever sees it; a hidden
  column's cell is simply never iterated into a `<td>`.
+ Row click (UI policy §5): data-table-expand="${table.expandMode}" -- inline / kit / panel, see
+ TableModel.expandMode and table-expand.js; the leading glyph is the row's only link.
  Inline row expansion (table.expandable, issue #1133) and the bulk-select checkbox column plus
  bulk-action bar (table.selectable, issue #1282) ARE built here: expansion adds a leading toggle
  column plus `data-table-expand="kit"`, acted on by the global `table-expand.js`; selection adds
@@ -68,7 +70,7 @@
         <div th:if="${table.error == null and not #lists.isEmpty(table.rows)}">
             <table class="min-w-full divide-y divide-gray-200" th:id="${table.tableId}"
                    th:classappend="${table.oneLineRows} ? 'w-full [&>tbody>tr>td:last-child]:whitespace-nowrap' : (${table.primaryColumnWidthPercent == null} ? '' : 'w-full')"
-                   th:attr="data-table-expand=${table.expandable} ? 'kit' : null,data-table-expand-lazy=${table.lazyDetail} ? 'true' : null,data-bulk-select=${table.selectable} ? 'kit' : null,data-one-line=${table.oneLineRows} ? 'true' : null,data-wrap-rows-reason=${table.wrapRowsReason}"
+                   th:attr="data-table-expand=${table.expandMode},data-details-panel-target=${table.detailsPanelTarget},data-table-expand-lazy=${table.lazyDetail} ? 'true' : null,data-bulk-select=${table.selectable} ? 'kit' : null,data-one-line=${table.oneLineRows} ? 'true' : null,data-wrap-rows-reason=${table.wrapRowsReason}"
                    th:style="${table.oneLineRows} ? 'width:100%;' : (${table.primaryColumnWidthPercent == null} ? null : 'table-layout:fixed;')">
                 <!-- One-line rows (UI policy §5) use auto layout: the primary column takes what is left
                      (oneLinePrimaryWidthPercent on its <th>), a column with widthRem (also its
@@ -138,6 +140,19 @@
          class="hidden fixed z-50 max-w-md rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs text-ink shadow-lg whitespace-normal break-words"
          popover="auto" role="tooltip"></div>
 
+    <!-- "Show all" overlay (UI policy §5 "Long text"): one native <dialog> per table, filled by
+         table-expand.js from the expanded row (its label, snippet and every cell, each under its
+         column header). Esc or Close shuts it. -->
+    <dialog th:if="${table.showAll}" th:id="${table.tableId + '-show-all'}" data-table-show-all-dialog
+            class="w-[min(48rem,calc(100vw-2rem))] max-h-[80vh] rounded-lg border border-line-strong bg-surface p-0 text-ink shadow-xl backdrop:bg-black/30"
+            th:attr="aria-labelledby=${table.tableId + '-show-all-title'}">
+        <div class="flex items-center justify-between gap-3 border-b border-line-strong bg-surface-2 px-4 py-2">
+            <h2 th:id="${table.tableId + '-show-all-title'}" data-show-all-title class="min-w-0 text-sm font-semibold break-words"></h2>
+            <form method="dialog"><button type="submit" class="btn-quiet" data-show-all-close>Close</button></form>
+        </div>
+        <dl data-show-all-body class="grid grid-cols-[minmax(6rem,max-content)_1fr] gap-x-4 gap-y-2 overflow-y-auto px-4 py-3 text-sm [&_dt]:text-label [&_dt]:font-semibold [&_dt]:text-xs [&_dt]:uppercase [&_dd]:break-words [&_dd]:whitespace-pre-line [&_mark]:bg-yellow-100"></dl>
+    </dialog>
+
     <div th:replace="~{:: pager(${table}, 'bottom')}"></div>
 </div>
 
@@ -175,7 +190,7 @@
 <tr th:fragment="dataRow(table, row)" class="hover:bg-surface-2" tabindex="-1" data-expanded="false"
     th:id="${table.tableId + '-row-' + row.id}"
     th:classappend="${row.rowCssClass}"
-    th:attr="data-row-id=${row.id}__${row.dataAttributeSpec}__"
+    th:attr="data-row-id=${row.id},data-panel-href=${row.panelHref}__${row.dataAttributeSpec}__"
     th:hx-get="${row.pollHref}"
     th:hx-trigger="${row.pollHref != null ? 'every 5s [this.offsetParent !== null]' : null}"
     th:hx-swap="${row.pollHref != null ? 'outerHTML' : null}">
@@ -199,17 +214,24 @@
         <!-- One-line rows: the label line and the snippet line are each one clip box (truncate, and
              max-height one line so a <br/> or stacked <div>s in app markup can't add lines; the
              rest shows in the hover card). th:remove="tag" drops the wrapper in the default
-             rendering, keeping its children. -->
-        <div th:remove="${table.oneLineRows} ? none : tag" class="truncate min-w-0 max-h-[1lh] [&_*]:min-w-0" data-hover-card-clip
+             rendering, keeping its children. An expanded row (data-expanded="true", table-expand.js)
+             lifts the clip to five lines (the [tr[data-expanded=true]_&]: classes). -->
+        <!-- Leading glyph = the only link (UI policy §5): the row's type glyph opens the detail page
+             (a real <a>, so Ctrl/middle-click opens a new tab); the label is plain text, so a click
+             on it expands the row. Outside the clip box, so it is never cut off. -->
+        <div th:remove="${table.oneLineRows} ? none : tag" class="flex items-center gap-1.5 min-w-0">
+        <a th:if="${row.primaryHref != null}" th:href="${row.primaryHref}" data-row-link
+           class="inline-flex shrink-0 align-middle p-0.5 rounded text-ink-muted hover:text-accent focus-visible:text-accent"
+           th:attr="aria-label=${'Open ' + row.primaryLabel}">
+            <svg th:replace="~{oconeco/entity-icons :: icon(${row.entityIcon} ?: (${table.entityIcon} ?: 'open'))}"></svg>
+        </a>
+        <div th:remove="${table.oneLineRows} ? none : tag" class="truncate min-w-0 flex-1 max-h-[1lh] [&_*]:min-w-0 [tr[data-expanded=true]_&]:whitespace-normal [tr[data-expanded=true]_&]:max-h-none [tr[data-expanded=true]_&]:line-clamp-5" data-hover-card-clip
              th:attr="data-hover-card-trigger=${table.tableId + '-clip-card'}">
-        <a th:if="${row.primaryHref != null}" th:href="${row.primaryHref}" class="font-medium text-indigo-600 hover:text-indigo-800"
-           th:attr="data-hover-card-trigger=${row.primaryHoverCardMeta == null ? null : ('hover-card-' + row.primaryHoverCardMeta.id)}">
+        <span class="font-medium text-ink" data-row-label
+              th:attr="data-hover-card-trigger=${row.primaryHoverCardMeta == null ? null : ('hover-card-' + row.primaryHoverCardMeta.id)}">
             <span th:if="${row.primaryLabelHtml != null}" th:utext="${row.primaryLabelHtml}">Label</span>
             <span th:unless="${row.primaryLabelHtml != null}" th:text="${row.primaryLabel}">Label</span>
-        </a>
-        <span th:unless="${row.primaryHref != null}" class="font-medium"
-              th:attr="data-hover-card-trigger=${row.primaryHoverCardMeta == null ? null : ('hover-card-' + row.primaryHoverCardMeta.id)}"
-              th:text="${row.primaryLabel}">Label</span>
+        </span>
         <!-- th:if and th:replace on the same tag don't compose here: fragment
              inclusion resolves (and renders) before th:if's condition is applied,
              so a null meta would still reach hover-card.html's own `meta.id` and
@@ -220,9 +242,15 @@
         </th:block>
         <span th:if="${row.primaryBadgesHtml != null}" th:utext="${row.primaryBadgesHtml}"></span>
         </div>
+        <!-- "Show all" (key o): only on an expanded row; opens the whole row in the table's one
+             <dialog> (UI policy §5 "Long text"). A row click never opens it. -->
+        <button th:if="${table.showAll}" type="button" data-table-show-all
+                class="hidden [tr[data-expanded=true]_&]:inline-flex shrink-0 text-xs text-ink-muted hover:text-ink underline"
+                th:attr="aria-controls=${table.tableId + '-show-all'}">Show all <kbd class="ml-1 font-mono">o</kbd></button>
+        </div>
         <div th:if="${row.primarySnippetHtml != null}"
              class="mt-0.5 text-xs text-ink-muted max-w-xl [&_mark]:bg-yellow-100 [&_mark]:px-0.5"
-             th:classappend="${table.oneLineRows} ? 'truncate min-w-0 max-h-[1lh]' : ''"
+             th:classappend="${table.oneLineRows} ? 'truncate min-w-0 max-h-[1lh] [tr[data-expanded=true]_&]:whitespace-normal [tr[data-expanded=true]_&]:max-h-none [tr[data-expanded=true]_&]:line-clamp-5' : ''"
              th:attr="data-hover-card-clip=${table.oneLineRows} ? 'true' : null,data-hover-card-trigger=${table.oneLineRows} ? ${table.tableId + '-clip-card'} : null"
              th:utext="${row.primarySnippetHtml}"></div>
     </td>
@@ -231,7 +259,7 @@
         th:classappend="${table.oneLineRows} ? 'overflow-hidden' : ''"
         th:style="${table.oneLineRows} ? (${col.widthPercent != null or col.widthRem != null} ? 'max-width:0;' : null) : (${col.maxWidthRem == null} ? null : |max-width:${col.maxWidthRem}rem;overflow-wrap:anywhere;|)"
         th:with="cell=${row.cells.get(col.key)}">
-        <div th:remove="${table.oneLineRows} ? none : tag" class="truncate min-w-0 max-h-[1lh] [&_*]:min-w-0" data-hover-card-clip
+        <div th:remove="${table.oneLineRows} ? none : tag" class="truncate min-w-0 max-h-[1lh] [&_*]:min-w-0 [tr[data-expanded=true]_&]:whitespace-normal [tr[data-expanded=true]_&]:max-h-none [tr[data-expanded=true]_&]:line-clamp-5" data-hover-card-clip
              th:classappend="${col.widthPercent == null and col.widthRem == null and col.maxWidthRem == null} ? 'max-w-64' : ''"
              th:style="${table.oneLineRows and col.widthPercent == null and col.widthRem == null and col.maxWidthRem != null} ? |max-width:${col.maxWidthRem}rem;| : null"
              th:attr="data-hover-card-trigger=${table.tableId + '-clip-card'}">

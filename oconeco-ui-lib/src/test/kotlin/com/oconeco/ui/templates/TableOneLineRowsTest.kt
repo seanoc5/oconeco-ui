@@ -44,7 +44,7 @@ class TableOneLineRowsTest {
     fun `default renders a fixed full-width table with a clip box per cell and one shared card`() {
         val html = render()
         assertContains(html, "data-one-line=\"true\"")
-        assertContains(html, "style=\"width:100%;\" data-one-line=\"true\"")
+        assertContains(html, "style=\"width:100%;\" data-table-expand=\"inline\" data-one-line=\"true\"")
         // primary label line + snippet line + three data cells
         assertEquals(5, Regex("data-hover-card-clip(?!-)").findAll(html).count(), html)
         assertEquals(5, Regex("data-hover-card-trigger=\"posts-clip-card\"").findAll(html).count(), html)

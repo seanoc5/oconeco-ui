@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.PageRequest
 import org.springframework.web.util.UriComponentsBuilder
@@ -799,5 +800,37 @@ class TableModelBuilderTest {
     fun `wrapRows needs a non-blank reason`() {
         org.junit.jupiter.api.assertThrows<IllegalArgumentException> { builder().wrapRows("") }
         org.junit.jupiter.api.assertThrows<IllegalArgumentException> { builder().wrapRows("   ") }
+    }
+
+    @Test
+    fun `expandMode follows the row click owner - kit, panel, inline, or none`() {
+        fun b() = TableModelBuilder("t", "/t").primaryColumn("Title")
+        assertEquals("inline", b().build().expandMode)
+        assertEquals(true, b().build().showAll)
+        assertEquals("kit", b().detailRowFragment("f :: d").expandable().build().expandMode)
+        assertEquals(true, b().detailRowFragment("f :: d").expandable().build().showAll)
+        val panel = b().detailsPanel("#details").build()
+        assertEquals("panel", panel.expandMode)
+        assertEquals(false, panel.showAll)
+        assertEquals(null, b().wrapRows("multi-line on purpose").build().expandMode)
+        // a detail row without expandable() is a page's own bespoke expander: the lib stays out
+        assertEquals(null, b().detailRowFragment("f :: d").build().expandMode)
+        assertEquals(false, b().detailRowFragment("f :: d").build().showAll)
+        assertEquals("kit", b().wrapRows("multi-line on purpose").detailRowFragment("f :: d").expandable().build().expandMode)
+        assertEquals(false, b().wrapRows("multi-line on purpose").detailRowFragment("f :: d").expandable().build().showAll)
+    }
+
+    @Test
+    fun `expandable and detailsPanel can't both own the row click`() {
+        assertThrows<IllegalStateException> {
+            TableModelBuilder("t", "/t").detailRowFragment("f :: d").expandable().detailsPanel("#details").build()
+        }
+        assertThrows<IllegalArgumentException> { TableModelBuilder("t", "/t").detailsPanel(" ") }
+    }
+
+    @Test
+    fun `entityIcon sets the table's leading glyph`() {
+        assertEquals("topic", TableModelBuilder("t", "/t").entityIcon("topic").build().entityIcon)
+        assertEquals(null, TableModelBuilder("t", "/t").build().entityIcon)
     }
 }

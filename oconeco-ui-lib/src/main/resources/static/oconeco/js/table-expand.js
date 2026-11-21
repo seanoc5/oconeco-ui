@@ -1,8 +1,14 @@
-// Shared row-expansion behaviour for the ui/table kit (issue #1133). Acts only inside a
-// table[data-table-expand="kit"] -- i.e. only a table built with TableModelBuilder.expandable()
-// -- so pages with their own bespoke row-expansion (forums, corpora, admin/navigation,
-// admin/batch-dashboard) are untouched; collections and contexts moved onto this script in
-// issue #1142. Migrating the remaining pages is deliberately out of scope here (follow-up work).
+// Shared row-expansion behaviour for the ui/table kit (issue #1133; UI policy §5 "Click anywhere
+// else expands the row"). Acts inside any table[data-table-expand], whose value says what a row
+// click does (TableModel.expandMode):
+//   kit    -- TableModelBuilder.expandable(): opens the row's detail <tr> (and un-clips its cells);
+//   inline -- every other one-line oconeco/table: the row itself expands, each cell showing up to
+//             five lines (CSS keyed on the row's data-expanded="true"); no detail <tr>;
+//   panel  -- TableModelBuilder.detailsPanel(target): loads the row's data-panel-href into the
+//             table's data-details-panel-target instead of expanding.
+// A click on a link, button, field or label never expands; neither does a click that ends a text
+// selection. "Show all" (button or key o) on an expanded row opens the whole row in the table's one
+// <dialog>. Pages with their own bespoke row-expansion and no oconeco/table are untouched.
 //
 // One detail row open per table (accordion). No persisted state (no URL/sessionStorage/
 // localStorage) -- state lives only in memory for the current page view, same precedent as
@@ -25,7 +31,7 @@
     }
 
     function getTables() {
-        return Array.from(document.querySelectorAll('table[data-table-expand="kit"]'));
+        return Array.from(document.querySelectorAll('table[data-table-expand]'));
     }
 
     function getDataRows(table) {
@@ -55,6 +61,15 @@
 
     function getChevron(row) {
         return row.querySelector('.table-expand-chevron');
+    }
+
+    function mode(table) {
+        return table.dataset.tableExpand;
+    }
+
+    // A detail <tr> is required to expand a kit row; an inline row expands in place.
+    function canExpand(table, detailRow) {
+        return !!detailRow || mode(table) === 'inline';
     }
 
     // Lazy tables (TableModelBuilder.lazyDetail(), issue #1477) fetch their detail content on
@@ -156,9 +171,9 @@
 
         var dataRow = getDataRow(table, rowId);
         var detailRow = getDetailRow(table, rowId);
-        if (!dataRow || !detailRow) return;
+        if (!dataRow || !canExpand(table, detailRow)) return;
 
-        detailRow.classList.remove('hidden');
+        if (detailRow) detailRow.classList.remove('hidden');
         dataRow.dataset.expanded = 'true';
         var btn = getToggleButton(dataRow);
         if (btn) btn.setAttribute('aria-expanded', 'true');
@@ -170,6 +185,10 @@
             window.keymap.pushLayer('table-expand.' + table.id, function () { collapse(table, rowId); });
         }
 
+        if (!detailRow) {
+            dataRow.dispatchEvent(new CustomEvent('table:expand', { bubbles: true, detail: { rowId: rowId } }));
+            return;
+        }
         detailRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         if (isLazy(table)) {
             triggerLazyLoad(getLazyContent(detailRow));
@@ -205,6 +224,40 @@
         }
     }
 
+    // Workspace tables (mode 'panel'): the row's details load into the page's panel. The loaded row
+    // is marked aria-current so the page (and a screen reader) can tell which one the panel shows.
+    function loadPanel(table, row) {
+        var href = row.dataset.panelHref;
+        var target = table.dataset.detailsPanelTarget;
+        if (!href || !target || !window.htmx) return;
+        getDataRows(table).forEach(function (r) {
+            if (r !== row) r.removeAttribute('aria-current');
+        });
+        row.setAttribute('aria-current', 'true');
+        window.htmx.ajax('GET', href, { target: target, swap: 'innerHTML' });
+        row.dispatchEvent(new CustomEvent('table:panel', { bubbles: true, detail: { rowId: rowIdFromElement(table, row) } }));
+    }
+
+    // Anything that has its own click behaviour keeps it: links, buttons, fields, labels, a
+    // details/summary, an htmx trigger, a contenteditable, or markup that opts out explicitly.
+    var OWN_CLICK = 'a, button, input, select, textarea, label, summary, details, [contenteditable=""], ' +
+        '[contenteditable="true"], [hx-get], [hx-post], [hx-put], [hx-patch], [hx-delete], ' +
+        '[data-hx-get], [data-hx-post], [role="button"], [role="link"], [data-no-row-expand], [popover], dialog';
+
+    function hasOwnClick(row, target) {
+        var el = target && target.closest ? target.closest(OWN_CLICK) : null;
+        // The row itself may carry hx-get (a self-polling row, TableRow.pollHref): that is not a
+        // click behaviour, so only elements inside the row count.
+        return !!el && el !== row && row.contains(el);
+    }
+
+    // "A click that ends a text selection does nothing" (UI policy §5).
+    function endsSelection(row) {
+        var sel = window.getSelection ? window.getSelection() : null;
+        if (!sel || sel.isCollapsed || sel.toString().trim() === '') return false;
+        return row.contains(sel.anchorNode) || row.contains(sel.focusNode);
+    }
+
     function setActiveIndex(table, row) {
         var st = getState(table);
         var idx = getDataRows(table).indexOf(row);
@@ -224,13 +277,14 @@
         });
 
         row.addEventListener('click', function (event) {
-            if (event.target.closest('a') || event.target.closest('button') ||
-                event.target.closest('input') || event.target.closest('select') || event.target.closest('textarea')) {
-                return;
-            }
+            if (event.defaultPrevented || hasOwnClick(row, event.target) || endsSelection(row)) return;
             var rowId = rowIdFromElement(table, row);
             if (rowId === null) return;
             setActiveIndex(table, row);
+            if (mode(table) === 'panel') {
+                loadPanel(table, row);
+                return;
+            }
             toggle(table, rowId);
         });
     }
@@ -263,7 +317,7 @@
 
         var dataRow = getDataRow(table, st.expandedRowId);
         var detailRow = getDetailRow(table, st.expandedRowId);
-        if (!dataRow || !detailRow) {
+        if (!dataRow || !canExpand(table, detailRow)) {
             st.expandedRowId = null;
             // Paging swapped in rows without the open one: drop its Escape layer too, or the next
             // Escape pops a layer whose callback does nothing (issue #21).
@@ -271,12 +325,13 @@
             return;
         }
 
-        detailRow.classList.remove('hidden');
+        if (detailRow) detailRow.classList.remove('hidden');
         dataRow.dataset.expanded = 'true';
         var btn = getToggleButton(dataRow);
         if (btn) btn.setAttribute('aria-expanded', 'true');
         var chevron = getChevron(dataRow);
         if (chevron) chevron.style.transform = 'rotate(90deg)';
+        if (!detailRow) return;
 
         // The swap that triggered this restore re-rendered the table from scratch, so the
         // placeholder's own content div is freshly empty regardless of what the prior instance
@@ -302,7 +357,7 @@
     function currentTable(tables) {
         if (tables.length === 0) return null;
         var active = document.activeElement;
-        var closestTable = active && active.closest ? active.closest('table[data-table-expand="kit"]') : null;
+        var closestTable = active && active.closest ? active.closest('table[data-table-expand]') : null;
         if (closestTable) return closestTable;
         return tables.length === 1 ? tables[0] : null;
     }
@@ -370,6 +425,69 @@
             }
         });
     }
+
+    // ---- "Show all" (UI policy §5 "Long text") ----------------------------------------------
+    // Fills the table's one <dialog> from the row: its label as the title, then the snippet and
+    // every column's cell under that column's header. Cells are copied from the server-rendered
+    // row (cloneNode), never rebuilt from strings.
+    function headerLabels(table) {
+        return Array.from(table.querySelectorAll('thead > tr > th')).map(function (th) {
+            return th.textContent.replace(/[▲▼]/g, '').trim();
+        });
+    }
+
+    function appendEntry(body, label, sourceEl) {
+        if (!sourceEl || sourceEl.textContent.trim() === '') return;
+        var dt = document.createElement('dt');
+        dt.textContent = label;
+        var dd = document.createElement('dd');
+        Array.from(sourceEl.childNodes).forEach(function (n) { dd.appendChild(n.cloneNode(true)); });
+        dd.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
+        dd.querySelectorAll('[popover], [data-table-show-all]').forEach(function (el) { el.remove(); });
+        body.appendChild(dt);
+        body.appendChild(dd);
+    }
+
+    function showAll(table, row) {
+        var dialog = document.getElementById(table.id + '-show-all');
+        if (!dialog || !row || typeof dialog.showModal !== 'function') return false;
+        var title = dialog.querySelector('[data-show-all-title]');
+        var body = dialog.querySelector('[data-show-all-body]');
+        var label = row.querySelector('[data-row-label]');
+        title.textContent = label ? label.textContent.trim() : '';
+        body.innerHTML = '';
+        var labels = headerLabels(table);
+        Array.from(row.children).forEach(function (td, i) {
+            if (td.querySelector('[data-table-expand-toggle], [data-bulk-row-checkbox]')) return;
+            if (td.querySelector('[data-row-label]')) {
+                var snippet = td.querySelector('[data-hover-card-clip]:not(:has([data-row-label]))');
+                appendEntry(body, labels[i] || '', snippet);
+                return;
+            }
+            var clip = td.querySelector('[data-hover-card-clip]');
+            if (clip) appendEntry(body, labels[i] || '', clip);
+        });
+        dialog.showModal();
+        if (window.keymap) {
+            window.keymap.pushLayer('table-show-all.' + table.id, function () { dialog.close(); });
+            dialog.addEventListener('close', function onClose() {
+                dialog.removeEventListener('close', onClose);
+                window.keymap.popLayer('table-show-all.' + table.id);
+                row.focus();
+            });
+        }
+        return true;
+    }
+
+    document.addEventListener('click', function (event) {
+        var btn = event.target.closest ? event.target.closest('[data-table-show-all]') : null;
+        if (!btn) return;
+        var table = btn.closest('table[data-table-expand]');
+        var row = btn.closest('tr');
+        if (!table || !row) return;
+        event.preventDefault();
+        showAll(table, row);
+    });
 
     document.addEventListener('htmx:historyRestore', function (event) {
         if (event.detail && event.detail.cacheMiss) return;
@@ -451,7 +569,8 @@
             if (!table) return;
             var row = focusedDataRow(table);
             if (!row) return;
-            var link = row.querySelector('a[href]');
+            // The leading glyph is the row's link (UI policy §5); older markup falls back to its first link.
+            var link = row.querySelector('a[data-row-link]') || row.querySelector('a[href]');
             if (!link) return;
             event.preventDefault();
             link.click();
@@ -474,9 +593,27 @@
             }
             var rows = getDataRows(table);
             if (st.activeIndex >= 0 && st.activeIndex < rows.length) {
+                if (mode(table) === 'panel') {
+                    loadPanel(table, rows[st.activeIndex]);
+                    return;
+                }
                 var rowId = rowIdFromElement(table, rows[st.activeIndex]);
                 if (rowId !== null) toggle(table, rowId);
             }
+        }
+    });
+
+    window.keymap.register({
+        id: 'table-expand.show-all',
+        scope: 'table',
+        keys: ['o'],
+        label: 'Show all of the expanded row',
+        handler: function (event) {
+            var table = currentTable(getTables());
+            if (!table) return;
+            var st = getState(table);
+            if (st.expandedRowId === null) return;
+            if (showAll(table, getDataRow(table, st.expandedRowId))) event.preventDefault();
         }
     });
 })();

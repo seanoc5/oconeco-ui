@@ -394,6 +394,17 @@ data class TableRow(
      * terminal, so a finished row's own re-render stops polling without the page noticing.
      */
     val pollHref: String? = null,
+    /**
+     * This row's leading-glyph name in `oconeco/entity-icons` (UI policy §5 "Leading glyph = the
+     * only link"), overriding [TableModel.entityIcon] for a table that mixes kinds (a Discussion
+     * table of questions, answers and comments). Null uses the table's default.
+     */
+    val entityIcon: String? = null,
+    /**
+     * Where a row click loads this row's details, on a table with [TableModel.detailsPanelTarget]
+     * (a workspace with a details panel, UI policy §5). Null: a click on this row does nothing.
+     */
+    val panelHref: String? = null,
 ) {
     init {
         dataAttributes.keys.forEach { key ->
@@ -464,8 +475,8 @@ data class TablePage(
  * [TableModelBuilder] from a controller handler, after you already have a `Page<T>` from your
  * repository/service -- see the builder's own KDoc for a worked example.
  *
- * `ui/table` renders, in order: the top pager, sortable column headers (primary column first,
- * always linked to [TableRow.primaryHref]), the rows (an error row if [error] is set, an empty
+ * `ui/table` renders, in order: the top pager, sortable column headers (primary column first;
+ * each row's [TableRow.primaryHref] is its leading glyph, see [entityIcon]), the rows (an error row if [error] is set, an empty
  * state with [emptyMessage] if [rows] is empty, otherwise one `<tr>` per row), and the bottom
  * pager. [actionsFragment] and [detailRowFragment] are optional per-row extension points for a
  * page's own markup (an actions menu, an expandable detail row) -- `ui/table` forwards
@@ -626,6 +637,19 @@ data class TableModel(
      * (leave this off) on a table whose page has such a filter form.
      */
     val inPlace: Boolean = false,
+    /**
+     * The leading glyph's `oconeco/entity-icons` name for every row (UI policy §5 "Leading glyph =
+     * the only link"): `topic`, `question`, ... A row with a [TableRow.primaryHref] renders that
+     * glyph as the row's one link, at the start of the primary cell, and its label as plain text.
+     * Null (and no [TableRow.entityIcon]) falls back to `open` (an arrow).
+     */
+    val entityIcon: String? = null,
+    /**
+     * A workspace with a details panel (UI policy §5): a row click loads the row's
+     * [TableRow.panelHref] into this CSS selector (htmx GET, innerHTML) instead of expanding the
+     * row. Set with [TableModelBuilder.detailsPanel]; can't be combined with [expandable].
+     */
+    val detailsPanelTarget: String? = null,
 ) {
     /** CSS selector of the swappable table wrapper (stable id, see table.html). */
     val swapTarget: String get() = "#$tableId-wrap"
@@ -648,6 +672,31 @@ data class TableModel(
      * takes the rest. This is the default; [wrapRowsReason] turns it off.
      */
     val oneLineRows: Boolean get() = wrapRowsReason == null
+
+    /**
+     * What a click on a row (anywhere but a link, button or field) does, rendered as
+     * `data-table-expand` and acted on by `table-expand.js` (UI policy §5 "Click anywhere else
+     * expands the row"):
+     * - `kit`: [expandable] -- opens the row's detail row (and un-clips the row's cells);
+     * - `panel`: [detailsPanelTarget] -- loads the row's [TableRow.panelHref] into the panel;
+     * - `inline`: every other [oneLineRows] table -- the row's cells show up to five lines each,
+     *   with "Show all" (`o`) opening the whole row in a `<dialog>`;
+     * - null: a [wrapRowsReason] table with no detail row, whose rows already show everything; or
+     *   a table with a [detailRowFragment] but no [expandable], i.e. a page whose own script
+     *   expands its rows (corpusminder's forums index, admin navigation): the lib stays out of
+     *   its way rather than acting on the same click twice. Moving it to [expandable] opts in.
+     */
+    val expandMode: String?
+        get() = when {
+            expandable -> "kit"
+            detailsPanelTarget != null -> "panel"
+            detailRowFragment != null -> null
+            oneLineRows -> "inline"
+            else -> null
+        }
+
+    /** Whether the expanded row offers "Show all" (`o`): a one-line table whose rows expand in place. */
+    val showAll: Boolean get() = oneLineRows && (expandMode == "kit" || expandMode == "inline")
 
     /**
      * The primary column's `<th>` width in one-line mode: [primaryColumnWidthPercent] if set, else
@@ -725,6 +774,8 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     private var wrapRowsReason: String? = null
     private var actionsColumnWidthRem: Int? = null
     private var inPlace = false
+    private var entityIcon: String? = null
+    private var detailsPanelTarget: String? = null
     private var selectable = false
     private var selectionParamName = "ids"
     private var bulkIncludeSelector: String? = null
@@ -824,6 +875,18 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     fun wrapRows(reason: String) = apply {
         require(reason.isNotBlank()) { "wrapRows needs a one-line reason (UI policy §5)" }
         this.wrapRowsReason = reason.trim()
+    }
+
+    /** The leading glyph for every row; see [TableModel.entityIcon]. */
+    fun entityIcon(name: String) = apply { this.entityIcon = name }
+
+    /**
+     * Row click loads the row's [TableRow.panelHref] into [target] (a CSS selector, e.g.
+     * `#details`) instead of expanding the row; see [TableModel.detailsPanelTarget].
+     */
+    fun detailsPanel(target: String) = apply {
+        require(target.isNotBlank()) { "detailsPanel needs a target selector" }
+        this.detailsPanelTarget = target
     }
 
     /** Fixed width in rem for the actions column; see [TableModel.actionsColumnWidthRem]. */
@@ -931,6 +994,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         check(!lazyDetail || expandable) {
             "TableModelBuilder.lazyDetail() requires expandable() -- there is no detail row to load lazily"
         }
+        check(!expandable || detailsPanelTarget == null) {
+            "TableModelBuilder.expandable() and detailsPanel(...) both claim the row click -- pick one (UI policy §5)"
+        }
         check(!selectable || bulkActions.isNotEmpty()) {
             "TableModelBuilder.selectable() requires at least one bulkAction(...) -- there is nothing for the bulk bar to do"
         }
@@ -1009,6 +1075,8 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
             wrapRowsReason = wrapRowsReason,
             actionsColumnWidthRem = actionsColumnWidthRem,
             inPlace = inPlace,
+            entityIcon = entityIcon,
+            detailsPanelTarget = detailsPanelTarget,
             selectable = selectable,
             selectionParamName = selectionParamName,
             bulkIncludeSelector = bulkIncludeSelector,
