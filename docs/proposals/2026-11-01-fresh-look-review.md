@@ -139,20 +139,18 @@ applies (site, public forum pages, briefs/PDFs, About pages), and what it shares
 ## 5. Proposed sequence and issues to file
 
 Each line is a candidate issue; tick when filed (link it) or rejected (say why).
+Status as of 2026-11-21: F1–F8 are all decided (see the policy decision log); what is left is
+two site items in 9 and the per-theme screenshots in 8.
 
-1. [ ] **Decide F5** (Tailwind 4 for the Bootstrap migrations; corpusminder/fand-app later or now).
-   Blocks #448/#599/#176 scope.
-2. [ ] **Brand basics** (F1): add `brand/` here; site and lib import it. Decide fonts (one serif,
-   one sans) across site and apps.
-3. [ ] **Frame colours** (F2): pick option (a) or (b); update `app-palettes.md` with real computed
-   values and contrast numbers.
-4. [ ] **Colour precedence + distinctness test** (F3): add to policy §3; extend #7's contrast test.
-5. [ ] **Trim #7's theme set** (F4).
-6. [ ] **Doc drift fixes** (F6): SKILL.md, app-palettes theme table, #7 body, decision-log order.
-7. [ ] **Reading mode doc** (F8).
-8. [ ] **Visual regression**: Playwright screenshots of `/admin/ui-kit` per theme per app (already
-   a stated prerequisite for the theme-token move).
-9. [ ] **oconeco-site issues** (§4): file in that repo for Radesh.
-10. [ ] **Confirm F7** scope.
+1. [x] **Decide F5:** Tailwind 4 for every app, decided 2026-11-05 (policy decision log; `docs/tailwind-4.md`).
+2. [x] **Brand basics** (F1): `brand/brand.css`, decided 2026-11-08 (#51). Importing it into the site and apps is a follow-up.
+3. [x] **Frame colours** (F2): option (b), logo-colour stripe on the active menu item (#52).
+4. [x] **Colour precedence + distinctness test** (F3): policy §3 and `tests/colour/` (#53).
+5. [x] **Trim #7's theme set** (F4): three supported themes per app plus two shared experimental ones (ruling 2026-11-08); lib half shipped in #58, app side tracked in #7.
+6. [x] **Doc drift fixes** (F6): #50, fixed in #54.
+7. [x] **Reading mode doc** (F8): `docs/reading-mode.md` (#35).
+8. [ ] **Visual regression**: Playwright screenshots of `/admin/ui-kit` per theme per app. Partly covered by #7's app-side before/after screenshots; no standing per-theme check filed yet.
+9. [ ] **oconeco-site issues** (§4): the undefined `--color-fg` and literal colours were fixed (oconeco-site#235, #247); the `/products/` layout trial ran (#228). Still open and unfiled: the accent `#1f5b3b` is not a logo colour, and the `products.md` intro paragraph is garbled.
+10. [x] **Confirm F7** scope: five apps; spring-search-tempo has its own palette (decision log 2026-10-15).
 
 — drafted by Claude (claude.ai session, 2026-11-01)
