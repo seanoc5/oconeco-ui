@@ -1210,7 +1210,10 @@
         if (controller) {
             options.signal = controller.signal;
         }
-        fetch(ENTITY_ENDPOINT + '?q=' + encodeURIComponent(query), options)
+        // Issue corpusminder#2702: the forum the user is looking at boosts that forum's records (and its sub-forums') server-side.
+        var forumScope = searchScope(document.body ? document.body.dataset : null).forumId;
+        var url = ENTITY_ENDPOINT + '?q=' + encodeURIComponent(query) + (forumScope ? '&forumId=' + forumScope : '');
+        fetch(url, options)
             .then(function (response) {
                 if (!response.ok) {
                     throw new Error('Palette entity request failed: ' + response.status);
