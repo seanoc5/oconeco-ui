@@ -43,7 +43,7 @@ function wrap(u) {
 function chooser(u) {
   const cols = u.searchParams.get('cols');
   const { explicit, visible, choices } = resolve(cols);
-  const rows = choices.map((k) => `<div data-column-chooser-row data-key="${k}" tabindex="0">
+  const rows = choices.map((k) => `<div data-column-chooser-row data-key="${k}" data-default-visible="${DEFAULT_VISIBLE.includes(k)}" data-declared-index="${DECLARED.indexOf(k)}" tabindex="0">
 <label><input type="checkbox" value="${k}" data-column-chooser-checkbox ${visible.includes(k) ? 'checked' : ''}/><span>${LABEL[k]}</span></label>
 <button type="button" data-column-chooser-move="up" aria-label="Move ${LABEL[k]} up">up</button>
 <button type="button" data-column-chooser-move="down" aria-label="Move ${LABEL[k]} down">down</button></div>`).join('');

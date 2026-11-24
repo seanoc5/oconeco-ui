@@ -100,16 +100,26 @@
     function resetChooser(chooser) {
         var form = chooser.closest('form') || document;
         var colsInput = form.querySelector('[data-column-chooser-input]');
-        var name = colsInput && colsInput.getAttribute('name');
-        if (!name) {
+        if (!colsInput || !colsInput.getAttribute('name')) {
             return; // no explicit selection: already the default
         }
-        // The chooser lives outside the swapped table region, so an in-place swap would leave its
-        // rows in the old order/ticks and the next toggle would resurrect the old `cols`. A plain
-        // navigation to the same URL minus the cols param re-renders everything in default state.
-        var url = new URL(window.location.href);
-        url.searchParams.delete(name);
-        window.location.assign(url.toString());
+        // The chooser sits outside the swapped table region, so put its rows back into default
+        // order and ticks here (default-visible first, declared order), then drop `cols` and let
+        // the page's own change wiring reload the table. Not a full page load: that would count as
+        // a fresh visit and ViewPrefsDefaults would redirect straight back onto the saved order.
+        var rows = Array.from(chooser.querySelectorAll('[data-column-chooser-row]'));
+        function rank(row) {
+            return (row.getAttribute('data-default-visible') === 'true' ? 0 : 1) * 100000
+                + parseInt(row.getAttribute('data-declared-index') || '0', 10);
+        }
+        rows.sort(function (a, b) { return rank(a) - rank(b); });
+        rows.forEach(function (row) {
+            row.parentNode.insertBefore(row, row.parentNode.querySelector('[data-column-chooser-reset]'));
+            row.querySelector('[data-column-chooser-checkbox]').checked = row.getAttribute('data-default-visible') === 'true';
+        });
+        colsInput.value = '';
+        colsInput.removeAttribute('name');
+        colsInput.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
     // Alt+Up / Alt+Down on a focused row, through the shared keymap (scoped to the open chooser).

@@ -92,7 +92,15 @@ data class TableColumn(
  * paired with whether [TableModelBuilder.build]'s resolution ended up showing it. Never built by
  * hand -- see [TableModel.columnChoices].
  */
-data class ColumnChoice(val key: String, val label: String, val visible: Boolean)
+data class ColumnChoice(
+    val key: String,
+    val label: String,
+    val visible: Boolean,
+    /** Visible with no `cols` (not hiddenByDefault); lets the chooser's Reset restore defaults client-side (issue #66). */
+    val defaultVisible: Boolean = visible,
+    /** Position in declared column order; Reset sorts by it. */
+    val declaredIndex: Int = 0,
+)
 
 /** What kind of content a [Cell] carries, so `ui/table` knows how to render it without any logic of its own. */
 enum class CellKind { TEXT, HTML, FRAGMENT, EMPTY }
@@ -1020,10 +1028,11 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         resolvedColsParam = requestedVisibleColumns?.let { visibleKeys.joinToString(",") }
         val columnsByKey = columns.associateBy { it.key }
         // Chooser lists visible columns in their current order, then hidden ones in declared order.
+        val declaredIndex = columns.withIndex().associate { it.value.key to it.index }
         val columnChoices = (visibleKeys + columns.map { it.key }.filter { it !in visibleKeySet })
             .map { columnsByKey.getValue(it) }
             .filterNot { it.pinned }
-            .map { ColumnChoice(it.key, it.chooserLabel ?: it.label, it.key in visibleKeySet) }
+            .map { ColumnChoice(it.key, it.chooserLabel ?: it.label, it.key in visibleKeySet, !it.hiddenByDefault, declaredIndex.getValue(it.key)) }
 
         val builtColumns = visibleKeys.map { columnsByKey.getValue(it) }.map { col ->
             if (!col.sortable) col

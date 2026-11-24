@@ -468,7 +468,7 @@ class TableModelBuilderTest {
             .column("select", "", pinned = true)
             .column("a", "A")
             .build()
-        assertEquals(listOf(ColumnChoice("a", "A", true)), table.columnChoices)
+        assertEquals(listOf(ColumnChoice("a", "A", true, true, 1)), table.columnChoices)
     }
 
     @Test
@@ -508,7 +508,7 @@ class TableModelBuilderTest {
             .column("b", "B", hiddenByDefault = true)
             .build()
         assertEquals(
-            listOf(ColumnChoice("a", "A", true), ColumnChoice("b", "B", false)),
+            listOf(ColumnChoice("a", "A", true, true, 0), ColumnChoice("b", "B", false, false, 1)),
             table.columnChoices
         )
     }
@@ -520,7 +520,7 @@ class TableModelBuilderTest {
             .column("textIcon", "", chooserLabel = "Description & notes")
             .build()
         assertEquals(
-            listOf(ColumnChoice("a", "A", true), ColumnChoice("textIcon", "Description & notes", true)),
+            listOf(ColumnChoice("a", "A", true, true, 0), ColumnChoice("textIcon", "Description & notes", true, true, 1)),
             table.columnChoices
         )
     }
@@ -573,7 +573,7 @@ class TableModelBuilderTest {
             .visibleColumns(listOf("d", "b"))
             .build()
         assertEquals(
-            listOf(ColumnChoice("d", "D", true), ColumnChoice("b", "B", true), ColumnChoice("a", "A", false), ColumnChoice("c", "C", false)),
+            listOf(ColumnChoice("d", "D", true, true, 3), ColumnChoice("b", "B", true, true, 1), ColumnChoice("a", "A", false, true, 0), ColumnChoice("c", "C", false, true, 2)),
             table.columnChoices
         )
     }
