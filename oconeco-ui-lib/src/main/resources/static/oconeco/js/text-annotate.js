@@ -13,7 +13,7 @@
  *                               nothing there, so no start/end is sent and the server finds the quote itself (design 4.1)
  * The popover itself is the `oconeco/text-annotate :: popover` fragment (one per page). Saved spans are painted from
  * `[data-notice-id][data-doc-key][data-anchors]` elements with the CSS Custom Highlight API (no DOM changes);
- * browsers without it just skip the painting. Keys go through keymap.js (a, m, Shift+m, plus popover-local b, u, n).
+ * browsers without it just skip the painting. Keys go through keymap.js (a, m, Shift+m, plus popover-local b, u, n); a, m and Shift+m act only where claimsKey(key) says so (an annotatable root exists, plus a selection or mark for a), so a page without annotatable text ignores them.
  */
 (function () {
     'use strict';
@@ -349,19 +349,48 @@
         return true;
     }
 
-    /** Whether `a` belongs to the annotator right now (text is selected in an annotatable container, or a mark has focus). */
-    function claimsKey() {
+    /** True when the page has an annotatable root at all; without one none of this script's keys are ours. */
+    function hasRoot() {
+        return !!document.querySelector('[data-annotatable]');
+    }
+
+    /** The container `m` / Shift+M walks: the one holding the focused mark or the selection, else the page's first. Null when there is none. */
+    function jumpContainer() {
+        var from = document.activeElement && document.activeElement.tagName === 'MARK' ? document.activeElement : null;
+        var sel = window.getSelection && window.getSelection().rangeCount ? window.getSelection().getRangeAt(0) : null;
+        return containerOf(from) || (sel ? containerOf(sel.commonAncestorContainer) : null) || document.querySelector('[data-annotatable]');
+    }
+
+    /**
+     * Whether this script owns the key right now. `a` (the default): text is selected in an annotatable container, a mark has focus, or the
+     * popover is open. `m` / `Shift+M`: the page has an annotatable root with at least one mark to move to. Every other page: false,
+     * so an adopting app's own single-key shortcuts are not shadowed.
+     */
+    function claimsKey(key) {
+        if (!hasRoot()) { return false; }
+        if (key === 'm' || key === 'Shift+M') {
+            var c = jumpContainer();
+            return !!c && !!c.querySelector('mark');
+        }
         if (isOpen()) { return true; }
         if (currentSelection()) { return true; }
         var active = document.activeElement;
         return !!(active && active.tagName === 'MARK' && containerOf(active));
     }
 
+    /** Runs [fn] as the handler of [key] only when claimsKey(key); the event is then consumed. */
+    function claimed(key, fn) {
+        return function (e) {
+            if (!claimsKey(key)) { return; }
+            if (e && e.preventDefault) { e.preventDefault(); }
+            fn(e);
+        };
+    }
+
     /** Moves focus to the next (delta 1) or previous (delta -1) mark of the container holding the selection or focus. */
     function jumpMark(delta) {
         var from = document.activeElement && document.activeElement.tagName === 'MARK' ? document.activeElement : null;
-        var sel = window.getSelection && window.getSelection().rangeCount ? window.getSelection().getRangeAt(0) : null;
-        var container = containerOf(from) || (sel ? containerOf(sel.commonAncestorContainer) : null) || document.querySelector('[data-annotatable]');
+        var container = jumpContainer();
         if (!container) { return; }
         var marks = Array.prototype.slice.call(container.querySelectorAll('mark'));
         if (!marks.length) { return; }
@@ -421,9 +450,9 @@
         if (!window.__textAnnotateKeys && window.keymap && typeof window.keymap.register === 'function') {
             window.__textAnnotateKeys = true;
             var scope = 'annotate text';
-            window.keymap.register({ id: 'ta-annotate', scope: scope, keys: ['a'], label: 'Annotate the selected text (Boost, Bury or Note)', handler: function () { annotateFromKey(); } });
-            window.keymap.register({ id: 'ta-next-mark', scope: scope, keys: ['m'], label: 'Next highlighted match', handler: function () { jumpMark(1); } });
-            window.keymap.register({ id: 'ta-prev-mark', scope: scope, keys: ['Shift+M'], label: 'Previous highlighted match', handler: function () { jumpMark(-1); } });
+            window.keymap.register({ id: 'ta-annotate', scope: scope, keys: ['a'], label: 'Annotate the selected text (Boost, Bury or Note)', handler: claimed('a', function () { annotateFromKey(); }) });
+            window.keymap.register({ id: 'ta-next-mark', scope: scope, keys: ['m'], label: 'Next highlighted match', handler: claimed('m', function () { jumpMark(1); }) });
+            window.keymap.register({ id: 'ta-prev-mark', scope: scope, keys: ['Shift+M'], label: 'Previous highlighted match', handler: claimed('Shift+M', function () { jumpMark(-1); }) });
             window.keymap.register({ id: 'ta-boost', scope: scope, keys: ['b'], label: 'In the annotate popover: Boost', handler: popoverKey('BOOST') });
             window.keymap.register({ id: 'ta-bury', scope: scope, keys: ['u'], label: 'In the annotate popover: Bury', handler: popoverKey('BURY') });
             window.keymap.register({ id: 'ta-note', scope: scope, keys: ['n'], label: 'In the annotate popover: write a Note', handler: popoverKey('NOTE') });
@@ -440,5 +469,5 @@
         document.addEventListener('DOMContentLoaded', init);
     }
 
-    window.textAnnotate = { anchorOf: anchorOf, rangeAt: rangeAt, paint: paint, claimsKey: claimsKey, annotateFromKey: annotateFromKey, open: open, close: close, isOpen: isOpen, init: init, currentSelection: currentSelection };
+    window.textAnnotate = { anchorOf: anchorOf, rangeAt: rangeAt, paint: paint, claimsKey: claimsKey, annotateFromKey: annotateFromKey, open: open, close: close, isOpen: isOpen, init: init, hasRoot: hasRoot, currentSelection: currentSelection };
 })();

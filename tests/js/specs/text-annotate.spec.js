@@ -191,3 +191,32 @@ test('m and Shift+m move focus between marks of the container', async ({ page },
   await page.keyboard.press('Shift+M');
   await expect(page.locator('#m1')).toBeFocused();
 });
+
+test('a page without annotatable text ignores a, m and Shift+M', async ({ page }, testInfo) => {
+  await page.goto(fixtureUrl('text-annotate-none.html', testInfo));
+  // A selection in plain text and a focused stray mark: still nothing for the annotator to do.
+  await page.evaluate(() => {
+    const r = document.createRange(); r.selectNodeContents(document.getElementById('plain'));
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    window.__keys = [];
+    document.addEventListener('keydown', (e) => window.__keys.push({ key: e.key, prevented: e.defaultPrevented }));
+  });
+  expect(await page.evaluate(() => ['a', 'm', 'Shift+M'].map((k) => window.textAnnotate.claimsKey(k)))).toEqual([false, false, false]);
+  await page.locator('#other').focus();
+  for (const k of ['a', 'm', 'Shift+M']) { await page.keyboard.press(k); }
+  await expect(page.locator('#text-annotate-pop')).not.toHaveAttribute('data-open', '');
+  await expect(page.locator('#other')).toBeFocused();
+  await page.evaluate(() => document.getElementById('stray').setAttribute('tabindex', '-1'));
+  await page.locator('#stray').focus();
+  await page.keyboard.press('a');
+  await page.keyboard.press('m');
+  await expect(page.locator('#stray')).toBeFocused();
+  await expect(page.locator('#text-annotate-pop')).not.toHaveAttribute('data-open', '');
+});
+
+test('on an annotatable page, claimsKey is true for m with marks and for a only with a selection', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  expect(await page.evaluate(() => [window.textAnnotate.claimsKey('a'), window.textAnnotate.claimsKey('m')])).toEqual([false, true]);
+  await select(page, 'doc', 0, 5);
+  expect(await page.evaluate(() => window.textAnnotate.claimsKey('a'))).toBe(true);
+});
