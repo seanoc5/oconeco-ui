@@ -29,6 +29,11 @@ async function open(page, testInfo, query) {
   });
   await page.route('**/discover/**', (route) => { calls.push(new URL(route.request().url()).pathname); return route.fulfill({ status: 404, body: '' }); });
   await page.goto(fixtureUrl('omnibar.html', testInfo) + (query || ''));
+  // goto resolves on `load`, but htmx fires the body's htmx:load from a setTimeout(0) queued at DOMContentLoaded,
+  // and the palette binds Ctrl+K, "/" and Tab inside that handler: under load a first keypress can beat it and hit a
+  // page with no handlers. The palette fills the (empty in the fixture) mode chip just before it registers its keys,
+  // so a filled chip means it is ready. Wait for that, not for a fixed time.
+  await expect(page.locator('#command-palette-mode-chip')).not.toBeEmpty();
   return { calls };
 }
 
