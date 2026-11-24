@@ -16,8 +16,10 @@ const DECLARED = ['a', 'b', 'c', 'd'];
 const LABEL = { a: 'Alpha', b: 'Beta', c: 'Gamma', d: 'Delta' };
 const DEFAULT_VISIBLE = ['a', 'b', 'c']; // d is hidden by default
 
+const COLS_DEFAULT = '_default'; // TableModelBuilder.COLS_DEFAULT: Reset's explicit "default columns"
+
 function resolve(colsParam) {
-  const explicit = colsParam !== null;
+  const explicit = colsParam !== null && colsParam !== COLS_DEFAULT;
   const requested = explicit ? colsParam.split(',').filter((k) => DECLARED.includes(k)) : DEFAULT_VISIBLE;
   const visible = [...new Set(requested)];
   const choices = [...visible, ...DECLARED.filter((k) => !visible.includes(k))];
@@ -25,7 +27,8 @@ function resolve(colsParam) {
 }
 
 function wrap(u) {
-  const cols = u.searchParams.get('cols');
+  const rawCols = u.searchParams.get('cols');
+  const cols = rawCols === COLS_DEFAULT ? null : rawCols; // like the builder: default columns keep links clean
   const sort = u.searchParams.get('sort') || 'a';
   const pageNo = parseInt(u.searchParams.get('page') || '0', 10);
   const { visible } = resolve(cols);
@@ -53,7 +56,9 @@ function chooser(u) {
 <div class="hidden" data-column-chooser-panel>${rows}<button type="button" data-column-chooser-reset>Reset to default</button></div></div></form>`;
 }
 
-async function serve(page, htmxDir) {
+// savedCols simulates ViewPrefsDefaults.redirectIfFresh: a full-page load with none of
+// page/size/sort/cols is "fresh" and is redirected onto the viewer's saved column order.
+async function serve(page, htmxDir, savedCols = null) {
   const htmxJs = read(path.join(NODE_MODULES, htmxDir, 'dist/htmx.js'));
   await page.route(`${ORIGIN}/**`, (route) => {
     const req = route.request();
@@ -65,6 +70,11 @@ async function serve(page, htmxDir) {
     if (u.pathname.startsWith('/oconeco/js/')) return ok(read(path.join(LIB, path.basename(u.pathname))), 'text/javascript');
     if (u.pathname === '/list') {
       if (h['hx-request'] && !h['hx-boosted'] && !h['hx-history-restore-request']) return ok(wrap(u), 'text/html');
+      const fresh = !['page', 'size', 'sort', 'cols'].some((k) => u.searchParams.has(k));
+      if (savedCols && fresh) {
+        // A fulfilled 3xx is not followed on this mocked origin; location.replace lands on the same URL.
+        return ok(`<!doctype html><script>location.replace('/list?cols=${savedCols}')</script>`, 'text/html');
+      }
       return ok(`<!doctype html><html><head><title>t</title><script src="/htmx.js"></script><script src="/tinykeys.js"></script>
 <style>.hidden{display:none}</style></head>
 <body><main>${chooser(u)}${wrap(u)}</main>
@@ -143,17 +153,33 @@ test.describe('column ordering', () => {
     expect(await chooserKeys(page)).toEqual(['b', 'a', 'c', 'd']);
   });
 
-  test('Reset to default drops cols and restores declared order and default visibility', async ({ page }) => {
+  test('Reset to default sends the default marker and restores declared order and default visibility', async ({ page }) => {
     await openChooser(page);
     await page.getByRole('button', { name: 'Move Gamma up' }).click();
     await expectOrder(page, ['a', 'c', 'b']);
     await page.click('[data-column-chooser-reset]');
     await expectOrder(page, ['a', 'b', 'c']);
-    expect(new URL(page.url()).searchParams.has('cols')).toBe(false);
+    expect(new URL(page.url()).searchParams.get('cols')).toBe(COLS_DEFAULT);
     // The chooser itself is back in default state, so the next toggle cannot resurrect the old order.
     await expect.poll(() => chooserKeys(page)).toEqual(['a', 'b', 'c', 'd']);
     await openChooser(page);
     await page.getByRole('button', { name: 'Move Beta up' }).click();
     await expectOrder(page, ['b', 'a', 'c']);
+  });
+});
+
+// Reset with saved settings (issue #66): a reload after Reset must not be sent back onto the saved order.
+test.describe('Reset with saved column settings', () => {
+  test('stays on defaults after Reset, including a reload', async ({ page }, testInfo) => {
+    await serve(page, testInfo.project.metadata.htmxDir, 'c,a,b');
+    await page.goto(`${ORIGIN}/list`);
+    await expectOrder(page, ['c', 'a', 'b']); // the fresh visit applied the saved order
+    await openChooser(page);
+    await page.click('[data-column-chooser-reset]');
+    await expectOrder(page, ['a', 'b', 'c']);
+    expect(new URL(page.url()).searchParams.get('cols')).toBe(COLS_DEFAULT);
+    await page.reload();
+    await expectOrder(page, ['a', 'b', 'c']);
+    expect(await chooserKeys(page)).toEqual(['a', 'b', 'c', 'd']);
   });
 });

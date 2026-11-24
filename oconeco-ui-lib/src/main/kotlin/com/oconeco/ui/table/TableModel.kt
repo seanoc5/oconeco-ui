@@ -940,7 +940,11 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
      * posture.
      */
     fun visibleColumns(keys: List<String>?) = apply {
-        this.requestedVisibleColumns = keys?.map { it.trim() }?.filter { it.isNotEmpty() }
+        val trimmed = keys?.map { it.trim() }?.filter { it.isNotEmpty() }
+        // The chooser's Reset sends the sentinel instead of dropping `cols`, so the URL still carries a table
+        // param (ViewPrefsDefaults.redirectIfFresh treats that as an existing view, not a fresh visit that
+        // gets sent back onto the saved order). It means "default columns", same as no param at all.
+        this.requestedVisibleColumns = if (trimmed == listOf(COLS_DEFAULT)) null else trimmed
     }
 
     /**
@@ -1163,6 +1167,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     }
 
     companion object {
+        /** Reserved `cols` value meaning "default columns, explicitly" (column chooser Reset, issue #66). Mirrored in column-chooser.js. */
+        const val COLS_DEFAULT = "_default"
+
         /**
          * [UriUtils.encodeQueryParam] percent-encodes everything a query value needs (space, `&`,
          * non-ASCII) *except* `+`, which RFC 3986 allows unescaped in a query -- but a servlet

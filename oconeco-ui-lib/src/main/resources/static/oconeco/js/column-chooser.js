@@ -97,6 +97,9 @@
         }
     }
 
+    // Mirrors TableModelBuilder.COLS_DEFAULT: "default columns", sent explicitly on Reset.
+    var COLS_DEFAULT = '_default';
+
     function resetChooser(chooser) {
         var form = chooser.closest('form') || document;
         var colsInput = form.querySelector('[data-column-chooser-input]');
@@ -104,9 +107,10 @@
             return; // no explicit selection: already the default
         }
         // The chooser sits outside the swapped table region, so put its rows back into default
-        // order and ticks here (default-visible first, declared order), then drop `cols` and let
-        // the page's own change wiring reload the table. Not a full page load: that would count as
-        // a fresh visit and ViewPrefsDefaults would redirect straight back onto the saved order.
+        // order and ticks here (default-visible first, declared order), then send the explicit
+        // default marker and let the page's own change wiring reload the table. Keeping `cols` in
+        // the URL (rather than dropping it) matters: a URL with no table params counts as a fresh
+        // visit, and ViewPrefsDefaults would redirect a reload straight back onto the saved order.
         var rows = Array.from(chooser.querySelectorAll('[data-column-chooser-row]'));
         function rank(row) {
             return (row.getAttribute('data-default-visible') === 'true' ? 0 : 1) * 100000
@@ -117,12 +121,7 @@
             row.parentNode.insertBefore(row, row.parentNode.querySelector('[data-column-chooser-reset]'));
             row.querySelector('[data-column-chooser-checkbox]').checked = row.getAttribute('data-default-visible') === 'true';
         });
-        colsInput.value = '';
-        // Remember a prefixed name (<prefix>_cols) so the next toggle restores it, not plain `cols`.
-        if (!colsInput.getAttribute('data-column-chooser-name')) {
-            colsInput.setAttribute('data-column-chooser-name', colsInput.getAttribute('name'));
-        }
-        colsInput.removeAttribute('name');
+        colsInput.value = COLS_DEFAULT;
         colsInput.dispatchEvent(new Event('change', { bubbles: true }));
     }
 

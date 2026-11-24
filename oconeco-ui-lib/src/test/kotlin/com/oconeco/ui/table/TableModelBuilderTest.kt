@@ -452,6 +452,17 @@ class TableModelBuilderTest {
     }
 
     @Test
+    fun `the Reset sentinel means default columns, not a literal column key`() {
+        val table = builder()
+            .column("a", "A")
+            .column("b", "B", hiddenByDefault = true)
+            .visibleColumns(listOf(TableModelBuilder.COLS_DEFAULT))
+            .build()
+        assertEquals(listOf("a"), table.columns.map { it.key })
+        assertFalse(table.columnsExplicit, "default columns must not be pinned into links or saved prefs")
+    }
+
+    @Test
     fun `an empty cols list hides every optional column, the primary stays unaffected`() {
         val table = builder()
             .column("a", "A")
