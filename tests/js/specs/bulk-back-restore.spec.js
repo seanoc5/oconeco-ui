@@ -118,9 +118,10 @@ for (const cache of ['hit', 'miss']) {
 }
 
 // Issue #93 (the ~9% flake on the cache-miss spec above). htmx runs htmx.onLoad callbacks in the
-// settle phase, defaultSettleDelay (20 ms) after the swap. Back inside that window left the paging
-// swap's onLoad to run against the restored page 1 while table-expand still remembered row 11 as
-// open, so it reopened row 11 on the fresh page. A wide settle delay makes the window deterministic.
+// settle phase, defaultSettleDelay (20 ms) after the swap. Back inside that window found the
+// paging swap's onLoad still pending, so table-expand still remembered row 11 as open; the cache-miss
+// restore swap's own onLoad pass then reopened row 11 on the fresh page 1. A wide settle delay makes
+// the window deterministic.
 for (const cache of ['hit', 'miss']) {
   test(`Back before the paging swap settles leaves no row open (cache ${cache})`, async ({ page }, testInfo) => {
     await open(page, testInfo);
