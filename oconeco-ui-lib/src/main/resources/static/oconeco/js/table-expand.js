@@ -413,16 +413,20 @@
     // click re-"expands" it (looks dead), opening another leaves two open, and a lazy table gets a
     // second copy of the fixed-id detail. Collapse it instead of adopting it, matching what a
     // cache-miss restore shows (a fresh, all-collapsed page).
+    function forgetOpenRow(table) {
+        var st = getState(table);
+        if (st.expandedRowId !== null) {
+            st.expandedRowId = null;
+            if (window.keymap) window.keymap.popLayer('table-expand.' + table.id);
+        }
+    }
+
     function collapseStaleOpenRows() {
         getTables().forEach(function (table) {
             getDataRows(table).forEach(function (row) {
                 if (row.dataset.expanded === 'true') hideDetail(table, rowIdFromElement(table, row));
             });
-            var st = getState(table);
-            if (st.expandedRowId !== null) {
-                st.expandedRowId = null;
-                if (window.keymap) window.keymap.popLayer('table-expand.' + table.id);
-            }
+            forgetOpenRow(table);
         });
     }
 
@@ -489,15 +493,18 @@
         showAll(table, row);
     });
 
+    // Cache-miss Back (issue #93): the fetched page arrives all-collapsed, but the in-memory
+    // open-row state can still name the row that was open before paging. htmx.onLoad runs in the
+    // settle phase (defaultSettleDelay after the paging swap), so a Back inside that window finds
+    // the paging swap's own onLoad still pending, and the restore swap's onLoad pass (which runs
+    // inside the swap, before htmx:historyRestore) calls restoreExpandedState() against the fresh
+    // page and reopens that row. Forget the state just before the swap, on htmx:historyCacheMissLoad.
+    document.addEventListener('htmx:historyCacheMissLoad', function () {
+        getTables().forEach(forgetOpenRow);
+    });
+
     document.addEventListener('htmx:historyRestore', function (event) {
-        if (event.detail && event.detail.cacheMiss) {
-            // The fresh page is all-collapsed, but the remembered open row id can outlive the paging
-            // swap that should have dropped it: htmx runs the onLoad pass ~20ms after a swap settles,
-            // so a Back inside that window leaves expandedRowId set, and restoreExpandedState() then
-            // re-opens that row on the fresh page. Collapse it; no rebind (the load pass already did).
-            collapseStaleOpenRows();
-            return;
-        }
+        if (event.detail && event.detail.cacheMiss) return;
         document.querySelectorAll('[data-table-expand-bound]').forEach(function (el) {
             delete el.dataset.tableExpandBound;
         });
