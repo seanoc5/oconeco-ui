@@ -98,6 +98,39 @@ and clear hierarchy beat looks. Phones only need to not break.
     view (blank = app default, last save wins). Saved prefs apply only on a fresh load:
     a request with *any* table parameter uses only its own parameters plus app
     defaults, never gap-filled from saved prefs, so two tabs stay independent.
+12. **A two-state pill is its own toggle: never a pill plus a separate toggle link**
+    (decided 2026-11-24, oconeco-ui#77). A status such as Status (Enabled/Disabled) or
+    Routing opt-in is ONE `<button>` pill; no "Enable/Disable" text link beside it. See
+    "State pill" below.
+
+**State pill** (a two-state value that a click flips):
+- A real `<button type="button">` wearing the shared `badge` classes, never a `<span>` or
+  `<a>` with a click handler. Visible text is the **current** state ("Enabled", "Opted in").
+- `aria-pressed="true|false"` is the on/off state. Keep the accessible name constant
+  (`aria-label` = the attribute's name, "Status" or "Routing opt-in"); if the name changed
+  with the state, `aria-pressed` would announce the state twice.
+- Affordance: pointer cursor plus a visible hover and `:focus-visible` ring, so it reads as
+  clickable and not as a plain badge. The hover card (never `title=`) says what the click
+  does ("Click to disable"). On = `badge-ok`; off = neutral, not `badge-bad` (off is a
+  choice, not a fault). The state is also the text, so colour is never the only signal.
+- Behaviour: `hx-post` to a flip endpoint, `hx-target="this"`, `hx-swap="outerHTML"`,
+  `hx-disabled-elt="this"`. The response is the whole pill in its new state (htmx swaps
+  it, so the row's other cells stay put), with an `aria-live` status or an `HX-Trigger`
+  toast. A reversible flip runs at once and the toast offers Undo.
+- Confirm only for a **destructive** flip (disabling a key that is in use, turning off
+  something other users rely on): open the app's shared native `<dialog>` confirm first,
+  never `hx-confirm`. Enabling is never destructive.
+- Keyboard: Tab to it, Space or Enter flips it; no registry entry unless the row already
+  has one.
+- Three or more states are not a pill toggle: use a menu or a select.
+- Markup (the `/admin/ui-kit` page renders it in each state, with and without confirm):
+
+```html
+<button type="button" class="badge badge-ok badge-toggle"
+        aria-label="Status" aria-pressed="true"
+        hx-post="/admin/api-clients/42/status" hx-vals='{"enabled": false}'
+        hx-target="this" hx-swap="outerHTML" hx-disabled-elt="this">Enabled</button>
+```
 
 **Full by default; rows are one line** (decided 2026-11-19, policy §5):
 - Every table is full (settings menu, sort, filters, search, pager, click-to-expand). A
@@ -307,7 +340,8 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
 - Server-to-client events go in `HX-Trigger` (`entitySaved`, `toast`).
 - Use `hx-indicator` on the loading region and `hx-disabled-elt` on submit.
 - After a swap, `autofocus` the intended element. Status text goes in `aria-live`.
-- Each app has an **`/admin/ui-kit`** page rendering every component in every state.
+- Each app has an **`/admin/ui-kit`** page rendering every component in every state
+  (including the state pill: on, off, busy and destructive-confirm).
   Copy markup from it, and render-test it.
 - **A CI grep lint flags** a raw `<table>` outside `oconeco/table`,
   `hx-confirm`, inline `<script>`, `p-6` in templates, literal colour classes, stray
@@ -320,6 +354,7 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
 - [ ] Sortable headers; filter panel with count; debounced search; useful empty state
 - [ ] Every titled card is an `oconeco/panel` (collapses; height resize unless content cannot grow)
 - [ ] Dense spacing; no cards on index pages; token colours only
+- [ ] A two-state value is one clickable state pill (`<button aria-pressed>`), not a pill plus a toggle link
 - [ ] No new raw `keydown` listener; no modifier+digit or Alt+letter defaults
 - [ ] New page: one registry row with description and keywords (or an allowlist reason); Ctrl-K finds it by a prefix and by a synonym
 - [ ] View model to the template, not an entity; no inline script; JS inits in `htmx.onLoad`
