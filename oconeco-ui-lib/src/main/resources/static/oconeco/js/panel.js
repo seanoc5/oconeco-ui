@@ -5,6 +5,9 @@
  * includes `resize-y overflow-auto` has the browser's own drag handle; this file only records the
  * height the viewer settles on.
  *
+ * After every toggle a bubbling `oconeco:panel-toggle` CustomEvent (detail {panelId, open}) fires on
+ * the section.
+ *
  * Persistence is opt-in and server-side: with <meta name="oconeco-panel-prefs-url"> on the page,
  * changes are PUT there as {panelId, open} / {panelId, heightPx}. Without it nothing is saved
  * (deliberately no localStorage: the policy keeps view preferences on the server).
@@ -38,6 +41,10 @@
         body.hidden = !open;
         var section = btn.closest('[data-panel]');
         save({ panelId: section ? section.id : null, open: open });
+        // Lets a panel's content load on first open (oconeco/cloud-panel, OconecoCloud.onFirstOpen).
+        (section || btn).dispatchEvent(new CustomEvent('oconeco:panel-toggle', {
+            bubbles: true, detail: { panelId: section ? section.id : null, open: open }
+        }));
     }
 
     function isResizable(body) {

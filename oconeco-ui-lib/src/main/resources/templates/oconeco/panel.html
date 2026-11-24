@@ -63,6 +63,12 @@
  outline does not jump backwards. The title-adjacent slot needs nothing new: panelx's titleAside
  already covers corpusminder #1728's Content panel (view toggle, flex-1 search, page-size select,
  Upload) and Upload-progress panel (status badge plus conditional "refreshing" text).
+ panelopen (oconeco-ui#85) adds a trailing [defaultOpen]: what a panel with no saved open/closed
+ state does on first sight. panellevel passes true (so every existing caller is unchanged: open
+ unless a saved state says closed); a caller that wants a collapsed-by-default panel (the cloud
+ panel, oconeco/cloud-panel) calls panelopen with false. A saved open flag always wins over it.
+ After each toggle panel.js fires a bubbling `oconeco:panel-toggle` CustomEvent on the section
+ (detail {panelId, open}) so a panel's content can load on first open.
 -->
 <th:block th:fragment="panel(id, title, headerRight, bodyClass, body)"
           th:replace="~{oconeco/panel :: panelx(${id}, ${title}, null, ${headerRight}, ${bodyClass}, ${body})}"></th:block>
@@ -73,11 +79,14 @@
 <th:block th:fragment="panelcue(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues)"
           th:replace="~{oconeco/panel :: panellevel(${id}, ${title}, ${titleAside}, ${headerRight}, ${bodyClass}, ${body}, ${cueClass}, ${cues}, 'h2')}"></th:block>
 
-<section th:fragment="panellevel(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level)"
+<th:block th:fragment="panellevel(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level)"
+          th:replace="~{oconeco/panel :: panelopen(${id}, ${title}, ${titleAside}, ${headerRight}, ${bodyClass}, ${body}, ${cueClass}, ${cues}, ${level}, true)}"></th:block>
+
+<section th:fragment="panelopen(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen)"
           th:id="${id}"
           th:aria-labelledby="${id + '-title'}"
           th:with="ps=${panelStates != null ? panelStates.get(id) : null},
-                   open=${ps == null or ps.open != false},
+                   open=${ps != null and ps.open != null ? ps.open : defaultOpen != false},
                    h=${ps != null ? ps.heightPx : null}"
           data-panel
           th:classappend="${cueClass}"

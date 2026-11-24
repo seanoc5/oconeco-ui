@@ -20,6 +20,7 @@ seanoc5/corpusminder-spring#1339 phase 5, with its git history.
 | Hover card | fragment `templates/oconeco/hover-card.html`, JS `static/oconeco/js/hover-card.js` | the data at each call site |
 | Toasts | JS `static/oconeco/js/{toast,undo-toast,job-toast}.js` | the response-header helper |
 | Text annotations (Boost / Bury / Note) | fragment `templates/oconeco/text-annotate.html` (`popover`), JS `static/oconeco/js/text-annotate.js`, CSS `static/oconeco/css/text-annotate.css`, pure Kotlin `com.oconeco.ui.annotate.{AnnotatableText,TextAnchor,Reanchorer}`; see "Text annotations" below | the `text_annotation` table and service, the endpoints and roles, per-document caps, what search does with the signals |
+| Word / concept cloud (#85) | fragment `templates/oconeco/cloud-panel.html` (`cloudPanel`, built on `panel :: panelopen`), JS `static/oconeco/js/cloud.js`, vendored d3-cloud 1.2.7 under `static/oconeco/vendor/d3-cloud/` (BSD-3, lazy-loaded); see "Word cloud" below | fetching, caching and the JSON-to-rows mapping (`toRows`), what a click does |
 
 Not in it yet: the chrome (left menu, header, Focused/Complete toggle), which still lives in
 corpusminder; see "Next" below.
@@ -164,6 +165,25 @@ through data attributes.
   each htmx line), `AnnotatableTextTest`, `ReanchorerTest`, `TextAnnotateFragmentTest`.
 - **Not here yet:** a ui-kit page case. The lib has no ui-kit page (apps host their own `/admin/ui-kit`); the fixture above
   is the nearest thing until an app adds the case.
+
+## Word cloud (#85)
+
+One renderer for SAMlytics and corpusminder-spring. `cloud.js` works from a plain `<script>`; the panel fragment is optional.
+
+```js
+OconecoCloud.render(box, rows, { view: 'cloud', height: 160, minPx: 11, maxPx: 33, maxWords: 50,
+  label: 'Term cloud', emptyMessage: 'Nothing to show yet.',
+  onClick: row => {}, classOf: row => '', datasetFor: row => null, onRendered: svg => {} });
+OconecoCloud.fetchAndRender(box, url, { toRows: json => rows, ...sameOptions });
+OconecoCloud.onFirstOpen(panelId, () => {});   // runs once, now if the panel is open else on first open
+```
+
+- **Rows** are `[{text, weight, ...}]`; the app maps its own JSON in `toRows`. Keep the app's count on `count` (the tooltip shows `text (count)`), never in `weight`'s place: d3-cloud overwrites a word's `weight`, so the renderer lays out private copies and the caller's rows are never touched.
+- **Look:** fill is `var(--oc-cloud-fill, var(--accent))`, font is inherited, sizes are a square-root scale between `minPx` and `maxPx`. Pass `maxPx: 56, height: 360` for the large dialog size.
+- **`onClick`** makes words `tabindex=0 role=button` with Enter/Space and a focus outline. `view: 'chips'` draws a plain wrapped list with the same contract and never loads d3.
+- **Staleness:** a newer `render`/`fetchAndRender` on the same box wins; an older layout or response is dropped.
+- **d3-cloud** loads on the first `cloud` render from `vendor/d3-cloud/` (override with `OconecoCloud.d3Url` or `data-d3-src`). If it cannot load, the words are drawn as chips and nothing throws. The box needs no child element; the renderer owns its contents (loading, empty and error text included).
+- **Panel:** `th:replace="~{oconeco/cloud-panel :: cloudPanel(id, title, headerRight, controls, open)}"` is collapsed by default (`open=false`; a saved state wins) and holds `controls` plus an empty `{id}-cloud` box. It uses `panel :: panelopen`, the same as `panellevel` with a trailing `defaultOpen`. `panel.js` now fires a bubbling `oconeco:panel-toggle` event (`detail: {panelId, open}`) after each toggle.
 
 ## Themes (issue #7)
 

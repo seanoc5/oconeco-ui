@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/cloud-panel (oconeco-ui#85): a collapsed-by-default panel that holds a word/concept cloud.
+ It is oconeco/panel :: panelopen (closed unless the viewer's saved state says open) around a body of
+ [controls] (app-supplied selects, mode buttons; null for none) and an empty render box
+ <div id="{id}-cloud" data-cloud-box>. Everything else is the app's: it fetches rows and calls
+   OconecoCloud.render(document.getElementById('{id}-cloud'), rows, {...})
+ usually from OconecoCloud.onFirstOpen('{id}', function () { ... }) so a collapsed panel loads no data
+ and no d3 until it is first opened (panel.js fires oconeco:panel-toggle).
+
+   th:replace="~{oconeco/cloud-panel :: cloudPanel(id, title, headerRight, controls, open)}"
+
+ [id]          the <section> id; the render box is {id}-cloud
+ [headerRight] fragment expression for the band's right side, or null
+ [controls]    fragment expression rendered above the box, or null
+ [open]        boolean: the first-time state. false (or null) = collapsed. A saved state wins.
+ Needs oconeco/js/panel.js and oconeco/js/cloud.js on the page.
+-->
+<th:block th:fragment="cloudPanel(id, title, headerRight, controls, open)"
+          th:replace="~{oconeco/panel :: panelopen(${id}, ${title}, null, ${headerRight}, null, ~{oconeco/cloud-panel :: cloudBody(${id}, ${controls})}, null, null, 'h2', ${open == true})}"></th:block>
+
+<div th:fragment="cloudBody(id, controls)" class="px-3 py-2">
+    <div th:if="${controls != null}" class="flex flex-wrap items-center gap-2 mb-2 text-xs">
+        <th:block th:insert="${controls}"></th:block>
+    </div>
+    <div th:id="${id + '-cloud'}" data-cloud-box></div>
+</div>
+</body>
+</html>
