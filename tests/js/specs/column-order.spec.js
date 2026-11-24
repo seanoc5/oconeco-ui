@@ -52,6 +52,7 @@ function chooser(u) {
 <button type="button" data-column-chooser-move="down" aria-label="Move ${LABEL[k]} down">down</button></div>`).join('');
   return `<form id="f" hx-get="/list" hx-target="#t-wrap" hx-swap="outerHTML" hx-push-url="true" hx-include="this">
 <input type="hidden" ${explicit ? 'name="cols"' : ''} value="${explicit ? visible.join(',') : ''}" data-column-chooser-input hx-trigger="change" hx-get="/list" hx-target="#t-wrap" hx-swap="outerHTML" hx-push-url="true" hx-include="#f"/>
+<div data-view-prefs-toolbar data-view-key="k"><button type="button" data-view-prefs-action="save">Save</button></div>
 <div data-column-chooser data-table-id="t"><button type="button" data-column-chooser-toggle aria-expanded="false">Columns</button>
 <div class="hidden" data-column-chooser-panel>${rows}<button type="button" data-column-chooser-reset>Reset to default</button></div></div></form>`;
 }
@@ -78,7 +79,7 @@ async function serve(page, htmxDir, savedCols = null) {
       return ok(`<!doctype html><html><head><title>t</title><script src="/htmx.js"></script><script src="/tinykeys.js"></script>
 <style>.hidden{display:none}</style></head>
 <body><main>${chooser(u)}${wrap(u)}</main>
-<script src="/oconeco/js/keymap.js"></script><script src="/oconeco/js/column-chooser.js"></script></body></html>`, 'text/html');
+<script src="/oconeco/js/keymap.js"></script><script src="/oconeco/js/column-chooser.js"></script><script src="/oconeco/js/view-prefs-toolbar.js"></script></body></html>`, 'text/html');
     }
     return route.fulfill({ status: 404, body: 'nope' });
   });
@@ -181,5 +182,40 @@ test.describe('Reset with saved column settings', () => {
     await page.reload();
     await expectOrder(page, ['a', 'b', 'c']);
     expect(await chooserKeys(page)).toEqual(['a', 'b', 'c', 'd']);
+  });
+});
+
+// Save after Reset (issue #66): the _default marker is a transport detail, never a saved value.
+test.describe('Save view preferences', () => {
+  async function saveAndCapture(page) {
+    let body = null;
+    await page.route(`${ORIGIN}/view-prefs/**`, (route) => {
+      body = JSON.parse(route.request().postData());
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    });
+    await page.click('[data-view-prefs-action="save"]');
+    await expect.poll(() => body).not.toBeNull();
+    return body;
+  }
+
+  test('Save after Reset sends columns null, not the _default marker', async ({ page }, testInfo) => {
+    await serve(page, testInfo.project.metadata.htmxDir);
+    await page.goto(`${ORIGIN}/list`);
+    await openChooser(page);
+    await page.getByRole('button', { name: 'Move Gamma up' }).click();
+    await expectOrder(page, ['a', 'c', 'b']);
+    await page.click('[data-column-chooser-reset]');
+    await expectOrder(page, ['a', 'b', 'c']);
+    expect(new URL(page.url()).searchParams.get('cols')).toBe(COLS_DEFAULT);
+    expect((await saveAndCapture(page)).columns).toBeNull();
+  });
+
+  test('Save with an explicit selection still sends the column list', async ({ page }, testInfo) => {
+    await serve(page, testInfo.project.metadata.htmxDir);
+    await page.goto(`${ORIGIN}/list`);
+    await openChooser(page);
+    await page.getByRole('button', { name: 'Move Gamma up' }).click();
+    await expectOrder(page, ['a', 'c', 'b']);
+    expect((await saveAndCapture(page)).columns).toEqual(['a', 'c', 'b']);
   });
 });
