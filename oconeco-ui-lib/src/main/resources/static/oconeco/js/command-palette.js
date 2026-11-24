@@ -159,6 +159,41 @@
     var askAnswerEl = null; // the answer node tokens are appended to
     var askLastQuery = '';
 
+    // BEGIN failure (extracted and run by tests/js/omnibar-failure.test.js; keep it free of DOM and page globals)
+    // A failed omnibar/palette call used to vanish into an empty list (corpusminder#2973: an expired
+    // session answers every /api call with a bare 401). Two rules live here: a 401 is shown as a
+    // sign-in notice, and every failure is counted by a tiny beacon (status code and endpoint path,
+    // never a body or the typed text) so "it breaks often" becomes a number.
+    var CLIENT_ERROR_ENDPOINT = '/api/v1/client-errors';
+    var SIGN_IN_PATH = '/login';
+    var BEACON_QUIET_MS = 30000; // one beacon per endpoint+status per window, so typing into a dead session counts once, not once per keystroke
+
+    /** The one-line notice for a status, or null when the status has no special message (the caller keeps its generic text). */
+    function failureNotice(status) {
+        if (status === 401) {
+            return { text: 'You’ve been signed out — ', linkText: 'sign in again', href: SIGN_IN_PATH };
+        }
+        return null;
+    }
+
+    /** The beacon payload: the path only (a query string can carry the typed text), status 0 for a network error. */
+    function failureBeaconBody(endpoint, status) {
+        var path = String(endpoint || '').split('?')[0].split('#')[0];
+        var code = typeof status === 'number' && status >= 100 && status <= 599 ? status : 0;
+        return { source: 'omnibar', endpoint: path, status: code };
+    }
+
+    /** True when this endpoint+status has not been reported inside the quiet window; records the report in `seen`. */
+    function shouldReportFailure(seen, endpoint, status, now) {
+        var key = String(endpoint || '').split('?')[0] + '|' + status;
+        if (seen[key] !== undefined && now - seen[key] < BEACON_QUIET_MS) {
+            return false;
+        }
+        seen[key] = now;
+        return true;
+    }
+    // END failure
+
     // BEGIN search (extracted and run by tests/js/search-mode.test.js; keep it free of DOM and page globals)
     // Whether auto mode should ask the router at all: only for a real query that no screen matched
     // and that is not the record-jump grammar (those stay Command).
@@ -506,6 +541,62 @@
         }
     }
 
+    // Set by the first 401 from any omnibar/palette call; the page needs a reload after signing in, so it never resets.
+    var signedOut = false;
+    var beaconSeen = {};
+
+    /**
+     * Records one failed omnibar/palette call: remembers a 401 for the sign-in notice and sends the
+     * counting beacon. The beacon is best-effort in every way: it needs no CSRF token (/api is exempt),
+     * works without a session (the expired-session case is the point), and any error in it is swallowed.
+     * `status` is the HTTP status, or 0 for a network failure.
+     */
+    function noteFailure(endpoint, status) {
+        if (status === 401) {
+            signedOut = true;
+        }
+        try {
+            if (!shouldReportFailure(beaconSeen, endpoint, status, Date.now())) {
+                return;
+            }
+            fetch(CLIENT_ERROR_ENDPOINT, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify(failureBeaconBody(endpoint, status)),
+                keepalive: true
+            }).catch(function () { /* a beacon failure must never raise another error */ });
+        } catch (e) { /* same */ }
+    }
+
+    /** The HTTP status carried by one of this file's request errors (`e.status`), or 0 for a network error or an abort. */
+    function failureStatus(e) {
+        return e && typeof e.status === 'number' ? e.status : 0;
+    }
+
+    function requestError(message, endpoint, status) {
+        var err = new Error(message + status);
+        err.status = status;
+        err.endpoint = endpoint;
+        return err;
+    }
+
+    /** The "signed out" line, shown first in the results list whatever the mode, so an expired session never looks like "no matches". */
+    function appendSignedOutNotice() {
+        var notice = failureNotice(401);
+        var li = document.createElement('li');
+        li.setAttribute('role', 'presentation');
+        li.id = 'command-palette-signed-out';
+        li.className = 'px-4 py-3 text-sm text-ink';
+        li.appendChild(document.createTextNode(notice.text));
+        var link = document.createElement('a');
+        link.href = notice.href;
+        link.className = 'text-accent hover:underline';
+        link.textContent = notice.linkText;
+        li.appendChild(link);
+        resultsList.appendChild(li);
+    }
+
     function loadPayload() {
         if (payloadEntries) {
             return Promise.resolve(payloadEntries);
@@ -521,7 +612,7 @@
                     return cached.payload;
                 }
                 if (!response.ok) {
-                    throw new Error('Palette payload request failed: ' + response.status);
+                    throw requestError('Palette payload request failed: ', PALETTE_ENDPOINT, response.status);
                 }
                 var etag = response.headers.get('ETag');
                 return response.json().then(function (payload) {
@@ -536,6 +627,11 @@
             })
             .catch(function (e) {
                 console.error('Command palette: failed to load entries', e);
+                noteFailure(PALETTE_ENDPOINT, failureStatus(e));
+                if (failureStatus(e) === 401) {
+                    // Not latched: after signing in again (another tab) the next open retries instead of staying empty.
+                    return [];
+                }
                 payloadEntries = [];
                 return payloadEntries;
             });
@@ -825,13 +921,17 @@
             return;
         }
 
+        if (signedOut) {
+            appendSignedOutNotice(); // before any row, so an expired session never reads as "No matches."
+        }
+
         var hasQuery = input.value.trim() !== '';
         var searchesRecords = shorthandActive || (entityJumpEnabled && hasQuery && input.value.trim().length >= ENTITY_MIN_CHARS);
         // "Nothing to show yet" (blank query, no recent picks) is not "No matches" (issue #876
         // self-review); and while a records request is still pending the verdict isn't in, so the
         // empty message waits for it rather than flashing "No matches." and then filling in.
         var settled = !searchesRecords || (recordsStatus !== 'pending' && recordsStatus !== 'idle');
-        emptyState.classList.toggle('hidden', currentResults.length > 0 || !hasQuery || !settled);
+        emptyState.classList.toggle('hidden', currentResults.length > 0 || !hasQuery || !settled || signedOut);
         emptyState.textContent = recordsStatus === 'ok' || recordsStatus === 'partial'
             ? 'No matching screens or records.'
             : 'No matches.';
@@ -1015,7 +1115,7 @@
         fetch(SEARCH_ENDPOINT, init)
             .then(function (response) {
                 if (!response.ok) {
-                    throw new Error('omnibar search ' + response.status);
+                    throw requestError('omnibar search ', SEARCH_ENDPOINT, response.status);
                 }
                 return response.json();
             })
@@ -1026,12 +1126,15 @@
                 applySearchAnswer(answer);
             })
             .catch(function (e) {
+                if (!(e && e.name === 'AbortError')) {
+                    noteFailure(SEARCH_ENDPOINT, failureStatus(e)); // counted even when a newer keystroke superseded it
+                }
                 if (mine !== searchSeq || !isOpen) {
                     return;
                 }
                 console.warn('omnibar search failed', e);
                 searchStatus = 'error';
-                if (currentMode === 'search') {
+                if (currentMode === 'search' || signedOut) {
                     renderResults();
                 }
             });
@@ -1133,12 +1236,17 @@
         resultsList.innerHTML = '';
         var hasQuery = input.value.trim().length >= SEARCH_MIN_CHARS;
         emptyState.classList.add('hidden');
+        if (signedOut) {
+            appendSignedOutNotice();
+        }
         if (!hasQuery) {
             appendSearchMessage('Type to search. Content, concepts, forums and terms appear here, grouped.');
         } else if (searchStatus === 'pending' || searchStatus === 'idle') {
             appendSearchMessage('Searching…');
         } else if (searchStatus === 'error') {
-            appendSearchMessage('Search is unavailable right now.');
+            if (!signedOut) {
+                appendSearchMessage('Search is unavailable right now.');
+            }
         } else {
             var flatIndex = 0;
             searchGroups.forEach(function (group) {
@@ -1216,7 +1324,7 @@
         fetch(url, options)
             .then(function (response) {
                 if (!response.ok) {
-                    throw new Error('Palette entity request failed: ' + response.status);
+                    throw requestError('Palette entity request failed: ', ENTITY_ENDPOINT, response.status);
                 }
                 return response.json();
             })
@@ -1230,7 +1338,11 @@
                 applyRecords(status, status === 'unavailable' ? [] : ((body && body.results) || []));
             })
             .catch(function (e) {
-                if (seq !== requestSeq || !isOpen || (e && e.name === 'AbortError')) {
+                var aborted = e && e.name === 'AbortError';
+                if (!aborted) {
+                    noteFailure(e && e.endpoint ? e.endpoint : ENTITY_ENDPOINT, failureStatus(e)); // counted even when superseded: the server did fail
+                }
+                if (seq !== requestSeq || !isOpen || aborted) {
                     return; // superseded or closed: not an error
                 }
                 inFlight = null;
@@ -1280,7 +1392,7 @@
         fetch(url, options)
             .then(function (response) {
                 if (!response.ok) {
-                    throw new Error('Palette shorthand request failed: ' + response.status);
+                    throw requestError('Palette shorthand request failed: ', SHORTHAND_ENDPOINT, response.status);
                 }
                 return response.json();
             })
@@ -1293,7 +1405,11 @@
                 applyRecords(status, status === 'ok' ? ((body && body.results) || []) : []);
             })
             .catch(function (e) {
-                if (seq !== requestSeq || !isOpen || (e && e.name === 'AbortError')) {
+                var aborted = e && e.name === 'AbortError';
+                if (!aborted) {
+                    noteFailure(e && e.endpoint ? e.endpoint : SHORTHAND_ENDPOINT, failureStatus(e)); // counted even when superseded: the server did fail
+                }
+                if (seq !== requestSeq || !isOpen || aborted) {
                     return; // superseded or closed: not an error
                 }
                 inFlight = null;
@@ -1669,7 +1785,11 @@
         if (response.status === 503) {
             return 'Ask is not switched on for this server.';
         }
-        if (response.status === 401 || response.status === 403) {
+        if (response.status === 401) {
+            noteFailure(AGENT_ENDPOINT, 401);
+            return 'You’ve been signed out. Sign in again to ask questions.';
+        }
+        if (response.status === 403) {
             return 'Sign in with a full account to ask questions.';
         }
         if (response.status === 429) {
