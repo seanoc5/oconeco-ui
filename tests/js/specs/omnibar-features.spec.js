@@ -33,6 +33,7 @@ async function open(page, testInfo, query) {
 }
 
 const ALL = '&features=search%20ask%20jump';
+const BROWSE = '&features=browse';
 
 test.describe('modes off (no data-omnibar-features): Command only', () => {
   test('Ctrl+K opens, typing finds a screen, no Search or Ask request is ever made', async ({ page }, testInfo) => {
@@ -145,6 +146,24 @@ test.describe('modes on (corpusminder lists search ask jump): unchanged behaviou
     await page.keyboard.press('g');
     await page.keyboard.press('f');
     await expect(page.locator('#command-palette-input')).toHaveValue('f ');
+  });
+});
+
+test.describe('blank query', () => {
+  test('without browse (corpusminder with no recents): opens to an empty list', async ({ page }, testInfo) => {
+    await open(page, testInfo, ALL);
+    await page.keyboard.press('Control+K');
+    await expect(page.locator('#command-palette-overlay')).not.toHaveClass(/hidden/);
+    await expect(page.locator('#command-palette-results li[role="option"]')).toHaveCount(0);
+  });
+
+  test('with browse (SAMlytics): lists every screen in payload order, and typing still filters', async ({ page }, testInfo) => {
+    await open(page, testInfo, BROWSE);
+    await page.keyboard.press('Control+K');
+    await expect(page.locator('#command-palette-results li[role="option"]')).toHaveCount(2);
+    await expect(page.locator('#command-palette-results li[role="option"]').first()).toContainText('Opportunities');
+    await page.keyboard.type('sett');
+    await expect(page.locator('#command-palette-results li[role="option"]')).toHaveCount(1);
   });
 });
 

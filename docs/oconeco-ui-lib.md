@@ -143,20 +143,23 @@ To add a script: add a fixture page under `tests/js/fixtures/` (load the script 
 corpusminder has. They are **off unless the input opts in**:
 
 ```html
-<input id="command-palette-input" data-omnibar-features="search ask jump" data-omnibar-storage-key="corpusminder.nav.palette.v1" ...>
+<input id="command-palette-input" data-omnibar-features="search ask jump browse" data-omnibar-storage-key="corpusminder.nav.palette.v1" ...>
 ```
 
-- `data-omnibar-features`: any subset of `search`, `ask`, `jump` (space or comma separated). Absent
+- `data-omnibar-features`: any subset of `search`, `ask`, `jump`, `browse` (space or comma separated). Absent
   or empty means Command only. `search` = Search mode (`#`, Tab, the Web toggle, Ctrl+Shift+F, auto
   mode's router call to `/api/v1/query/omnibar`); `ask` = Ask mode (`?`, Ctrl+J, Tab, auto mode's
   question verdict, the side panel on `/api/agent/sessions`); `jump` = the `g f/t/q/a/c` openers
-  (the entity requests themselves still follow the payload's `entityJump` flag).
+  (the entity requests themselves still follow the payload's `entityJump` flag); `browse` = a blank query
+  lists every screen (uncapped, payload order) after Resume and recent picks, for an app with no
+  recent-picks endpoint (without it a blank query lists only Resume and recents, so such an app opens
+  to an empty list).
 - A mode that is off has no prefix (the character is typed as is), no Tab stop, no shortcut and no
   request. With neither on, Tab is an ordinary Tab and the chip (if the markup has one) reads
   "Command".
 - `data-omnibar-storage-key`: the sessionStorage key of the payload cache. Absent keeps
   `corpusminder.nav.palette.v1`.
-- **corpusminder turns everything on** by adding `data-omnibar-features="search ask jump"` to the
+- **corpusminder turns the three modes on** by adding `data-omnibar-features="search ask jump"` (not `browse`) to the
   omnibar input in `layouts/main.html`, in the same change that bumps its pin to this commit.
   Until that attribute is there, a bumped corpusminder would be Command only.
 - Payload entries read by the palette: `id`, `name` (or `label`), `route` (or `path`), `summary`,

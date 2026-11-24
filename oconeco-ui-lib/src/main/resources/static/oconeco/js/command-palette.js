@@ -26,9 +26,11 @@
  *
  * Opt-in modes (oconeco-ui issue: SAMlytics#904): Command mode is always on. Search, Ask and the record-jump
  * shorthand need server endpoints only some apps have, so each is off unless the input says so with
- * `data-omnibar-features="search ask jump"` (any subset, space or comma separated; absent = none).
+ * `data-omnibar-features="search ask jump browse"` (any subset, space or comma separated; absent = none).
  * An app that leaves one off gets no chip entry, `#`/`?` prefix, Tab stop, Ctrl-J / Ctrl-Shift-F /
- * `g f` shortcut or auto-mode verdict for it, and never calls its endpoint. The sessionStorage key
+ * `g f` shortcut or auto-mode verdict for it, and never calls its endpoint. `browse` is the odd one
+ * out: it adds behaviour, not a mode -- a blank query lists every screen after Resume and recent
+ * picks (policy section 8 rule 5), for an app with no recent-picks endpoint to fill that list. The sessionStorage key
  * of the payload cache is `data-omnibar-storage-key` on the same input (default
  * `corpusminder.nav.palette.v1`, the key corpusminder always used).
  *
@@ -106,15 +108,43 @@
 
     // BEGIN features (pure: tests/js/omnibar-features.test.js runs this block alone; keep it free of DOM and page globals)
     // Command is always on. Search, Ask and record-jump are opt-in through the input's
-    // data-omnibar-features attribute: a space/comma separated subset of "search ask jump".
+    // data-omnibar-features attribute: a space/comma separated subset of "search ask jump browse".
     // Unknown words are ignored; an absent or empty attribute means Command only.
     function parseFeatures(attr) {
         var words = String(attr || '').toLowerCase().split(/[\s,]+/);
         return {
             search: words.indexOf('search') !== -1,
             ask: words.indexOf('ask') !== -1,
-            jump: words.indexOf('jump') !== -1
+            jump: words.indexOf('jump') !== -1,
+            browse: words.indexOf('browse') !== -1
         };
+    }
+
+    /**
+     * What a blank query lists: the Resume row, then recent picks, then (browse only) every other
+     * screen in payload order, uncapped (the list scrolls). Without browse it is Resume plus recents,
+     * capped at [max], exactly as before: an app with no recent picks then opens to an empty list.
+     */
+    function blankQueryEntries(resume, recentIds, payload, browse, max) {
+        var entries = resume ? [resume] : [];
+        var byId = {};
+        (payload || []).forEach(function (entry) { byId[entry.id] = entry; });
+        (recentIds || []).forEach(function (id) {
+            if (byId[id]) {
+                entries.push(byId[id]);
+            }
+        });
+        if (!browse) {
+            return entries.slice(0, max);
+        }
+        var listed = {};
+        entries.forEach(function (entry) { listed[entry.id] = true; });
+        (payload || []).forEach(function (entry) {
+            if (!listed[entry.id]) {
+                entries.push(entry);
+            }
+        });
+        return entries;
     }
 
     /** The modes Tab and the chip cycle through, in the fixed order command, search, ask. */
@@ -769,18 +799,7 @@
     function computeResults(query) {
         var trimmed = query.trim().toLowerCase();
         if (trimmed === '') {
-            var entries = resumeEntry ? [resumeEntry] : [];
-            if (recentEntryIds.length > 0) {
-                var byId = {};
-                (payloadEntries || []).forEach(function (entry) { byId[entry.id] = entry; });
-                recentEntryIds.forEach(function (id) {
-                    var entry = byId[id];
-                    if (entry) {
-                        entries.push(entry);
-                    }
-                });
-            }
-            return entries.slice(0, MAX_RESULTS);
+            return blankQueryEntries(resumeEntry, recentEntryIds, payloadEntries, features.browse, MAX_RESULTS);
         }
         return (payloadEntries || [])
             .map(function (entry) { return { entry: entry, score: scoreEntry(entry, trimmed) }; })

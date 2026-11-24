@@ -14,14 +14,14 @@ const src = fs.readFileSync(file, 'utf8');
 const m = src.match(/\/\/ BEGIN features[^\n]*\n([\s\S]*?)\/\/ END features/);
 assert.ok(m, 'BEGIN features / END features markers not found in command-palette.js');
 const ctx = {};
-vm.runInNewContext(m[1] + '\nthis.parseFeatures = parseFeatures; this.enabledModes = enabledModes; this.enabledPrefixes = enabledPrefixes;', ctx);
+vm.runInNewContext(m[1] + '\nthis.parseFeatures = parseFeatures; this.enabledModes = enabledModes; this.enabledPrefixes = enabledPrefixes; this.blankQueryEntries = blankQueryEntries;', ctx);
 const plain = (v) => JSON.parse(JSON.stringify(v)); // the vm context has its own Object prototype
 
 const ALL = 'search ask jump';
 
 test('modes on (corpusminder): all three features, Tab cycles command, search, ask', () => {
     const f = ctx.parseFeatures(ALL);
-    assert.deepEqual(plain(f), { search: true, ask: true, jump: true });
+    assert.deepEqual(plain(f), { search: true, ask: true, jump: true, browse: false });
     assert.deepEqual(plain(ctx.enabledModes(f)), ['command', 'search', 'ask']);
     assert.deepEqual(plain(ctx.enabledPrefixes(f)), { '>': 'command', '?': 'ask', '#': 'search' });
 });
@@ -29,7 +29,7 @@ test('modes on (corpusminder): all three features, Tab cycles command, search, a
 test('modes off (an app with no attribute): Command only, only the ">" prefix', () => {
     for (const attr of [undefined, null, '', '   ']) {
         const f = ctx.parseFeatures(attr);
-        assert.deepEqual(plain(f), { search: false, ask: false, jump: false });
+        assert.deepEqual(plain(f), { search: false, ask: false, jump: false, browse: false });
         assert.deepEqual(plain(ctx.enabledModes(f)), ['command']);
         assert.deepEqual(plain(ctx.enabledPrefixes(f)), { '>': 'command' });
     }
@@ -53,16 +53,37 @@ test('mode order is fixed whatever order the attribute lists them in', () => {
 
 test('commas, case and unknown words are tolerated', () => {
     const f = ctx.parseFeatures('Search,ASK  bogus');
-    assert.deepEqual(plain(f), { search: true, ask: true, jump: false });
+    assert.deepEqual(plain(f), { search: true, ask: true, jump: false, browse: false });
 });
 
 test('jump is independent of the two modes', () => {
     const f = ctx.parseFeatures('jump');
-    assert.deepEqual(plain(f), { search: false, ask: false, jump: true });
+    assert.deepEqual(plain(f), { search: false, ask: false, jump: true, browse: false });
     assert.deepEqual(plain(ctx.enabledModes(f)), ['command']);
 });
 
 test('the source reads the attributes it documents', () => {
     assert.match(src, /getAttribute\('data-omnibar-features'\)/);
     assert.match(src, /getAttribute\('data-omnibar-storage-key'\)/);
+});
+
+const E = (id) => ({ id, name: id });
+const PAYLOAD = ['a', 'b', 'c', 'd'].map(E);
+const ids = (rows) => plain(rows.map((e) => e.id));
+
+test('blank query without browse is Resume then recents, as before (corpusminder)', () => {
+    assert.deepEqual(ids(ctx.blankQueryEntries(E('resume'), ['c', 'zzz', 'a'], PAYLOAD, false, 20)), ['resume', 'c', 'a']);
+    assert.deepEqual(ids(ctx.blankQueryEntries(null, [], PAYLOAD, false, 20)), [], 'no recents, no resume: nothing listed');
+    assert.deepEqual(ids(ctx.blankQueryEntries(E('resume'), ['a', 'b', 'c'], PAYLOAD, false, 2)), ['resume', 'a'], 'capped at max');
+});
+
+test('blank query with browse lists Resume, recents, then every other screen in payload order, uncapped', () => {
+    assert.deepEqual(ids(ctx.blankQueryEntries(null, [], PAYLOAD, true, 2)), ['a', 'b', 'c', 'd']);
+    assert.deepEqual(ids(ctx.blankQueryEntries(E('resume'), ['c'], PAYLOAD, true, 20)), ['resume', 'c', 'a', 'b', 'd']);
+});
+
+test('browse is parsed and independent of the modes', () => {
+    const f = ctx.parseFeatures('browse');
+    assert.deepEqual(plain(f), { search: false, ask: false, jump: false, browse: true });
+    assert.deepEqual(plain(ctx.enabledModes(f)), ['command']);
 });
