@@ -118,6 +118,10 @@
             row.querySelector('[data-column-chooser-checkbox]').checked = row.getAttribute('data-default-visible') === 'true';
         });
         colsInput.value = '';
+        // Remember a prefixed name (<prefix>_cols) so the next toggle restores it, not plain `cols`.
+        if (!colsInput.getAttribute('data-column-chooser-name')) {
+            colsInput.setAttribute('data-column-chooser-name', colsInput.getAttribute('name'));
+        }
         colsInput.removeAttribute('name');
         colsInput.dispatchEvent(new Event('change', { bubbles: true }));
     }
