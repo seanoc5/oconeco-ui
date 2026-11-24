@@ -1,0 +1,68 @@
+// Run with: node --test tests/js/omnibar-features.test.js
+// Runs the BEGIN features ... END features block of command-palette.js on its own: which optional
+// omnibar modes an app opted into through data-omnibar-features, and what that does to the Tab
+// cycle and the first-character prefixes. corpusminder lists all three, so its omnibar is unchanged;
+// an app that lists none (SAMlytics) gets Command only. No npm install needed.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const file = path.join(__dirname, '../../oconeco-ui-lib/src/main/resources/static/oconeco/js/command-palette.js');
+const src = fs.readFileSync(file, 'utf8');
+const m = src.match(/\/\/ BEGIN features[^\n]*\n([\s\S]*?)\/\/ END features/);
+assert.ok(m, 'BEGIN features / END features markers not found in command-palette.js');
+const ctx = {};
+vm.runInNewContext(m[1] + '\nthis.parseFeatures = parseFeatures; this.enabledModes = enabledModes; this.enabledPrefixes = enabledPrefixes;', ctx);
+const plain = (v) => JSON.parse(JSON.stringify(v)); // the vm context has its own Object prototype
+
+const ALL = 'search ask jump';
+
+test('modes on (corpusminder): all three features, Tab cycles command, search, ask', () => {
+    const f = ctx.parseFeatures(ALL);
+    assert.deepEqual(plain(f), { search: true, ask: true, jump: true });
+    assert.deepEqual(plain(ctx.enabledModes(f)), ['command', 'search', 'ask']);
+    assert.deepEqual(plain(ctx.enabledPrefixes(f)), { '>': 'command', '?': 'ask', '#': 'search' });
+});
+
+test('modes off (an app with no attribute): Command only, only the ">" prefix', () => {
+    for (const attr of [undefined, null, '', '   ']) {
+        const f = ctx.parseFeatures(attr);
+        assert.deepEqual(plain(f), { search: false, ask: false, jump: false });
+        assert.deepEqual(plain(ctx.enabledModes(f)), ['command']);
+        assert.deepEqual(plain(ctx.enabledPrefixes(f)), { '>': 'command' });
+    }
+});
+
+test('Search alone: "#" and Tab reach Search; "?" is an ordinary character', () => {
+    const f = ctx.parseFeatures('search');
+    assert.deepEqual(plain(ctx.enabledModes(f)), ['command', 'search']);
+    assert.deepEqual(plain(ctx.enabledPrefixes(f)), { '>': 'command', '#': 'search' });
+});
+
+test('Ask alone: "?" and Tab reach Ask; "#" is an ordinary character', () => {
+    const f = ctx.parseFeatures('ask');
+    assert.deepEqual(plain(ctx.enabledModes(f)), ['command', 'ask']);
+    assert.deepEqual(plain(ctx.enabledPrefixes(f)), { '>': 'command', '?': 'ask' });
+});
+
+test('mode order is fixed whatever order the attribute lists them in', () => {
+    assert.deepEqual(plain(ctx.enabledModes(ctx.parseFeatures('ask search'))), ['command', 'search', 'ask']);
+});
+
+test('commas, case and unknown words are tolerated', () => {
+    const f = ctx.parseFeatures('Search,ASK  bogus');
+    assert.deepEqual(plain(f), { search: true, ask: true, jump: false });
+});
+
+test('jump is independent of the two modes', () => {
+    const f = ctx.parseFeatures('jump');
+    assert.deepEqual(plain(f), { search: false, ask: false, jump: true });
+    assert.deepEqual(plain(ctx.enabledModes(f)), ['command']);
+});
+
+test('the source reads the attributes it documents', () => {
+    assert.match(src, /getAttribute\('data-omnibar-features'\)/);
+    assert.match(src, /getAttribute\('data-omnibar-storage-key'\)/);
+});

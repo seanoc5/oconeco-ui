@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>omnibar fixture</title>
+<!-- ?features=search%20ask%20jump turns the optional modes on (corpusminder); no param = Command only (SAMlytics).
+     ?key=... sets data-omnibar-storage-key. Scripts load via load.js (htmx, tinykeys, keymap, command-palette). -->
+<script src="load.js" data-widgets="command-palette"></script>
+<body>
+  <div id="command-palette-anchor" style="position:relative">
+    <span id="command-palette-mode-chip"></span><span id="command-palette-mode-live"></span>
+    <input id="command-palette-input" type="text" placeholder="Go to a page">
+    <div id="command-palette-overlay" class="hidden">
+      <ul id="command-palette-results"></ul>
+      <p id="command-palette-empty" class="hidden">No matches</p>
+      <p id="command-palette-status"></p>
+    </div>
+  </div>
+  <button id="after" type="button">after</button>
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var input = document.getElementById('command-palette-input');
+      if (q.get('features') !== null) { input.setAttribute('data-omnibar-features', q.get('features')); }
+      if (q.get('key')) { input.setAttribute('data-omnibar-storage-key', q.get('key')); }
+    })();
+  </script>
+</body>

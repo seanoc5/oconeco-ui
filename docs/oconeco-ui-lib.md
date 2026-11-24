@@ -15,7 +15,7 @@ seanoc5/corpusminder-spring#1339 phase 5, with its git history.
 | Display taxonomy | CSS `static/oconeco/css/display-taxonomy.css`, fragments `templates/oconeco/{taxonomy,display-mode}.html` (and `panel :: panelcue`), JS `static/oconeco/js/display-mode.js`; see `display-taxonomy.md` | the server-side resolvers and the stored preference |
 | View prefs | `com.oconeco.ui.viewprefs.SavedViewPrefs` (interface), `ViewPrefsDefaults` | the app's own view-prefs table and service |
 | Keymap | `com.oconeco.ui.keymap.*` (`KeymapAction`, `KeymapCatalog`, `KeymapProfile`, `KeymapReservedCombos`), JS `static/oconeco/js/keymap.js` | the app's own action list |
-| Omnibar | JS `static/oconeco/js/command-palette.js` | the command registry (routes and labels) |
+| Omnibar | JS `static/oconeco/js/command-palette.js`; see "Omnibar opt-in modes" below | the command registry (routes and labels), the omnibar markup, the Search / Ask / record endpoints it opts into |
 | Themes | CSS `static/oconeco/css/themes.css`, Kotlin `com.oconeco.ui.theme.{OconEcoTheme,OconEcoThemes}`, fragment `templates/oconeco/theme-picker.html`; see "Themes" below | the app's default theme, the hidden list, the saved choice in its own `user_settings`, the POST endpoint |
 | Hover card | fragment `templates/oconeco/hover-card.html`, JS `static/oconeco/js/hover-card.js` | the data at each call site |
 | Toasts | JS `static/oconeco/js/{toast,undo-toast,job-toast}.js` | the response-header helper |
@@ -135,6 +135,35 @@ To add a script: add a fixture page under `tests/js/fixtures/` (load the script 
    first with before/after screenshots of `/admin/ui-kit` and the corpus page; fand-app next,
    replacing daisyUI's browser-only choice (closes fand-app#1651) and deleting its local
    stopgap token definitions from PR #1887.
+
+## Omnibar opt-in modes (SAMlytics#904)
+
+`command-palette.js` is one palette for every app. Command mode (go to a screen) needs only
+`GET /api/nav/palette`; Search, Ask and the record-jump shorthand need server endpoints that only
+corpusminder has. They are **off unless the input opts in**:
+
+```html
+<input id="command-palette-input" data-omnibar-features="search ask jump" data-omnibar-storage-key="corpusminder.nav.palette.v1" ...>
+```
+
+- `data-omnibar-features`: any subset of `search`, `ask`, `jump` (space or comma separated). Absent
+  or empty means Command only. `search` = Search mode (`#`, Tab, the Web toggle, Ctrl+Shift+F, auto
+  mode's router call to `/api/v1/query/omnibar`); `ask` = Ask mode (`?`, Ctrl+J, Tab, auto mode's
+  question verdict, the side panel on `/api/agent/sessions`); `jump` = the `g f/t/q/a/c` openers
+  (the entity requests themselves still follow the payload's `entityJump` flag).
+- A mode that is off has no prefix (the character is typed as is), no Tab stop, no shortcut and no
+  request. With neither on, Tab is an ordinary Tab and the chip (if the markup has one) reads
+  "Command".
+- `data-omnibar-storage-key`: the sessionStorage key of the payload cache. Absent keeps
+  `corpusminder.nav.palette.v1`.
+- **corpusminder turns everything on** by adding `data-omnibar-features="search ask jump"` to the
+  omnibar input in `layouts/main.html`, in the same change that bumps its pin to this commit.
+  Until that attribute is there, a bumped corpusminder would be Command only.
+- Payload entries read by the palette: `id`, `name` (or `label`), `route` (or `path`), `summary`,
+  `description`, `keywords` (one space-separated string), `sectionName`, `retired`. `GET
+  /api/nav/palette/recent` is optional: a non-2xx answer is treated as "no recent picks".
+- Tests: `tests/js/omnibar-features.test.js` (the opt-in parsing) and
+  `tests/js/specs/omnibar-features.spec.js` (modes off and modes on in a browser).
 
 ## Text annotations (SAMlytics#807)
 
