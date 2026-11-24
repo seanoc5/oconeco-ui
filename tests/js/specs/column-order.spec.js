@@ -150,5 +150,10 @@ test.describe('column ordering', () => {
     await page.click('[data-column-chooser-reset]');
     await expectOrder(page, ['a', 'b', 'c']);
     expect(new URL(page.url()).searchParams.has('cols')).toBe(false);
+    // The chooser itself is back in default state, so the next toggle cannot resurrect the old order.
+    await expect.poll(() => chooserKeys(page)).toEqual(['a', 'b', 'c', 'd']);
+    await openChooser(page);
+    await page.getByRole('button', { name: 'Move Beta up' }).click();
+    await expectOrder(page, ['b', 'a', 'c']);
   });
 });

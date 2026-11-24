@@ -65,7 +65,10 @@
             return;
         }
         colsInput.value = checkedKeys.join(',');
-        colsInput.setAttribute('name', 'cols');
+        if (!colsInput.getAttribute('name')) {
+            // Prefixed tables (<prefix>_cols) put the name on the input via data-column-chooser-name.
+            colsInput.setAttribute('name', colsInput.getAttribute('data-column-chooser-name') || 'cols');
+        }
         colsInput.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
@@ -87,7 +90,8 @@
             applyChange(chooser);
         }
         // htmx may swap the table region but the chooser sits in the form; refocus defensively.
-        var live = document.querySelector('[data-column-chooser-row][data-key="' + row.getAttribute('data-key') + '"]');
+        // Scoped to this chooser: a page may hold several (prefixed) tables sharing a column key.
+        var live = chooser && chooser.querySelector('[data-column-chooser-row][data-key="' + row.getAttribute('data-key') + '"]');
         if (live) {
             live.focus();
         }
@@ -96,13 +100,16 @@
     function resetChooser(chooser) {
         var form = chooser.closest('form') || document;
         var colsInput = form.querySelector('[data-column-chooser-input]');
-        if (!colsInput) {
-            return;
+        var name = colsInput && colsInput.getAttribute('name');
+        if (!name) {
+            return; // no explicit selection: already the default
         }
-        // Dropping the name keeps `cols` out of the submit: declared order, default visibility.
-        colsInput.value = '';
-        colsInput.removeAttribute('name');
-        colsInput.dispatchEvent(new Event('change', { bubbles: true }));
+        // The chooser lives outside the swapped table region, so an in-place swap would leave its
+        // rows in the old order/ticks and the next toggle would resurrect the old `cols`. A plain
+        // navigation to the same URL minus the cols param re-renders everything in default state.
+        var url = new URL(window.location.href);
+        url.searchParams.delete(name);
+        window.location.assign(url.toString());
     }
 
     // Alt+Up / Alt+Down on a focused row, through the shared keymap (scoped to the open chooser).
