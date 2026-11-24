@@ -114,7 +114,7 @@ test('a second render replaces the first svg', async ({ page }, testInfo) => {
   expect(out).toEqual({ svgs: 1, words: ['solo'] });
 });
 
-test('a stale layout does not overwrite a newer one', async ({ page }, testInfo) => {
+test('a render superseded while d3 is still loading does not paint', async ({ page }, testInfo) => {
   await open(page, testInfo);
   const out = await page.evaluate(async (rows) => {
     const box = document.getElementById('box');
@@ -126,6 +126,39 @@ test('a stale layout does not overwrite a newer one', async ({ page }, testInfo)
     await new Promise((r) => setTimeout(r, 300));
     return { firstResult: a, secondIsSvg: !!b, words: [...box.querySelectorAll('svg text')].map((t) => t.firstChild.textContent) };
   }, ROWS);
+  expect(out.firstResult).toBeNull();
+  expect(out.secondIsSvg).toBe(true);
+  expect(out.words).toEqual(['newer']);
+});
+
+test('a layout whose end fires after a newer render started does not paint', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  const out = await page.evaluate(async (rows) => {
+    const box = document.getElementById('box');
+    await window.OconecoCloud.render(document.getElementById('box2'), rows); // loads the real d3-cloud
+    // Swap in a layout that finishes only when told to, as an async/time-sliced layout would.
+    const real = window.d3.layout.cloud;
+    const pending = [];
+    window.d3.layout.cloud = () => {
+      let endCb, ws;
+      const l = {
+        size: () => l, words: (w) => { ws = w; return l; }, padding: () => l, rotate: () => l, font: () => l, fontSize: () => l,
+        on: (_, cb) => { endCb = cb; return l; },
+        start: () => { pending.push(() => endCb(ws.map((w) => Object.assign(w, { x: 0, y: 0, rotate: 0 })))); },
+      };
+      return l;
+    };
+    const first = window.OconecoCloud.render(box, [{ text: 'older', weight: 1 }]);
+    await new Promise((r) => setTimeout(r, 0)); // let render 1 reach layout.start()
+    const second = window.OconecoCloud.render(box, [{ text: 'newer', weight: 1 }]);
+    await new Promise((r) => setTimeout(r, 0));
+    pending[1](); // newer layout finishes first
+    pending[0](); // the older one finishes late
+    const [a, b] = await Promise.all([first, second]);
+    window.d3.layout.cloud = real;
+    return { firstResult: a, secondIsSvg: !!b, started: pending.length, words: [...box.querySelectorAll('svg text')].map((t) => t.firstChild.textContent) };
+  }, ROWS);
+  expect(out.started).toBe(2);
   expect(out.firstResult).toBeNull();
   expect(out.secondIsSvg).toBe(true);
   expect(out.words).toEqual(['newer']);

@@ -48,11 +48,12 @@
         loadingMessage: 'Loading...', errorMessage: 'Could not load.'
     };
 
-    // Per-box state: the newest render's token (older layouts must not paint) and its running layout.
+    // Per-box state: the newest render's token. A layout (or fetch) that finishes under an older token
+    // is dropped, never painted.
     var states = new WeakMap();
     function stateOf(box) {
         var s = states.get(box);
-        if (!s) { s = { token: 0, layout: null }; states.set(box, s); }
+        if (!s) { s = { token: 0 }; states.set(box, s); }
         return s;
     }
 
@@ -203,7 +204,6 @@
         var o = cfg(options);
         var st = stateOf(box);
         var token = ++st.token;
-        if (st.layout) { try { st.layout.stop(); } catch (e) { /* already done */ } st.layout = null; }
         box.removeAttribute('aria-busy');
 
         var words = prepare(rows, o);
@@ -227,6 +227,8 @@
             }
             var width = Math.max(box.clientWidth || 0, 320);
             var font = window.getComputedStyle(box).fontFamily || 'sans-serif';
+            // A superseded layout is not stopped (a stopped d3-cloud never fires 'end', which would leave
+            // this promise pending); it finishes and the token check below drops it.
             return new Promise(function (resolve) {
                 var layout = window.d3.layout.cloud()
                     .size([width, o.height])
@@ -237,12 +239,10 @@
                     .fontSize(function (d) { return d.size; })
                     .on('end', function (placed) {
                         if (token !== st.token) { resolve(null); return; } // stale layout: do not paint
-                        st.layout = null;
                         var svg = drawCloud(box, placed, width, o);
                         if (o.onRendered) o.onRendered(svg);
                         resolve(svg);
                     });
-                st.layout = layout;
                 layout.start();
             });
         });
