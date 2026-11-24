@@ -56,6 +56,7 @@
     }
 
     function applyChange(chooser) {
+        // Order is the DOM order of the rows (issue #66); only checked rows are written out.
         var checkedKeys = Array.from(chooser.querySelectorAll('[data-column-chooser-checkbox]:checked'))
             .map(function (checkbox) { return checkbox.value; });
         var form = chooser.closest('form') || document;
@@ -68,7 +69,79 @@
         colsInput.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
+    // Moves a chooser row one step among its siblings, keeps focus on it, and re-submits.
+    function moveRow(row, delta) {
+        var sibling = delta < 0 ? row.previousElementSibling : row.nextElementSibling;
+        if (!sibling || !sibling.hasAttribute('data-column-chooser-row')) {
+            return;
+        }
+        if (delta < 0) {
+            row.parentNode.insertBefore(row, sibling);
+        } else {
+            row.parentNode.insertBefore(sibling, row);
+        }
+        var chooser = row.closest('[data-column-chooser]');
+        var moved = row.querySelector('[data-column-chooser-checkbox]');
+        // Moving a hidden column does not change what is shown; only reload when it is checked.
+        if (chooser && moved && moved.checked) {
+            applyChange(chooser);
+        }
+        // htmx may swap the table region but the chooser sits in the form; refocus defensively.
+        var live = document.querySelector('[data-column-chooser-row][data-key="' + row.getAttribute('data-key') + '"]');
+        if (live) {
+            live.focus();
+        }
+    }
+
+    function resetChooser(chooser) {
+        var form = chooser.closest('form') || document;
+        var colsInput = form.querySelector('[data-column-chooser-input]');
+        if (!colsInput) {
+            return;
+        }
+        // Dropping the name keeps `cols` out of the submit: declared order, default visibility.
+        colsInput.value = '';
+        colsInput.removeAttribute('name');
+        colsInput.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    // Alt+Up / Alt+Down on a focused row, through the shared keymap (scoped to the open chooser).
+    function focusedRow() {
+        var active = document.activeElement;
+        return active && active.closest ? active.closest('[data-column-chooser-row]') : null;
+    }
+    ['Up', 'Down'].forEach(function (dir) {
+        window.keymap?.register({
+            id: 'column-chooser.move-' + dir.toLowerCase(),
+            scope: 'table',
+            keys: ['Alt+Arrow' + dir],
+            label: 'Move focused chooser column ' + dir.toLowerCase(),
+            handler: function (event) {
+                var row = focusedRow();
+                if (!row) {
+                    return;
+                }
+                event.preventDefault();
+                moveRow(row, dir === 'Up' ? -1 : 1);
+            }
+        });
+    });
+
     document.body.addEventListener('click', function (event) {
+        var moveBtn = event.target.closest('[data-column-chooser-move]');
+        if (moveBtn) {
+            var row = moveBtn.closest('[data-column-chooser-row]');
+            if (row) {
+                moveRow(row, moveBtn.getAttribute('data-column-chooser-move') === 'up' ? -1 : 1);
+            }
+            return;
+        }
+        var reset = event.target.closest('[data-column-chooser-reset]');
+        if (reset) {
+            resetChooser(reset.closest('[data-column-chooser]'));
+            closeAllPanels(true);
+            return;
+        }
         var toggle = event.target.closest('[data-column-chooser-toggle]');
         if (toggle) {
             var chooser = toggle.closest('[data-column-chooser]');

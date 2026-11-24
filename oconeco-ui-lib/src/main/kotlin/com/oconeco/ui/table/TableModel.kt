@@ -928,7 +928,7 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
      * `ViewPrefs.pageSize`/`ViewPrefs.sortBy`. Null (no `cols` param at all) falls back to every
      * column not marked [TableColumn.hiddenByDefault]; a non-null but empty list means "hide
      * every optional column" (also a legitimate choice, not an error). An unknown key is dropped
-     * silently rather than rejected, matching `ViewPrefsService`'s "shape-valid but unknown"
+     * silently rather than rejected (the list order is the column order, issue #66; pinned columns always lead), matching `ViewPrefsService`'s "shape-valid but unknown"
      * posture.
      */
     fun visibleColumns(keys: List<String>?) = apply {
@@ -1008,13 +1008,24 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         // hidden -- forced back into the visible set below regardless of requestedVisibleColumns.
         val pinnedKeys = columns.filter { it.pinned }.map { it.key }.toSet()
         val defaultVisibleKeys = columns.filterNot { it.hiddenByDefault }.map { it.key }
-        val requestedOrDefaultKeys = requestedVisibleColumns?.filter { it in knownColumnKeys } ?: defaultVisibleKeys
-        val visibleKeySet = requestedOrDefaultKeys.toSet() + pinnedKeys
-        val visibleKeys = columns.map { it.key }.filter { it in visibleKeySet }
+        // Column ordering (issue #66): a requested `cols=` list is honoured in the requested order
+        // (distinct, unknown keys dropped); no `cols` falls back to declared order. Pinned columns
+        // always lead, in declared order, ahead of the requested keys.
+        val pinnedOrdered = columns.filter { it.pinned }.map { it.key }
+        val requestedKeys = requestedVisibleColumns
+            ?.filter { it in knownColumnKeys && it !in pinnedKeys }
+            ?.distinct()
+        val visibleKeys = pinnedOrdered + (requestedKeys ?: defaultVisibleKeys.filter { it !in pinnedKeys })
+        val visibleKeySet = visibleKeys.toSet()
         resolvedColsParam = requestedVisibleColumns?.let { visibleKeys.joinToString(",") }
-        val columnChoices = columns.filterNot { it.pinned }.map { ColumnChoice(it.key, it.chooserLabel ?: it.label, it.key in visibleKeySet) }
+        val columnsByKey = columns.associateBy { it.key }
+        // Chooser lists visible columns in their current order, then hidden ones in declared order.
+        val columnChoices = (visibleKeys + columns.map { it.key }.filter { it !in visibleKeySet })
+            .map { columnsByKey.getValue(it) }
+            .filterNot { it.pinned }
+            .map { ColumnChoice(it.key, it.chooserLabel ?: it.label, it.key in visibleKeySet) }
 
-        val builtColumns = columns.filter { it.key in visibleKeySet }.map { col ->
+        val builtColumns = visibleKeys.map { columnsByKey.getValue(it) }.map { col ->
             if (!col.sortable) col
             else {
                 val nextDir = nextDirectionFor(col.key)

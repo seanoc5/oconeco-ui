@@ -23,13 +23,22 @@
             aria-haspopup="true" aria-expanded="false">Columns</button>
     <div class="hidden absolute right-0 z-50 mt-1 w-56 max-h-80 overflow-y-auto rounded-lg border border-line-strong bg-surface p-2 shadow-lg space-y-0.5"
          role="menu" aria-label="Choose columns" data-column-chooser-panel>
-        <label th:each="choice : ${table.columnChoices}"
-               class="flex items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-surface-2 cursor-pointer">
-            <input type="checkbox" th:value="${choice.key}" th:checked="${choice.visible}"
-                   data-column-chooser-checkbox
-                   class="rounded border-line-strong text-accent focus:ring-accent"/>
-            <span th:text="${choice.label}">Column</span>
-        </label>
+        <!-- Ordering (issue #66): rows render in current order (visible first, then hidden). Each row
+             is focusable (tabindex) so Alt+Up/Down moves it; the buttons do the same by pointer. -->
+        <div th:each="choice : ${table.columnChoices}" data-column-chooser-row th:attr="data-key=${choice.key}"
+             tabindex="0" class="flex items-center gap-1 rounded px-1.5 py-1 text-sm hover:bg-surface-2">
+            <label class="flex flex-1 items-center gap-2 cursor-pointer min-w-0">
+                <input type="checkbox" th:value="${choice.key}" th:checked="${choice.visible}"
+                       data-column-chooser-checkbox
+                       class="rounded border-line-strong text-accent focus:ring-accent"/>
+                <span class="truncate" th:text="${choice.label}">Column</span>
+            </label>
+            <button type="button" class="btn-quiet px-1 text-xs" data-column-chooser-move="up"
+                    th:attr="aria-label='Move ' + ${choice.label} + ' up'">&uarr;</button>
+            <button type="button" class="btn-quiet px-1 text-xs" data-column-chooser-move="down"
+                    th:attr="aria-label='Move ' + ${choice.label} + ' down'">&darr;</button>
+        </div>
+        <button type="button" class="btn-quiet w-full text-left text-xs mt-1" data-column-chooser-reset>Reset to default</button>
     </div>
 </div>
 </body>

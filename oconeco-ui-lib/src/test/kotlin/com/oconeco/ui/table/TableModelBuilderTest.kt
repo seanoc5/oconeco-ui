@@ -525,6 +525,70 @@ class TableModelBuilderTest {
         )
     }
 
+    // Column ordering (issue #66): the requested cols= order is honoured.
+
+    @Test
+    fun `requested cols order is respected for header columns and columnsParam`() {
+        val table = builder()
+            .column("a", "A").column("b", "B").column("c", "C")
+            .visibleColumns(listOf("c", "a", "b"))
+            .build()
+        assertEquals(listOf("c", "a", "b"), table.columns.map { it.key })
+        assertEquals("c,a,b", table.columnsParam)
+    }
+
+    @Test
+    fun `pinned column stays first even when cols lists it last`() {
+        val table = builder()
+            .column("select", "", pinned = true)
+            .column("a", "A").column("b", "B")
+            .visibleColumns(listOf("b", "select", "a"))
+            .build()
+        assertEquals(listOf("select", "b", "a"), table.columns.map { it.key })
+        assertEquals("select,b,a", table.columnsParam)
+    }
+
+    @Test
+    fun `unknown and duplicate keys in an ordered cols list are dropped`() {
+        val table = builder()
+            .column("a", "A").column("b", "B")
+            .visibleColumns(listOf("b", "nope", "a", "b"))
+            .build()
+        assertEquals(listOf("b", "a"), table.columns.map { it.key })
+    }
+
+    @Test
+    fun `no cols param keeps declared order`() {
+        val table = builder()
+            .column("a", "A").column("b", "B", hiddenByDefault = true).column("c", "C")
+            .build()
+        assertEquals(listOf("a", "c"), table.columns.map { it.key })
+        assertEquals("a,c", table.columnsParam)
+    }
+
+    @Test
+    fun `columnChoices list visible columns in current order then hidden ones in declared order`() {
+        val table = builder()
+            .column("a", "A").column("b", "B").column("c", "C").column("d", "D")
+            .visibleColumns(listOf("d", "b"))
+            .build()
+        assertEquals(
+            listOf(ColumnChoice("d", "D", true), ColumnChoice("b", "B", true), ColumnChoice("a", "A", false), ColumnChoice("c", "C", false)),
+            table.columnChoices
+        )
+    }
+
+    @Test
+    fun `requested order carries through a prefixed table's cols param and sort hrefs`() {
+        val table = builder()
+            .paramPrefix("m")
+            .column("a", "A", sortable = true).column("b", "B", sortable = true)
+            .visibleColumns(listOf("b", "a"))
+            .build()
+        assertEquals(listOf("b", "a"), table.columns.map { it.key })
+        assertEquals("b,a", decodedQueryParam(table.columns.first().sortHref!!, "m_cols"))
+    }
+
     @Test
     fun `hidden columns are excluded from columnCount`() {
         val table = builder()
