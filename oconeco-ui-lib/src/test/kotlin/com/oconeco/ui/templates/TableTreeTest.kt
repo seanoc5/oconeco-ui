@@ -158,6 +158,13 @@ class TableTreeTest {
     }
 
     @Test
+    fun `tree rejects a row with pollHref`() {
+        val polled = rows.map { if (it.id == 2) it.copy(pollHref = "/f/2/row") else it }
+        val e = assertFailsWith<IllegalStateException> { builder(polled).tree().build() }
+        assertTrue(e.message!!.contains("pollHref"))
+    }
+
+    @Test
     fun `keepMatchesWithAncestors keeps a matching descendant's whole ancestor chain and opens it`() {
         val kept = TreeRows.keepMatchesWithAncestors(rows) { it.primaryLabel == "Leaf" }
         assertEquals(listOf(1, 2, 3), kept.map { it.id })

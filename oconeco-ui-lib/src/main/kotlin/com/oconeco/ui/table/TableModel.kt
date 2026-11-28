@@ -712,6 +712,8 @@ data class TableModel(
      * paged tree would cut subtrees apart; the table says so ([treeNote]). Set with
      * [TableModelBuilder.tree]. Not combinable with [expandable]: a detail row isn't part of the
      * tree, so it would stay visible under a collapsed parent; [TableModelBuilder.build] rejects it.
+     * Also not combinable with [TableRow.pollHref]: a polled row is swapped in with its first-render
+     * open/closed state, losing the viewer's collapse or expand; [TableModelBuilder.build] rejects that too.
      */
     val tree: Boolean = false,
     /** Per-row first-render tree state, keyed by [TableRow.id]; empty unless [tree]. */
@@ -972,6 +974,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
      * unless its own [TableRow.expanded] says otherwise. Every ancestor of an id in
      * [expandAncestorsOf] opens too, so a selected node starts in view (the node itself stays as
      * it is).
+     *
+     * Not combinable with [TableRow.pollHref] (a polled row would reset its open/closed state every
+     * poll); [build] fails with a clear message if any row sets it.
      */
     fun tree(expandToDepth: Int = 1, expandAncestorsOf: Set<Any> = emptySet()) = apply {
         require(expandToDepth >= 0) { "tree(expandToDepth) must be >= 0" }
@@ -1094,6 +1099,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         }
         check(!tree || !expandable) {
             "TableModelBuilder.tree() and expandable() can't be combined: an open detail row would stay on screen under a collapsed parent (issue #106)"
+        }
+        check(!tree || rows.none { it.pollHref != null }) {
+            "TableModelBuilder.tree() and TableRow.pollHref can't be combined: a polled row re-renders with its first-render open/closed state and loses the viewer's collapse or expand (issue #106)"
         }
         check(!selectable || bulkActions.isNotEmpty()) {
             "TableModelBuilder.selectable() requires at least one bulkAction(...) -- there is nothing for the bulk bar to do"

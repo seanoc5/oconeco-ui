@@ -257,6 +257,7 @@ A hierarchy (forums, concepts, a folder of folders) is the same `oconeco/table` 
 - **Collapse is client side** (`table-tree.js`): nothing is requested for rows already rendered. Initial state comes from the builder: parents above `expandToDepth` (default 1) open, `expandAncestorsOf` opens the path to a selected node, `TableRow.expanded` overrides one row.
 - **Keyboard (ARIA treegrid):** ← collapses an open row, else moves to its parent; → expands a closed row, else moves to its first child. j/k skip rows hidden under a collapsed parent.
 - **Sorting and paging are off**, with a note saying so: a sort or page boundary would cut a subtree apart. Search and filters still apply, and a matching descendant keeps its ancestors: the controller passes the whole tree through `TreeRows.keepMatchesWithAncestors`, which keeps matches plus ancestors and opens them.
+- **Polling rows are rejected:** a tree table can't have a row with `pollHref`; `build()` fails fast. A polled row is swapped in with the server's first-render open/closed state, which would undo the viewer's collapse or expand. Poll a non-tree table instead.
 - **Not yet:** lazy subtrees (`childrenHref`); a parent with a non-zero `childCount` but no child rows renders as a parent with nothing under it.
 
 ### Also standard
