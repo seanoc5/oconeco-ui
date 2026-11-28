@@ -116,3 +116,22 @@ for (const cache of ['hit', 'miss']) {
     expect(await page.evaluate(() => window.__outer), 'Escape must close the row, not fall through to the outer layer').toBe(0);
   });
 }
+
+// Issue #93 (the ~9% flake on the cache-miss spec above). htmx runs htmx.onLoad callbacks in the
+// settle phase, defaultSettleDelay (20 ms) after the swap. Back inside that window found the
+// paging swap's onLoad still pending, so table-expand still remembered row 11 as open; the cache-miss
+// restore swap's own onLoad pass then reopened row 11 on the fresh page 1. A wide settle delay makes
+// the window deterministic.
+for (const cache of ['hit', 'miss']) {
+  test(`Back before the paging swap settles leaves no row open (cache ${cache})`, async ({ page }, testInfo) => {
+    await open(page, testInfo);
+    await page.evaluate(() => { window.htmx.config.defaultSettleDelay = 400; });
+    await page.click('#t-row-11 td:nth-child(2)');
+    await expect(page.locator('#t-detail-row-11')).toBeVisible();
+    await page.click('a[data-pager="next"]');
+    await expect(page.locator('#t-row-21')).toBeVisible();
+    await back(page, cache);
+    await page.waitForTimeout(600); // let the paging swap's delayed settle/onLoad run
+    await expect(page.locator('tr[id^="t-detail-row-"]:not(.hidden)')).toHaveCount(0);
+  });
+}
