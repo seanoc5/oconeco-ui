@@ -26,5 +26,12 @@
 <div th:fragment="source-chip"><th:block th:replace="~{oconeco/taxonomy :: chips(null, null, 'source')}" /></div>
 <div th:fragment="menu-user"><th:block th:replace="~{oconeco/display-mode :: menu('dm', 'user', null, '/prefs/display')}" /></div>
 <div th:fragment="menu-card"><th:block th:replace="~{oconeco/display-mode :: menu('dc', 'card', 'detailed', null)}" /></div>
+<div th:fragment="cloud-closed">
+    <th:block th:replace="~{oconeco/cloud-panel :: cloudPanel('c1', 'Term cloud', ~{:: cloud-right}, ~{:: cloud-controls}, false)}" />
+    <span th:fragment="cloud-right">cloud-right</span>
+    <select th:fragment="cloud-controls" name="mode"><option>all</option></select>
+</div>
+<div th:fragment="cloud-open"><th:block th:replace="~{oconeco/cloud-panel :: cloudPanel('c2', 'Concepts', null, null, true)}" /></div>
+<div th:fragment="panelopen-closed"><th:block th:replace="~{oconeco/panel :: panelopen('p10', 'Late', null, null, null, ~{:: lvl-body}, null, null, 'h2', false)}" /><p th:fragment="lvl-body">late body</p></div>
 </body>
 </html>

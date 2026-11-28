@@ -118,4 +118,39 @@ class PanelFragmentTest {
         assertContains(six, """aria-expanded="true"""")
         assertContains(six, """style="height: 240px"""")
     }
+    @Test
+    fun `cloud panel starts collapsed with no saved state and holds controls and a render box`() {
+        val html = render("cloud-closed")
+        assertContains(html, """<section id="c1" aria-labelledby="c1-title"""")
+        assertContains(html, """aria-expanded="false" aria-controls="c1-body"""")
+        assertContains(html, """<div id="c1-body" data-panel-body class="border-t border-line-strong" hidden="hidden">""")
+        assertContains(html, "cloud-right")
+        assertContains(html, """<select name="mode">""")
+        assertContains(html, """<div id="c1-cloud" data-cloud-box></div>""")
+        assertFalse(html.contains("th:"), html)
+    }
+
+    @Test
+    fun `cloud panel with open true starts open`() {
+        val html = render("cloud-open")
+        assertContains(html, """aria-expanded="true" aria-controls="c2-body"""")
+        assertFalse(html.contains(""" hidden="hidden""""), html)
+        assertFalse(html.contains("<select"), html)
+    }
+
+    @Test
+    fun `a saved open state wins over the collapsed default, in both directions`() {
+        val opened = render("cloud-closed", mapOf("panelStates" to mapOf("c1" to PanelState(open = true))))
+        assertContains(opened, """aria-expanded="true" aria-controls="c1-body"""")
+        assertFalse(opened.contains(""" hidden="hidden""""), opened)
+        val closed = render("cloud-open", mapOf("panelStates" to mapOf("c2" to PanelState(open = false))))
+        assertContains(closed, """aria-expanded="false" aria-controls="c2-body"""")
+    }
+
+    @Test
+    fun `a saved height alone does not change the default open state`() {
+        val html = render("panelopen-closed", mapOf("panelStates" to mapOf("p10" to PanelState(heightPx = 200))))
+        assertContains(html, """aria-expanded="false" aria-controls="p10-body"""")
+        assertContains(html, """style="height: 200px"""")
+    }
 }

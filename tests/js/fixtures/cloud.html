@@ -1,0 +1,13 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>cloud fixture</title>
+<style>body{font-family:Georgia,serif;--accent:#4338ca} #box,#box2{width:600px}</style>
+<script src="load.js" data-widgets="panel,cloud"></script>
+</head><body>
+<!-- Plain boxes: cloud.js needs no panel. The panel below is the markup oconeco/cloud-panel renders, collapsed. -->
+<div id="box"></div>
+<div id="box2"></div>
+<section id="cp" data-panel>
+  <div><button type="button" id="cpt" data-panel-toggle aria-expanded="false" aria-controls="cp-body">v</button><h2>Term cloud</h2></div>
+  <div id="cp-body" data-panel-body hidden><div id="cp-cloud" data-cloud-box style="min-height:20px">cloud goes here</div></div>
+</section>
+</body></html>

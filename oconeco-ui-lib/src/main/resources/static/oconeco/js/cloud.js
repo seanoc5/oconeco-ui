@@ -1,0 +1,291 @@
+/**
+ * cloud.js -- the one word/concept cloud renderer for every OconEco app (oconeco-ui#85).
+ *
+ *   OconecoCloud.render(box, rows, options)            -> Promise<svg|null>
+ *   OconecoCloud.fetchAndRender(box, url, options)     -> Promise<svg|null>   (options.toRows maps the JSON)
+ *   OconecoCloud.onFirstOpen(panelId, fn)              run fn once when a panel is (or already is) open
+ *
+ * rows: [{text, weight, ...}]. weight sizes the word; any other fields ride along and are handed back
+ * to onClick / classOf / datasetFor. Keep an app's own count on `count` (shown in the tooltip), never
+ * on `weight` for d3-cloud's sake: d3-cloud overwrites a word's `weight` with its font weight, so this
+ * file copies rows into private word objects and never lets d3 touch the caller's rows.
+ *
+ * options (all optional):
+ *   view         'cloud' (default) or 'chips' (a plain wrapped list, no d3)
+ *   height       160   px height of the cloud's coordinate space
+ *   minPx/maxPx  11/33 font size of the lightest / heaviest word (sqrt scale)
+ *   maxWords     50    heaviest N rows are drawn
+ *   label        'Term cloud'      svg aria-label (chips: the list's aria-label)
+ *   emptyMessage 'Nothing to show yet.'
+ *   loadingMessage / errorMessage  (fetchAndRender) 'Loading...' / 'Could not load.'
+ *   onClick(row) makes every word keyboard-operable: tabindex=0, role=button, Enter/Space
+ *   classOf(row) extra class(es) on each word; datasetFor(row) -> {name: value} becomes data-name="value"
+ *   onRendered(svg|list)
+ *   toRows(json) (fetchAndRender)   fetchInit (fetchAndRender; passed to fetch, e.g. headers)
+ *
+ * Needs no panel and no framework: a plain <script src=".../cloud.js"> is enough. d3-cloud is loaded
+ * lazily on the first 'cloud' render from vendor/d3-cloud/ next to this file's own folder (override with
+ * OconecoCloud.d3Url or data-d3-src on the script tag, or load d3.layout.cloud yourself first). If it
+ * cannot be had, the words are drawn as chips instead: layout is skipped, nothing throws.
+ * Fill comes from CSS var --oc-cloud-fill (falls back to --accent); the font is the page's.
+ */
+(function () {
+    'use strict';
+    if (window.OconecoCloud) return; // fand-app re-runs scripts inside a swapped <main>
+
+    var script = document.currentScript;
+    var api = { d3Url: null };
+    if (script) {
+        api.d3Url = script.getAttribute('data-d3-src')
+            || (script.src ? script.src.replace(/js\/cloud\.js(\?.*)?$/, 'vendor/d3-cloud/d3.layout.cloud.js') : null);
+    }
+    if (!api.d3Url) api.d3Url = '/oconeco/vendor/d3-cloud/d3.layout.cloud.js';
+
+    var SVGNS = 'http://www.w3.org/2000/svg';
+    var DEFAULTS = {
+        view: 'cloud', height: 160, minPx: 11, maxPx: 33, maxWords: 50,
+        label: 'Term cloud', emptyMessage: 'Nothing to show yet.',
+        loadingMessage: 'Loading...', errorMessage: 'Could not load.'
+    };
+
+    // Per-box state: the newest render's token. A layout (or fetch) that finishes under an older token
+    // is dropped, never painted.
+    var states = new WeakMap();
+    function stateOf(box) {
+        var s = states.get(box);
+        if (!s) { s = { token: 0 }; states.set(box, s); }
+        return s;
+    }
+
+    function injectStyle() {
+        if (document.querySelector('style[data-oconeco-cloud]')) return;
+        var st = document.createElement('style');
+        st.setAttribute('data-oconeco-cloud', '');
+        st.textContent =
+            '.oc-cloud{display:block;width:100%;height:auto;font-family:inherit}' +
+            '.oc-cloud text{fill:var(--oc-cloud-fill,var(--accent,#4338ca));font-family:inherit}' +
+            '.oc-cloud text[role=button],.oc-cloud-chip[role=button]{cursor:pointer}' +
+            '.oc-cloud text[role=button]:hover{text-decoration:underline}' +
+            '.oc-cloud text[role=button]:focus,.oc-cloud text[role=button]:focus-visible{outline:2px solid var(--oc-cloud-fill,var(--accent,#4338ca));outline-offset:2px;text-decoration:underline}' +
+            '.oc-cloud-chips{display:flex;flex-wrap:wrap;gap:.25rem .5rem;margin:0;padding:0;list-style:none}' +
+            '.oc-cloud-chip{color:var(--oc-cloud-fill,var(--accent,#4338ca));line-height:1.3}' +
+            '.oc-cloud-chip[role=button]:hover{text-decoration:underline}' +
+            '.oc-cloud-chip[role=button]:focus-visible{outline:2px solid var(--oc-cloud-fill,var(--accent,#4338ca));outline-offset:2px}' +
+            '.oc-cloud-msg{margin:0;font-size:.875em;opacity:.75}';
+        (document.head || document.documentElement).appendChild(st);
+    }
+
+    function clear(box) {
+        while (box.firstChild) box.removeChild(box.firstChild);
+    }
+
+    function message(box, text, cls) {
+        clear(box);
+        var p = document.createElement('p');
+        p.className = 'oc-cloud-msg' + (cls ? ' ' + cls : '');
+        p.textContent = text;
+        box.appendChild(p);
+        return p;
+    }
+
+    function cfg(options) {
+        var o = {};
+        Object.keys(DEFAULTS).forEach(function (k) { o[k] = DEFAULTS[k]; });
+        Object.keys(options || {}).forEach(function (k) { if (options[k] !== undefined) o[k] = options[k]; });
+        return o;
+    }
+
+    // Heaviest maxWords rows as private word objects; the caller's rows are never mutated.
+    function prepare(rows, o) {
+        var list = (rows || []).filter(function (r) { return r && r.text != null && r.text !== ''; })
+            .map(function (r) { return { row: r, w: Math.max(0, Number(r.weight) || 0) }; });
+        list.sort(function (a, b) { return b.w - a.w; });
+        list = list.slice(0, Math.max(0, o.maxWords));
+        var max = list.length ? list[0].w : 0;
+        return list.map(function (e) {
+            var t = max > 0 ? Math.sqrt(e.w / max) : 1;
+            return { text: String(e.row.text), size: Math.round(o.minPx + (o.maxPx - o.minPx) * t), row: e.row };
+        });
+    }
+
+    function tip(row) {
+        var n = row.count != null ? row.count : row.weight;
+        return String(row.text) + (n != null ? ' (' + n + ')' : '');
+    }
+
+    function decorate(el, row, o) {
+        if (o.classOf) {
+            var c = o.classOf(row);
+            if (c) String(c).split(/\s+/).filter(Boolean).forEach(function (k) { el.classList.add(k); });
+        }
+        if (o.datasetFor) {
+            var d = o.datasetFor(row);
+            if (d) Object.keys(d).forEach(function (k) {
+                if (d[k] != null) el.setAttribute('data-' + k, d[k]);
+            });
+        }
+        if (o.onClick) {
+            el.setAttribute('tabindex', '0');
+            el.setAttribute('role', 'button');
+            el.addEventListener('click', function () { o.onClick(row); });
+            el.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+                    e.preventDefault();
+                    o.onClick(row);
+                }
+            });
+        }
+    }
+
+    function drawChips(box, words, o) {
+        clear(box);
+        var ul = document.createElement('ul');
+        ul.className = 'oc-cloud-chips';
+        ul.setAttribute('aria-label', o.label);
+        words.forEach(function (w) {
+            var li = document.createElement('li');
+            li.className = 'oc-cloud-chip';
+            li.style.fontSize = w.size + 'px';
+            li.textContent = w.text;
+            li.title = tip(w.row);
+            decorate(li, w.row, o);
+            ul.appendChild(li);
+        });
+        box.appendChild(ul);
+        return ul;
+    }
+
+    function drawCloud(box, placed, width, o) {
+        clear(box);
+        var svg = document.createElementNS(SVGNS, 'svg');
+        svg.setAttribute('class', 'oc-cloud');
+        svg.setAttribute('role', 'group');
+        svg.setAttribute('aria-label', o.label);
+        svg.setAttribute('viewBox', '0 0 ' + width + ' ' + o.height);
+        svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+        var g = document.createElementNS(SVGNS, 'g');
+        g.setAttribute('transform', 'translate(' + width / 2 + ',' + o.height / 2 + ')');
+        placed.forEach(function (w) {
+            var t = document.createElementNS(SVGNS, 'text');
+            t.setAttribute('text-anchor', 'middle');
+            t.setAttribute('font-size', w.size);
+            t.setAttribute('transform', 'translate(' + w.x + ',' + w.y + ')rotate(' + (w.rotate || 0) + ')');
+            t.textContent = w.text;
+            var title = document.createElementNS(SVGNS, 'title');
+            title.textContent = tip(w.row);
+            t.appendChild(title);
+            decorate(t, w.row, o);
+            g.appendChild(t);
+        });
+        svg.appendChild(g);
+        box.appendChild(svg);
+        return svg;
+    }
+
+    // Resolves true when window.d3.layout.cloud exists (loading the vendored copy once if needed).
+    var d3Promise = null;
+    function ensureD3() {
+        function have() { return !!(window.d3 && window.d3.layout && window.d3.layout.cloud); }
+        if (have()) return Promise.resolve(true);
+        if (!d3Promise) {
+            d3Promise = new Promise(function (resolve) {
+                var s = document.createElement('script');
+                s.src = api.d3Url;
+                s.onload = function () { resolve(have()); };
+                s.onerror = function () { d3Promise = null; resolve(false); };
+                (document.head || document.documentElement).appendChild(s);
+            });
+        }
+        return d3Promise;
+    }
+
+    api.render = function (box, rows, options) {
+        injectStyle();
+        var o = cfg(options);
+        var st = stateOf(box);
+        var token = ++st.token;
+        box.removeAttribute('aria-busy');
+
+        var words = prepare(rows, o);
+        if (!words.length) {
+            message(box, o.emptyMessage, 'oc-cloud-empty');
+            if (o.onRendered) o.onRendered(null);
+            return Promise.resolve(null);
+        }
+        if (o.view === 'chips') {
+            var list = drawChips(box, words, o);
+            if (o.onRendered) o.onRendered(list);
+            return Promise.resolve(list);
+        }
+
+        return ensureD3().then(function (ok) {
+            if (token !== st.token) return null; // a newer render took over while d3 loaded
+            if (!ok) { // no layout engine: show the words as chips rather than nothing
+                var fallback = drawChips(box, words, o);
+                if (o.onRendered) o.onRendered(fallback);
+                return fallback;
+            }
+            var width = Math.max(box.clientWidth || 0, 320);
+            var font = window.getComputedStyle(box).fontFamily || 'sans-serif';
+            // A superseded layout is not stopped (a stopped d3-cloud never fires 'end', which would leave
+            // this promise pending); it finishes and the token check below drops it.
+            return new Promise(function (resolve) {
+                var layout = window.d3.layout.cloud()
+                    .size([width, o.height])
+                    .words(words)
+                    .padding(2)
+                    .rotate(0)
+                    .font(font)
+                    .fontSize(function (d) { return d.size; })
+                    .on('end', function (placed) {
+                        if (token !== st.token) { resolve(null); return; } // stale layout: do not paint
+                        var svg = drawCloud(box, placed, width, o);
+                        if (o.onRendered) o.onRendered(svg);
+                        resolve(svg);
+                    });
+                layout.start();
+            });
+        });
+    };
+
+    api.fetchAndRender = function (box, url, options) {
+        injectStyle();
+        var o = cfg(options);
+        var st = stateOf(box);
+        var token = ++st.token; // a newer render/fetch makes this response stale
+        box.setAttribute('aria-busy', 'true');
+        message(box, o.loadingMessage, 'oc-cloud-loading');
+        return fetch(url, o.fetchInit || { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+            .then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
+            .then(function (json) {
+                if (token !== st.token) return null;
+                var rows = o.toRows ? o.toRows(json) : json;
+                return api.render(box, rows, options);
+            })
+            .catch(function () {
+                if (token !== st.token) return null;
+                box.removeAttribute('aria-busy');
+                message(box, o.errorMessage, 'oc-cloud-error');
+                return null;
+            });
+    };
+
+    // Runs fn() once: now if the panel with this id is open, else on its first oconeco:panel-toggle
+    // (open) event from panel.js. Lets a collapsed cloud panel load its data only when first looked at.
+    api.onFirstOpen = function (panelId, fn) {
+        var section = document.getElementById(panelId);
+        var btn = section && section.querySelector('[data-panel-toggle]');
+        if (btn && btn.getAttribute('aria-expanded') === 'true') { fn(); return; }
+        function onToggle(e) {
+            if (!e.detail || e.detail.panelId !== panelId || !e.detail.open) return;
+            document.removeEventListener('oconeco:panel-toggle', onToggle);
+            fn();
+        }
+        document.addEventListener('oconeco:panel-toggle', onToggle);
+    };
+
+    window.OconecoCloud = api;
+})();
