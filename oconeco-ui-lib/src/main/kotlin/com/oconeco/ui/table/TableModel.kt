@@ -695,7 +695,7 @@ data class TableModel(
      * The leading glyph's `oconeco/entity-icons` name for every row (UI policy §5 "Leading glyph =
      * the only link"): `topic`, `question`, ... A row with a [TableRow.primaryHref] renders that
      * glyph as the row's one link, at the start of the primary cell, and its label as plain text.
-     * Null (and no [TableRow.entityIcon]) falls back to `open` (an arrow).
+     * Null (and no [TableRow.entityIcon]) falls back to `expand` (the maximize icon, since the glyph is the expand button).
      */
     val entityIcon: String? = null,
     /**

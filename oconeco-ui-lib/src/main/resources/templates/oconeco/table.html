@@ -23,8 +23,8 @@
  Row click (UI policy §5): data-table-expand="${table.expandMode}" -- inline / kit / panel, see
  TableModel.expandMode and table-expand.js; the leading glyph is the expand button, the label the row's only link.
  Inline row expansion (table.expandable, issue #1133) and the bulk-select checkbox column plus
- bulk-action bar (table.selectable, issue #1282) ARE built here: expansion adds a leading toggle
- column plus `data-table-expand="kit"`, acted on by the global `table-expand.js`; selection adds
+ bulk-action bar (table.selectable, issue #1282) ARE built here: expansion adds `data-table-expand="kit"` (the toggle is the
+ leading glyph, not a column), acted on by the global `table-expand.js`; selection adds
  its own leading checkbox column plus `data-bulk-select="kit"`, acted on by `bulk-select-kit.js`
  (header select-all-on-page checkbox, bar show/hide + count, `x` keyboard toggle via `keymap.js`).
  Each bulk-action button is plain htmx (`hx-post`/`hx-include`/`hx-target`/`hx-swap="outerHTML"`)
@@ -236,11 +236,11 @@
         <button th:if="${table.expandMode != null}" type="button" data-table-expand-toggle
                 class="inline-flex shrink-0 align-middle p-0.5 rounded text-ink-muted hover:text-accent focus-visible:text-accent"
                 th:attr="aria-label=${'Details: ' + row.primaryLabel},aria-expanded=${table.expandMode != 'panel'} ? 'false' : null,aria-controls=${table.expandMode == 'kit' and table.detailRowFragment != null} ? ${table.tableId + '-detail-row-' + row.id} : null">
-            <svg th:replace="~{oconeco/entity-icons :: icon(${row.entityIcon} ?: (${table.entityIcon} ?: 'open'))}"></svg>
+            <svg th:replace="~{oconeco/entity-icons :: icon(${row.entityIcon} ?: (${table.entityIcon} ?: 'expand'))}"></svg>
         </button>
         <span th:if="${table.expandMode == null and row.primaryHref != null}" aria-hidden="true"
               class="inline-flex shrink-0 align-middle p-0.5 text-ink-muted">
-            <svg th:replace="~{oconeco/entity-icons :: icon(${row.entityIcon} ?: (${table.entityIcon} ?: 'open'))}"></svg>
+            <svg th:replace="~{oconeco/entity-icons :: icon(${row.entityIcon} ?: (${table.entityIcon} ?: 'expand'))}"></svg>
         </span>
         <div th:remove="${table.oneLineRows} ? none : tag" class="truncate min-w-0 flex-1 max-h-[1lh] [&_*]:min-w-0 [tr[data-expanded=true]_&]:whitespace-normal [tr[data-expanded=true]_&]:max-h-none [tr[data-expanded=true]_&]:line-clamp-5" data-hover-card-clip
              th:attr="data-hover-card-trigger=${table.tableId + '-clip-card'}">

@@ -71,10 +71,12 @@ class TableRowExpandTest {
     }
 
     @Test
-    fun `no entity icon falls back to the open arrow`() {
+    fun `no entity icon falls back to the expand icon, not an open arrow`() {
         val html = render(builder())
         assertEquals(2, Regex("data-row-link").findAll(html).count(), html)
         assertFalse(html.contains("x1=\"4\" x2=\"20\" y1=\"9\" y2=\"9\""), html)
+        assertContains(html, "points=\"15 3 21 3 21 9\"")
+        assertFalse(html.contains("x1=\"7\" x2=\"17\" y1=\"17\" y2=\"7\""), html)
     }
 
     @Test

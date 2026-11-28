@@ -329,7 +329,7 @@ TableRow(..., panelHref = "/watchlist/${w.id}/panel")
   as a real `<a data-row-link>` (Ctrl/middle-click opens a new tab). The type glyph is a
   `<button data-table-expand-toggle aria-expanded>` (with `aria-controls` the detail row, for `expandable()`)
   that toggles the row, or loads the panel in a `detailsPanel` table. No `entityIcon` anywhere falls
-  back to `open` (an arrow). A table with no expansion (`wrapRows`) shows the glyph as decoration.
+  back to `expand` (maximize icon). A table with no expansion (`wrapRows`) shows the glyph as decoration.
   There is no chevron column and `columnCount` no longer counts one; an open row gets
   `aria-expanded="true"` plus a left accent border and raised background.
 - **Click anywhere else** (not on a link, button, field, label, htmx trigger, popover, or
