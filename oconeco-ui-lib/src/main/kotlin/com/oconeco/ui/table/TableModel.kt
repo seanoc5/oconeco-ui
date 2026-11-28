@@ -560,7 +560,7 @@ data class TableModel(
     val actionsFragment: String? = null,
     val detailRowFragment: String? = null,
     /**
-     * Renders a leading expand-toggle column and makes `table-expand.js` (issue #1133) act on
+     * Makes `table-expand.js` (issue #1133) act on
      * this table (`data-table-expand="kit"`). Requires [detailRowFragment] -- [TableModelBuilder]
      * enforces this at [TableModelBuilder.build] time, since a toggle with nothing to expand is a
      * builder mistake, not a renderable state.
@@ -727,8 +727,8 @@ data class TableModel(
     /** CSS selector of the `htmx-indicator` "Loading" element inside the wrapper, for `hx-indicator` on in-place links. */
     val loadingSelector: String get() = "#$tableId-loading"
 
-    /** Total `<td>`s in a row, for a detail row's `colspan`: primary + columns + an actions column + an expand-toggle column + a bulk-select column, each if present. */
-    val columnCount: Int get() = 1 + columns.size + (if (actionsFragment != null) 1 else 0) + (if (expandable) 1 else 0) + (if (selectable) 1 else 0)
+    /** Total `<td>`s in a row, for a detail row's `colspan`: primary + columns + an actions column + a bulk-select column (the expand toggle is the leading glyph in the primary cell, not a column of its own), each if present. */
+    val columnCount: Int get() = 1 + columns.size + (if (actionsFragment != null) 1 else 0) + (if (selectable) 1 else 0)
 
     /**
      * One-line rows (UI policy §5 "Full by default; rows are one line"), on unless [wrapRowsReason]

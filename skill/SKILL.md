@@ -140,8 +140,9 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
   `oconeco/table` does this by default; opt out with `wrapRows(reason)`.
 - A collapsed row is **one line**: every text cell `truncate` (+ `min-w-0` on flex
   children), never wrapped or `line-clamp`; fuller text in the hover card.
-- The leading type glyph is the only link (replaces the trailing ↗). A click anywhere else
-  expands the row to 3–5 lines, one row open at a time; a click ending a text selection
+- The label is the only link (replaces the trailing ↗); the leading type glyph is the expand
+  button (no chevron column; an open row has `aria-expanded` and a left accent border). A click anywhere else
+  also expands the row to 3–5 lines, one row open at a time; a click ending a text selection
   does nothing. `x` toggles, Enter opens, `e`/F2 edits. In `oconeco/table` this is built in
   (glyph from `entityIcon(...)`, "Show all" on `o`, `detailsPanel(target)` for workspaces);
   until the keymap is settled, `x` stays bulk-select and `e`/F2 toggles.
@@ -184,8 +185,8 @@ is a real table, never a silent "first N".
 - Its URL params carry a prefix via `@Qualifier("x") Pageable` (`x_page`, `x_size`,
   `x_sort`, `x_q`, `x_view`).
 - Alternate views (fat/thin, table/tree) are a header toggle, saved as a view pref.
-- A row click expands it (more fields and a preview); the leading type glyph or Enter
-  opens the detail page.
+- A row click or the leading glyph expands it (more fields and a preview); the label link or
+  Enter opens the detail page.
 - Pipeline stages show as compact glyphs. The cell is empty when the stage hasn't run, and
   the last-run date goes in the hover card.
 
@@ -205,7 +206,7 @@ reference pages):
 - **Action lists** are rows with a cost tag (free · LLM $ · local LLM · eval), never a
   button wall.
 - **Links:** underline only in running text. Elsewhere use the accent colour; in a table
-  the leading type glyph opens and a row click expands.
+  the label link opens and a row click (or the leading glyph) expands.
 - Every `hx-*` region has an indicator and an inline error with Retry.
 
 - **One field fragment per field** (`ui/field`; today corpusminder's `fragments/ui/field :: field(f)`) (label, value, edit control, save-status slot), reused

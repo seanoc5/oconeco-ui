@@ -4,7 +4,7 @@
 <script src="load.js" data-widgets="hover-card,table-expand"></script>
 <body>
   <!-- Mirrors oconeco/table.html's default one-line table (data-table-expand="inline"): the leading
-       glyph link, the plain label, clip boxes that lift to five lines on an expanded row, the
+       glyph expand button, the label link, clip boxes that lift to five lines on an expanded row, the
        "Show all" button and the table's one <dialog>. A second table is a details-panel workspace
        (data-table-expand="panel"). The CSS below stands in for the Tailwind classes. -->
   <div style="width:700px">
@@ -13,8 +13,8 @@
       <tbody>
         <tr id="t-row-1" tabindex="-1" data-expanded="false" data-row-id="1">
           <td class="overflow-hidden" style="max-width:0"><div class="flexrow">
-            <a id="glyph-1" href="#post-1" data-row-link aria-label="Open First post">↗</a>
-            <div id="label-clip-1" class="truncate clip grow" data-hover-card-clip data-hover-card-trigger="t-clip-card"><span id="label-1" class="label" data-row-label>First post with a title long enough that it is cut off on one line, so expanding it must show more of it on further lines</span></div>
+            <button id="glyph-1" type="button" data-table-expand-toggle aria-expanded="false" aria-label="Details: First post">↗</button>
+            <div id="label-clip-1" class="truncate clip grow" data-hover-card-clip data-hover-card-trigger="t-clip-card"><span id="label-1" class="label" data-row-label><a id="label-link-1" href="#post-1" data-row-link>First post with a title long enough that it is cut off on one line, so expanding it must show more of it on further lines</a></span></div>
             <button id="show-all-1" type="button" class="show-all" data-table-show-all aria-controls="t-show-all">Show all</button>
           </div>
           <div id="snippet-1" class="truncate clip" data-hover-card-clip data-hover-card-trigger="t-clip-card">a <mark>matching</mark> snippet</div></td>
@@ -23,8 +23,8 @@
         </tr>
         <tr id="t-row-2" tabindex="-1" data-expanded="false" data-row-id="2">
           <td class="overflow-hidden" style="max-width:0"><div class="flexrow">
-            <a id="glyph-2" href="#post-2" data-row-link aria-label="Open Second">↗</a>
-            <div class="truncate clip grow" data-hover-card-clip data-hover-card-trigger="t-clip-card"><span id="label-2" class="label" data-row-label>Second</span></div>
+            <button id="glyph-2" type="button" data-table-expand-toggle aria-expanded="false" aria-label="Details: Second">↗</button>
+            <div class="truncate clip grow" data-hover-card-clip data-hover-card-trigger="t-clip-card"><span id="label-2" class="label" data-row-label><a id="label-link-2" href="#post-2" data-row-link>Second</a></span></div>
             <button type="button" class="show-all" data-table-show-all aria-controls="t-show-all">Show all</button>
           </div></td>
           <td class="overflow-hidden" style="max-width:0"><div class="truncate clip" data-hover-card-clip data-hover-card-trigger="t-clip-card">Topic</div></td>
@@ -42,7 +42,7 @@
 
   <table id="p" data-table-expand="panel" data-details-panel-target="#details" data-one-line="true">
     <tbody>
-      <tr id="p-row-1" tabindex="-1" data-expanded="false" data-row-id="1" data-panel-href="/panel/1"><td id="p-cell-1">Watch item one</td></tr>
+      <tr id="p-row-1" tabindex="-1" data-expanded="false" data-row-id="1" data-panel-href="/panel/1"><td id="p-cell-1"><button id="p-glyph-1" type="button" data-table-expand-toggle aria-label="Details: Watch item one">↗</button> Watch item one</td></tr>
       <tr id="p-row-2" tabindex="-1" data-expanded="false" data-row-id="2" data-panel-href="/panel/2"><td id="p-cell-2">Watch item two</td></tr>
     </tbody>
   </table>
