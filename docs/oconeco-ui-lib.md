@@ -284,3 +284,46 @@ What one-line rows do:
   `[data-hover-card-clip]`; never `title=`.
 - The actions cell comes from the app's `actionsFragment`, so the lib doesn't wrap it; keep its
   content to glyph buttons that fit `actionsColumnWidth`.
+
+## Row click and the leading glyph (UI policy §5)
+
+Every `oconeco/table` row has one link and one click behaviour:
+
+```kotlin
+TableModelBuilder("topics", "/topics")
+    .entityIcon("topic")                 // the leading glyph (an oconeco/entity-icons name)
+    .primaryColumn("Topic")
+
+TableRow(id = q.id, primaryLabel = q.title, primaryHref = "/questions/${q.id}",
+         entityIcon = "question")        // per-row override, for tables that mix kinds
+
+TableModelBuilder("watchlist", "/watchlist")
+    .detailsPanel("#details")            // workspace: a row click loads the panel
+TableRow(..., panelHref = "/watchlist/${w.id}/panel")
+```
+
+- **Leading glyph = the only link.** A row with a `primaryHref` starts with its type glyph as a
+  real `<a data-row-link aria-label="Open …">` (Ctrl/middle-click opens a new tab). No
+  `entityIcon` anywhere falls back to `open` (an arrow). The label itself is plain text.
+- **Click anywhere else** (not on a link, button, field, label, htmx trigger, popover, or
+  `[data-no-row-expand]`; not a click that ends a text selection) does what
+  `TableModel.expandMode` says, written as `data-table-expand` on the `<table>`:
+  - `inline`, every one-line table: the row expands in place, each cell showing up to five
+    lines. No detail row needed.
+  - `kit`, `expandable()`: the detail row opens as before, and the row's cells un-clip too.
+  - `panel`, `detailsPanel(target)`: `htmx.ajax('GET', panelHref, {target, swap: 'innerHTML'})`;
+    the loaded row gets `aria-current="true"`. Can't be combined with `expandable()`.
+  - none: a `wrapRows(reason)` table without a detail row (its rows already show everything),
+    or a table with `detailRowFragment(...)` but no `expandable()`: that is a page whose own
+    script expands rows, so the lib leaves its clicks and keys alone. `expandable()` opts it in.
+  One row open at a time; Esc collapses.
+- **Show all** (`o`, or the "Show all" button that appears on the expanded row) opens the row in
+  the table's one native `<dialog>` (`#<tableId>-show-all`): the label as the title, then the
+  snippet and each cell under its column header, copied from the rendered row. Esc closes the
+  dialog first, then the row.
+- **Keys** (all through `keymap.js`): `j`/`k` or arrows move the row cursor, Enter opens the glyph
+  link, `e`/F2 expands (or loads the panel), `o` shows all, Esc collapses. `x` is still the
+  bulk-select toggle (`bulk-select-kit.js`): policy §5 gives `x` to expansion, and that clash
+  is still open.
+- Events: `table:expand`, `table:collapse` (as before) and `table:panel` bubble from the row.
+

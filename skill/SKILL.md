@@ -109,7 +109,9 @@ and clear hierarchy beat looks. Phones only need to not break.
   children), never wrapped or `line-clamp`; fuller text in the hover card.
 - The leading type glyph is the only link (replaces the trailing ↗). A click anywhere else
   expands the row to 3–5 lines, one row open at a time; a click ending a text selection
-  does nothing. `x` toggles, Enter opens, `e`/F2 edits.
+  does nothing. `x` toggles, Enter opens, `e`/F2 edits. In `oconeco/table` this is built in
+  (glyph from `entityIcon(...)`, "Show all" on `o`, `detailsPanel(target)` for workspaces);
+  until the keymap is settled, `x` stays bulk-select and `e`/F2 toggles.
 - Row actions are glyphs in a narrow last column, each with a hover card (name + key) and
   `aria-label`; more than three go in a ⋯ menu. Badges never wrap: short label or glyph +
   word, full wording in the hover card.
