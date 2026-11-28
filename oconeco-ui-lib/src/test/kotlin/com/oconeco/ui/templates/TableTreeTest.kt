@@ -140,6 +140,17 @@ class TableTreeTest {
     }
 
     @Test
+    fun `a matching parent with a matching child opens, so the child is not hidden`() {
+        val kept = TreeRows.keepMatchesWithAncestors(rows) { it.primaryLabel == "Alpha" || it.primaryLabel == "Leaf" }
+        assertEquals(listOf(1, 2, 3), kept.map { it.id })
+        assertEquals(true, kept[1].expanded) // Alpha matches itself and has a kept child
+        val html = render(builder(kept).tree().build())
+        assertFalse(tr(html, 3).contains("hidden"), tr(html, 3))
+        // a match with no kept descendants is left to the default rule
+        assertEquals(null, TreeRows.keepMatchesWithAncestors(rows) { it.primaryLabel == "Alpha" }.last().expanded)
+    }
+
+    @Test
     fun `tree cannot be combined with expandable detail rows`() {
         assertFailsWith<IllegalStateException> {
             builder().detailRowFragment("x :: y").expandable().tree().build()

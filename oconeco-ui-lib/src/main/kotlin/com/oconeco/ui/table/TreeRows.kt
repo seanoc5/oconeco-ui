@@ -68,9 +68,10 @@ object TreeRows {
 
     /**
      * Search and filters in a tree (issue #106): keeps every row [matches] accepts plus all of its
-     * ancestors, so a matching descendant is never orphaned, and drops the rest. Kept ancestors that
-     * don't match themselves open (`expanded = true`) so the matches show; their [TableRow.childCount]
-     * is set to the original number of children, so the count still reads true. Row order, depth
+     * ancestors, so a matching descendant is never orphaned, and drops the rest. Every kept row
+     * that has a kept descendant opens (`expanded = true`), whether or not it matches itself, so the
+     * matches show; a kept parent's [TableRow.childCount] is set to its original number of children,
+     * so the count still reads true. Row order, depth
      * and [TableRow.parentId] are untouched, so the result is valid builder input. Pass the whole
      * tree (pre-order), not a page of it.
      */
@@ -79,19 +80,22 @@ object TreeRows {
         val childCounts = IntArray(rows.size)
         parents.forEach { if (it >= 0) childCounts[it]++ }
         val keep = BooleanArray(rows.size)
-        val isMatch = BooleanArray(rows.size)
         rows.forEachIndexed { i, row ->
             if (matches(row)) {
-                isMatch[i] = true
                 var p = i
                 while (p >= 0 && !keep[p]) { keep[p] = true; p = parents[p] }
             }
         }
+        // A kept row with a kept descendant must open, whether or not it matches itself, or that
+        // descendant would start hidden under it.
+        val hasKeptChild = BooleanArray(rows.size)
+        rows.indices.forEach { if (keep[it] && parents[it] >= 0) hasKeptChild[parents[it]] = true }
         return rows.indices.filter { keep[it] }.map { i ->
             val row = rows[i]
-            if (isMatch[i] && childCounts[i] == 0) row
-            else if (isMatch[i]) row.copy(childCount = if (row.childCount > 0) row.childCount else childCounts[i])
-            else row.copy(expanded = true, childCount = if (row.childCount > 0) row.childCount else childCounts[i])
+            val count = if (row.childCount > 0) row.childCount else childCounts[i]
+            if (hasKeptChild[i]) row.copy(expanded = true, childCount = count)
+            else if (childCounts[i] > 0) row.copy(childCount = count)
+            else row
         }
     }
 }
