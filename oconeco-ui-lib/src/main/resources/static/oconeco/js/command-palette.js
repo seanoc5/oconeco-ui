@@ -1310,6 +1310,12 @@
         renderResults();
     }
 
+    // BEGIN entity-url
+    function entityUrl(query, forumId) {
+        return ENTITY_ENDPOINT + '?q=' + encodeURIComponent(query) + (forumId ? '&forumId=' + forumId : '');
+    }
+    // END entity-url
+
     function fetchRecords(query) {
         var seq = ++requestSeq;
         var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -1320,7 +1326,7 @@
         }
         // Issue corpusminder#2702: the forum the user is looking at boosts that forum's records (and its sub-forums') server-side.
         var forumScope = searchScope(document.body ? document.body.dataset : null).forumId;
-        var url = ENTITY_ENDPOINT + '?q=' + encodeURIComponent(query) + (forumScope ? '&forumId=' + forumScope : '');
+        var url = entityUrl(query, forumScope);
         fetch(url, options)
             .then(function (response) {
                 if (!response.ok) {
