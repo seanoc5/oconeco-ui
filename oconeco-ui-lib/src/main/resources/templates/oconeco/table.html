@@ -317,22 +317,39 @@
     </tr>
 </th:block>
 
-<!-- Pager, top and bottom (same markup both places; position only changes the border side). -->
+<!--
+ Pager, top and bottom (same markup both places; position changes the border side and the count rule).
+ Issue #102: the item count is the filtered total (the same query the rows come from). The bottom bar
+ always shows it, "0 items" included (hidden only when the table errored, so an error is not captioned
+ "0 items"). The top bar shows it per table.topCountMode: "always", "xl" (Tailwind `hidden xl:inline`:
+ only from 1280px up; the default for 6+ content columns) or "off". Below that threshold a multi-page
+ table keeps its top Previous/Next controls and "Page n of N"; the top bar is not rendered at all when
+ it would be empty. Class strings stay literal here so the apps' Tailwind scan finds them.
+-->
 <div th:fragment="pager(table, position)"
-     th:if="${table.page.totalElements > 0 and !table.tree}"
+     th:with="countCls=${position != 'top' or table.topCountMode == 'always'} ? '' : (${table.topCountMode == 'xl'} ? 'hidden xl:inline' : 'hidden'),
+                pageCls=${position != 'top' or table.page.totalPages > 1} ? '' : (${table.topCountMode == 'xl'} ? 'hidden xl:inline' : 'hidden')"
+     th:if="${table.error == null and !table.tree and (position != 'top' or (table.page.totalElements > 0 and (table.topCountMode != 'off' or table.page.totalPages > 1)))}"
      th:class="'flex items-center justify-between px-4 py-2 text-sm bg-surface-2 ' + (${position == 'top'} ? 'border-b rounded-t-lg' : 'border-t rounded-b-lg')">
-    <div class="text-ink-muted">
-        <span>Showing </span>
-        <span class="font-medium" th:text="${table.page.firstIndex}">1</span>
-        <span>-</span>
-        <span class="font-medium" th:text="${table.page.lastIndex}">20</span>
-        <span> of </span>
-        <span class="font-medium" th:text="${table.page.totalElements}">100</span>
-        <span class="mx-2 text-ink-muted">|</span>
-        <span>Page </span>
-        <span class="font-medium" th:text="${table.page.number + 1}">1</span>
-        <span> of </span>
-        <span class="font-medium" th:text="${table.page.totalPages}">1</span>
+    <div class="text-ink-muted" th:attr="data-table-count=${position}">
+        <th:block th:if="${table.page.totalElements == 0}"><span class="font-medium" data-count-empty>0 items</span></th:block>
+        <th:block th:if="${table.page.totalElements > 0}">
+            <span th:class="${countCls}" data-count-text>
+                <span>Showing </span>
+                <span class="font-medium" th:text="${table.page.firstIndex}">1</span>
+                <span>-</span>
+                <span class="font-medium" th:text="${table.page.lastIndex}">20</span>
+                <span> of </span>
+                <span class="font-medium" th:text="${table.page.totalElements}">100</span>
+            </span>
+            <span th:class="'mx-2 text-ink-muted ' + ${countCls}">|</span>
+            <span th:class="${pageCls}">
+                <span>Page </span>
+                <span class="font-medium" th:text="${table.page.number + 1}">1</span>
+                <span> of </span>
+                <span class="font-medium" th:text="${table.page.totalPages}">1</span>
+            </span>
+        </th:block>
     </div>
     <div th:if="${table.page.totalPages > 1}" class="flex items-center gap-2">
         <a th:if="${table.page.prevHref != null}" th:href="${table.page.prevHref}" th:attr="hx-get=${table.inPlace} ? ${table.page.prevHref} : null,hx-target=${table.inPlace} ? ${table.swapTarget} : null,hx-swap=${table.inPlace} ? 'outerHTML' : null,hx-push-url=${table.inPlace} ? 'true' : null,hx-indicator=${table.inPlace} ? ${table.loadingSelector} : null" data-pager="prev"
