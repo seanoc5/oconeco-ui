@@ -55,6 +55,14 @@ class JobProgressTest {
         assertTrue(job(lastProgressSecs = null).stalled)
     }
 
+    @Test fun `stall text names a duration from the start time when there is no progress timestamp`() {
+        val j = job(lastProgressSecs = null) // started at t0, now t0+600 s
+        assertTrue(j.stalled)
+        assertEquals("10 min 00 s", j.sinceProgressText)
+        // with a progress timestamp, that wins over the start time
+        assertEquals("3 min 20 s", job(lastProgressSecs = 400).sinceProgressText)
+    }
+
     @Test fun `terminal job stops polling and uses finish time for duration`() {
         val j = job(state = JobProgressState.SUCCEEDED, nowSecs = 9999, finishedSecs = 600)
         assertTrue(j.terminal)

@@ -84,12 +84,15 @@ data class JobProgress(
     /** True when a running job's count has not moved for [stallAfter]. */
     val stalled: Boolean get() {
         if (state != JobProgressState.RUNNING) return false
-        val ref = lastProgressAt ?: startedAt ?: return false
+        val ref = progressRef ?: return false
         return Duration.between(ref, now) >= stallAfter
     }
 
+    /** Last-progress time, else the start time: the reference point for both [stalled] and [sinceProgressText]. */
+    private val progressRef: Instant? get() = lastProgressAt ?: startedAt
+
     val sinceProgressText: String? get() =
-        lastProgressAt?.let { humanDuration(Duration.between(it, now)) }
+        progressRef?.let { humanDuration(Duration.between(it, now)) }
 
     val checkedAtText: String get() = CLOCK.withZone(zone).format(now)
     val pctText: String? get() = pct?.let { "$it%" }
