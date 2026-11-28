@@ -90,7 +90,7 @@ and clear hierarchy beat looks. Phones only need to not break.
     Per-view settings live in **one "Table settings" menu** per table (the lib's
     `oconeco/column-chooser :: chooser(table)`, corpusminder #1283/#1329; formerly the
     "Columns" chooser): a Rows per
-    page section, then Columns, and any future setting (density, …) as another section. Never
+    page section, then Columns (pick **and order**: `cols=` order is the column order; move up/down or Alt+↑/↓, Reset to default), and any future setting (density, …) as another section. Never
     a separate page-size `<select>` or another settings button.
 11. View preferences (columns, density, page size, engines, filter panel open) go
     server-side, in `user_view_prefs(user_id, view_key, prefs jsonb)` once it exists.

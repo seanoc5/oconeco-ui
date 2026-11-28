@@ -56,6 +56,7 @@
     }
 
     function applyChange(chooser) {
+        // Order is the DOM order of the rows (issue #66); only checked rows are written out.
         var checkedKeys = Array.from(chooser.querySelectorAll('[data-column-chooser-checkbox]:checked'))
             .map(function (checkbox) { return checkbox.value; });
         var form = chooser.closest('form') || document;
@@ -64,11 +65,103 @@
             return;
         }
         colsInput.value = checkedKeys.join(',');
-        colsInput.setAttribute('name', 'cols');
+        if (!colsInput.getAttribute('name')) {
+            // Prefixed tables (<prefix>_cols) put the name on the input via data-column-chooser-name.
+            colsInput.setAttribute('name', colsInput.getAttribute('data-column-chooser-name') || 'cols');
+        }
         colsInput.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
+    // Moves a chooser row one step among its siblings, keeps focus on it, and re-submits.
+    function moveRow(row, delta) {
+        var sibling = delta < 0 ? row.previousElementSibling : row.nextElementSibling;
+        if (!sibling || !sibling.hasAttribute('data-column-chooser-row')) {
+            return;
+        }
+        if (delta < 0) {
+            row.parentNode.insertBefore(row, sibling);
+        } else {
+            row.parentNode.insertBefore(sibling, row);
+        }
+        var chooser = row.closest('[data-column-chooser]');
+        var moved = row.querySelector('[data-column-chooser-checkbox]');
+        // Moving a hidden column does not change what is shown; only reload when it is checked.
+        if (chooser && moved && moved.checked) {
+            applyChange(chooser);
+        }
+        // htmx may swap the table region but the chooser sits in the form; refocus defensively.
+        // Scoped to this chooser: a page may hold several (prefixed) tables sharing a column key.
+        var live = chooser && chooser.querySelector('[data-column-chooser-row][data-key="' + row.getAttribute('data-key') + '"]');
+        if (live) {
+            live.focus();
+        }
+    }
+
+    // Mirrors TableModelBuilder.COLS_DEFAULT: "default columns", sent explicitly on Reset.
+    var COLS_DEFAULT = '_default';
+
+    function resetChooser(chooser) {
+        var form = chooser.closest('form') || document;
+        var colsInput = form.querySelector('[data-column-chooser-input]');
+        if (!colsInput || !colsInput.getAttribute('name')) {
+            return; // no explicit selection: already the default
+        }
+        // The chooser sits outside the swapped table region, so put its rows back into default
+        // order and ticks here (default-visible first, declared order), then send the explicit
+        // default marker and let the page's own change wiring reload the table. Keeping `cols` in
+        // the URL (rather than dropping it) matters: a URL with no table params counts as a fresh
+        // visit, and ViewPrefsDefaults would redirect a reload straight back onto the saved order.
+        var rows = Array.from(chooser.querySelectorAll('[data-column-chooser-row]'));
+        function rank(row) {
+            return (row.getAttribute('data-default-visible') === 'true' ? 0 : 1) * 100000
+                + parseInt(row.getAttribute('data-declared-index') || '0', 10);
+        }
+        rows.sort(function (a, b) { return rank(a) - rank(b); });
+        rows.forEach(function (row) {
+            row.parentNode.insertBefore(row, row.parentNode.querySelector('[data-column-chooser-reset]'));
+            row.querySelector('[data-column-chooser-checkbox]').checked = row.getAttribute('data-default-visible') === 'true';
+        });
+        colsInput.value = COLS_DEFAULT;
+        colsInput.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    // Alt+Up / Alt+Down on a focused row, through the shared keymap (scoped to the open chooser).
+    function focusedRow() {
+        var active = document.activeElement;
+        return active && active.closest ? active.closest('[data-column-chooser-row]') : null;
+    }
+    ['Up', 'Down'].forEach(function (dir) {
+        window.keymap?.register({
+            id: 'column-chooser.move-' + dir.toLowerCase(),
+            scope: 'table',
+            keys: ['Alt+Arrow' + dir],
+            label: 'Move focused chooser column ' + dir.toLowerCase(),
+            handler: function (event) {
+                var row = focusedRow();
+                if (!row) {
+                    return;
+                }
+                event.preventDefault();
+                moveRow(row, dir === 'Up' ? -1 : 1);
+            }
+        });
+    });
+
     document.body.addEventListener('click', function (event) {
+        var moveBtn = event.target.closest('[data-column-chooser-move]');
+        if (moveBtn) {
+            var row = moveBtn.closest('[data-column-chooser-row]');
+            if (row) {
+                moveRow(row, moveBtn.getAttribute('data-column-chooser-move') === 'up' ? -1 : 1);
+            }
+            return;
+        }
+        var reset = event.target.closest('[data-column-chooser-reset]');
+        if (reset) {
+            resetChooser(reset.closest('[data-column-chooser]'));
+            closeAllPanels(true);
+            return;
+        }
         var toggle = event.target.closest('[data-column-chooser-toggle]');
         if (toggle) {
             var chooser = toggle.closest('[data-column-chooser]');

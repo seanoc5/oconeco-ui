@@ -22,6 +22,10 @@
 (function () {
     'use strict';
 
+    // Mirrors TableModelBuilder.COLS_DEFAULT: column-chooser.js's Reset leaves this marker in the cols input.
+    // It means "default columns", so Save sends null (clear the saved columns), never a list containing it.
+    var COLS_DEFAULT = '_default';
+
     function csrfHeaders() {
         var tokenEl = document.querySelector('meta[name="_csrf"]');
         var headerEl = document.querySelector('meta[name="_csrf_header"]');
@@ -53,7 +57,7 @@
             sortBy: sortParts[0] || null,
             sortDir: sortParts[1] || null,
             filterPanelOpen: panel ? !!panel.open : null,
-            columns: (colsEl && colsEl.name) ? colsEl.value.split(',').filter(function (key) { return key !== ''; }) : null,
+            columns: (colsEl && colsEl.name && colsEl.value !== COLS_DEFAULT) ? colsEl.value.split(',').filter(function (key) { return key !== ''; }) : null,
             searchEngines: enginesEl ? (enginesEl.value ? enginesEl.value.split(',').filter(Boolean) : []) : null
         };
     }

@@ -452,6 +452,17 @@ class TableModelBuilderTest {
     }
 
     @Test
+    fun `the Reset sentinel means default columns, not a literal column key`() {
+        val table = builder()
+            .column("a", "A")
+            .column("b", "B", hiddenByDefault = true)
+            .visibleColumns(listOf(TableModelBuilder.COLS_DEFAULT))
+            .build()
+        assertEquals(listOf("a"), table.columns.map { it.key })
+        assertFalse(table.columnsExplicit, "default columns must not be pinned into links or saved prefs")
+    }
+
+    @Test
     fun `an empty cols list hides every optional column, the primary stays unaffected`() {
         val table = builder()
             .column("a", "A")
@@ -468,7 +479,7 @@ class TableModelBuilderTest {
             .column("select", "", pinned = true)
             .column("a", "A")
             .build()
-        assertEquals(listOf(ColumnChoice("a", "A", true)), table.columnChoices)
+        assertEquals(listOf(ColumnChoice("a", "A", true, true, 1)), table.columnChoices)
     }
 
     @Test
@@ -508,7 +519,7 @@ class TableModelBuilderTest {
             .column("b", "B", hiddenByDefault = true)
             .build()
         assertEquals(
-            listOf(ColumnChoice("a", "A", true), ColumnChoice("b", "B", false)),
+            listOf(ColumnChoice("a", "A", true, true, 0), ColumnChoice("b", "B", false, false, 1)),
             table.columnChoices
         )
     }
@@ -520,9 +531,73 @@ class TableModelBuilderTest {
             .column("textIcon", "", chooserLabel = "Description & notes")
             .build()
         assertEquals(
-            listOf(ColumnChoice("a", "A", true), ColumnChoice("textIcon", "Description & notes", true)),
+            listOf(ColumnChoice("a", "A", true, true, 0), ColumnChoice("textIcon", "Description & notes", true, true, 1)),
             table.columnChoices
         )
+    }
+
+    // Column ordering (issue #66): the requested cols= order is honoured.
+
+    @Test
+    fun `requested cols order is respected for header columns and columnsParam`() {
+        val table = builder()
+            .column("a", "A").column("b", "B").column("c", "C")
+            .visibleColumns(listOf("c", "a", "b"))
+            .build()
+        assertEquals(listOf("c", "a", "b"), table.columns.map { it.key })
+        assertEquals("c,a,b", table.columnsParam)
+    }
+
+    @Test
+    fun `pinned column stays first even when cols lists it last`() {
+        val table = builder()
+            .column("select", "", pinned = true)
+            .column("a", "A").column("b", "B")
+            .visibleColumns(listOf("b", "select", "a"))
+            .build()
+        assertEquals(listOf("select", "b", "a"), table.columns.map { it.key })
+        assertEquals("select,b,a", table.columnsParam)
+    }
+
+    @Test
+    fun `unknown and duplicate keys in an ordered cols list are dropped`() {
+        val table = builder()
+            .column("a", "A").column("b", "B")
+            .visibleColumns(listOf("b", "nope", "a", "b"))
+            .build()
+        assertEquals(listOf("b", "a"), table.columns.map { it.key })
+    }
+
+    @Test
+    fun `no cols param keeps declared order`() {
+        val table = builder()
+            .column("a", "A").column("b", "B", hiddenByDefault = true).column("c", "C")
+            .build()
+        assertEquals(listOf("a", "c"), table.columns.map { it.key })
+        assertEquals("a,c", table.columnsParam)
+    }
+
+    @Test
+    fun `columnChoices list visible columns in current order then hidden ones in declared order`() {
+        val table = builder()
+            .column("a", "A").column("b", "B").column("c", "C").column("d", "D")
+            .visibleColumns(listOf("d", "b"))
+            .build()
+        assertEquals(
+            listOf(ColumnChoice("d", "D", true, true, 3), ColumnChoice("b", "B", true, true, 1), ColumnChoice("a", "A", false, true, 0), ColumnChoice("c", "C", false, true, 2)),
+            table.columnChoices
+        )
+    }
+
+    @Test
+    fun `requested order carries through a prefixed table's cols param and sort hrefs`() {
+        val table = builder()
+            .paramPrefix("m")
+            .column("a", "A", sortable = true).column("b", "B", sortable = true)
+            .visibleColumns(listOf("b", "a"))
+            .build()
+        assertEquals(listOf("b", "a"), table.columns.map { it.key })
+        assertEquals("b,a", decodedQueryParam(table.columns.first().sortHref!!, "m_cols"))
     }
 
     @Test

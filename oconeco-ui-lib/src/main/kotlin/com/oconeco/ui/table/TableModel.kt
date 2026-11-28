@@ -92,7 +92,15 @@ data class TableColumn(
  * paired with whether [TableModelBuilder.build]'s resolution ended up showing it. Never built by
  * hand -- see [TableModel.columnChoices].
  */
-data class ColumnChoice(val key: String, val label: String, val visible: Boolean)
+data class ColumnChoice(
+    val key: String,
+    val label: String,
+    val visible: Boolean,
+    /** Visible with no `cols` (not hiddenByDefault); lets the chooser's Reset restore defaults client-side (issue #66). */
+    val defaultVisible: Boolean = visible,
+    /** Position in declared column order; Reset sorts by it. */
+    val declaredIndex: Int = 0,
+)
 
 /** What kind of content a [Cell] carries, so `ui/table` knows how to render it without any logic of its own. */
 enum class CellKind { TEXT, HTML, FRAGMENT, EMPTY }
@@ -928,11 +936,15 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
      * `ViewPrefs.pageSize`/`ViewPrefs.sortBy`. Null (no `cols` param at all) falls back to every
      * column not marked [TableColumn.hiddenByDefault]; a non-null but empty list means "hide
      * every optional column" (also a legitimate choice, not an error). An unknown key is dropped
-     * silently rather than rejected, matching `ViewPrefsService`'s "shape-valid but unknown"
+     * silently rather than rejected (the list order is the column order, issue #66; pinned columns always lead), matching `ViewPrefsService`'s "shape-valid but unknown"
      * posture.
      */
     fun visibleColumns(keys: List<String>?) = apply {
-        this.requestedVisibleColumns = keys?.map { it.trim() }?.filter { it.isNotEmpty() }
+        val trimmed = keys?.map { it.trim() }?.filter { it.isNotEmpty() }
+        // The chooser's Reset sends the sentinel instead of dropping `cols`, so the URL still carries a table
+        // param (ViewPrefsDefaults.redirectIfFresh treats that as an existing view, not a fresh visit that
+        // gets sent back onto the saved order). It means "default columns", same as no param at all.
+        this.requestedVisibleColumns = if (trimmed == listOf(COLS_DEFAULT)) null else trimmed
     }
 
     /**
@@ -1008,13 +1020,25 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         // hidden -- forced back into the visible set below regardless of requestedVisibleColumns.
         val pinnedKeys = columns.filter { it.pinned }.map { it.key }.toSet()
         val defaultVisibleKeys = columns.filterNot { it.hiddenByDefault }.map { it.key }
-        val requestedOrDefaultKeys = requestedVisibleColumns?.filter { it in knownColumnKeys } ?: defaultVisibleKeys
-        val visibleKeySet = requestedOrDefaultKeys.toSet() + pinnedKeys
-        val visibleKeys = columns.map { it.key }.filter { it in visibleKeySet }
+        // Column ordering (issue #66): a requested `cols=` list is honoured in the requested order
+        // (distinct, unknown keys dropped); no `cols` falls back to declared order. Pinned columns
+        // always lead, in declared order, ahead of the requested keys.
+        val pinnedOrdered = columns.filter { it.pinned }.map { it.key }
+        val requestedKeys = requestedVisibleColumns
+            ?.filter { it in knownColumnKeys && it !in pinnedKeys }
+            ?.distinct()
+        val visibleKeys = pinnedOrdered + (requestedKeys ?: defaultVisibleKeys.filter { it !in pinnedKeys })
+        val visibleKeySet = visibleKeys.toSet()
         resolvedColsParam = requestedVisibleColumns?.let { visibleKeys.joinToString(",") }
-        val columnChoices = columns.filterNot { it.pinned }.map { ColumnChoice(it.key, it.chooserLabel ?: it.label, it.key in visibleKeySet) }
+        val columnsByKey = columns.associateBy { it.key }
+        // Chooser lists visible columns in their current order, then hidden ones in declared order.
+        val declaredIndex = columns.withIndex().associate { it.value.key to it.index }
+        val columnChoices = (visibleKeys + columns.map { it.key }.filter { it !in visibleKeySet })
+            .map { columnsByKey.getValue(it) }
+            .filterNot { it.pinned }
+            .map { ColumnChoice(it.key, it.chooserLabel ?: it.label, it.key in visibleKeySet, !it.hiddenByDefault, declaredIndex.getValue(it.key)) }
 
-        val builtColumns = columns.filter { it.key in visibleKeySet }.map { col ->
+        val builtColumns = visibleKeys.map { columnsByKey.getValue(it) }.map { col ->
             if (!col.sortable) col
             else {
                 val nextDir = nextDirectionFor(col.key)
@@ -1143,6 +1167,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     }
 
     companion object {
+        /** Reserved `cols` value meaning "default columns, explicitly" (column chooser Reset, issue #66). Mirrored in column-chooser.js. */
+        const val COLS_DEFAULT = "_default"
+
         /**
          * [UriUtils.encodeQueryParam] percent-encodes everything a query value needs (space, `&`,
          * non-ASCII) *except* `+`, which RFC 3986 allows unescaped in a query -- but a servlet

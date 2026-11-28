@@ -22,6 +22,9 @@ seanoc5/corpusminder-spring#1339 phase 5, with its git history.
 | Text annotations (Boost / Bury / Note) | fragment `templates/oconeco/text-annotate.html` (`popover`), JS `static/oconeco/js/text-annotate.js`, CSS `static/oconeco/css/text-annotate.css`, pure Kotlin `com.oconeco.ui.annotate.{AnnotatableText,TextAnchor,Reanchorer}`; see "Text annotations" below | the `text_annotation` table and service, the endpoints and roles, per-document caps, what search does with the signals |
 | Word / concept cloud (#85) | fragment `templates/oconeco/cloud-panel.html` (`cloudPanel`, built on `panel :: panelopen`), JS `static/oconeco/js/cloud.js`, vendored d3-cloud 1.2.7 under `static/oconeco/vendor/d3-cloud/` (BSD-3, lazy-loaded); see "Word cloud" below | fetching, caching and the JSON-to-rows mapping (`toRows`), what a click does |
 
+Column order: `cols=` (and saved `SavedViewPrefs.columns`) is an ordered list and `TableModelBuilder` honours it (pinned columns first, unknown keys dropped); the chooser reorders with move up/down buttons or Alt+↑/↓ and has a "Reset to default" link (also for `<prefix>_cols`).
+
+
 Not in it yet: the chrome (left menu, header, Focused/Complete toggle), which still lives in
 corpusminder; see "Next" below.
 
