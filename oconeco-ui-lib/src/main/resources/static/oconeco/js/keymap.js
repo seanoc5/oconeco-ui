@@ -133,6 +133,7 @@
     var unsubscribe = null;
     var overlayEl = null;
     var overlayOpen = false;
+    var overlayReturnFocus = null;
     var captureKeydownHandler = null;
 
     function parseStep(step) {
@@ -343,8 +344,8 @@
         overlay.id = 'keymap-help-overlay';
         overlay.className = 'hidden fixed inset-0 z-[70] bg-black/40 items-start justify-center pt-24 px-4';
         overlay.innerHTML =
-            '<div role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" ' +
-            'class="w-full max-w-lg bg-white rounded-xl shadow-2xl overflow-hidden max-h-[70vh] flex flex-col">' +
+            '<div role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" tabindex="-1" ' +
+            'class="outline-none w-full max-w-lg bg-white rounded-xl shadow-2xl overflow-hidden max-h-[70vh] flex flex-col">' +
             '  <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-gray-100">' +
             '    <h2 class="text-sm font-semibold text-gray-900">Keyboard shortcuts</h2>' +
             '    <button id="keymap-help-close" type="button" class="text-gray-400 hover:text-gray-600 p-1 rounded hover:bg-gray-100">' +
@@ -362,9 +363,37 @@
                 hideOverlay();
             }
         });
+        // A plain div is not a native <dialog>, so keep Tab inside it ourselves (issue #955).
+        overlay.addEventListener('keydown', trapOverlayTab);
         document.body.appendChild(overlay);
         overlay.querySelector('#keymap-help-close').addEventListener('click', hideOverlay);
         return overlay;
+    }
+
+    function overlayFocusables() {
+        return Array.prototype.slice.call(overlayEl.querySelectorAll('a[href], button:not([disabled])'));
+    }
+
+    function trapOverlayTab(event) {
+        if (event.key !== 'Tab') {
+            return;
+        }
+        var items = overlayFocusables();
+        var panel = overlayEl.firstChild;
+        var active = document.activeElement;
+        event.preventDefault();
+        if (!items.length) {
+            panel.focus();
+            return;
+        }
+        var idx = items.indexOf(active);
+        var next;
+        if (event.shiftKey) {
+            next = idx > 0 ? items[idx - 1] : items[items.length - 1];
+        } else {
+            next = idx >= 0 && idx < items.length - 1 ? items[idx + 1] : items[0];
+        }
+        next.focus();
     }
 
     function renderOverlayContent() {
@@ -414,6 +443,11 @@
         overlayEl.classList.add('flex');
         overlayOpen = true;
         pushLayer('keymap.overlay', hideOverlay);
+        // Move focus into the dialog, remembering where it was so closing can put it back.
+        if (!overlayReturnFocus) {
+            overlayReturnFocus = document.activeElement;
+        }
+        overlayEl.firstChild.focus();
     }
 
     function hideOverlay() {
@@ -421,8 +455,14 @@
             overlayEl.classList.add('hidden');
             overlayEl.classList.remove('flex');
         }
+        var wasOpen = overlayOpen;
         overlayOpen = false;
         popLayer('keymap.overlay');
+        var back = overlayReturnFocus;
+        overlayReturnFocus = null;
+        if (wasOpen && back && back !== document.body && document.contains(back) && typeof back.focus === 'function') {
+            back.focus();
+        }
     }
 
     function toggleOverlay() {

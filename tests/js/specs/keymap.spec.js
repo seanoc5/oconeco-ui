@@ -150,3 +150,25 @@ test.describe('overlay Customize link', () => {
     await expect(page.locator('#keymap-help-overlay a')).toHaveCount(0);
   });
 });
+
+test.describe('overlay focus (SAMlytics#955)', () => {
+  test('opening moves focus inside, Tab and Shift+Tab stay inside, Escape closes and restores focus', async ({ page }, testInfo) => {
+    await page.goto(fixtureUrl('keymap.html', testInfo));
+    await page.focus('#btn');
+    await page.evaluate(() => window.keymap.showOverlay());
+    await expect(page.locator('#keymap-help-overlay')).not.toHaveClass(/\bhidden\b/);
+    const inside = () => page.evaluate(() => document.getElementById('keymap-help-overlay').contains(document.activeElement));
+    expect(await inside()).toBe(true);
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press('Tab');
+      expect(await inside()).toBe(true);
+    }
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press('Shift+Tab');
+      expect(await inside()).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#keymap-help-overlay')).toHaveClass(/\bhidden\b/);
+    expect(await page.evaluate(() => document.activeElement.id)).toBe('btn');
+  });
+});
