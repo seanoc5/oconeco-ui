@@ -55,7 +55,7 @@ class JobProgressFragmentTest {
 
     @Test fun `stalled running job shows the warning`() {
         val html = render(running(lastProgressSecs = 300))
-        assertContains(html, """role="alert"""")
+        assertFalse(html.contains("role=\"alert\""), html)
         assertContains(html, "No progress for <span>5 min 00 s</span>")
     }
 

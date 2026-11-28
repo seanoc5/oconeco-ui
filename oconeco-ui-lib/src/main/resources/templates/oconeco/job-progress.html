@@ -10,8 +10,9 @@
  Polling: a non-terminal job re-fetches itself every job.pollSeconds (default 5) with
  hx-swap outerHTML; a terminal job renders without hx-trigger, which is what stops the polling.
  Show-everything-you-have: every count/time line is omitted when the backend has no value.
- Caller supplies id (unique on the page; also the swap target). The stalled warning has
- role="alert"; the rest is a polite live region so screen readers hear stage and count changes.
+ Caller supplies id (unique on the page; also the swap target). No role="alert" on the stall
+ warning: each poll swaps in a new copy, which a screen reader would re-announce every 5 s.
+ aria-live="polite" is best-effort only, since an outerHTML swap replaces the region itself.
 -->
 <div th:fragment="jobProgress(id, job)" th:id="${id}"
      class="oc-job-progress text-sm text-ink space-y-1"
@@ -42,7 +43,7 @@
         <span th:if="${job.skippedText != null}"><span th:if="${job.succeededText != null or job.failedText != null}"> · </span><span th:text="${job.skippedText}">0</span> skipped</span>
     </p>
 
-    <p th:if="${job.stalled}" role="alert" class="text-bad font-semibold">
+    <p th:if="${job.stalled}" class="text-bad font-semibold">
         ⚠ No progress for <span th:text="${job.sinceProgressText != null ? job.sinceProgressText : 'a while'}">2 min 00 s</span>: this job may be stuck.
     </p>
 
