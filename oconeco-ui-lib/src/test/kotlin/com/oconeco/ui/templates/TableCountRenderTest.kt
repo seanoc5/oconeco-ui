@@ -65,6 +65,19 @@ class TableCountRenderTest {
     }
 
     @Test
+    fun `a single-page xl table hides the whole top bar below xl, no empty bar`() {
+        val html = render(columns = 6, total = 3, pages = 1)
+        assertContains(html, "hidden xl:flex items-center")
+        assertFalse(html.contains("class=\"flex items-center justify-between px-4 py-2 text-sm bg-surface-2 border-b"), html)
+    }
+
+    @Test
+    fun `forced on with a single page has no hidden separator or page text`() {
+        val top = countBlock(render(columns = 2, total = 3, pages = 1, topCount = true), "top")!!
+        assertFalse(top.contains("hidden"), top)
+    }
+
+    @Test
     fun `zero results show 0 items at the bottom and no top bar`() {
         val html = render(columns = 6, total = 0, pages = 0)
         assertContains(countBlock(html, "bottom")!!, "0 items")

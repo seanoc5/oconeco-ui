@@ -26,7 +26,8 @@ function pager(position, total, pages) {
     ? '<span class="font-medium" data-count-empty>0 items</span>'
     : `<span class="${countCls}" data-count-text>Showing <b>1</b>-<b>${total}</b> of <b>${total}</b></span>` +
       `<span class="mx-2 ${countCls}">|</span><span>Page 1 of ${pages}</span>`;
-  return `<div class="bar"><div data-table-count="${position}">${body}</div></div>`;
+  const barCls = top ? "bar hidden xl:flex" : "bar flex";
+  return `<div class="${barCls}" data-bar="${position}"><div data-table-count="${position}">${body}</div></div>`;
 }
 
 function wrap(q) {
@@ -39,7 +40,7 @@ function wrap(q) {
 
 const PAGE = (q) => `<!doctype html><html><head><meta charset="utf-8"><title>count</title>
 <script src="/htmx.js"></script>
-<style>.hidden{display:none}@media (min-width:1280px){.xl\\:inline{display:inline}}.bar{padding:4px 8px}</style></head>
+<style>.hidden{display:none}@media (min-width:1280px){.xl\\:inline{display:inline}}.bar{padding:4px 8px}.flex{display:flex}@media (min-width:1280px){.xl\\:flex{display:flex}}</style></head>
 <body><input id="q" name="q" value="${q}" hx-get="/table" hx-trigger="input changed delay:50ms" hx-target="#t-wrap" hx-swap="outerHTML">
 ${wrap(q)}</body></html>`;
 
@@ -68,6 +69,7 @@ test('top count is visible at 1440px and hidden at 1024px; bottom count is alway
   await page.setViewportSize({ width: 1024, height: 800 });
   await expect(top(page)).toBeHidden();
   await expect(bottom(page)).toBeVisible();
+  await expect(page.locator('[data-bar="top"]')).toBeHidden(); // single page: no empty bar below xl
   await expect(bottom(page)).toContainText('of 7');
 });
 

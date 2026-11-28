@@ -323,14 +323,15 @@
  always shows it, "0 items" included (hidden only when the table errored, so an error is not captioned
  "0 items"). The top bar shows it per table.topCountMode: "always", "xl" (Tailwind `hidden xl:inline`:
  only from 1280px up; the default for 6+ content columns) or "off". Below that threshold a multi-page
- table keeps its top Previous/Next controls and "Page n of N"; the top bar is not rendered at all when
- it would be empty. Class strings stay literal here so the apps' Tailwind scan finds them.
+ table keeps its top Previous/Next controls and "Page n of N"; a single-page table has no top bar at all when
+ the count is off, and in "xl" mode the whole bar is `hidden xl:flex` (no empty bar below xl). Class strings stay literal here so the apps' Tailwind scan finds them.
 -->
 <div th:fragment="pager(table, position)"
      th:with="countCls=${position != 'top' or table.topCountMode == 'always'} ? '' : (${table.topCountMode == 'xl'} ? 'hidden xl:inline' : 'hidden'),
-                pageCls=${position != 'top' or table.page.totalPages > 1} ? '' : (${table.topCountMode == 'xl'} ? 'hidden xl:inline' : 'hidden')"
+                pageCls=${position != 'top' or table.page.totalPages > 1} ? '' : ${countCls},
+                barCls=${position == 'top' and table.page.totalPages <= 1 and table.topCountMode == 'xl'} ? 'hidden xl:flex' : 'flex'"
      th:if="${table.error == null and !table.tree and (position != 'top' or (table.page.totalElements > 0 and (table.topCountMode != 'off' or table.page.totalPages > 1)))}"
-     th:class="'flex items-center justify-between px-4 py-2 text-sm bg-surface-2 ' + (${position == 'top'} ? 'border-b rounded-t-lg' : 'border-t rounded-b-lg')">
+     th:class="${barCls} + ' items-center justify-between px-4 py-2 text-sm bg-surface-2 ' + (${position == 'top'} ? 'border-b rounded-t-lg' : 'border-t rounded-b-lg')">
     <div class="text-ink-muted" th:attr="data-table-count=${position}">
         <th:block th:if="${table.page.totalElements == 0}"><span class="font-medium" data-count-empty>0 items</span></th:block>
         <th:block th:if="${table.page.totalElements > 0}">
