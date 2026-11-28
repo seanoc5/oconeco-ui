@@ -377,6 +377,22 @@
     function groupLabel(group) {
         return group.label + ' (' + group.count + (group.capped ? '+' : '') + ')';
     }
+    // Which row Enter acts on. In Search mode, Enter on a row the user never chose (the highlight is
+    // still the automatic first row) runs the search: it opens the Discover row. Once the user moved
+    // with the arrows or hovered, Enter opens that row. Ctrl/Cmd+Enter keeps opening the highlighted row.
+    function enterTarget(rows, activeIndex, autoActive, mode, modifier) {
+        if (!rows || activeIndex < 0 || activeIndex >= rows.length) {
+            return null;
+        }
+        if (mode === 'search' && autoActive && !modifier) {
+            for (var i = 0; i < rows.length; i++) {
+                if (rows[i].kind === 'discover') {
+                    return rows[i];
+                }
+            }
+        }
+        return rows[activeIndex];
+    }
     // END search
 
     // BEGIN chiplabel (pure: tests/js/smarter-search.test.js runs this block alone)
@@ -1651,8 +1667,10 @@
             moveActive(-1);
         } else if (event.key === 'Enter') {
             event.preventDefault();
-            if (activeIndex >= 0 && activeIndex < currentResults.length) {
-                navigateTo(currentResults[activeIndex], event.ctrlKey || event.metaKey);
+            var modifier = event.ctrlKey || event.metaKey;
+            var target = enterTarget(currentResults, activeIndex, autoActive, currentMode, modifier);
+            if (target) {
+                navigateTo(target, modifier);
             }
         }
     }

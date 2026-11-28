@@ -14,7 +14,7 @@ const src = fs.readFileSync(file, 'utf8');
 const m = src.match(/\/\/ BEGIN search[^\n]*\n([\s\S]*?)\/\/ END search/);
 assert.ok(m, 'BEGIN search / END search markers not found in command-palette.js');
 const ctx = {};
-vm.runInNewContext(m[1] + '\nthis.shouldAutoSearch = shouldAutoSearch; this.flattenSearchGroups = flattenSearchGroups; this.searchScope = searchScope; this.isModeOverride = isModeOverride; this.groupLabel = groupLabel; this.isQuestionShaped = isQuestionShaped; this.askContext = askContext; this.discoverAskUrl = discoverAskUrl; this.buildSearchBody = buildSearchBody; this.normalizeWebNotice = normalizeWebNotice;', ctx);
+vm.runInNewContext(m[1] + '\nthis.shouldAutoSearch = shouldAutoSearch; this.flattenSearchGroups = flattenSearchGroups; this.searchScope = searchScope; this.isModeOverride = isModeOverride; this.groupLabel = groupLabel; this.isQuestionShaped = isQuestionShaped; this.askContext = askContext; this.discoverAskUrl = discoverAskUrl; this.buildSearchBody = buildSearchBody; this.normalizeWebNotice = normalizeWebNotice; this.enterTarget = enterTarget;', ctx);
 
 const groups = [
   { key: 'content', label: 'Content', count: 8, capped: true, items: [
@@ -109,4 +109,14 @@ test('web notice: message required, settings link kept only when site-relative',
   assert.equal(ctx.normalizeWebNotice({ message: 'm', settingsUrl: '/search/templates' }).settingsUrl, '/search/templates');
   assert.equal(ctx.normalizeWebNotice({ message: 'm', settingsUrl: 'https://evil.example/x' }).settingsUrl, null);
   assert.equal(ctx.normalizeWebNotice({ message: 'm', settingsUrl: '//evil.example/x' }).settingsUrl, null);
+});
+
+test('Enter in Search mode: untouched highlight runs the search (Discover row); a chosen row opens itself', () => {
+  const rows = Array.from(ctx.flattenSearchGroups(groups, '/discover?q=x'));
+  assert.equal(ctx.enterTarget(rows, 0, true, 'search', false).kind, 'discover', 'auto-highlighted first row: open Discover');
+  assert.equal(ctx.enterTarget(rows, 1, false, 'search', false).item.route, '/content/9', 'user moved: open that row');
+  assert.equal(ctx.enterTarget(rows, 0, false, 'search', false).item.route, '/content/7', 'user hovered row 0: open it');
+  assert.equal(ctx.enterTarget(rows, 0, true, 'search', true).item.route, '/content/7', 'Ctrl/Cmd+Enter unchanged');
+  assert.equal(ctx.enterTarget(rows, 0, true, 'command', false).item.route, '/content/7', 'other modes unchanged');
+  assert.equal(ctx.enterTarget([], -1, true, 'search', false), null);
 });
