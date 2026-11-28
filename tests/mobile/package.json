@@ -1,0 +1,12 @@
+{
+  "name": "oconeco-ui-mobile-baseline",
+  "private": true,
+  "description": "Mobile-safe baseline check (policy P1 rules, issue #74). Copy this folder into an app, or run it from here against a running app. Dev tooling only.",
+  "scripts": {
+    "test": "playwright test",
+    "selftest": "playwright test selftest.spec.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0"
+  }
+}

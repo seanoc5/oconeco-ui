@@ -61,3 +61,22 @@ jobs:
           node-version: '22'
       - name: Test colour precedence
         run: node --test "tests/colour/*.test.mjs"
+
+  # Mobile-baseline checker self-test (issue #74): the checker must pass fixtures/good.html and
+  # report every rule broken by fixtures/bad.html. Apps run the same checker against their own pages.
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tests/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tests/mobile/package-lock.json
+      - run: npm ci
+      - name: Self-test the mobile baseline check
+        run: npm run selftest

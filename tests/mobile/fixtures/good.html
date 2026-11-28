@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- Reference: passes every check. Plain CSS stands in for the Tailwind classes in docs/mobile-baseline.md. -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>good</title>
+<style>
+  body{margin:0;font:14px system-ui}
+  #sidebar{position:fixed;inset:0 auto 0 0;width:260px;background:#234;color:#fff;transform:translateX(-100%);transition:transform .15s;z-index:40}
+  #sidebar.open{transform:none}
+  #sidebar a{display:block;color:#fff;padding:12px 16px;min-height:44px;box-sizing:border-box}
+  #nav-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:30;display:none}
+  #nav-backdrop.open{display:block}
+  #nav-toggle{min-width:44px;min-height:44px}
+  main{padding:8px 16px}
+  .scroller{overflow-x:auto}
+  table{min-width:900px;border-collapse:collapse}
+  input,select{font-size:16px;max-width:100%}
+  @media (min-width:1024px){#sidebar{transform:none}#nav-toggle,#nav-backdrop{display:none!important}main{margin-left:260px}}
+</style></head><body>
+<header><button id="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">&#9776;</button> App</header>
+<div id="nav-backdrop"></div>
+<nav id="sidebar" aria-label="Main"><a href="good.html?p=1">Home</a><a href="good.html?p=2">Documents</a></nav>
+<main><div class="scroller"><table><tr><td>name</td><td>a</td><td>b</td></tr></table></div><input name="q" type="text"></main>
+<script>
+  const sb=document.getElementById('sidebar'), bd=document.getElementById('nav-backdrop'), t=document.getElementById('nav-toggle');
+  const set=o=>{sb.classList.toggle('open',o);bd.classList.toggle('open',o);t.setAttribute('aria-expanded',o)};
+  t.onclick=()=>set(!sb.classList.contains('open'));
+  bd.onclick=()=>set(false);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')set(false)});
+  sb.addEventListener('click',e=>{if(e.target.closest('a'))set(false)});
+</script></body></html>
