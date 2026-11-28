@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/job-progress (oconeco-ui#72, policy section 5 "Long-running job status"): one polled
+ status block for any long-running job, so a working job and a stuck one look different.
+ `job` is a com.oconeco.ui.job.JobProgress; the endpoint at job.pollUrl returns this same
+ fragment, so the full page and the poll cannot drift apart.
+
+ Polling: a non-terminal job re-fetches itself every job.pollSeconds (default 5) with
+ hx-swap outerHTML; a terminal job renders without hx-trigger, which is what stops the polling.
+ Show-everything-you-have: every count/time line is omitted when the backend has no value.
+ Caller supplies id (unique on the page; also the swap target). The stalled warning has
+ role="alert"; the rest is a polite live region so screen readers hear stage and count changes.
+-->
+<div th:fragment="jobProgress(id, job)" th:id="${id}"
+     class="oc-job-progress text-sm text-ink space-y-1"
+     th:attr="data-job-state=${#strings.toLowerCase(job.state.name())}"
+     th:hx-get="${job.terminal ? null : job.pollUrl}"
+     th:hx-trigger="${job.terminal ? null : job.pollTrigger}"
+     th:hx-target="${job.terminal ? null : '#' + id}"
+     th:hx-swap="${job.terminal ? null : 'outerHTML'}"
+     aria-live="polite">
+    <div class="flex flex-wrap items-baseline gap-x-2">
+        <span class="font-semibold" th:text="${job.stateLabel}">Running</span>
+        <span th:if="${job.stage != null}" class="text-ink-muted" th:text="${job.stage}">Embedding</span>
+        <span th:if="${job.hasCounts}" class="tabular-nums">
+            <span th:text="${job.doneText}">0</span><th:block th:if="${job.totalText != null}"> of <span th:text="${job.totalText}">0</span></th:block><th:block th:if="${job.pctText != null}"> (<span th:text="${job.pctText}">0%</span>)</th:block>
+        </span>
+    </div>
+
+    <div th:if="${job.pct != null}" class="h-1.5 w-full rounded bg-band overflow-hidden"
+         role="progressbar" aria-valuemin="0" aria-valuemax="100"
+         th:attr="aria-valuenow=${job.pct}, aria-label=${'Progress ' + job.pctText}">
+        <div class="h-full bg-accent" th:style="${'width:' + job.pct + '%'}"></div>
+    </div>
+
+    <p th:if="${job.succeededText != null or job.failedText != null or job.skippedText != null}"
+       class="text-ink-muted tabular-nums">
+        <span th:if="${job.succeededText != null}"><span th:text="${job.succeededText}">0</span> succeeded</span>
+        <span th:if="${job.failedText != null}" th:classappend="${job.failed > 0 ? 'text-bad' : ''}"><span th:if="${job.succeededText != null}"> · </span><span th:text="${job.failedText}">0</span> failed</span>
+        <span th:if="${job.skippedText != null}"><span th:if="${job.succeededText != null or job.failedText != null}"> · </span><span th:text="${job.skippedText}">0</span> skipped</span>
+    </p>
+
+    <p th:if="${job.stalled}" role="alert" class="text-bad font-semibold">
+        ⚠ No progress for <span th:text="${job.sinceProgressText != null ? job.sinceProgressText : 'a while'}">2 min 00 s</span>: this job may be stuck.
+    </p>
+
+    <!--/* Running: elapsed, rate, ETA, and when this fragment was last fetched. */-->
+    <p th:if="${!job.terminal}" class="text-ink-muted tabular-nums">
+        <span th:if="${job.elapsedText != null}">Elapsed <span th:text="${job.elapsedText}">0 s</span></span>
+        <span th:if="${job.rateText != null}"> · <span th:text="${job.rateText}">0/min</span></span>
+        <span th:if="${job.etaText != null}"> · ETA <span th:text="${job.etaText}">0 s</span></span>
+        <span th:if="${job.elapsedText != null or job.rateText != null or job.etaText != null}"> · </span>last checked <span th:text="${job.checkedAtText}">00:00:00</span>
+    </p>
+
+    <!--/* Finished: duration, error summary on failure, link to the results. */-->
+    <p th:if="${job.terminal and job.elapsedText != null}" class="text-ink-muted tabular-nums">
+        Took <span th:text="${job.elapsedText}">0 s</span><th:block th:if="${job.rateText != null}"> · <span th:text="${job.rateText}">0/min</span></th:block>
+    </p>
+    <p th:if="${job.errorSummary != null and job.state.name() == 'FAILED'}" class="text-bad" th:text="${job.errorSummary}">Error summary</p>
+    <p th:if="${job.terminal and job.resultsHref != null}">
+        <a th:href="${job.resultsHref}" class="text-accent hover:underline" th:text="${job.resultsLabel}">View results</a>
+    </p>
+</div>
+</body>
+</html>

@@ -199,6 +199,21 @@ is a real table, never a silent "first N".
 - Pipeline stages show as compact glyphs. The cell is empty when the stage hasn't run, and
   the last-run date goes in the hover card.
 
+## Long-running job status (policy §5, decided 2026-11-28, oconeco-ui#72)
+
+Never show a bare state word ("RUNNING") for a job that can take more than a few seconds.
+Build a `com.oconeco.ui.job.JobProgress` in the controller and render
+`oconeco/job-progress :: jobProgress('job-<id>', ${job})`; the poll endpoint returns that same
+fragment. Don't hand-write the markup or the percent/rate/ETA arithmetic.
+- **Running:** `n of N (pct%)` + bar, succeeded/failed/skipped where the backend has them, the
+  stage label, elapsed, rate (items/min), ETA, and "last checked HH:mm:ss".
+- **Stall warning** when the count hasn't moved for 2 min (`stallAfter`). Keep `lastProgressAt`
+  on the job record (when `done` last changed), not on the poll.
+- **Unknown total:** pass `total = null`; you get the count but no percent or ETA.
+- **Finished:** duration, outcome counts, error summary if failed (`errorSummary`), a link to the
+  results (`resultsHref`). The terminal render has no `hx-trigger`, so polling stops by itself.
+- **Poll every 5 s** (`pollSeconds`); don't write your own `hx-trigger`.
+
 ## Detail and edit pages
 
 **Layout** (policy §5 "Detail pages"; corpusminder question #1476 and corpus #1492 are the
@@ -373,6 +388,7 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
 - [ ] Every titled card is an `oconeco/panel` (collapses; height resize unless content cannot grow)
 - [ ] Dense spacing; no cards on index pages; token colours only
 - [ ] A two-state value is one clickable state pill (`<button aria-pressed>`), not a pill plus a toggle link
+- [ ] A polled job shows `oconeco/job-progress` (n of N, rate, ETA, last checked, stall warning), not just a state word
 - [ ] No new raw `keydown` listener; no modifier+digit or Alt+letter defaults
 - [ ] New page: one registry row with description and keywords (or an allowlist reason); Ctrl-K finds it by a prefix and by a synonym
 - [ ] View model to the template, not an entity; no inline script; JS inits in `htmx.onLoad`
