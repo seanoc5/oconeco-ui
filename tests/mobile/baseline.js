@@ -160,14 +160,16 @@ async function checkDrawerInner(page, nav) {
 async function checkPage(page, opts = {}) {
   const skip = new Set((opts.skip || []).map(String));
   const run = async (n, fn) => (skip.has(String(n)) ? [] : fn());
+  const startUrl = page.url();
   const v = [];
   v.push(...(await run(1, () => checkViewportMeta(page))));
   v.push(...(await run(2, () => checkNoHorizontalScroll(page))));
   v.push(...(await run(6, () => checkInputFontSize(page))));
   if (opts.nav) {
     v.push(...(await run(3, () => checkDrawer(page, opts.nav))));
-    // A broken drawer can be left open and cover the toggle: start rule 5 from a clean load.
-    if (!skip.has('3')) await page.reload();
+    // A broken drawer can be left open and cover the toggle, and the link-follow step may have left
+    // the page: return to the page under test for a clean load before rule 5.
+    if (!skip.has('3')) await page.goto(startUrl);
     v.push(...(await run(5, () => checkTouchTargets(page, opts.nav).catch((e) => [`rule 5: touch measurement failed (${String(e.message).split('\n')[0]})`]))));
   }
   return v;
