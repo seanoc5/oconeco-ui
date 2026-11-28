@@ -140,6 +140,13 @@ class TableTreeTest {
     }
 
     @Test
+    fun `tree cannot be combined with expandable detail rows`() {
+        assertFailsWith<IllegalStateException> {
+            builder().detailRowFragment("x :: y").expandable().tree().build()
+        }
+    }
+
+    @Test
     fun `keepMatchesWithAncestors keeps a matching descendant's whole ancestor chain and opens it`() {
         val kept = TreeRows.keepMatchesWithAncestors(rows) { it.primaryLabel == "Leaf" }
         assertEquals(listOf(1, 2, 3), kept.map { it.id })

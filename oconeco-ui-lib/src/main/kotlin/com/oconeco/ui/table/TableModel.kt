@@ -710,7 +710,8 @@ data class TableModel(
      * and expanding subtrees client side (click the toggle, or ←/→ on a focused row; ARIA treegrid:
      * `aria-level`, `aria-expanded` on parents). Sorting and paging are off, since a sorted or
      * paged tree would cut subtrees apart; the table says so ([treeNote]). Set with
-     * [TableModelBuilder.tree].
+     * [TableModelBuilder.tree]. Not combinable with [expandable]: a detail row isn't part of the
+     * tree, so it would stay visible under a collapsed parent; [TableModelBuilder.build] rejects it.
      */
     val tree: Boolean = false,
     /** Per-row first-render tree state, keyed by [TableRow.id]; empty unless [tree]. */
@@ -1090,6 +1091,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         }
         check(!expandable || detailsPanelTarget == null) {
             "TableModelBuilder.expandable() and detailsPanel(...) both claim the row click -- pick one (UI policy §5)"
+        }
+        check(!tree || !expandable) {
+            "TableModelBuilder.tree() and expandable() can't be combined: an open detail row would stay on screen under a collapsed parent (issue #106)"
         }
         check(!selectable || bulkActions.isNotEmpty()) {
             "TableModelBuilder.selectable() requires at least one bulkAction(...) -- there is nothing for the bulk bar to do"
