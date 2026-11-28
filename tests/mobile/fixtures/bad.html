@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- Breaks rules 1, 2, 3, 5 and 6 on purpose; selftest.spec.js asserts each is reported. -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>bad</title>
+<style>
+  body{margin:0;font:14px system-ui}
+  #sidebar{position:fixed;inset:0 auto 0 0;width:260px;background:#234;transform:translateX(-100%);z-index:40}
+  #sidebar.open{transform:none}
+  #sidebar a{display:block;color:#fff;padding:2px 4px}
+  #nav-toggle{width:24px;height:24px;padding:0}
+  table{width:900px}
+  input{font-size:12px}
+</style></head><body>
+<button id="nav-toggle" type="button">&#9776;</button>
+<nav id="sidebar"><a href="bad.html?p=1">Home</a></nav>
+<main><table><tr><td>name</td><td>a</td></tr></table><input name="q" type="text"></main>
+<script>
+  /* toggle opens, but nothing ever closes it: no Esc, no backdrop, no close on navigate */
+  document.getElementById('nav-toggle').onclick=()=>document.getElementById('sidebar').classList.add('open');
+</script></body></html>

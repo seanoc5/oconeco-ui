@@ -1,0 +1,15 @@
+{
+  "baseURL": "http://localhost:8080",
+  "storageState": "auth.json",
+  "nav": {
+    "toggle": "#nav-toggle",
+    "sidebar": "#sidebar",
+    "backdrop": "#nav-backdrop",
+    "links": "#sidebar a"
+  },
+  "pages": [
+    "/",
+    "/documents",
+    { "path": "/admin/ui-kit", "skip": [] }
+  ]
+}

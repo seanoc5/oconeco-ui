@@ -46,6 +46,21 @@ Mobile is a *separate, small* set of views (status, nudges, approvals, read-only
 
 Check: no `max-w-3xl`/`container` centring on data pages; a list page shows ≥ 25 rows at 1080p.
 
+#### Mobile-safe baseline (decided 2026-11-28, oconeco-ui#74)
+
+"Doesn't break on a phone" means these eight rules, each checkable at 390×844 (phone) and 768×1024 (tablet). Recipes, the drawer pattern for Tailwind and Bootstrap, and the shared Playwright check are in [`mobile-baseline.md`](mobile-baseline.md).
+
+1. **Viewport meta** on every layout: `width=device-width, initial-scale=1`. No `maximum-scale` or `user-scalable=no` (they block zoom and fail WCAG 1.4.4).
+2. **No page-level horizontal scroll at 390px.** Wide content scrolls inside its own container (`overflow-x-auto` wrapper on tables, code, charts, maps).
+3. **Nav:** below the `lg` breakpoint (1024px) the left sidebar is an off-canvas drawer: a menu button in the header, a backdrop, closes on Esc, on backdrop tap, and after navigating. Ctrl-K must still open the palette full-width.
+4. **Tables:** keep the dense desktop table; on narrow screens wrap it in a horizontal scroller with a sticky first (name) column. No card views for every list in Phase A.
+5. **Touch:** primary actions and nav links get a ≥ 44×44px hit area on `pointer: coarse` (padding only, so desktop density is unchanged). No action is reachable *only* by hover (row-hover buttons, tippy-only info): give it a tap equivalent or a row menu.
+6. **Forms:** inputs ≥ 16px font on mobile (stops iOS auto-zoom); multi-column forms collapse to one column below `md`.
+7. **Modals and dialogs** fit within `100dvh` and scroll internally.
+8. **Right detail panel** (three-region layout) stacks below the main content, or opens as a sheet, below `lg`.
+
+Check: the `tests/mobile` Playwright check (rules 1, 2, 3, 5, 6 automated, with screenshots as a CI artifact); rules 4, 7 and 8 are on the manual checklist in `mobile-baseline.md`. Each app runs it on its ten busiest pages.
+
 ### P2 · Density by default
 
 Body text 13–14px; table rows 28px (compact) or 34px (comfortable), compact by default. Padding steps are 4/8/12/16px only. No hero headers on working pages, and the title appears once.
@@ -477,3 +492,4 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 | 2026-11-19 | Table follow-ups | Q8: row widgets are the verdict, boost/bury goes on text. Q9: row click expands; the overlay opens from the expanded row. Q10: Boost · Bury · Note on hand-selected text and on search highlights, one signal with the source recorded (design issue first). Deadlines: future green, past brown with "closed", never blue or red (purple fallback). Density yields to importance only for named exceptions; the snippet line is the one known case. | Sean |
 | 2026-11-24 | State pill is its own toggle | A two-state value (Status, Routing opt-in) is one `<button aria-pressed>` badge that flips on click, never a pill plus a separate Enable/Disable link; htmx swaps the pill; confirm only for destructive flips, via the shared native `<dialog>`, never `hx-confirm`. Table rule 12 in the skill; markup and states on each app's `/admin/ui-kit` (oconeco-ui#77, from the operator's note on corpusminder `/admin/api-clients`; first adopter corpusminder-spring#2710). | Sean |
 | 2026-11-09 | Column ordering | Viewers reorder columns, not just show/hide them: `cols=` (and saved view prefs) order is the column order, pinned columns stay first, move up/down buttons plus Alt+↑/↓ in the chooser, "Reset to default" sends `cols=_default` (resolves to the default columns, and Save after Reset clears the saved columns). No drag-and-drop, no width resize. Closes the "column reorder" half of Q5 (oconeco-ui#66). | Sean |
+| 2026-11-28 | Mobile-safe baseline | Eight rules under P1 define "doesn't break on a phone" (viewport meta, no sideways page scroll, drawer nav below `lg`, scrolling tables with sticky first column, 44px touch targets and no hover-only actions, 16px inputs, dialogs within `100dvh`, detail panel stacks). Checked by a shared Playwright script at 390×844 and 768×1024 (`tests/mobile`), not just a checklist. Dedicated mobile views stay later (Q11). Rules approved as proposed in oconeco-ui#74. | Sean |

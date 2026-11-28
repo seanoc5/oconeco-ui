@@ -19,7 +19,7 @@ log, then commit;
 discussion belongs in corpusminder's OconEco › IT/Apps forum, not here.
 
 **Audience:** one keyboard-first power user on a desktop browser. Information density
-and clear hierarchy beat looks. Phones only need to not break.
+and clear hierarchy beat looks. Phones only need to not break: follow the eight mobile-safe rules in policy P1 (`docs/mobile-baseline.md`).
 
 ## Where each app stands (check before writing markup)
 
