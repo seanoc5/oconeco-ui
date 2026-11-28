@@ -24,6 +24,16 @@
  * only append, so they cannot move the highlighted row. The whole group is gated on the payload's `entityJump` flag (off by default): when false there is no request, no header and no "unavailable" line. Titles and routes come from the server (it
  * re-checks access in Postgres); this file renders them as text and never builds a route itself.
  *
+ * Opt-in modes (oconeco-ui issue: SAMlytics#904): Command mode is always on. Search, Ask and the record-jump
+ * shorthand need server endpoints only some apps have, so each is off unless the input says so with
+ * `data-omnibar-features="search ask jump browse"` (any subset, space or comma separated; absent = none).
+ * An app that leaves one off gets no chip entry, `#`/`?` prefix, Tab stop, Ctrl-J / Ctrl-Shift-F /
+ * `g f` shortcut or auto-mode verdict for it, and never calls its endpoint. `browse` is the odd one
+ * out: it adds behaviour, not a mode -- a blank query lists every screen after Resume and recent
+ * picks (policy section 8 rule 5), for an app with no recent-picks endpoint to fill that list. The sessionStorage key
+ * of the payload cache is `data-omnibar-storage-key` on the same input (default
+ * `corpusminder.nav.palette.v1`, the key corpusminder always used).
+ *
  * Mode rules (docs/design/oconeco-ui-policy.md section 7): `/` opens the omnibar unfrozen in Command
  * mode (auto mode, processAutoQuery: a question-shaped query picks Ask; otherwise Command until the query matches no screen, then the Discover router decides Search); Ctrl-K/Ctrl-J open it frozen to
  * Command/Ask; the header and sidebar command buttons open it frozen to Command; a `>`/`?`/`#` typed
@@ -54,7 +64,8 @@
 (function () {
     'use strict';
 
-    var STORAGE_KEY = 'corpusminder.nav.palette.v1';
+    var DEFAULT_STORAGE_KEY = 'corpusminder.nav.palette.v1';
+    var storageKey = DEFAULT_STORAGE_KEY; // data-omnibar-storage-key on the input, read at init
     var PALETTE_ENDPOINT = '/api/nav/palette';
     var RECENT_ENDPOINT = '/api/nav/palette/recent';
     var MAX_RESULTS = 20;
@@ -95,7 +106,74 @@
     var autoActive = true; // true until the user explicitly moves the highlight (arrow key or hover)
     var isOpen = false;
 
-    var MODE_ORDER = ['command', 'search', 'ask'];
+    // BEGIN features (pure: tests/js/omnibar-features.test.js runs this block alone; keep it free of DOM and page globals)
+    // Command is always on. Search, Ask and record-jump are opt-in through the input's
+    // data-omnibar-features attribute: a space/comma separated subset of "search ask jump browse".
+    // Unknown words are ignored; an absent or empty attribute means Command only.
+    function parseFeatures(attr) {
+        var words = String(attr || '').toLowerCase().split(/[\s,]+/);
+        return {
+            search: words.indexOf('search') !== -1,
+            ask: words.indexOf('ask') !== -1,
+            jump: words.indexOf('jump') !== -1,
+            browse: words.indexOf('browse') !== -1
+        };
+    }
+
+    /**
+     * What a blank query lists: the Resume row, then recent picks, then (browse only) every other
+     * screen in payload order, uncapped (the list scrolls). Without browse it is Resume plus recents,
+     * capped at [max], exactly as before: an app with no recent picks then opens to an empty list.
+     */
+    function blankQueryEntries(resume, recentIds, payload, browse, max) {
+        var entries = resume ? [resume] : [];
+        var byId = {};
+        (payload || []).forEach(function (entry) { byId[entry.id] = entry; });
+        (recentIds || []).forEach(function (id) {
+            if (byId[id]) {
+                entries.push(byId[id]);
+            }
+        });
+        if (!browse) {
+            return entries.slice(0, max);
+        }
+        var listed = {};
+        entries.forEach(function (entry) { listed[entry.id] = true; });
+        (payload || []).forEach(function (entry) {
+            if (!listed[entry.id]) {
+                entries.push(entry);
+            }
+        });
+        return entries;
+    }
+
+    /** The modes Tab and the chip cycle through, in the fixed order command, search, ask. */
+    function enabledModes(features) {
+        var modes = ['command'];
+        if (features.search) {
+            modes.push('search');
+        }
+        if (features.ask) {
+            modes.push('ask');
+        }
+        return modes;
+    }
+
+    /** The first-character prefixes that freeze a mode; a prefix for a mode that is off is just a typed character. */
+    function enabledPrefixes(features) {
+        var prefixes = { '>': 'command' };
+        if (features.ask) {
+            prefixes['?'] = 'ask';
+        }
+        if (features.search) {
+            prefixes['#'] = 'search';
+        }
+        return prefixes;
+    }
+    // END features
+
+    var features = parseFeatures('');
+    var MODE_ORDER = enabledModes(features);
     var MODE_META = {
         command: { icon: '⌘', label: 'Command' },
         search: { icon: '⌕', label: 'Search' },
@@ -106,7 +184,7 @@
         search: 'Search your content…',
         ask: 'Ask a question, then press Enter…'
     };
-    var PREFIX_MODES = { '>': 'command', '?': 'ask', '#': 'search' };
+    var PREFIX_MODES = enabledPrefixes(features);
     var currentMode = 'command';
     var frozen = false;
 
@@ -323,7 +401,8 @@
     function updateModeChip() {
         var meta = MODE_META[currentMode];
         if (modeChip) {
-            modeChip.textContent = chipLabel(currentMode, frozen, MODE_META, AUTO_META);
+            // Command only: there is no auto mode to name, so the chip always reads as the frozen Command mode.
+            modeChip.textContent = chipLabel(currentMode, frozen || MODE_ORDER.length === 1, MODE_META, AUTO_META);
         }
         if (input) {
             input.placeholder = (!frozen && autoPlaceholder) ? autoPlaceholder : MODE_PLACEHOLDER[currentMode];
@@ -416,6 +495,9 @@
      */
     function setMode(mode, isFrozen, prefill) {
         var hasPrefill = typeof prefill === 'string';
+        if (MODE_ORDER.indexOf(mode) === -1) {
+            return; // a mode this app has not opted into
+        }
         if (currentMode === mode && frozen === isFrozen && !hasPrefill) {
             return;
         }
@@ -525,7 +607,7 @@
 
     function readCache() {
         try {
-            var raw = sessionStorage.getItem(STORAGE_KEY);
+            var raw = sessionStorage.getItem(storageKey);
             return raw ? JSON.parse(raw) : null;
         } catch (e) {
             return null;
@@ -534,7 +616,7 @@
 
     function writeCache(etag, payload) {
         try {
-            sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ etag: etag, payload: payload }));
+            sessionStorage.setItem(storageKey, JSON.stringify({ etag: etag, payload: payload }));
         } catch (e) {
             // sessionStorage unavailable (private browsing, quota, blocked site data) -- the
             // palette just re-fetches the full payload on every open instead of revalidating.
@@ -717,18 +799,7 @@
     function computeResults(query) {
         var trimmed = query.trim().toLowerCase();
         if (trimmed === '') {
-            var entries = resumeEntry ? [resumeEntry] : [];
-            if (recentEntryIds.length > 0) {
-                var byId = {};
-                (payloadEntries || []).forEach(function (entry) { byId[entry.id] = entry; });
-                recentEntryIds.forEach(function (id) {
-                    var entry = byId[id];
-                    if (entry) {
-                        entries.push(entry);
-                    }
-                });
-            }
-            return entries.slice(0, MAX_RESULTS);
+            return blankQueryEntries(resumeEntry, recentEntryIds, payloadEntries, features.browse, MAX_RESULTS);
         }
         return (payloadEntries || [])
             .map(function (entry) { return { entry: entry, score: scoreEntry(entry, trimmed) }; })
@@ -1485,7 +1556,7 @@
         var shorthand = entityJumpEnabled && !!parseShorthand(input.value);
         // A question-shaped query picks Ask, whatever the screens say (issue #2302); the record-jump
         // grammar stays Command. The chip flips back on its own when the text stops being a question.
-        if (!shorthand && isQuestionShaped(value)) {
+        if (features.ask && !shorthand && isQuestionShaped(value)) {
             cancelSearch();
             cancelRecordRequest();
             autoVerdict = 'ask';
@@ -1506,7 +1577,7 @@
             updateModeChip();
         }
         var screenCount = value === '' ? 0 : computeResults(input.value).length;
-        if (!shouldAutoSearch(value, screenCount, shorthand)) {
+        if (!features.search || !shouldAutoSearch(value, screenCount, shorthand)) {
             cancelSearch();
             autoVerdict = value === '' ? null : 'command';
             if (currentMode === 'search') {
@@ -1565,10 +1636,13 @@
         if (event.key === 'Escape') {
             event.preventDefault();
             closeOmnibar();
-        } else if (event.key === 'Tab' && !event.shiftKey) {
+        } else if (event.key === 'Tab' && !event.shiftKey && MODE_ORDER.length > 1) {
             // Tab cycles the mode and freezes it (section 7); it never leaves the omnibar.
             event.preventDefault();
             cycleMode();
+        } else if (event.key === 'Tab' && MODE_ORDER.length === 1) {
+            // Command only: nothing to cycle, so Tab is an ordinary Tab (no preventDefault) and closes the list behind it.
+            closeOmnibar();
         } else if (event.key === 'ArrowDown') {
             event.preventDefault();
             moveActive(1);
@@ -1886,7 +1960,7 @@
      */
     function openOmnibar(opts) {
         opts = opts || {};
-        var mode = opts.mode || 'command';
+        var mode = MODE_ORDER.indexOf(opts.mode) === -1 ? 'command' : opts.mode;
         var isFrozen = !!opts.frozen;
         var hasPrefill = typeof opts.prefill === 'string';
         if (isOpen) {
@@ -1969,6 +2043,12 @@
             return;
         }
 
+        // Opt-in modes and the per-app cache key come from the input's own attributes (see the file header).
+        features = parseFeatures(input.getAttribute('data-omnibar-features'));
+        MODE_ORDER = enabledModes(features);
+        PREFIX_MODES = enabledPrefixes(features);
+        storageKey = input.getAttribute('data-omnibar-storage-key') || DEFAULT_STORAGE_KEY;
+
         resumeEntry = buildResumeEntry();
         autoPlaceholder = input.getAttribute('placeholder');
         modeMenu = document.getElementById('command-palette-mode-menu');
@@ -2014,7 +2094,10 @@
             }
         });
 
-        if (modeChip && modeMenu && typeof modeMenu.showPopover === 'function') {
+        if (MODE_ORDER.length === 1) {
+            // Command only: there is nothing to switch to, so the chip (if the markup has one) is a plain label.
+            modeMenu = null;
+        } else if (modeChip && modeMenu && typeof modeMenu.showPopover === 'function') {
             // Dropdown chip: the browser opens/closes the popover (Esc and outside click included).
             modeChip.setAttribute('popovertarget', modeMenu.id);
             modeChip.setAttribute('aria-haspopup', 'menu');
@@ -2034,7 +2117,7 @@
             modeMenu = null; // no menu markup (or no popover support): the chip cycles, as before
             modeChip.addEventListener('click', cycleMode);
         }
-        if (modeChip) {
+        if (modeChip && features.search) {
             // Web toggle (issue #2303): built here so the header markup in each app stays unchanged.
             // Visible only in Search mode; a button, so Enter/Space work once it has focus.
             webToggle = document.createElement('button');
@@ -2063,28 +2146,32 @@
                     isOpen ? closeOmnibar() : openOmnibar({ mode: 'command', frozen: true });
                 }
             });
-            window.keymap.register({
-                id: 'omnibar.ask',
-                scope: 'global',
-                keys: ['$mod+J'],
-                label: 'Open omnibar in Ask mode',
-                handler: function (event) {
-                    event.preventDefault();
-                    isOpen ? closeOmnibar() : openOmnibar({ mode: 'ask', frozen: true });
-                }
-            });
-            window.keymap.register({
-                id: 'omnibar.web-toggle',
-                scope: 'global',
-                keys: ['$mod+Shift+F'],
-                label: 'Omnibar Search mode: toggle web results',
-                handler: function (event) {
-                    if (isOpen && currentMode === 'search') {
+            if (features.ask) {
+                window.keymap.register({
+                    id: 'omnibar.ask',
+                    scope: 'global',
+                    keys: ['$mod+J'],
+                    label: 'Open omnibar in Ask mode',
+                    handler: function (event) {
                         event.preventDefault();
-                        toggleWeb();
+                        isOpen ? closeOmnibar() : openOmnibar({ mode: 'ask', frozen: true });
                     }
-                }
-            });
+                });
+            }
+            if (features.search) {
+                window.keymap.register({
+                    id: 'omnibar.web-toggle',
+                    scope: 'global',
+                    keys: ['$mod+Shift+F'],
+                    label: 'Omnibar Search mode: toggle web results',
+                    handler: function (event) {
+                        if (isOpen && currentMode === 'search') {
+                            event.preventDefault();
+                            toggleWeb();
+                        }
+                    }
+                });
+            }
             window.keymap.register({
                 id: 'search.focus-header',
                 scope: 'global',
@@ -2099,7 +2186,8 @@
             // Keyboard jump shorthand openers (issue #1364): each opens Command mode frozen with
             // "<letter> " prefilled -- tinykeys' own typing-target guard (keymap.js) already keeps
             // these from firing while an input/textarea/select/contenteditable has focus.
-            SHORTHAND_OPENERS.forEach(function (opener) {
+            // Only for an app that opted into "jump": without the record endpoints these would open a dead prefix.
+            (features.jump ? SHORTHAND_OPENERS : []).forEach(function (opener) {
                 window.keymap.register({
                     id: opener.id,
                     scope: 'global',
