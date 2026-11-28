@@ -1,0 +1,154 @@
+package com.oconeco.ui.templates
+
+import com.oconeco.ui.table.Cell
+import com.oconeco.ui.table.TableModel
+import com.oconeco.ui.table.TableModelBuilder
+import com.oconeco.ui.table.TableRow
+import com.oconeco.ui.table.TreeRows
+import org.thymeleaf.TemplateEngine
+import org.thymeleaf.context.Context
+import org.thymeleaf.templatemode.TemplateMode
+import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** Tree-table mode (issue #106): builder rules, the ancestor-keeping helper, and the rendered markup. */
+class TableTreeTest {
+    private val engine = TemplateEngine().apply {
+        setTemplateResolver(ClassLoaderTemplateResolver().apply {
+            prefix = "templates/"
+            suffix = ".html"
+            templateMode = TemplateMode.HTML
+        })
+    }
+
+    private fun row(id: Int, label: String, depth: Int, parentId: Int? = null, docs: String = "1") =
+        TableRow(id = id, primaryLabel = label, primaryHref = "/f/$id", depth = depth, parentId = parentId,
+            cells = mapOf("docs" to Cell.text(docs)))
+
+    /**
+     * Root(1)            level 1, parent
+     *   Alpha(2)         level 2, parent
+     *     Leaf(3)        level 3, leaf
+     *   Beta(4)          level 2, leaf
+     * Solo(5)            level 1, leaf
+     */
+    private val rows = listOf(
+        row(1, "Root", 0),
+        row(2, "Alpha", 1, 1),
+        row(3, "Leaf", 2, 2),
+        row(4, "Beta", 1, 1),
+        row(5, "Solo", 0),
+    )
+
+    private fun builder(r: List<TableRow> = rows) = TableModelBuilder("forums", "/forums")
+        .primaryColumn("Name", sortKey = "name")
+        .column("docs", "Docs", sortable = true)
+        .rows(r)
+        .page(0, 25, r.size.toLong(), 3, r.size)
+
+    private fun render(table: TableModel): String =
+        engine.process("oconeco/table", setOf("table(table)"), Context().apply { setVariable("table", table) })
+
+    private fun tr(html: String, id: Int): String =
+        Regex("<tr[^>]*id=\"forums-row-$id\"[^>]*>").find(html)?.value ?: error("no row $id in $html")
+
+    @Test
+    fun `three levels render aria levels, toggles on parents only, and default expansion to depth 1`() {
+        val html = render(builder().tree().build())
+        assertContains(html, "role=\"treegrid\"")
+        assertContains(html, "data-table-tree=\"true\"")
+        assertEquals("2", Regex("aria-level=\"(\\d)\"").find(tr(html, 2))!!.groupValues[1])
+        assertEquals("3", Regex("aria-level=\"(\\d)\"").find(tr(html, 3))!!.groupValues[1])
+        // roots are open, so depth-1 rows show; Alpha (depth 1) starts closed, so its child hides
+        assertContains(tr(html, 1), "aria-expanded=\"true\"")
+        assertContains(tr(html, 2), "aria-expanded=\"false\"")
+        assertFalse(tr(html, 2).contains("hidden"), tr(html, 2))
+        assertContains(tr(html, 3), "hidden")
+        assertFalse(tr(html, 3).contains("aria-expanded"), "a leaf has no aria-expanded")
+        assertFalse(tr(html, 5).contains("aria-expanded"), "a leaf root has no aria-expanded")
+        assertContains(tr(html, 2), "data-tree-parent=\"1\"")
+        assertFalse(tr(html, 1).contains("data-tree-parent"))
+        // 3 parents? Root and Alpha only -> 2 toggles; 3 leaves -> 3 spacers (same-width, so labels line up)
+        assertEquals(2, Regex("data-tree-toggle").findAll(html).count(), html)
+        assertEquals(3, Regex("data-tree-spacer").findAll(html).count(), html)
+        assertContains(html, "width:2rem;") // Leaf's indent: depth 2
+        assertContains(html, "data-tree-count")
+        assertContains(html, "(2)") // Root has 2 children
+    }
+
+    @Test
+    fun `tree turns off sort links and the pager and says why`() {
+        val html = render(builder().tree().build())
+        assertFalse(html.contains("aria-sort"), html)
+        assertFalse(html.contains("sort=docs"), html)
+        assertFalse(html.contains("data-pager"), html)
+        assertFalse(html.contains("Showing"), html)
+        assertContains(html, "data-tree-note")
+        assertContains(html, "never split across pages")
+        // while a flat table keeps both
+        val flat = render(builder().build())
+        assertContains(flat, "aria-sort")
+        assertContains(flat, "Showing")
+        assertFalse(flat.contains("treegrid"))
+        assertFalse(flat.contains("aria-level"))
+        assertFalse(flat.contains("data-tree"))
+    }
+
+    @Test
+    fun `expandToDepth, per-row expanded and expandAncestorsOf set the first-render state`() {
+        val collapsed = builder().tree(expandToDepth = 0).build()
+        assertTrue(collapsed.treeStates.getValue(2).hidden)
+        assertFalse(collapsed.treeStates.getValue(1).expanded)
+
+        val deep = builder().tree(expandToDepth = 5).build()
+        assertTrue(deep.treeStates.values.none { it.hidden })
+        assertTrue(deep.treeStates.getValue(2).expanded)
+
+        val forced = builder(rows.map { if (it.id == 1) it.copy(expanded = false) else it }).tree(expandToDepth = 5).build()
+        assertTrue(forced.treeStates.getValue(2).hidden, "a collapsed root hides its subtree")
+        assertTrue(forced.treeStates.getValue(3).hidden)
+
+        val toLeaf = builder().tree(expandToDepth = 0, expandAncestorsOf = setOf(3)).build()
+        assertTrue(toLeaf.treeStates.getValue(1).expanded)
+        assertTrue(toLeaf.treeStates.getValue(2).expanded)
+        assertFalse(toLeaf.treeStates.getValue(3).hidden)
+        assertTrue(toLeaf.treeStates.getValue(5).let { !it.hidden && !it.parent })
+    }
+
+    @Test
+    fun `declared childCount marks a row with unrendered children as a parent`() {
+        val t = builder(listOf(row(1, "Lazy", 0).copy(childCount = 7))).tree().build()
+        val state = t.treeStates.getValue(1)
+        assertTrue(state.parent)
+        assertEquals(7, state.childCount)
+        assertContains(render(t), "(7)")
+    }
+
+    @Test
+    fun `rows out of pre-order or with a wrong parentId fail fast`() {
+        assertFailsWith<IllegalArgumentException> { builder(listOf(row(1, "Orphan", 1))).tree().build() }
+        assertFailsWith<IllegalArgumentException> { builder(listOf(row(1, "A", 0), row(2, "B", 2))).tree().build() }
+        assertFailsWith<IllegalArgumentException> { builder(listOf(row(1, "A", 0), row(2, "B", 1, parentId = 9))).tree().build() }
+        assertFailsWith<IllegalArgumentException> { builder(listOf(row(1, "A", 0), row(1, "B", 0))).tree().build() }
+        // depth is ignored on a flat table
+        builder(listOf(row(1, "A", 0), row(2, "B", 3))).build()
+    }
+
+    @Test
+    fun `keepMatchesWithAncestors keeps a matching descendant's whole ancestor chain and opens it`() {
+        val kept = TreeRows.keepMatchesWithAncestors(rows) { it.primaryLabel == "Leaf" }
+        assertEquals(listOf(1, 2, 3), kept.map { it.id })
+        assertEquals(listOf(true, true, null), kept.map { it.expanded })
+        assertEquals(2, kept[0].childCount, "ancestors keep their true child count, not the filtered one")
+        val html = render(builder(kept).tree().build())
+        assertFalse(tr(html, 3).contains("hidden"), "the match is visible")
+        assertContains(tr(html, 2), "aria-expanded=\"true\"")
+        assertFalse(html.contains("forums-row-4"), "non-matching siblings are gone")
+        assertEquals(emptyList(), TreeRows.keepMatchesWithAncestors(rows) { false })
+    }
+}

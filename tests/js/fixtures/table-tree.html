@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>table-tree fixture</title>
+<script src="load.js" data-widgets="table-expand,table-tree"></script>
+<body>
+  <!-- Mirrors oconeco/table.html in tree mode (TableModelBuilder.tree()): role=treegrid, a tr per row
+       with aria-level, aria-expanded on parents, data-tree-parent, class `hidden` on a row under a
+       collapsed ancestor, and in the first cell an indent, then the toggle (or same-width spacer),
+       then the glyph link and the label. Table t is the full tree; table f is what a server-side
+       filter returns for "Leaf" (the match plus its ancestors, ancestors open). -->
+  <div style="width:700px">
+    <table id="t" style="width:100%" role="treegrid" data-table-tree="true" data-table-expand="inline" data-one-line="true">
+      <thead><tr><th style="width:100%">Name</th><th style="width:6rem">Docs</th></tr></thead>
+      <tbody>
+        <tr id="t-row-1" tabindex="-1" data-expanded="false" data-row-id="1" aria-level="1" aria-expanded="true">
+          <td class="overflow-hidden" style="max-width:0"><div class="flexrow"><span aria-hidden="true" class="ind" style="width:0rem" data-tree-indent></span><button type="button" class="tog" data-tree-toggle tabindex="-1" aria-label="Collapse Root"><span aria-hidden="true" data-tree-glyph>▾</span></button><a href="#1" data-row-link aria-label="Open Root">↗</a><span id="t-label-1" data-row-label>Root</span> <span data-tree-count>(3)</span></div></td>
+          <td id="t-docs-1">10</td>
+        </tr>
+        <tr id="t-row-2" tabindex="-1" data-expanded="false" data-row-id="2" aria-level="2" aria-expanded="true" data-tree-parent="1">
+          <td class="overflow-hidden" style="max-width:0"><div class="flexrow"><span aria-hidden="true" class="ind" style="width:1rem" data-tree-indent></span><button type="button" class="tog" data-tree-toggle tabindex="-1" aria-label="Collapse Alpha"><span aria-hidden="true" data-tree-glyph>▾</span></button><a href="#2" data-row-link aria-label="Open Alpha">↗</a><span id="t-label-2" data-row-label>Alpha</span> <span data-tree-count>(2)</span></div></td>
+          <td id="t-docs-2">20</td>
+        </tr>
+        <tr id="t-row-3" tabindex="-1" data-expanded="false" data-row-id="3" aria-level="3" data-tree-parent="2">
+          <td class="overflow-hidden" style="max-width:0"><div class="flexrow"><span aria-hidden="true" class="ind" style="width:2rem" data-tree-indent></span><span aria-hidden="true" class="sp" data-tree-spacer></span><a href="#3" data-row-link aria-label="Open Leaf">↗</a><span id="t-label-3" data-row-label>Leaf</span></div></td>
+          <td id="t-docs-3">30</td>
+        </tr>
+        <tr id="t-row-6" tabindex="-1" data-expanded="false" data-row-id="6" aria-level="3" aria-expanded="false" data-tree-parent="2">
+          <td class="overflow-hidden" style="max-width:0"><div class="flexrow"><span aria-hidden="true" class="ind" style="width:2rem" data-tree-indent></span><button type="button" class="tog" data-tree-toggle tabindex="-1" aria-label="Expand Deep"><span aria-hidden="true" data-tree-glyph>▸</span></button><a href="#6" data-row-link aria-label="Open Deep">↗</a><span id="t-label-6" data-row-label>Deep</span> <span data-tree-count>(1)</span></div></td>
+          <td id="t-docs-6">60</td>
+        </tr>
+        <tr id="t-row-7" tabindex="-1" data-expanded="false" data-row-id="7" aria-level="4" data-tree-parent="6" class="hidden">
+          <td class="overflow-hidden" style="max-width:0"><div class="flexrow"><span aria-hidden="true" class="ind" style="width:3rem" data-tree-indent></span><span aria-hidden="true" class="sp" data-tree-spacer></span><a href="#7" data-row-link aria-label="Open Tip">↗</a><span id="t-label-7" data-row-label>Tip</span></div></td>
+          <td id="t-docs-7">70</td>
+        </tr>
+        <tr id="t-row-4" tabindex="-1" data-expanded="false" data-row-id="4" aria-level="2" data-tree-parent="1">
+          <td class="overflow-hidden" style="max-width:0"><div class="flexrow"><span aria-hidden="true" class="ind" style="width:1rem" data-tree-indent></span><span aria-hidden="true" class="sp" data-tree-spacer></span><a href="#4" data-row-link aria-label="Open Beta">↗</a><span id="t-label-4" data-row-label>Beta</span></div></td>
+          <td id="t-docs-4">40</td>
+        </tr>
+        <tr id="t-row-5" tabindex="-1" data-expanded="false" data-row-id="5" aria-level="1">
+          <td class="overflow-hidden" style="max-width:0"><div class="flexrow"><span aria-hidden="true" class="ind" style="width:0rem" data-tree-indent></span><span aria-hidden="true" class="sp" data-tree-spacer></span><a href="#5" data-row-link aria-label="Open Solo">↗</a><span id="t-label-5" data-row-label>Solo</span></div></td>
+          <td id="t-docs-5">50</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>filtered:</p>
+  <div style="width:700px">
+    <table id="f" style="width:100%" role="treegrid" data-table-tree="true" data-table-expand="inline" data-one-line="true">
+      <thead><tr><th style="width:100%">Name</th><th style="width:6rem">Docs</th></tr></thead>
+      <tbody>
+        <tr id="f-row-1" tabindex="-1" data-expanded="false" data-row-id="1" aria-level="1" aria-expanded="true">
+          <td class="overflow-hidden" style="max-width:0"><div class="flexrow"><span aria-hidden="true" class="ind" style="width:0rem" data-tree-indent></span><button type="button" class="tog" data-tree-toggle tabindex="-1" aria-label="Collapse Root"><span aria-hidden="true" data-tree-glyph>▾</span></button><a href="#1" data-row-link aria-label="Open Root">↗</a><span id="f-label-1" data-row-label>Root</span> <span data-tree-count>(3)</span></div></td>
+          <td id="f-docs-1">10</td>
+        </tr>
+        <tr id="f-row-2" tabindex="-1" data-expanded="false" data-row-id="2" aria-level="2" aria-expanded="true" data-tree-parent="1">
+          <td class="overflow-hidden" style="max-width:0"><div class="flexrow"><span aria-hidden="true" class="ind" style="width:1rem" data-tree-indent></span><button type="button" class="tog" data-tree-toggle tabindex="-1" aria-label="Collapse Alpha"><span aria-hidden="true" data-tree-glyph>▾</span></button><a href="#2" data-row-link aria-label="Open Alpha">↗</a><span id="f-label-2" data-row-label>Alpha</span> <span data-tree-count>(2)</span></div></td>
+          <td id="f-docs-2">20</td>
+        </tr>
+        <tr id="f-row-3" tabindex="-1" data-expanded="false" data-row-id="3" aria-level="3" data-tree-parent="2">
+          <td class="overflow-hidden" style="max-width:0"><div class="flexrow"><span aria-hidden="true" class="ind" style="width:2rem" data-tree-indent></span><span aria-hidden="true" class="sp" data-tree-spacer></span><a href="#3" data-row-link aria-label="Open Leaf">↗</a><span id="f-label-3" data-row-label>Leaf</span></div></td>
+          <td id="f-docs-3">30</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <style>
+    .hidden{display:none}
+    .overflow-hidden{overflow:hidden}
+    .flexrow{display:flex;align-items:center;gap:6px}
+    .ind{display:inline-block;flex-shrink:0}
+    .tog,.sp{width:1rem;flex-shrink:0;display:inline-flex;justify-content:center}
+    td{padding:2px 8px;font-size:14px;line-height:20px}
+  </style>
+</body>

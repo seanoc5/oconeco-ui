@@ -145,6 +145,11 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
   does nothing. `x` toggles, Enter opens, `e`/F2 edits. In `oconeco/table` this is built in
   (glyph from `entityIcon(...)`, "Show all" on `o`, `detailsPanel(target)` for workspaces);
   until the keymap is settled, `x` stays bulk-select and `e`/F2 toggles.
+- A hierarchy is a **tree table**, not a separate tree widget: `TableModelBuilder.tree(expandToDepth,
+  expandAncestorsOf)` plus `TableRow.depth` on pre-order rows (policy §5 "Tree tables"). Same
+  columns; indent + ▸/▾ toggle on the first cell; ←/→ collapse/expand; sorting and paging are off
+  (the table says why); for a filter, pass the tree through `TreeRows.keepMatchesWithAncestors`.
+  Load `table-tree.js` next to `table-expand.js`.
 - Row actions are glyphs in a narrow last column, each with a hover card (name + key) and
   `aria-label`; more than three go in a ⋯ menu. Badges never wrap: short label or glyph +
   word, full wording in the hover card.

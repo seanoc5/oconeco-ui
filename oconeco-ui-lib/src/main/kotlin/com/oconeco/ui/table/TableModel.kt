@@ -413,8 +413,38 @@ data class TableRow(
      * (a workspace with a details panel, UI policy §5). Null: a click on this row does nothing.
      */
     val panelHref: String? = null,
+    /**
+     * Tree-table mode only ([TableModel.tree], issue #106): how deep this row sits, 0 for a root.
+     * Rows must arrive in pre-order (a parent, then its whole subtree, then the next sibling), and
+     * a row's depth is at most one more than the row before it; [TableModelBuilder.build] rejects
+     * anything else. The primary cell indents by about 1rem per level and `aria-level` is
+     * `depth + 1`. Ignored (leave 0) on a flat table.
+     */
+    val depth: Int = 0,
+    /**
+     * Tree-table mode only: the [id] of this row's parent, or null for a root. Optional, since
+     * the structure already follows from [depth] and row order; when set it must equal the row
+     * that order implies (a mismatch fails fast in [TableModelBuilder.build]). Rendered as
+     * `data-tree-parent` so a page's own script can find a row's parent.
+     */
+    val parentId: Any? = null,
+    /**
+     * Tree-table mode only: how many direct children this row has, for the "(n)" count beside
+     * its label. 0 (the default) means "use the number of child rows actually in [TableModel.rows]";
+     * set it when the page knows more children exist than it rendered (a filtered tree, or
+     * subtrees to load later). A row is a parent (gets the ▸/▾ toggle) when it has child rows
+     * here or a non-zero [childCount].
+     */
+    val childCount: Int = 0,
+    /**
+     * Tree-table mode only: forces this parent open (true) or closed (false) on first render,
+     * over the table's [TableModelBuilder.tree] `expandToDepth` rule. Null follows that rule.
+     * Use it for "show this node"; see also `expandAncestorsOf` on the builder.
+     */
+    val expanded: Boolean? = null,
 ) {
     init {
+        require(depth >= 0) { "TableRow.depth must be >= 0 (was $depth)" }
         dataAttributes.keys.forEach { key ->
             require(DATA_ATTRIBUTE_KEY.matches(key)) {
                 "Invalid TableRow.dataAttributes key \"$key\": must match ${DATA_ATTRIBUTE_KEY.pattern}"
@@ -439,6 +469,22 @@ data class TableRow(
         private val DATA_ATTRIBUTE_KEY = Regex("^[a-z][a-z0-9-]*$")
     }
 }
+
+/**
+ * One row's first-render tree state (tree-table mode, issue #106), computed by
+ * [TableModelBuilder.build] from [TableRow.depth] and row order and read by `oconeco/table` as
+ * `table.treeStates.get(row.id)`. [parent] is whether the row gets a toggle; [expanded] only means
+ * something when it is; [hidden] is true when any ancestor starts collapsed (the row renders with
+ * class `hidden`, and `table-tree.js` shows it when the ancestors open). [childCount] is the
+ * number shown beside the label.
+ */
+data class TreeRowState(
+    val parent: Boolean,
+    val expanded: Boolean,
+    val hidden: Boolean,
+    val childCount: Int,
+    val parentId: Any?,
+)
 
 data class TableSort(val field: String?, val direction: String) {
     fun isAsc() = direction.equals("asc", ignoreCase = true)
@@ -658,6 +704,19 @@ data class TableModel(
      * row. Set with [TableModelBuilder.detailsPanel]; can't be combined with [expandable].
      */
     val detailsPanelTarget: String? = null,
+    /**
+     * Tree-table mode (issue #106): the rows are a hierarchy, rendered with the same columns, the
+     * primary cell indented by [TableRow.depth] behind a ▸/▾ toggle, and `table-tree.js` collapsing
+     * and expanding subtrees client side (click the toggle, or ←/→ on a focused row; ARIA treegrid:
+     * `aria-level`, `aria-expanded` on parents). Sorting and paging are off, since a sorted or
+     * paged tree would cut subtrees apart; the table says so ([treeNote]). Set with
+     * [TableModelBuilder.tree].
+     */
+    val tree: Boolean = false,
+    /** Per-row first-render tree state, keyed by [TableRow.id]; empty unless [tree]. */
+    val treeStates: Map<Any, TreeRowState> = emptyMap(),
+    /** The line shown above a tree table saying why paging and sorting are off. Null unless [tree]. */
+    val treeNote: String? = null,
 ) {
     /** CSS selector of the swappable table wrapper (stable id, see table.html). */
     val swapTarget: String get() = "#$tableId-wrap"
@@ -789,6 +848,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     private var bulkIncludeSelector: String? = null
     private var bulkActions: List<PendingBulkAction> = emptyList()
     private var requestedVisibleColumns: List<String>? = null
+    private var tree = false
+    private var treeExpandToDepth = 1
+    private var treeExpandAncestorsOf: Set<Any> = emptySet()
 
     /** The resolved `cols=...` value to append to every built href once [build] has run; null before then or when nothing was explicitly requested. */
     private var resolvedColsParam: String? = null
@@ -895,6 +957,26 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     fun detailsPanel(target: String) = apply {
         require(target.isNotBlank()) { "detailsPanel needs a target selector" }
         this.detailsPanelTarget = target
+    }
+
+    /**
+     * Renders [rows] as a tree-table (issue #106; see [TableModel.tree]): give every [TableRow] a
+     * [TableRow.depth] and send the rows in pre-order. Column sorting and paging switch off (their
+     * links are dropped and the pager is hidden), because a page or sort boundary would cut a
+     * subtree apart; search and filters still work, if the controller keeps the ancestors of every
+     * match ([TreeRows.keepMatchesWithAncestors] does that).
+     *
+     * First-render expansion: a parent row opens when its depth is below [expandToDepth] (default 1:
+     * roots open, so depth-1 rows show and deeper levels start collapsed; 0 collapses everything),
+     * unless its own [TableRow.expanded] says otherwise. Every ancestor of an id in
+     * [expandAncestorsOf] opens too, so a selected node starts in view (the node itself stays as
+     * it is).
+     */
+    fun tree(expandToDepth: Int = 1, expandAncestorsOf: Set<Any> = emptySet()) = apply {
+        require(expandToDepth >= 0) { "tree(expandToDepth) must be >= 0" }
+        this.tree = true
+        this.treeExpandToDepth = expandToDepth
+        this.treeExpandAncestorsOf = expandAncestorsOf
     }
 
     /** Fixed width in rem for the actions column; see [TableModel.actionsColumnWidthRem]. */
@@ -1039,18 +1121,19 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
             .map { ColumnChoice(it.key, it.chooserLabel ?: it.label, it.key in visibleKeySet, !it.hiddenByDefault, declaredIndex.getValue(it.key)) }
 
         val builtColumns = visibleKeys.map { columnsByKey.getValue(it) }.map { col ->
-            if (!col.sortable) col
+            if (!col.sortable || tree) col
             else {
                 val nextDir = nextDirectionFor(col.key)
                 col.copy(sortHref = hrefFor(col.key, nextDir), sortDirection = if (sort.field == col.key) sort.direction else null)
             }
         }
-        val primarySortHref = primarySortKey?.let { hrefFor(it, nextDirectionFor(it)) }
-        val primarySortDirection = primarySortKey?.let { if (sort.field == it) sort.direction else null }
+        val primarySortHref = if (tree) null else primarySortKey?.let { hrefFor(it, nextDirectionFor(it)) }
+        val primarySortDirection = if (tree) null else primarySortKey?.let { if (sort.field == it) sort.direction else null }
         val builtPage = page.copy(
-            prevHref = if (page.hasPrevious()) pageHrefFor(page.number - 1) else null,
-            nextHref = if (page.hasNext()) pageHrefFor(page.number + 1) else null,
+            prevHref = if (!tree && page.hasPrevious()) pageHrefFor(page.number - 1) else null,
+            nextHref = if (!tree && page.hasNext()) pageHrefFor(page.number + 1) else null,
         )
+        val builtTreeStates = if (tree) TreeRows.states(rows, treeExpandToDepth, treeExpandAncestorsOf) else emptyMap()
         val builtBulkActions = bulkActions.map { pending ->
             BulkAction(label = pending.label, href = actionHrefFor(pending.href, pending.extraParams), undoable = pending.undoable, title = pending.title)
         }
@@ -1101,6 +1184,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
             inPlace = inPlace,
             entityIcon = entityIcon,
             detailsPanelTarget = detailsPanelTarget,
+            tree = tree,
+            treeStates = builtTreeStates,
+            treeNote = if (tree) TREE_NOTE else null,
             selectable = selectable,
             selectionParamName = selectionParamName,
             bulkIncludeSelector = bulkIncludeSelector,
@@ -1169,6 +1255,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     companion object {
         /** Reserved `cols` value meaning "default columns, explicitly" (column chooser Reset, issue #66). Mirrored in column-chooser.js. */
         const val COLS_DEFAULT = "_default"
+
+        /** Shown above a tree table (issue #106): why sorting and paging are off. */
+        const val TREE_NOTE = "Sorting and paging are off in tree view, so a branch is never split across pages."
 
         /**
          * [UriUtils.encodeQueryParam] percent-encodes everything a query value needs (space, `&`,

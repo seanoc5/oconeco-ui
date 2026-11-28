@@ -15,6 +15,11 @@
  fragment itself needs no changes for it, since TableModelBuilder.build already filters
  `table.columns` down to the resolved visible set before this template ever sees it; a hidden
  column's cell is simply never iterated into a `<td>`.
+ Tree mode (issue #106, table.tree): the same columns with rows nested under their parents. Each row
+ gets aria-level and (parents) aria-expanded, the primary cell an indent plus a ▸/▾ toggle (a
+ same-width spacer on a leaf), and a row under a collapsed ancestor renders with class `hidden`.
+ `table-tree.js` collapses/expands subtrees client side. Sorting and paging are off (the pager is
+ not rendered, the builder drops the sort links) and a note says why.
  Row click (UI policy §5): data-table-expand="${table.expandMode}" -- inline / kit / panel, see
  TableModel.expandMode and table-expand.js; the leading glyph is the row's only link.
  Inline row expansion (table.expandable, issue #1133) and the bulk-select checkbox column plus
@@ -38,6 +43,8 @@
     <div th:if="${table.numberToggle}" class="flex justify-end px-1 pb-1">
         <button type="button" data-number-toggle-btn class="text-xs text-ink-muted hover:text-ink underline">Show full numbers</button>
     </div>
+
+    <p th:if="${table.tree and table.treeNote != null}" data-tree-note class="px-1 pb-1 text-xs text-ink-muted" th:text="${table.treeNote}">Sorting and paging are off in tree view.</p>
 
     <div class="htmx-indicator px-4 py-2 text-sm text-ink-muted" th:id="${table.tableId + '-loading'}">Loading&hellip;</div>
 
@@ -70,7 +77,7 @@
         <div th:if="${table.error == null and not #lists.isEmpty(table.rows)}">
             <table class="min-w-full divide-y divide-gray-200" th:id="${table.tableId}"
                    th:classappend="${table.oneLineRows} ? 'w-full [&>tbody>tr>td:last-child]:whitespace-nowrap' : (${table.primaryColumnWidthPercent == null} ? '' : 'w-full')"
-                   th:attr="data-table-expand=${table.expandMode},data-details-panel-target=${table.detailsPanelTarget},data-table-expand-lazy=${table.lazyDetail} ? 'true' : null,data-bulk-select=${table.selectable} ? 'kit' : null,data-one-line=${table.oneLineRows} ? 'true' : null,data-wrap-rows-reason=${table.wrapRowsReason}"
+                   th:attr="data-table-expand=${table.expandMode},data-details-panel-target=${table.detailsPanelTarget},data-table-expand-lazy=${table.lazyDetail} ? 'true' : null,data-bulk-select=${table.selectable} ? 'kit' : null,data-one-line=${table.oneLineRows} ? 'true' : null,data-wrap-rows-reason=${table.wrapRowsReason},data-table-tree=${table.tree} ? 'true' : null,role=${table.tree} ? 'treegrid' : null"
                    th:style="${table.oneLineRows} ? 'width:100%;' : (${table.primaryColumnWidthPercent == null} ? null : 'table-layout:fixed;')">
                 <!-- One-line rows (UI policy §5) use auto layout: the primary column takes what is left
                      (oneLinePrimaryWidthPercent on its <th>), a column with widthRem (also its
@@ -188,8 +195,12 @@
  `<tr>` for the normal full-table render.
 -->
 <tr th:fragment="dataRow(table, row)" class="hover:bg-surface-2" tabindex="-1" data-expanded="false"
+    th:with="tree=${table.tree ? table.treeStates.get(row.id) : null}"
     th:id="${table.tableId + '-row-' + row.id}"
-    th:classappend="${row.rowCssClass}"
+    th:classappend="${(row.rowCssClass != null ? row.rowCssClass : '') + (tree != null and tree.hidden ? ' hidden' : '')}"
+    th:aria-level="${tree != null} ? ${row.depth + 1} : null"
+    th:aria-expanded="${tree != null and tree.parent} ? ${tree.expanded ? 'true' : 'false'} : null"
+    th:data-tree-parent="${tree != null and tree.parentId != null} ? ${tree.parentId} : null"
     th:attr="data-row-id=${row.id},data-panel-href=${row.panelHref}__${row.dataAttributeSpec}__"
     th:hx-get="${row.pollHref}"
     th:hx-trigger="${row.pollHref != null ? 'every 5s [this.offsetParent !== null]' : null}"
@@ -220,6 +231,16 @@
              (a real <a>, so Ctrl/middle-click opens a new tab); the label is plain text, so a click
              on it expands the row. Outside the clip box, so it is never cut off. -->
         <div th:remove="${table.oneLineRows} ? none : tag" class="flex items-center gap-1.5 min-w-0">
+        <!-- Tree mode: ~1rem of indent per level, then the toggle (parents) or a spacer of the same
+             width (leaves), so every label lines up. The toggle is a button, so a click on it never
+             also expands the row (table-expand.js); it is out of the tab order, as ←/→ drive it. -->
+        <th:block th:if="${tree != null}">
+            <span aria-hidden="true" class="inline-block shrink-0" th:style="|width:${row.depth}rem;|" data-tree-indent></span>
+            <button th:if="${tree.parent}" type="button" data-tree-toggle tabindex="-1"
+                    class="inline-flex w-4 shrink-0 items-center justify-center text-ink-muted hover:text-ink"
+                    th:attr="aria-label=${(tree.expanded ? 'Collapse ' : 'Expand ') + row.primaryLabel}"><span aria-hidden="true" data-tree-glyph th:text="${tree.expanded ? '▾' : '▸'}">▸</span></button>
+            <span th:unless="${tree.parent}" aria-hidden="true" class="inline-block w-4 shrink-0" data-tree-spacer></span>
+        </th:block>
         <a th:if="${row.primaryHref != null}" th:href="${row.primaryHref}" data-row-link
            class="inline-flex shrink-0 align-middle p-0.5 rounded text-ink-muted hover:text-accent focus-visible:text-accent"
            th:attr="aria-label=${'Open ' + row.primaryLabel}">
@@ -241,6 +262,7 @@
             <div th:replace="~{oconeco/hover-card :: card(${row.primaryHoverCardMeta})}"></div>
         </th:block>
         <span th:if="${row.primaryBadgesHtml != null}" th:utext="${row.primaryBadgesHtml}"></span>
+        <span th:if="${tree != null and tree.parent and tree.childCount > 0}" class="ml-1 text-xs text-ink-muted" data-tree-count th:text="|(${tree.childCount})|">(3)</span>
         </div>
         <!-- "Show all" (key o): only on an expanded row; opens the whole row in the table's one
              <dialog> (UI policy §5 "Long text"). A row click never opens it. -->
@@ -298,7 +320,7 @@
 
 <!-- Pager, top and bottom (same markup both places; position only changes the border side). -->
 <div th:fragment="pager(table, position)"
-     th:if="${table.page.totalElements > 0}"
+     th:if="${table.page.totalElements > 0 and !table.tree}"
      th:class="'flex items-center justify-between px-4 py-2 text-sm bg-surface-2 ' + (${position == 'top'} ? 'border-b rounded-t-lg' : 'border-t rounded-b-lg')">
     <div class="text-ink-muted">
         <span>Showing </span>
