@@ -14,7 +14,7 @@ const src = fs.readFileSync(file, 'utf8');
 const m = src.match(/\/\/ BEGIN search[^\n]*\n([\s\S]*?)\/\/ END search/);
 assert.ok(m, 'BEGIN search / END search markers not found in command-palette.js');
 const ctx = {};
-vm.runInNewContext(m[1] + '\nthis.shouldAutoSearch = shouldAutoSearch; this.flattenSearchGroups = flattenSearchGroups; this.searchScope = searchScope; this.isModeOverride = isModeOverride; this.groupLabel = groupLabel; this.isQuestionShaped = isQuestionShaped; this.askContext = askContext; this.discoverAskUrl = discoverAskUrl; this.buildSearchBody = buildSearchBody; this.normalizeWebNotice = normalizeWebNotice; this.enterTarget = enterTarget;', ctx);
+vm.runInNewContext(m[1] + '\nthis.shouldAutoSearch = shouldAutoSearch; this.flattenSearchGroups = flattenSearchGroups; this.searchScope = searchScope; this.isModeOverride = isModeOverride; this.groupLabel = groupLabel; this.isQuestionShaped = isQuestionShaped; this.askContext = askContext; this.discoverAskUrl = discoverAskUrl; this.buildSearchBody = buildSearchBody; this.normalizeWebNotice = normalizeWebNotice; this.enterTarget = enterTarget; this.pickReport = pickReport;', ctx);
 
 const groups = [
   { key: 'content', label: 'Content', count: 8, capped: true, items: [
@@ -119,4 +119,23 @@ test('Enter in Search mode: untouched highlight runs the search (Discover row); 
   assert.equal(ctx.enterTarget(rows, 0, true, 'search', true).item.route, '/content/7', 'Ctrl/Cmd+Enter unchanged');
   assert.equal(ctx.enterTarget(rows, 0, true, 'command', false).item.route, '/content/7', 'other modes unchanged');
   assert.equal(ctx.enterTarget([], -1, true, 'search', false), null);
+});
+
+test('pickReport: a search row or the Discover row is filed under the answer\'s fragment id', () => {
+  const row = { kind: 'search', item: { title: 'A', route: '/content/7' } };
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.pickReport(row, 42))),
+    { path: '/fragments/42/pick', body: { kind: 'search-row', ref: '/content/7' } });
+  const disc = { kind: 'discover', item: { title: 'Open in Discover', route: '/discover?q=x' } };
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.pickReport(disc, 42))),
+    { path: '/fragments/42/pick', body: { kind: 'discover', ref: '/discover?q=x' } });
+});
+
+test('pickReport: nothing to report without a fragment id or for non-search rows', () => {
+  const row = { kind: 'search', item: { route: '/content/7' } };
+  assert.equal(ctx.pickReport(row, null), null);
+  assert.equal(ctx.pickReport(row, undefined), null);
+  assert.equal(ctx.pickReport({ kind: 'screen', item: { route: '/forums' } }, 42), null);
+  assert.equal(ctx.pickReport({ kind: 'record', item: { route: '/forums/3' } }, 42), null);
+  assert.equal(ctx.pickReport({ kind: 'ask', item: { query: 'q' } }, 42), null);
+  assert.equal(ctx.pickReport(null, 42), null);
 });

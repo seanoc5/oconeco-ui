@@ -214,6 +214,7 @@
     var searchStatus = 'idle'; // idle | pending | ok | error
     var searchDiscoverUrl = null; // "Open in Discover" target for the last answer
     var searchNote = null; // server-side per-channel errors, shown muted under the groups
+    var searchFragmentId = null; // fragmentId of the last answer (corpusminder#2703): the key the pick report is filed under
     // Web toggle (issue #2303): forces channel 1's external engines (Brave etc.) for Search mode. Session-only, off by default.
     var webOnly = false;
     var searchWebNotice = null; // {message, settingsUrl} the server returns for a forced run with no Web rows
@@ -393,6 +394,22 @@
         }
         return rows[activeIndex];
     }
+
+    // What the user picked from a Search-mode answer, for corpusminder's pick endpoint
+    // (POST {SEARCH_ENDPOINT}/fragments/{id}/pick, body {kind, ref}). Only the rows that answer came
+    // with count: a screen, record or Ask row is not a pick of that typed fragment. Null = report nothing.
+    function pickReport(result, fragmentId) {
+        if (!result || fragmentId === null || fragmentId === undefined || !result.item) {
+            return null;
+        }
+        if (result.kind !== 'search' && result.kind !== 'discover') {
+            return null;
+        }
+        return {
+            path: '/fragments/' + encodeURIComponent(String(fragmentId)) + '/pick',
+            body: { kind: result.kind === 'discover' ? 'discover' : 'search-row', ref: result.item.route || null }
+        };
+    }
     // END search
 
     // BEGIN chiplabel (pure: tests/js/smarter-search.test.js runs this block alone)
@@ -541,6 +558,7 @@
             searchGroups = [];
             searchStatus = 'idle';
             searchDiscoverUrl = null;
+            searchFragmentId = null;
             searchNote = null;
             searchWebNotice = null;
             renderResults();
@@ -1116,6 +1134,7 @@
             openAskPanel(result.item.query);
             return;
         }
+        reportPick(result);
         var route = result.item.route;
         if (result.kind === 'search' && typeof route === 'string' && /^https?:\/\//i.test(route)) {
             // An external engine's link (the "Web & other" group): never in this tab, never with an opener.
@@ -1168,6 +1187,7 @@
             searchGroups = [];
             searchStatus = 'idle';
             searchDiscoverUrl = null;
+            searchFragmentId = null;
             searchNote = null;
             searchWebNotice = null;
             if (currentMode === 'search') {
@@ -1245,6 +1265,7 @@
         }
         searchGroups = answer.groups || [];
         searchDiscoverUrl = answer.discoverUrl || null;
+        searchFragmentId = typeof answer.fragmentId === 'number' ? answer.fragmentId : null;
         searchNote = answer.errors && answer.errors.length > 0 ? answer.errors.join('; ') : null;
         searchWebNotice = normalizeWebNotice(answer.webNotice);
         searchStatus = 'ok';
@@ -1252,6 +1273,22 @@
         activeIndex = currentResults.length > 0 ? 0 : -1;
         autoActive = true;
         renderResults();
+    }
+
+    // Tells the server which suggestion ended the typing burst. Best-effort telemetry: keepalive so it survives
+    // the navigation that follows, no retry, never blocks or surfaces an error. The server accepts one pick per
+    // fragment (a second is a 404), so the id is spent here.
+    function reportPick(result) {
+        var report = pickReport(result, searchFragmentId);
+        if (!report) {
+            return;
+        }
+        searchFragmentId = null;
+        var headers = Object.assign({ 'Content-Type': 'application/json' }, csrfHeaders());
+        try {
+            fetch(SEARCH_ENDPOINT + report.path, { method: 'POST', headers: headers, credentials: 'same-origin', body: JSON.stringify(report.body), keepalive: true })
+                .catch(function () { /* best-effort */ });
+        } catch (e) { /* best-effort */ }
     }
 
     function logModeOverride(modeUsed) {
