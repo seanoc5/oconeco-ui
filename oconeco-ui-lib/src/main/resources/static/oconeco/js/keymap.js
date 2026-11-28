@@ -18,6 +18,11 @@
  *     - handler(event, matchedSequence): called when one of `keys` matches. Omit for a
  *       `passive: true` entry, which only documents a pre-existing exempt listener in the
  *       overlay and installs nothing.
+ *     - typingGuard: true keeps a binding quiet while focus is in a text field even though its keys
+ *       would not be guarded by shape alone (an unmodified named key such as 'F2' or 'ArrowDown').
+ *     - allowWhileTyping: true lets a binding fire inside a text field even when the key would
+ *       otherwise be guarded (single-character shape, or another binding's typingGuard on the same
+ *       key): for a widget that owns the key in its own field. The guard is per binding.
  *     - Registration is refused (logged, returns false) for a reserved combination:
  *       Ctrl/Cmd+W/T/N/Tab/L/Q, any modifier+digit, or Alt+letter.
  *   window.keymap.unregister(id)
@@ -110,6 +115,14 @@
             return {};
         }
     })();
+
+    // Where the overlay's "Customize shortcuts" link points. An app with no Settings -> Keyboard
+    // page renders `<meta name="keymap-customize-url" content="">` to drop the link; with no tag at
+    // all the link keeps pointing at corpusminder's /settings/keyboard.
+    function customizeUrl() {
+        var meta = document.querySelector('meta[name="keymap-customize-url"]');
+        return meta ? (meta.getAttribute('content') || '') : '/settings/keyboard';
+    }
 
     function effectiveKeysFor(id, defaultKeys) {
         return Object.prototype.hasOwnProperty.call(overrides, id) ? overrides[id] : defaultKeys;
@@ -223,12 +236,16 @@
         }
         var map = {};
         bySeq.forEach(function (bindings, seq) {
-            var guarded = isUnmoddedSingleCharSeq(seq);
+            var byShape = isUnmoddedSingleCharSeq(seq);
             map[seq] = function (event) {
-                if (guarded && isTypingTarget(event.target)) {
-                    return;
-                }
+                var typing = isTypingTarget(event.target);
                 bindings.forEach(function (binding) {
+                    // Guarded per binding: a widget that owns the key inside its own field (a combobox's
+                    // arrows and Enter) sets allowWhileTyping and still fires there, while a sibling on the
+                    // same key that is guarded stays quiet.
+                    if (typing && (byShape || binding.typingGuard) && !binding.allowWhileTyping) {
+                        return;
+                    }
                     binding.handler(event, seq);
                 });
             };
@@ -264,7 +281,9 @@
             keys: effectiveKeys.slice(),
             label: binding.label || binding.id,
             handler: binding.passive ? null : binding.handler,
-            passive: !!binding.passive
+            passive: !!binding.passive,
+            typingGuard: !!binding.typingGuard,
+            allowWhileTyping: !!binding.allowWhileTyping
         });
         rebuildDispatcher();
         syncHintElements();
@@ -333,9 +352,10 @@
             '    </button>' +
             '  </div>' +
             '  <div id="keymap-help-body" class="flex-1 overflow-y-auto px-4 py-3 space-y-4 text-sm"></div>' +
+            (customizeUrl() ?
             '  <div class="px-4 py-2.5 border-t border-gray-100 text-right">' +
-            '    <a href="/settings/keyboard" class="text-xs text-indigo-600 hover:text-indigo-800">Customize shortcuts &rarr;</a>' +
-            '  </div>' +
+            '    <a href="' + customizeUrl().replace(/"/g, '&quot;') + '" class="text-xs text-indigo-600 hover:text-indigo-800">Customize shortcuts &rarr;</a>' +
+            '  </div>' : '') +
             '</div>';
         overlay.addEventListener('click', function (event) {
             if (event.target === overlay) {

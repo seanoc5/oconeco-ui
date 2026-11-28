@@ -82,3 +82,71 @@ test('unregister stops a binding firing', async ({ page }, testInfo) => {
   await page.keyboard.press('x');
   expect(await k.fired()).toBe(0);
 });
+
+test.describe('typingGuard / allowWhileTyping (per binding)', () => {
+  test('typingGuard keeps a named key quiet in a text field but not elsewhere', async ({ page }, testInfo) => {
+    await page.goto(fixtureUrl('keymap.html', testInfo));
+    await page.evaluate(() => {
+      window.__n = 0;
+      window.keymap.register({ id: 't.down', keys: ['ArrowDown'], typingGuard: true, label: 'down', handler: () => { window.__n++; } });
+    });
+    await page.focus('#txt');
+    await page.keyboard.press('ArrowDown');
+    expect(await page.evaluate(() => window.__n)).toBe(0);
+    await page.focus('#btn');
+    await page.keyboard.press('ArrowDown');
+    expect(await page.evaluate(() => window.__n)).toBe(1);
+  });
+
+  test('without typingGuard a named key fires in a text field', async ({ page }, testInfo) => {
+    await page.goto(fixtureUrl('keymap.html', testInfo));
+    await page.evaluate(() => {
+      window.__n = 0;
+      window.keymap.register({ id: 't.down', keys: ['ArrowDown'], label: 'down', handler: () => { window.__n++; } });
+    });
+    await page.focus('#txt');
+    await page.keyboard.press('ArrowDown');
+    expect(await page.evaluate(() => window.__n)).toBe(1);
+  });
+
+  test('allowWhileTyping fires in a field while a guarded sibling on the same key stays quiet', async ({ page }, testInfo) => {
+    await page.goto(fixtureUrl('keymap.html', testInfo));
+    await page.evaluate(() => {
+      window.__own = 0; window.__page = 0;
+      window.keymap.register({ id: 't.own', keys: ['ArrowDown'], allowWhileTyping: true, label: 'own', handler: () => { window.__own++; } });
+      window.keymap.register({ id: 't.page', keys: ['ArrowDown'], typingGuard: true, label: 'page', handler: () => { window.__page++; } });
+    });
+    await page.focus('#txt');
+    await page.keyboard.press('ArrowDown');
+    expect(await page.evaluate(() => [window.__own, window.__page])).toEqual([1, 0]);
+  });
+
+  test('allowWhileTyping lets a single character fire in a text field', async ({ page }, testInfo) => {
+    await page.goto(fixtureUrl('keymap.html', testInfo));
+    await page.evaluate(() => {
+      window.__n = 0;
+      window.keymap.register({ id: 't.x', keys: ['x'], allowWhileTyping: true, label: 'x', handler: () => { window.__n++; } });
+    });
+    await page.focus('#txt');
+    await page.keyboard.press('x');
+    expect(await page.evaluate(() => window.__n)).toBe(1);
+  });
+});
+
+test.describe('overlay Customize link', () => {
+  test('points at /settings/keyboard by default', async ({ page }, testInfo) => {
+    await page.goto(fixtureUrl('keymap.html', testInfo));
+    await page.evaluate(() => window.keymap.showOverlay());
+    await expect(page.locator('#keymap-help-overlay a[href="/settings/keyboard"]')).toHaveCount(1);
+  });
+
+  test('is dropped when the page sets an empty keymap-customize-url meta', async ({ page }, testInfo) => {
+    await page.goto(fixtureUrl('keymap.html', testInfo));
+    await page.evaluate(() => {
+      const m = document.createElement('meta'); m.name = 'keymap-customize-url'; m.content = '';
+      document.head.appendChild(m);
+      window.keymap.showOverlay();
+    });
+    await expect(page.locator('#keymap-help-overlay a')).toHaveCount(0);
+  });
+});
