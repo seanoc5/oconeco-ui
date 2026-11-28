@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** UI policy §5: leading glyph = the only link, click anywhere else expands, "Show all" dialog, details-panel target. */
+/** UI policy §5: the label is the only link, the leading glyph expands the row, click anywhere else expands, "Show all" dialog, details-panel target. */
 class TableRowExpandTest {
     private val engine = TemplateEngine().apply {
         setTemplateResolver(ClassLoaderTemplateResolver().apply {

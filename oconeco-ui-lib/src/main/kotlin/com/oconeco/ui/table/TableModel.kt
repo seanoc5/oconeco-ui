@@ -403,8 +403,8 @@ data class TableRow(
      */
     val pollHref: String? = null,
     /**
-     * This row's leading-glyph name in `oconeco/entity-icons` (UI policy §5 "Leading glyph = the
-     * only link"), overriding [TableModel.entityIcon] for a table that mixes kinds (a Discussion
+     * This row's leading-glyph name in `oconeco/entity-icons` (UI policy §5 "The label is the only link; the leading glyph expands"),
+     * overriding [TableModel.entityIcon] for a table that mixes kinds (a Discussion
      * table of questions, answers and comments). Null uses the table's default.
      */
     val entityIcon: String? = null,
@@ -530,7 +530,7 @@ data class TablePage(
  * repository/service -- see the builder's own KDoc for a worked example.
  *
  * `ui/table` renders, in order: the top pager, sortable column headers (primary column first;
- * each row's [TableRow.primaryHref] is its leading glyph, see [entityIcon]), the rows (an error row if [error] is set, an empty
+ * each row's [TableRow.primaryHref] is its label link and the leading glyph, see [entityIcon], expands the row), the rows (an error row if [error] is set, an empty
  * state with [emptyMessage] if [rows] is empty, otherwise one `<tr>` per row), and the bottom
  * pager. [actionsFragment] and [detailRowFragment] are optional per-row extension points for a
  * page's own markup (an actions menu, an expandable detail row) -- `ui/table` forwards
@@ -692,9 +692,9 @@ data class TableModel(
      */
     val inPlace: Boolean = false,
     /**
-     * The leading glyph's `oconeco/entity-icons` name for every row (UI policy §5 "Leading glyph =
-     * the only link"): `topic`, `question`, ... A row with a [TableRow.primaryHref] renders that
-     * glyph as the row's one link, at the start of the primary cell, and its label as plain text.
+     * The leading glyph's `oconeco/entity-icons` name for every row (UI policy §5 "The label is the only link;
+     * the leading glyph expands"): `topic`, `question`, ... It is the expand button at the start of the primary cell. A row with a [TableRow.primaryHref]
+     * renders its label as the row's one link to the detail page.
      * Null (and no [TableRow.entityIcon]) falls back to `expand` (the maximize icon, since the glyph is the expand button).
      */
     val entityIcon: String? = null,
