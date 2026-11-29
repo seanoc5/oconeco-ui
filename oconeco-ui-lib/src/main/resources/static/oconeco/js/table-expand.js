@@ -389,12 +389,15 @@
 
     function moveCursor(table, delta) {
         var st = getState(table);
-        var rows = getDataRows(table);
+        var all = getDataRows(table);
+        // A tree-table row under a collapsed ancestor is class `hidden` (table-tree.js, issue #106):
+        // it can't take focus, so the cursor steps over it. No other data row is ever hidden.
+        var rows = all.filter(function (r) { return !r.classList.contains('hidden'); });
         if (rows.length === 0) return;
-        var next = st.activeIndex + delta;
+        var next = rows.indexOf(all[st.activeIndex]) + delta;
         if (next < 0) next = 0;
         if (next > rows.length - 1) next = rows.length - 1;
-        st.activeIndex = next;
+        st.activeIndex = all.indexOf(rows[next]);
         rows[next].focus();
     }
 

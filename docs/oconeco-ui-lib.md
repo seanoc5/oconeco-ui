@@ -9,7 +9,7 @@ seanoc5/corpusminder-spring#1339 phase 5, with its git history.
 
 | Area | Library | Stays in each app |
 |---|---|---|
-| Table kit | `com.oconeco.ui.table.*` (`TableModel`, `MiniTableModel`, `PageSizePolicy`, `HoverCardMeta`, `Cell`), fragments `templates/oconeco/{table,mini-table,column-chooser,view-prefs-toolbar,entity-icons}.html`, JS `static/oconeco/js/{column-chooser,view-prefs-toolbar,table-expand,row-detail-toggle,bulk-select-kit}.js` | page-specific table JS, the app's own persistence for saved view prefs |
+| Table kit | `com.oconeco.ui.table.*` (`TableModel`, `MiniTableModel`, `PageSizePolicy`, `HoverCardMeta`, `Cell`, `TreeRows`), fragments `templates/oconeco/{table,mini-table,column-chooser,view-prefs-toolbar,entity-icons}.html`, JS `static/oconeco/js/{column-chooser,view-prefs-toolbar,table-expand,table-tree,row-detail-toggle,bulk-select-kit}.js` | page-specific table JS, the app's own persistence for saved view prefs |
 | Building blocks | fragments `templates/oconeco/{panel,split,empty,button,composer}.html`, JS `static/oconeco/js/{panel,split}.js`, `com.oconeco.ui.panel.{PanelState,PanelStateUpdate,PanelStatesAdvice}` | storing panel state per user (open, height, splitter width) behind its prefs endpoint |
 | Menu active edge | CSS `static/oconeco/css/menu-active-edge.css` (token `--menu-active-edge`; see `app-palettes.md`) | the per-app token value and the menu markup |
 | Display taxonomy | CSS `static/oconeco/css/display-taxonomy.css`, fragments `templates/oconeco/{taxonomy,display-mode}.html` (and `panel :: panelcue`), JS `static/oconeco/js/display-mode.js`; see `display-taxonomy.md` | the server-side resolvers and the stored preference |
