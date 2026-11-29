@@ -101,6 +101,25 @@ test('j/k step over rows hidden under a collapsed parent', async ({ page }) => {
   await expect(row(page, 2)).toBeFocused();
 });
 
+// The remembered cursor sits on Deep (a child of Alpha) and a collapse hides it while focus is
+// elsewhere in the table (a real toggle click re-points the cursor to the toggled row, so the
+// stale cursor is staged by hiding the rows the way table-tree.js does). j/k then move relative
+// to Alpha (the nearest visible row above), not from the top of the table.
+for (const [key, want] of [['j', 4], ['k', 1]]) {
+  test(`${key} from a cursor row that a collapse hid moves relative to its collapsed ancestor (#110)`, async ({ page }) => {
+    await row(page, 6).focus();
+    await page.evaluate(() => {
+      for (const n of [3, 6, 7]) document.getElementById(`t-row-${n}`).classList.add('hidden');
+      const th = document.querySelector('#t thead th');
+      th.tabIndex = -1;
+      th.focus(); // focus stays in table t without touching the remembered cursor
+    });
+    await expect(row(page, 6)).toBeHidden();
+    await page.keyboard.press(key);
+    await expect(row(page, want)).toBeFocused();
+  });
+}
+
 test('a filtered tree keeps the match under its open ancestors, and they still collapse', async ({ page }) => {
   expect(await visible(page, 'f')).toEqual(['1', '2', '3']);
   await expect(row(page, 1, 'f')).toHaveAttribute('aria-expanded', 'true');
