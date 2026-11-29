@@ -131,3 +131,36 @@ test('a filtered tree keeps the match under its open ancestors, and they still c
   // the two tables are independent
   expect(await visible(page)).toEqual(['1', '2', '3', '6', '4', '5']);
 });
+
+// Tree + details panel (issue #112): two buttons side by side in the first cell. The subtree toggle
+// only shows/hides rows; the glyph only loads the panel. Neither may trigger the other.
+test.describe('tree table with a details panel', () => {
+  test.beforeEach(async ({ page }) => {
+    await expect(row(page, 1, 'p')).toHaveAttribute('data-table-expand-bound', 'true');
+    await page.evaluate(() => {
+      window.__ajax = [];
+      window.htmx.ajax = function (verb, url, opts) { window.__ajax.push([verb, url, opts.target, opts.swap]); };
+    });
+  });
+
+  test('both buttons are present with distinct labels', async ({ page }) => {
+    await expect(toggle(page, 1, 'p')).toHaveAttribute('aria-label', 'Collapse Root');
+    await expect(page.locator('#p-glyph-1')).toHaveAttribute('aria-label', 'Details: Root');
+  });
+
+  test('clicking the toggle collapses the subtree and does not load the panel', async ({ page }) => {
+    await toggle(page, 1, 'p').click();
+    await expect(row(page, 1, 'p')).toHaveAttribute('aria-expanded', 'false');
+    expect(await visible(page, 'p')).toEqual(['1']);
+    expect(await page.evaluate(() => window.__ajax)).toEqual([]);
+    await expect(row(page, 1, 'p')).not.toHaveAttribute('aria-current', 'true');
+  });
+
+  test('clicking the glyph loads the panel and does not collapse the subtree', async ({ page }) => {
+    await page.locator('#p-glyph-1').click();
+    expect(await page.evaluate(() => window.__ajax)).toEqual([['GET', '/panel/1', '#details', 'innerHTML']]);
+    await expect(row(page, 1, 'p')).toHaveAttribute('aria-current', 'true');
+    await expect(row(page, 1, 'p')).toHaveAttribute('aria-expanded', 'true');
+    expect(await visible(page, 'p')).toEqual(['1', '2']);
+  });
+});
