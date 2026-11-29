@@ -1137,6 +1137,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         check(!tree || rows.none { it.pollHref != null }) {
             "TableModelBuilder.tree() and TableRow.pollHref can't be combined: a polled row re-renders with its first-render open/closed state and loses the viewer's collapse or expand (issue #106)"
         }
+        check(!tree || page.totalElements <= rows.size) {
+            "TableModelBuilder.tree() needs the whole tree in one render, but page.totalElements=${page.totalElements} exceeds the ${rows.size} rows given: the tree would be silently cut off at the page size. Load every row (an unpaged query) and pass page(..., totalElements = rows.size) (issue #109)"
+        }
         check(!selectable || bulkActions.isNotEmpty()) {
             "TableModelBuilder.selectable() requires at least one bulkAction(...) -- there is nothing for the bulk bar to do"
         }

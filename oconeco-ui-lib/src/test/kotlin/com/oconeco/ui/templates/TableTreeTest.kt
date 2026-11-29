@@ -158,6 +158,20 @@ class TableTreeTest {
     }
 
     @Test
+    fun `tree fails fast when the page total exceeds the rows rendered`() {
+        val e = assertFailsWith<IllegalStateException> {
+            builder().page(0, rows.size, rows.size + 5L, 2, rows.size).tree().build()
+        }
+        assertTrue(e.message!!.contains("totalElements"))
+    }
+
+    @Test
+    fun `tree builds when every row fits the page total`() {
+        val t = builder().tree().build()
+        assertEquals(rows.size.toLong(), t.page.totalElements)
+    }
+
+    @Test
     fun `tree rejects a row with pollHref`() {
         val polled = rows.map { if (it.id == 2) it.copy(pollHref = "/f/2/row") else it }
         val e = assertFailsWith<IllegalStateException> { builder(polled).tree().build() }
