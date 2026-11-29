@@ -59,10 +59,6 @@
         return row.querySelector('[data-table-expand-toggle]');
     }
 
-    function getChevron(row) {
-        return row.querySelector('.table-expand-chevron');
-    }
-
     function mode(table) {
         return table.dataset.tableExpand;
     }
@@ -151,9 +147,7 @@
             dataRow.dataset.expanded = 'false';
             var btn = getToggleButton(dataRow);
             if (btn) btn.setAttribute('aria-expanded', 'false');
-            var chevron = getChevron(dataRow);
-            if (chevron) chevron.style.transform = '';
-        }
+            }
     }
 
     function expand(table, rowId) {
@@ -177,8 +171,6 @@
         dataRow.dataset.expanded = 'true';
         var btn = getToggleButton(dataRow);
         if (btn) btn.setAttribute('aria-expanded', 'true');
-        var chevron = getChevron(dataRow);
-        if (chevron) chevron.style.transform = 'rotate(90deg)';
 
         st.expandedRowId = rowId;
         if (window.keymap) {
@@ -300,6 +292,10 @@
             var rowId = rowIdFromElement(table, row);
             if (rowId === null) return;
             setActiveIndex(table, row);
+            if (mode(table) === 'panel') {
+                loadPanel(table, row);
+                return;
+            }
             toggle(table, rowId);
         });
     }
@@ -329,8 +325,6 @@
         dataRow.dataset.expanded = 'true';
         var btn = getToggleButton(dataRow);
         if (btn) btn.setAttribute('aria-expanded', 'true');
-        var chevron = getChevron(dataRow);
-        if (chevron) chevron.style.transform = 'rotate(90deg)';
         if (!detailRow) return;
 
         // The swap that triggered this restore re-rendered the table from scratch, so the
@@ -457,7 +451,7 @@
         body.innerHTML = '';
         var labels = headerLabels(table);
         Array.from(row.children).forEach(function (td, i) {
-            if (td.querySelector('[data-table-expand-toggle], [data-bulk-row-checkbox]')) return;
+            if (td.querySelector('[data-bulk-row-checkbox]')) return;
             if (td.querySelector('[data-row-label]')) {
                 var snippet = td.querySelector('[data-hover-card-clip]:not(:has([data-row-label]))');
                 appendEntry(body, labels[i] || '', snippet);

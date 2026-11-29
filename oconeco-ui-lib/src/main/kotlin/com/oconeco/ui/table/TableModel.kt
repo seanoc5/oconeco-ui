@@ -403,8 +403,8 @@ data class TableRow(
      */
     val pollHref: String? = null,
     /**
-     * This row's leading-glyph name in `oconeco/entity-icons` (UI policy §5 "Leading glyph = the
-     * only link"), overriding [TableModel.entityIcon] for a table that mixes kinds (a Discussion
+     * This row's leading-glyph name in `oconeco/entity-icons` (UI policy §5 "The label is the only link; the leading glyph expands"),
+     * overriding [TableModel.entityIcon] for a table that mixes kinds (a Discussion
      * table of questions, answers and comments). Null uses the table's default.
      */
     val entityIcon: String? = null,
@@ -530,7 +530,7 @@ data class TablePage(
  * repository/service -- see the builder's own KDoc for a worked example.
  *
  * `ui/table` renders, in order: the top pager, sortable column headers (primary column first;
- * each row's [TableRow.primaryHref] is its leading glyph, see [entityIcon]), the rows (an error row if [error] is set, an empty
+ * each row's [TableRow.primaryHref] is its label link and the leading glyph, see [entityIcon], expands the row), the rows (an error row if [error] is set, an empty
  * state with [emptyMessage] if [rows] is empty, otherwise one `<tr>` per row), and the bottom
  * pager. [actionsFragment] and [detailRowFragment] are optional per-row extension points for a
  * page's own markup (an actions menu, an expandable detail row) -- `ui/table` forwards
@@ -560,7 +560,7 @@ data class TableModel(
     val actionsFragment: String? = null,
     val detailRowFragment: String? = null,
     /**
-     * Renders a leading expand-toggle column and makes `table-expand.js` (issue #1133) act on
+     * Makes `table-expand.js` (issue #1133) act on
      * this table (`data-table-expand="kit"`). Requires [detailRowFragment] -- [TableModelBuilder]
      * enforces this at [TableModelBuilder.build] time, since a toggle with nothing to expand is a
      * builder mistake, not a renderable state.
@@ -692,10 +692,10 @@ data class TableModel(
      */
     val inPlace: Boolean = false,
     /**
-     * The leading glyph's `oconeco/entity-icons` name for every row (UI policy §5 "Leading glyph =
-     * the only link"): `topic`, `question`, ... A row with a [TableRow.primaryHref] renders that
-     * glyph as the row's one link, at the start of the primary cell, and its label as plain text.
-     * Null (and no [TableRow.entityIcon]) falls back to `open` (an arrow).
+     * The leading glyph's `oconeco/entity-icons` name for every row (UI policy §5 "The label is the only link;
+     * the leading glyph expands"): `topic`, `question`, ... It is the expand button at the start of the primary cell. A row with a [TableRow.primaryHref]
+     * renders its label as the row's one link to the detail page.
+     * Null (and no [TableRow.entityIcon]) falls back to `expand` (the maximize icon, since the glyph is the expand button).
      */
     val entityIcon: String? = null,
     /**
@@ -727,8 +727,8 @@ data class TableModel(
     /** CSS selector of the `htmx-indicator` "Loading" element inside the wrapper, for `hx-indicator` on in-place links. */
     val loadingSelector: String get() = "#$tableId-loading"
 
-    /** Total `<td>`s in a row, for a detail row's `colspan`: primary + columns + an actions column + an expand-toggle column + a bulk-select column, each if present. */
-    val columnCount: Int get() = 1 + columns.size + (if (actionsFragment != null) 1 else 0) + (if (expandable) 1 else 0) + (if (selectable) 1 else 0)
+    /** Total `<td>`s in a row, for a detail row's `colspan`: primary + columns + an actions column + a bulk-select column (the expand toggle is the leading glyph in the primary cell, not a column of its own), each if present. */
+    val columnCount: Int get() = 1 + columns.size + (if (actionsFragment != null) 1 else 0) + (if (selectable) 1 else 0)
 
     /**
      * One-line rows (UI policy §5 "Full by default; rows are one line"), on unless [wrapRowsReason]

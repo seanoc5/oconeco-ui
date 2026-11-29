@@ -260,14 +260,14 @@ class TableModelBuilderTest {
     }
 
     @Test
-    fun `expandable with a detailRowFragment builds and adds a column to columnCount`() {
+    fun `expandable with a detailRowFragment builds and adds no column to columnCount`() {
         val expandableTable = builder()
             .column("a", "A")
             .expandable()
             .detailRowFragment("fragments/x :: detail")
             .build()
         assertTrue(expandableTable.expandable)
-        assertEquals(3, expandableTable.columnCount) // primary + 1 column + expand toggle
+        assertEquals(2, expandableTable.columnCount) // primary + 1 column; the toggle is the leading glyph, not a column
 
         val plainTable = builder().column("a", "A").build()
         assertEquals(2, plainTable.columnCount)
@@ -303,13 +303,13 @@ class TableModelBuilderTest {
     }
 
     @Test
-    fun `selectable stacks with expandable in columnCount`() {
+    fun `selectable adds one column to an expandable table's columnCount`() {
         val table = builder()
             .column("a", "A")
             .selectable().bulkAction("Do it", "/widgets/bulk")
             .expandable().detailRowFragment("fragments/x :: detail")
             .build()
-        assertEquals(4, table.columnCount) // primary + 1 column + select checkbox + expand toggle
+        assertEquals(3, table.columnCount) // primary + 1 column + select checkbox
     }
 
     @Test

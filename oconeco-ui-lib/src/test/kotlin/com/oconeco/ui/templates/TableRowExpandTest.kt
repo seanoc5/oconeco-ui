@@ -11,8 +11,9 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
-/** UI policy §5: leading glyph = the only link, click anywhere else expands, "Show all" dialog, details-panel target. */
+/** UI policy §5: the label is the only link, the leading glyph expands the row, click anywhere else expands, "Show all" dialog, details-panel target. */
 class TableRowExpandTest {
     private val engine = TemplateEngine().apply {
         setTemplateResolver(ClassLoaderTemplateResolver().apply {
@@ -38,25 +39,44 @@ class TableRowExpandTest {
         engine.process("oconeco/table", setOf("table(table)"), Context().apply { setVariable("table", b.build()) })
 
     @Test
-    fun `the leading glyph is the row's only link and the label is plain text`() {
+    fun `the label is the row's only link and the leading glyph is the expand button`() {
         val html = render(builder().entityIcon("topic"))
-        // one glyph link per row with an href, labelled for screen readers
+        // one label link per row with an href
         assertEquals(2, Regex("data-row-link").findAll(html).count(), html)
         assertContains(html, "href=\"/posts/1\" data-row-link")
-        assertContains(html, "aria-label=\"Open First post\"")
-        // the label is not inside a link: no <a> wraps the label span
-        assertFalse(Regex("<a[^>]*>\\s*<span class=\"font-medium").containsMatchIn(html), html)
+        // the link wraps the label text, inside the label span
+        assertTrue(Regex("data-row-label[^>]*>\\s*<a[^>]*data-row-link").containsMatchIn(html), html)
         assertEquals(3, Regex("data-row-label").findAll(html).count(), html)
+        // every row, linked or not, gets the glyph as an expand button; no leading glyph link remains
+        assertEquals(3, Regex("<button[^>]*data-table-expand-toggle").findAll(html).count(), html)
+        assertContains(html, "aria-label=\"Details: First post\"")
+        assertContains(html, "aria-expanded=\"false\"")
+        assertFalse(Regex("<a[^>]*aria-label=\"Open ").containsMatchIn(html), html)
         // the glyph comes from entity-icons: table default 'topic' (hash lines) and the row override 'question'
         assertContains(html, "x1=\"4\" x2=\"20\" y1=\"9\" y2=\"9\"")
         assertContains(html, "M9.09 9a3 3 0 1 1 5.83 1c0 2-3 3-3 3")
     }
 
     @Test
-    fun `no entity icon falls back to the open arrow`() {
+    fun `no chevron column on an expandable table and the open row has a cue`() {
+        val html = render(builder().expandable().detailRowFragment("test/table-detail :: detail"))
+        assertFalse(html.contains("table-expand-chevron"), html)
+        assertFalse(html.contains("sr-only\">Expand"), html)
+        // header: primary + one column; the detail row spans exactly that
+        assertEquals(2, Regex("<th ").findAll(html.substringBefore("</thead>")).count(), html)
+        assertContains(html, "[&[data-expanded=true]]:shadow-")
+        // the glyph button points at the row's detail row
+        assertContains(html, "aria-controls=\"posts-detail-row-1\"")
+        assertContains(html, "colspan=\"2\"")
+    }
+
+    @Test
+    fun `no entity icon falls back to the expand icon, not an open arrow`() {
         val html = render(builder())
         assertEquals(2, Regex("data-row-link").findAll(html).count(), html)
         assertFalse(html.contains("x1=\"4\" x2=\"20\" y1=\"9\" y2=\"9\""), html)
+        assertContains(html, "points=\"15 3 21 3 21 9\"")
+        assertFalse(html.contains("x1=\"7\" x2=\"17\" y1=\"17\" y2=\"7\""), html)
     }
 
     @Test
@@ -78,7 +98,7 @@ class TableRowExpandTest {
     }
 
     @Test
-    fun `a wrapRows table has the glyph link but no expansion`() {
+    fun `a wrapRows table has the label link and a plain glyph but no expansion`() {
         val html = render(builder().wrapRows("multi-line on purpose"))
         assertFalse(html.contains("data-table-expand"), html)
         assertFalse(html.contains("show-all"), html)

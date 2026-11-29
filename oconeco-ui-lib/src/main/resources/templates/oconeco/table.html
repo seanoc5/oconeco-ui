@@ -21,10 +21,10 @@
  `table-tree.js` collapses/expands subtrees client side. Sorting and paging are off (the pager is
  not rendered, the builder drops the sort links) and a note says why.
  Row click (UI policy §5): data-table-expand="${table.expandMode}" -- inline / kit / panel, see
- TableModel.expandMode and table-expand.js; the leading glyph is the row's only link.
+ TableModel.expandMode and table-expand.js; the leading glyph is the expand button, the label the row's only link.
  Inline row expansion (table.expandable, issue #1133) and the bulk-select checkbox column plus
- bulk-action bar (table.selectable, issue #1282) ARE built here: expansion adds a leading toggle
- column plus `data-table-expand="kit"`, acted on by the global `table-expand.js`; selection adds
+ bulk-action bar (table.selectable, issue #1282) ARE built here: expansion adds `data-table-expand="kit"` (the toggle is the
+ leading glyph, not a column), acted on by the global `table-expand.js`; selection adds
  its own leading checkbox column plus `data-bulk-select="kit"`, acted on by `bulk-select-kit.js`
  (header select-all-on-page checkbox, bar show/hide + count, `x` keyboard toggle via `keymap.js`).
  Each bulk-action button is plain htmx (`hx-post`/`hx-include`/`hx-target`/`hx-swap="outerHTML"`)
@@ -93,7 +93,6 @@
                         <input type="checkbox" data-bulk-select-all-page aria-label="Select all rows on this page"
                                class="rounded border-line-strong text-accent focus:ring-accent"/>
                     </th>
-                    <th th:if="${table.expandable}" class="px-2 py-1 w-8"><span class="sr-only">Expand</span></th>
                     <th class="px-3 py-1 text-left text-xs font-semibold text-label uppercase"
                         th:style="${table.primaryColumnWidthPercent != null and !table.oneLineRows} ? |width:${table.primaryColumnWidthPercent}%;| : (${table.oneLineRows} ? |width:${table.oneLinePrimaryWidthPercent}%;| : (${table.primaryColumnMinWidthRem != null} ? |min-width:${table.primaryColumnMinWidthRem}rem;| : null))"
                         th:attr="aria-sort=${table.primarySortHref == null ? null : (table.primarySortDirection == 'asc' ? 'ascending' : (table.primarySortDirection == 'desc' ? 'descending' : 'none'))}">
@@ -194,7 +193,7 @@
  needed the outer row's poll to carry it along. `row()` below still composes this with the detail
  `<tr>` for the normal full-table render.
 -->
-<tr th:fragment="dataRow(table, row)" class="hover:bg-surface-2" tabindex="-1" data-expanded="false"
+<tr th:fragment="dataRow(table, row)" class="hover:bg-surface-2 [&[data-expanded=true]]:bg-surface-2 [&[data-expanded=true]]:shadow-[inset_3px_0_0_0_var(--accent)]" tabindex="-1" data-expanded="false"
     th:with="tree=${table.tree ? table.treeStates.get(row.id) : null}"
     th:id="${table.tableId + '-row-' + row.id}"
     th:classappend="${(row.rowCssClass != null ? row.rowCssClass : '') + (tree != null and tree.hidden ? ' hidden' : '')}"
@@ -210,16 +209,6 @@
                th:name="${table.selectionParamName}" th:value="${row.id}"
                class="rounded border-line-strong text-accent focus:ring-accent" aria-label="Select row"/>
     </td>
-    <td th:if="${table.expandable}" class="px-2 py-1.5">
-        <button type="button" data-table-expand-toggle aria-expanded="false"
-                th:attr="aria-controls=${table.tableId + '-detail-row-' + row.id}"
-                class="p-0.5 text-ink-muted hover:text-ink">
-            <svg class="table-expand-chevron w-4 h-4 flex-shrink-0 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-            </svg>
-            <span class="sr-only">Expand</span>
-        </button>
-    </td>
     <td class="px-3 py-1 text-sm" th:classappend="${table.oneLineRows} ? 'overflow-hidden' : ''"
         th:style="${table.oneLineRows} ? 'max-width:0;' : null">
         <!-- One-line rows: the label line and the snippet line are each one clip box (truncate, and
@@ -227,9 +216,12 @@
              rest shows in the hover card). th:remove="tag" drops the wrapper in the default
              rendering, keeping its children. An expanded row (data-expanded="true", table-expand.js)
              lifts the clip to five lines (the [tr[data-expanded=true]_&]: classes). -->
-        <!-- Leading glyph = the only link (UI policy §5): the row's type glyph opens the detail page
-             (a real <a>, so Ctrl/middle-click opens a new tab); the label is plain text, so a click
-             on it expands the row. Outside the clip box, so it is never cut off. -->
+        <!-- Leading glyph = the expand button, label = the only link (UI policy §5, issue #107): the
+             glyph toggles the row open (table-expand.js; in a details-panel table it loads the panel),
+             the label is a real <a> to the detail page (Ctrl/middle-click opens a new tab). A table the
+             lib does not expand (expandMode null) shows the glyph as plain decoration. Outside the clip
+             box, so it is never cut off. There is no separate chevron column: the open state is
+             aria-expanded on this button plus the row's data-expanded cue. -->
         <div th:remove="${table.oneLineRows} ? none : tag" class="flex items-center gap-1.5 min-w-0">
         <!-- Tree mode: ~1rem of indent per level, then the toggle (parents) or a spacer of the same
              width (leaves), so every label lines up. The toggle is a button, so a click on it never
@@ -241,17 +233,24 @@
                     th:attr="aria-label=${(tree.expanded ? 'Collapse ' : 'Expand ') + row.primaryLabel}"><span aria-hidden="true" data-tree-glyph th:text="${tree.expanded ? '▾' : '▸'}">▸</span></button>
             <span th:unless="${tree.parent}" aria-hidden="true" class="inline-block w-4 shrink-0" data-tree-spacer></span>
         </th:block>
-        <a th:if="${row.primaryHref != null}" th:href="${row.primaryHref}" data-row-link
-           class="inline-flex shrink-0 align-middle p-0.5 rounded text-ink-muted hover:text-accent focus-visible:text-accent"
-           th:attr="aria-label=${'Open ' + row.primaryLabel}">
-            <svg th:replace="~{oconeco/entity-icons :: icon(${row.entityIcon} ?: (${table.entityIcon} ?: 'open'))}"></svg>
-        </a>
+        <button th:if="${table.expandMode != null}" type="button" data-table-expand-toggle
+                class="inline-flex shrink-0 align-middle p-0.5 rounded text-ink-muted hover:text-accent focus-visible:text-accent"
+                th:attr="aria-label=${'Details: ' + row.primaryLabel},aria-expanded=${table.expandMode != 'panel'} ? 'false' : null,aria-controls=${table.expandMode == 'kit' and table.detailRowFragment != null} ? ${table.tableId + '-detail-row-' + row.id} : null">
+            <svg th:replace="~{oconeco/entity-icons :: icon(${row.entityIcon} ?: (${table.entityIcon} ?: 'expand'))}"></svg>
+        </button>
+        <span th:if="${table.expandMode == null and row.primaryHref != null}" aria-hidden="true"
+              class="inline-flex shrink-0 align-middle p-0.5 text-ink-muted">
+            <svg th:replace="~{oconeco/entity-icons :: icon(${row.entityIcon} ?: (${table.entityIcon} ?: 'expand'))}"></svg>
+        </span>
         <div th:remove="${table.oneLineRows} ? none : tag" class="truncate min-w-0 flex-1 max-h-[1lh] [&_*]:min-w-0 [tr[data-expanded=true]_&]:whitespace-normal [tr[data-expanded=true]_&]:max-h-none [tr[data-expanded=true]_&]:line-clamp-5" data-hover-card-clip
              th:attr="data-hover-card-trigger=${table.tableId + '-clip-card'}">
         <span class="font-medium text-ink" data-row-label
               th:attr="data-hover-card-trigger=${row.primaryHoverCardMeta == null ? null : ('hover-card-' + row.primaryHoverCardMeta.id)}">
-            <span th:if="${row.primaryLabelHtml != null}" th:utext="${row.primaryLabelHtml}">Label</span>
-            <span th:unless="${row.primaryLabelHtml != null}" th:text="${row.primaryLabel}">Label</span>
+            <a th:remove="${row.primaryHref != null} ? none : tag" th:href="${row.primaryHref}" data-row-link
+               class="hover:text-accent hover:underline focus-visible:text-accent focus-visible:underline">
+                <span th:if="${row.primaryLabelHtml != null}" th:utext="${row.primaryLabelHtml}">Label</span>
+                <span th:unless="${row.primaryLabelHtml != null}" th:text="${row.primaryLabel}">Label</span>
+            </a>
         </span>
         <!-- th:if and th:replace on the same tag don't compose here: fragment
              inclusion resolves (and renders) before th:if's condition is applied,

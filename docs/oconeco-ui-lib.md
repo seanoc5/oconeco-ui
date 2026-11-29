@@ -308,9 +308,9 @@ What one-line rows do:
 - The actions cell comes from the app's `actionsFragment`, so the lib doesn't wrap it; keep its
   content to glyph buttons that fit `actionsColumnWidth`.
 
-## Row click and the leading glyph (UI policy §5)
+## Row click, the leading glyph and the label link (UI policy §5)
 
-Every `oconeco/table` row has one link and one click behaviour:
+Every `oconeco/table` row has one link (its label) and one expand behaviour (click, or the leading glyph):
 
 ```kotlin
 TableModelBuilder("topics", "/topics")
@@ -325,9 +325,13 @@ TableModelBuilder("watchlist", "/watchlist")
 TableRow(..., panelHref = "/watchlist/${w.id}/panel")
 ```
 
-- **Leading glyph = the only link.** A row with a `primaryHref` starts with its type glyph as a
-  real `<a data-row-link aria-label="Open …">` (Ctrl/middle-click opens a new tab). No
-  `entityIcon` anywhere falls back to `open` (an arrow). The label itself is plain text.
+- **Label = the only link; the leading glyph expands.** A row with a `primaryHref` renders its label
+  as a real `<a data-row-link>` (Ctrl/middle-click opens a new tab). The type glyph is a
+  `<button data-table-expand-toggle aria-expanded>` (with `aria-controls` the detail row, for `expandable()`)
+  that toggles the row, or loads the panel in a `detailsPanel` table. No `entityIcon` anywhere falls
+  back to `expand` (maximize icon). A table with no expansion (`wrapRows`) shows the glyph as decoration.
+  There is no chevron column and `columnCount` no longer counts one; an open row gets
+  `aria-expanded="true"` plus a left accent border and raised background.
 - **Click anywhere else** (not on a link, button, field, label, htmx trigger, popover, or
   `[data-no-row-expand]`; not a click that ends a text selection) does what
   `TableModel.expandMode` says, written as `data-table-expand` on the `<table>`:
@@ -344,8 +348,8 @@ TableRow(..., panelHref = "/watchlist/${w.id}/panel")
   the table's one native `<dialog>` (`#<tableId>-show-all`): the label as the title, then the
   snippet and each cell under its column header, copied from the rendered row. Esc closes the
   dialog first, then the row.
-- **Keys** (all through `keymap.js`): `j`/`k` or arrows move the row cursor, Enter opens the glyph
-  link, `e`/F2 expands (or loads the panel), `o` shows all, Esc collapses. `x` is still the
+- **Keys** (all through `keymap.js`): `j`/`k` or arrows move the row cursor, Enter opens the label
+  link, Space or Enter on the focused glyph button expands, `e`/F2 expands (or loads the panel), `o` shows all, Esc collapses. `x` is still the
   bulk-select toggle (`bulk-select-kit.js`): policy §5 gives `x` to expansion, and that clash
   is still open.
 - Events: `table:expand`, `table:collapse` (as before) and `table:panel` bubble from the row.
