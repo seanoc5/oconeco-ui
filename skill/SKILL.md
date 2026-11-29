@@ -71,6 +71,15 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
    may cap lower with a stated reason, never higher (corpusminder #1329). The
    pager goes at the top **and** bottom and shows "Showing X–Y of Z". Never page in
    the controller without rendering a pager.
+   **Item count:** every table shows the **filtered** total (the same query the rows
+   come from; it changes after every search, filter, sort or page swap, htmx swaps
+   included). It is always at the **bottom**, and "0 items" when nothing matches, never a
+   hidden bar. It is also at the **top** when there is room: by default on `xl` (1280px)
+   and wider, for a table with **6 or more body-content columns** (data columns; not the
+   bulk-select, expand or actions column). A page can force it on or off with
+   `TableModelBuilder.topCount(true/false)`. Below the threshold the top bar keeps
+   Previous/Next when there are several pages and drops only the count text. Hand-written
+   tables follow the same rule.
 4. **Sortable headers** with ▲/▼ and `aria-sort`.
 5. **Filters** sit in a panel above the table, collapsed by default. The toggle shows
    the active count ("Filters (2)"). Text search is debounced (`delay:300ms`).
@@ -359,6 +368,7 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
 
 - [ ] Primary field first and linked; no id column; hover card (or a follow-up noted)
 - [ ] `page`/`size`/`sort=field,dir` via `Pageable`; pager top + bottom; URL keeps state
+- [ ] Filtered item count at the bottom always ("0 items" when empty); at the top too on `xl`+ with 6+ content columns
 - [ ] Sortable headers; filter panel with count; debounced search; useful empty state
 - [ ] Every titled card is an `oconeco/panel` (collapses; height resize unless content cannot grow)
 - [ ] Dense spacing; no cards on index pages; token colours only

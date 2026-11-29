@@ -720,12 +720,38 @@ data class TableModel(
     val treeStates: Map<Any, TreeRowState> = emptyMap(),
     /** The line shown above a tree table saying why paging and sorting are off. Null unless [tree]. */
     val treeNote: String? = null,
+    /**
+     * Whether the item count also shows in the top pager bar (issue #102; the bottom bar always shows it).
+     * Null (the default) applies the rule: on at `xl` and wider, for a table with at least
+     * [TOP_COUNT_MIN_CONTENT_COLUMNS] body-content columns, off otherwise. `true` forces it on at every
+     * width, `false` off. Either way a multi-page table keeps its top Previous/Next controls; only
+     * the count text goes. Set with [TableModelBuilder.topCount].
+     */
+    val showTopCount: Boolean? = null,
 ) {
     /** CSS selector of the swappable table wrapper (stable id, see table.html). */
     val swapTarget: String get() = "#$tableId-wrap"
 
     /** CSS selector of the `htmx-indicator` "Loading" element inside the wrapper, for `hx-indicator` on in-place links. */
     val loadingSelector: String get() = "#$tableId-loading"
+
+    /**
+     * Body-content (data) columns: the primary column plus every visible column that is not [TableColumn.pinned]
+     * (a hand-built select checkbox). The bulk-select, expand-toggle and actions columns are not counted.
+     * Issue #102.
+     */
+    val contentColumnCount: Int get() = 1 + columns.count { !it.pinned }
+
+    /**
+     * How the top pager bar shows the item count (issue #102): `always`, `xl` (visible from Tailwind's `xl`,
+     * 1280px, up) or `off`. The template turns this into responsive classes; no JS measures anything.
+     */
+    val topCountMode: String
+        get() = when (showTopCount) {
+            true -> "always"
+            false -> "off"
+            null -> if (contentColumnCount >= TOP_COUNT_MIN_CONTENT_COLUMNS) "xl" else "off"
+        }
 
     /** Total `<td>`s in a row, for a detail row's `colspan`: primary + columns + an actions column + a bulk-select column (the expand toggle is the leading glyph in the primary cell, not a column of its own), each if present. */
     val columnCount: Int get() = 1 + columns.size + (if (actionsFragment != null) 1 else 0) + (if (selectable) 1 else 0)
@@ -775,6 +801,11 @@ data class TableModel(
      */
     val oneLinePrimaryWidthPercent: Int
         get() = primaryColumnWidthPercent ?: (100 - columns.sumOf { it.widthPercent ?: 0 }).coerceAtLeast(10)
+
+    companion object {
+        /** Body-content columns at which the top count shows by default (on `xl`+), issue #102. */
+        const val TOP_COUNT_MIN_CONTENT_COLUMNS = 6
+    }
 }
 
 /**
@@ -845,6 +876,7 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     private var actionsColumnWidthRem: Int? = null
     private var inPlace = false
     private var entityIcon: String? = null
+    private var showTopCount: Boolean? = null
     private var detailsPanelTarget: String? = null
     private var selectable = false
     private var selectionParamName = "ids"
@@ -984,6 +1016,8 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         this.treeExpandToDepth = expandToDepth
         this.treeExpandAncestorsOf = expandAncestorsOf
     }
+    /** Forces the top item count on or off; null (the default) applies the rule in [TableModel.showTopCount] (issue #102). */
+    fun topCount(show: Boolean?) = apply { this.showTopCount = show }
 
     /** Fixed width in rem for the actions column; see [TableModel.actionsColumnWidthRem]. */
     fun actionsColumnWidth(rem: Int) = apply { this.actionsColumnWidthRem = rem }
@@ -1199,6 +1233,7 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
             tree = tree,
             treeStates = builtTreeStates,
             treeNote = if (tree) TREE_NOTE else null,
+            showTopCount = showTopCount,
             selectable = selectable,
             selectionParamName = selectionParamName,
             bulkIncludeSelector = bulkIncludeSelector,
