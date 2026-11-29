@@ -388,7 +388,13 @@
         // it can't take focus, so the cursor steps over it. No other data row is ever hidden.
         var rows = all.filter(function (r) { return !r.classList.contains('hidden'); });
         if (rows.length === 0) return;
-        var next = rows.indexOf(all[st.activeIndex]) + delta;
+        // The remembered row can itself be hidden (its ancestor was collapsed after the cursor
+        // landed on it, issue #110). Start from the nearest visible row above it in document order
+        // (its collapsed ancestor), so j/k move relative to that, not from the top of the table.
+        var from = st.activeIndex;
+        while (from > 0 && all[from] && all[from].classList.contains('hidden')) from--;
+        var at = rows.indexOf(all[from]);
+        var next = (at < 0 ? 0 : at) + delta;
         if (next < 0) next = 0;
         if (next > rows.length - 1) next = rows.length - 1;
         st.activeIndex = all.indexOf(rows[next]);
