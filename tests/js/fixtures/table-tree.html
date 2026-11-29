@@ -63,6 +63,23 @@
       </tbody>
     </table>
   </div>
+  <p>with a details panel (expandMode=panel):</p>
+  <div style="width:700px">
+    <table id="p" style="width:100%" role="treegrid" data-table-tree="true" data-table-expand="panel" data-details-panel-target="#details" data-one-line="true">
+      <thead><tr><th style="width:100%">Name</th><th style="width:6rem">Docs</th></tr></thead>
+      <tbody>
+        <tr id="p-row-1" tabindex="-1" data-expanded="false" data-row-id="1" data-panel-href="/panel/1" aria-level="1" aria-expanded="true">
+          <td class="overflow-hidden" style="max-width:0"><div class="flexrow"><span aria-hidden="true" class="ind" style="width:0rem" data-tree-indent></span><button type="button" class="tog" data-tree-toggle tabindex="-1" aria-label="Collapse Root"><span aria-hidden="true" data-tree-glyph>▾</span></button><button type="button" id="p-glyph-1" data-table-expand-toggle aria-label="Details: Root">↗</button><span id="p-label-1" data-row-label>Root</span> <span data-tree-count>(1)</span></div></td>
+          <td>10</td>
+        </tr>
+        <tr id="p-row-2" tabindex="-1" data-expanded="false" data-row-id="2" data-panel-href="/panel/2" aria-level="2" data-tree-parent="1">
+          <td class="overflow-hidden" style="max-width:0"><div class="flexrow"><span aria-hidden="true" class="ind" style="width:1rem" data-tree-indent></span><span aria-hidden="true" class="sp" data-tree-spacer></span><button type="button" id="p-glyph-2" data-table-expand-toggle aria-label="Details: Child">↗</button><span id="p-label-2" data-row-label>Child</span></div></td>
+          <td>20</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div id="details"></div>
   <style>
     .hidden{display:none}
     .overflow-hidden{overflow:hidden}

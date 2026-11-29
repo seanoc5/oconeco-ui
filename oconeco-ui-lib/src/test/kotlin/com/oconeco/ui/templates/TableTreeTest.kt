@@ -158,6 +158,32 @@ class TableTreeTest {
     }
 
     @Test
+    fun `tree plus details panel renders the subtree toggle and the details glyph as two distinct buttons`() {
+        val withHref = rows.map { it.copy(panelHref = "/panel/${it.id}") }
+        val html = render(builder(withHref).detailsPanel("#details").tree().build())
+        assertContains(html, "data-table-expand=\"panel\"")
+        fun cell(id: Int) = Regex("<tr[^>]*id=\"forums-row-$id\".*?</tr>", RegexOption.DOT_MATCHES_ALL).find(html)!!.value
+        // Root is a parent: both buttons, toggle first, with different labels
+        val root = cell(1)
+        assertContains(root, "data-tree-toggle")
+        assertContains(root, "data-table-expand-toggle")
+        assertContains(root, "aria-label=\"Collapse Root\"")
+        assertContains(root, "aria-label=\"Details: Root\"")
+        assertTrue(root.indexOf("data-tree-toggle") < root.indexOf("data-table-expand-toggle"), "toggle sits left of the glyph")
+        // the two attributes live on different elements
+        val buttons = Regex("<button[^>]*>").findAll(root).map { it.value }.toList()
+        assertEquals(2, buttons.size, root)
+        assertEquals(1, buttons.count { it.contains("data-tree-toggle") })
+        assertEquals(1, buttons.count { it.contains("data-table-expand-toggle") })
+        assertFalse(buttons.first { it.contains("data-tree-toggle") }.contains("data-table-expand-toggle"))
+        // a leaf has the spacer and the glyph, but no subtree toggle
+        val leaf = cell(5)
+        assertFalse(leaf.contains("data-tree-toggle"), leaf)
+        assertContains(leaf, "data-tree-spacer")
+        assertContains(leaf, "aria-label=\"Details: Solo\"")
+    }
+
+    @Test
     fun `tree fails fast when the page total exceeds the rows rendered`() {
         val e = assertFailsWith<IllegalStateException> {
             builder().page(0, rows.size, rows.size + 5L, 2, rows.size).tree().build()
