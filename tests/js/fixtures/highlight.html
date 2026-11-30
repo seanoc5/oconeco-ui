@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>highlight.js fixture</title>
+<script src="load.js" data-widgets="highlight"></script>
+</head>
+<body>
+  <!-- ?menu=focused leaves this page's link out until the Complete button "swaps" it in. -->
+  <nav data-oc-nav id="menu">
+    <a href="other.html">Other page</a>
+    <details id="group"><summary>Group</summary><div id="group-items"></div></details>
+    <button type="button" data-oc-nav-complete id="complete">Complete</button>
+  </nav>
+  <main style="padding-top: 1500px">
+    <button type="button" id="go-btn">Suggest refactor</button>
+    <button type="button" id="hidden-btn" style="display:none">Hidden</button>
+    <div id="late-slot"></div>
+  </main>
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var here = location.pathname.split('/').pop();
+      function addLink() {
+        var a = document.createElement('a');
+        a.id = 'self-link';
+        a.href = here + '?x=1';
+        a.textContent = 'This page';
+        document.getElementById('group-items').appendChild(a);
+      }
+      window.__completeClicks = 0;
+      document.getElementById('complete').addEventListener('click', function () {
+        window.__completeClicks++;
+        setTimeout(function () {
+          addLink();
+          document.body.dispatchEvent(new CustomEvent('htmx:afterSettle', { bubbles: true }));
+        }, 50);
+      });
+      if (q.get('menu') !== 'focused') addLink();
+      if (q.has('late')) {
+        setTimeout(function () {
+          var b = document.createElement('button');
+          b.id = 'late-btn';
+          b.textContent = 'Late';
+          document.getElementById('late-slot').appendChild(b);
+        }, 600);
+      }
+    })();
+  </script>
+</body>
+</html>

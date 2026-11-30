@@ -302,9 +302,12 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
   coverage test (corpusminder's `NavEntryCoverageTest` is the model).
 - **Matching:** every typed word must match; label beats keywords beats description;
   word prefix and substring both count. Reference: fand-app `score()`. Don't write another.
-- **Page actions (proposed, not yet decided):** a named job button (Refresh All, Run check
-  now, Full Load) may get a `kind=action` row that opens its page with the button focused.
-  The palette never runs it. Per-row, destructive and Save-style buttons never go in.
+- **Page actions (decided 2026-11-30):** a named job button (Refresh All, Run check now,
+  Suggest refactor) gets a `kind=ACTION` registry row with `parentName`, `route`, `highlight`
+  (the button id) and an optional `requires` hint. Ctrl-K lists it under "Actions"; Enter opens
+  `route?ocHighlight=<id>` and `highlight.js` outlines the button (help me find). The palette
+  never runs it. Per-row, destructive and Save-style buttons never go in. Give the button a
+  stable id and the Focused/Complete "Complete" control `data-oc-nav-complete`.
 - Ctrl-K goes through `keymap.js`, not a private `keydown` listener.
 
 ## App chrome (every app)
