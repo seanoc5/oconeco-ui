@@ -1,0 +1,11 @@
+{
+  "name": "oconeco-ux-shots",
+  "private": true,
+  "description": "Headless screenshots of a running OconEco app behind Keycloak, for UI/UX layout review. Dev tooling only.",
+  "scripts": {
+    "shots": "node ux-shots.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0"
+  }
+}
