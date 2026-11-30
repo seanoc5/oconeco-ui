@@ -324,6 +324,7 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
   mode. Never label a Command-mode trigger plain "Search"; that word belongs to the
   header omnibar. An app without a palette builds one first.
 - **The frame:** the left menu and header are one frame, in one colour (or only the menu coloured, with a light header). Never two different strong colours.
+- **Favicon:** each app has its own (shape + palette colour: corpusminder square with tri-band, fand-app circle, SAMlytics hexagon, civicstrata shield), SVG + ICO + apple-touch, linked from every layout and the login page (oconeco-ui#117).
 - No footer on working pages; a quiet version number at the menu bottom is fine. Never colour or emphasise a footer.
 - **No right-hand menu.** The right column is an optional details panel that belongs to the page and can close; it is never the only way to reach a place.
 
