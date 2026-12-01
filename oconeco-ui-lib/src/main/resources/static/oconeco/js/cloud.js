@@ -18,7 +18,8 @@
  *   label        'Term cloud'      svg aria-label (chips: the list's aria-label)
  *   emptyMessage 'Nothing to show yet.'
  *   loadingMessage / errorMessage  (fetchAndRender) 'Loading...' / 'Could not load.'
- *   onClick(row) makes every word keyboard-operable: tabindex=0, role=button, Enter/Space
+ *   onClick(row) makes every word keyboard-operable: chips become native <button>s; svg words get
+ *                tabindex=0 + role=button, with Enter/Space through keymap.js (no keymap.js: chips)
  *   classOf(row) extra class(es) on each word; datasetFor(row) -> {name: value} becomes data-name="value"
  *   onRendered(svg|list)
  *   toRows(json) (fetchAndRender)   fetchInit (fetchAndRender; passed to fetch, e.g. headers)
@@ -64,13 +65,14 @@
         st.textContent =
             '.oc-cloud{display:block;width:100%;height:auto;font-family:inherit}' +
             '.oc-cloud text{fill:var(--oc-cloud-fill,var(--accent,#4338ca));font-family:inherit}' +
-            '.oc-cloud text[role=button],.oc-cloud-chip[role=button]{cursor:pointer}' +
+            '.oc-cloud text[role=button],button.oc-cloud-chip{cursor:pointer}' +
+            'button.oc-cloud-chip{font:inherit;background:none;border:0;padding:0;margin:0;text-align:inherit}' +
             '.oc-cloud text[role=button]:hover{text-decoration:underline}' +
             '.oc-cloud text[role=button]:focus,.oc-cloud text[role=button]:focus-visible{outline:2px solid var(--oc-cloud-fill,var(--accent,#4338ca));outline-offset:2px;text-decoration:underline}' +
             '.oc-cloud-chips{display:flex;flex-wrap:wrap;gap:.25rem .5rem;margin:0;padding:0;list-style:none}' +
             '.oc-cloud-chip{color:var(--oc-cloud-fill,var(--accent,#4338ca));line-height:1.3}' +
-            '.oc-cloud-chip[role=button]:hover{text-decoration:underline}' +
-            '.oc-cloud-chip[role=button]:focus-visible{outline:2px solid var(--oc-cloud-fill,var(--accent,#4338ca));outline-offset:2px}' +
+            'button.oc-cloud-chip:hover{text-decoration:underline}' +
+            'button.oc-cloud-chip:focus-visible{outline:2px solid var(--oc-cloud-fill,var(--accent,#4338ca));outline-offset:2px}' +
             '.oc-cloud-msg{margin:0;font-size:.875em;opacity:.75}';
         (document.head || document.documentElement).appendChild(st);
     }
@@ -125,16 +127,32 @@
             });
         }
         if (o.onClick) {
-            el.setAttribute('tabindex', '0');
-            el.setAttribute('role', 'button');
+            if (el.namespaceURI === SVGNS) { // an HTML chip is a native <button>; an svg word needs the ARIA
+                el.setAttribute('tabindex', '0');
+                el.setAttribute('role', 'button');
+            }
             el.addEventListener('click', function () { o.onClick(row); });
-            el.addEventListener('keydown', function (e) {
-                if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
-                    e.preventDefault();
-                    o.onClick(row);
-                }
-            });
         }
+    }
+
+    // Enter/Space on a focused svg word go through keymap.js, not a listener of this file's own
+    // (corpusminder's keydown_outside_keymap lint ratchet). One binding serves every cloud on the page;
+    // it acts only when focus is on a clickable svg word and leaves every other Enter/Space alone.
+    // Returns false when keymap.js is missing or refuses: the caller then draws chips (native buttons).
+    var keysReady = null;
+    function ensureKeys() {
+        if (keysReady !== null) return keysReady;
+        keysReady = !!(window.keymap && typeof window.keymap.register === 'function') && window.keymap.register({
+            id: 'oc-cloud.activate', scope: 'cloud', keys: ['Enter', 'Space'],
+            label: 'Open the focused cloud word',
+            handler: function (e) {
+                var el = document.activeElement;
+                if (!el || el.namespaceURI !== SVGNS || el.getAttribute('role') !== 'button' || !el.closest('svg.oc-cloud')) return;
+                e.preventDefault();
+                el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+            }
+        }) !== false;
+        return keysReady;
     }
 
     function drawChips(box, words, o) {
@@ -144,11 +162,18 @@
         ul.setAttribute('aria-label', o.label);
         words.forEach(function (w) {
             var li = document.createElement('li');
-            li.className = 'oc-cloud-chip';
-            li.style.fontSize = w.size + 'px';
-            li.textContent = w.text;
-            li.title = tip(w.row);
-            decorate(li, w.row, o);
+            // Clickable words are native buttons: Enter and Space work with no key listener at all.
+            var el = li;
+            if (o.onClick) {
+                el = document.createElement('button');
+                el.type = 'button';
+                li.appendChild(el);
+            }
+            el.className = 'oc-cloud-chip';
+            el.style.fontSize = w.size + 'px';
+            el.textContent = w.text;
+            el.title = tip(w.row);
+            decorate(el, w.row, o);
             ul.appendChild(li);
         });
         box.appendChild(ul);
@@ -220,7 +245,8 @@
 
         return ensureD3().then(function (ok) {
             if (token !== st.token) return null; // a newer render took over while d3 loaded
-            if (!ok) { // no layout engine: show the words as chips rather than nothing
+            // No layout engine, or clickable words with no keymap.js to give them Enter/Space: show chips.
+            if (!ok || (o.onClick && !ensureKeys())) {
                 var fallback = drawChips(box, words, o);
                 if (o.onRendered) o.onRendered(fallback);
                 return fallback;

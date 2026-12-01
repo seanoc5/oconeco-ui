@@ -173,7 +173,9 @@ test('chips view draws a list with no d3 and the same click contract', async ({ 
   await expect(page.locator('#box li')).toHaveCount(5);
   await expect(page.locator('#box svg')).toHaveCount(0);
   expect(await page.evaluate(() => !!(window.d3 && window.d3.layout))).toBe(false); // d3 not even loaded
-  await page.locator('#box li', { hasText: 'beta' }).focus();
+  await expect(page.locator('#box li > button.oc-cloud-chip')).toHaveCount(5); // native buttons, no role/tabindex needed
+  await expect(page.locator('#box [role=button]')).toHaveCount(0);
+  await page.locator('#box button', { hasText: 'beta' }).focus();
   await page.keyboard.press('Enter');
   expect(await page.evaluate(() => window.__clicks)).toEqual(['beta']);
 });
@@ -250,4 +252,39 @@ test('onFirstOpen runs immediately for a panel that is already open', async ({ p
     return c;
   });
   expect(n).toBe(1);
+});
+
+test('cloud.js installs no keydown listener of its own (keydown_outside_keymap lint)', async () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname,
+    '../../../oconeco-ui-lib/src/main/resources/static/oconeco/js/cloud.js'), 'utf8');
+  expect(src).not.toMatch(/addEventListener\(['"]keydown['"]/);
+});
+
+test('Enter/Space on other focused elements are left alone by the cloud binding', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  await page.evaluate(async (rows) => {
+    window.__clicks = [];
+    await window.OconecoCloud.render(document.getElementById('box'), rows, { onClick: (r) => window.__clicks.push(r.text) });
+    const b = document.createElement('button');
+    b.id = 'other';
+    b.onclick = () => window.__clicks.push('other');
+    document.body.appendChild(b);
+  }, ROWS);
+  await page.locator('#other').focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press(' ');
+  expect(await page.evaluate(() => window.__clicks)).toEqual(['other', 'other']); // once each, not swallowed or doubled
+});
+
+test('without keymap.js, clickable words are drawn as native-button chips', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  await page.evaluate(async (rows) => {
+    window.__clicks = [];
+    delete window.keymap;
+    await window.OconecoCloud.render(document.getElementById('box'), rows, { onClick: (r) => window.__clicks.push(r.text) });
+  }, ROWS);
+  await expect(page.locator('#box svg')).toHaveCount(0);
+  await page.locator('#box button', { hasText: 'gamma' }).focus();
+  await page.keyboard.press(' ');
+  expect(await page.evaluate(() => window.__clicks)).toEqual(['gamma']);
 });
