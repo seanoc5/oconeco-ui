@@ -141,6 +141,18 @@ To add a script: add a fixture page under `tests/js/fixtures/` (load the script 
    replacing daisyUI's browser-only choice (closes fand-app#1651) and deleting its local
    stopgap token definitions from PR #1887.
 
+## Page actions and `highlight.js` (corpusminder#3408)
+
+Policy section 8 rule 6. A palette payload entry with `"kind": "ACTION"` is listed under "Actions" as
+`name — parentName`; Enter opens `route?ocHighlight=<highlight>` (plus `via=PALETTE`) and hands the
+entry's `requires` hint to the next page through sessionStorage. Nothing on the page is run.
+
+Load `static/oconeco/js/highlight.js` on every page (after `toast.js` if the app has it). On a load with
+`ocHighlight` it strips the param, marks this page's menu link (`[data-oc-nav]`, else `.sidebar-nav`, else
+the first `<nav>`; opens closed `<details>`; clicks `[data-oc-nav-complete]` once if the link is missing),
+waits up to 3 s for the element, then scrolls, focuses and outlines it for 5 s; a missing or hidden element
+gets the `requires` hint as a toast. `window.ocHighlight.highlight(id, {hint})` does the same in-page.
+
 ## Omnibar opt-in modes (SAMlytics#904)
 
 `command-palette.js` is one palette for every app. Command mode (go to a screen) needs only

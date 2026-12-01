@@ -140,7 +140,8 @@
         var listed = {};
         entries.forEach(function (entry) { listed[entry.id] = true; });
         (payload || []).forEach(function (entry) {
-            if (!listed[entry.id]) {
+            // Browse lists screens; a page action (kind ACTION) is found by typing its name.
+            if (!listed[entry.id] && String(entry.kind || '').toUpperCase() !== 'ACTION') {
                 entries.push(entry);
             }
         });
@@ -851,8 +852,8 @@
     var ROW_IDLE_CLASS = ' hover:bg-surface-2';
 
     function rowKey(result) {
-        return result.kind === 'screen'
-            ? 'screen:' + result.item.id
+        return result.kind === 'screen' || result.kind === 'action'
+            ? result.kind + ':' + result.item.id
             : 'record:' + result.item.type + ':' + result.item.id;
     }
 
@@ -878,9 +879,16 @@
         var previousKey = !autoActive && activeIndex >= 0 && activeIndex < currentResults.length
             ? rowKey(currentResults[activeIndex])
             : null;
-        var screenRows = screenResults.map(function (entry) { return { kind: 'screen', item: entry }; });
+        // Page actions (kind ACTION, corpusminder#3408) come from the same payload as screens and are
+        // scored the same way; they render as their own "Actions" group right after the screens.
+        var screenRows = screenResults.filter(function (entry) { return !isActionEntry(entry); })
+            .map(function (entry) { return { kind: 'screen', item: entry }; });
+        var actionRows = screenResults.filter(isActionEntry)
+            .map(function (entry) { return { kind: 'action', item: entry }; });
         var recordRows = recordResults.map(function (row) { return { kind: 'record', item: row }; });
-        currentResults = shorthandActive ? recordRows.concat(screenRows) : screenRows.concat(recordRows);
+        currentResults = shorthandActive
+            ? recordRows.concat(screenRows, actionRows)
+            : screenRows.concat(actionRows, recordRows);
         var nextIndex = -1;
         if (previousKey !== null) {
             for (var i = 0; i < currentResults.length; i++) {
@@ -949,6 +957,26 @@
         typeBadge.className = 'text-[11px] uppercase tracking-wide text-gray-400 flex-shrink-0';
         typeBadge.textContent = row.context || row.type || '';
         li.appendChild(typeBadge);
+        return li;
+    }
+
+    function isActionEntry(entry) {
+        return !!entry && String(entry.kind || '').toUpperCase() === 'ACTION';
+    }
+
+    // A page action row (corpusminder#3408): "Suggest refactor — Concept Builder", its summary below.
+    // Picking it opens that page and points at the control; the palette never runs the action.
+    function createActionRow(entry, index) {
+        var li = createScreenRow(entry, index);
+        li.dataset.actionId = String(entry.id);
+        var parent = entry.parentName || entry.parentLabel || '';
+        if (parent) {
+            var nameSpan = li.querySelector('span');
+            var parentSpan = document.createElement('span');
+            parentSpan.className = 'font-normal text-gray-500';
+            parentSpan.textContent = '— ' + parent;
+            nameSpan.parentNode.insertBefore(parentSpan, nameSpan.nextSibling);
+        }
         return li;
     }
 
@@ -1048,7 +1076,15 @@
         var jumpGroup = null;
         var screensGroup = null;
         var recordsGroup = null;
+        var actionsGroup = null;
         currentResults.forEach(function (result, index) {
+            if (result.kind === 'action') {
+                var actionLi = createActionRow(result.item, index);
+                bindRow(actionLi, result, index);
+                actionsGroup = actionsGroup || appendGroup('Actions');
+                actionsGroup.appendChild(actionLi);
+                return;
+            }
             if (result.kind === 'screen') {
                 var screenLi = createScreenRow(result.item, index);
                 bindRow(screenLi, result, index);
@@ -1112,6 +1148,18 @@
         return typeof route === 'string' && /^\/(?![\/\\])[^\u0000-\u001f\u007f]*$/.test(route);
     }
 
+    // A page action's route plus ?ocHighlight=<element id> (before any #fragment), which highlight.js
+    // on the landing page reads. No id: the route unchanged (the page opens, nothing is pointed at).
+    function withHighlight(route, id) {
+        if (!id) {
+            return route;
+        }
+        var hashAt = route.indexOf('#');
+        var base = hashAt === -1 ? route : route.slice(0, hashAt);
+        var fragment = hashAt === -1 ? '' : route.slice(hashAt);
+        return base + (base.indexOf('?') === -1 ? '?' : '&') + 'ocHighlight=' + encodeURIComponent(id) + fragment;
+    }
+
     // BEGIN via (extracted and run by tests/js/palette-score.test.js; keep it free of DOM and page globals)
     // Appends the ?via= tracking parameter to a route. A route may end in a #fragment (a page
     // action opens its page with a button focused: "/admin/batch#run-parity-check"); the query
@@ -1146,6 +1194,12 @@
         }
         // Search rows and the Discover row carry no ?via= marker: PageVisitSource has no value for them
         // (the Referer heuristic files them as LINK), and 'PALETTE' would count them as picked screens.
+        if (result.kind === 'action') {
+            route = withHighlight(route, result.item.highlight);
+            if (result.item.highlight && window.ocHighlight) {
+                window.ocHighlight.rememberHint(result.item.highlight, result.item.requires);
+            }
+        }
         var url = result.kind === 'search' || result.kind === 'discover'
             ? route
             : withVia(route, result.kind === 'record' ? 'PALETTE_ENTITY' : 'PALETTE');
