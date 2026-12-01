@@ -2246,7 +2246,7 @@
         }
 
         input.addEventListener('input', handleInput);
-        input.addEventListener('keydown', handlePaletteKeydown);
+        input.addEventListener('keydown', handlePaletteKeydown); // keymap-exempt: omnibar input's own arrows/Enter/Escape while it has focus
 
         // Ctrl-K/Ctrl-J/`/` via the shared registry (issue #1067, #1350); Escape-to-close while
         // the omnibar is open stays on handlePaletteKeydown above (input-scoped, widget-internal).
