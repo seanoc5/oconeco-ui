@@ -78,7 +78,7 @@
     window.addEventListener('resize', reposition);
     window.addEventListener('scroll', reposition, true);
 
-    document.addEventListener('keydown', function (event) {
+    document.addEventListener('keydown', function (event) { // keymap-exempt: only stops Enter submitting a focused input[data-display-mode]
         if (event.key !== 'Enter') return;
         var t = event.target;
         if (t && t.matches && t.matches('input[data-display-mode]')) event.preventDefault();

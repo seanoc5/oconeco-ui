@@ -13,7 +13,7 @@
 // One detail row open per table (accordion). No persisted state (no URL/sessionStorage/
 // localStorage) -- state lives only in memory for the current page view, same precedent as
 // collections-table.js (#1107). Keyboard shortcuts go through the shared window.keymap
-// registry (#1067); this file never adds its own `addEventListener('keydown', ...)`.
+// registry (#1067); this file never adds a raw keydown listener of its own.
 (function () {
     // fand-app loads this script inside <main>, which htmx swaps (and re-evaluates) on every history
     // restore. A second run would stack another htmx.onLoad / htmx:historyRestore listener, each
