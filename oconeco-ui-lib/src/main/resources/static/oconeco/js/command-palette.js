@@ -116,7 +116,8 @@
             search: words.indexOf('search') !== -1,
             ask: words.indexOf('ask') !== -1,
             jump: words.indexOf('jump') !== -1,
-            browse: words.indexOf('browse') !== -1
+            browse: words.indexOf('browse') !== -1,
+            heuresis: words.indexOf('heuresis') !== -1
         };
     }
 
@@ -170,6 +171,54 @@
             prefixes['#'] = 'search';
         }
         return prefixes;
+    }
+
+    // Heuresis (working title, docs/proposals/2026-11-30-omnibar-tabs.md, build step 1): the omnibar as a
+    // floating dialog with tabs. Step 1 maps today's three modes onto three tabs and adds no endpoint:
+    // All = auto mode (lists only, never switches to Ask by itself, Q5), Pages & Actions = Command frozen,
+    // Ask = Ask frozen. A frozen Search (`#`) has no tab of its own until step 2 and shows under All.
+    var HEURESIS_TABS = [
+        { id: 'all', label: 'All', mode: 'command', frozen: false },
+        { id: 'pages', label: 'Pages & Actions', mode: 'command', frozen: true },
+        { id: 'ask', label: 'Ask', mode: 'ask', frozen: true, needs: 'ask' }
+    ];
+
+    /** The tabs this app shows: the ones whose endpoints it opted into. */
+    function heuresisTabs(features) {
+        return HEURESIS_TABS.filter(function (tab) { return !tab.needs || features[tab.needs]; });
+    }
+
+    /** Which tab a mode belongs to. */
+    function heuresisTabFor(mode, isFrozen) {
+        if (mode === 'ask') {
+            return 'ask';
+        }
+        return mode === 'command' && isFrozen ? 'pages' : 'all';
+    }
+
+    /** The tab [delta] steps from [current] (wrapping), among [tabs]; an unknown current starts from All. */
+    function heuresisStep(tabs, current, delta) {
+        var ids = tabs.map(function (tab) { return tab.id; });
+        var i = Math.max(0, ids.indexOf(current));
+        return ids[(i + delta + ids.length) % ids.length];
+    }
+
+    /**
+     * Where the dialog goes: the saved box, clamped to stay fully on screen, or a
+     * centred default (48rem x 32rem, smaller on a small screen). [saved] fields may be missing or null.
+     */
+    function heuresisGeometry(saved, vw, vh) {
+        saved = saved || {};
+        var gutter = 16;
+        var w = Math.round(Math.min(vw - 2 * gutter, saved.widthPx > 0 ? saved.widthPx : 768));
+        var h = Math.round(Math.min(vh - 2 * gutter, saved.heightPx > 0 ? saved.heightPx : Math.min(512, vh * 0.7)));
+        w = Math.max(Math.min(320, vw - 2 * gutter), w);
+        h = Math.max(Math.min(200, vh - 2 * gutter), h);
+        var left = typeof saved.leftPx === 'number' ? saved.leftPx : (vw - w) / 2;
+        var top = typeof saved.topPx === 'number' ? saved.topPx : Math.round(vh * 0.12);
+        left = Math.min(Math.max(gutter, left), Math.max(gutter, vw - w - gutter));
+        top = Math.min(Math.max(gutter, top), Math.max(gutter, vh - h - gutter));
+        return { leftPx: Math.round(left), topPx: Math.round(top), widthPx: w, heightPx: h };
     }
     // END features
 
@@ -448,6 +497,7 @@
             webToggle.classList.toggle('hidden', currentMode !== 'search');
         }
         syncModeMenu();
+        syncHeuresisTabs();
     }
 
     function syncModeMenu() {
@@ -638,6 +688,7 @@
         } else {
             input.removeAttribute('aria-activedescendant');
         }
+        syncHeuresisFoot();
     }
 
     function readCache() {
@@ -1003,6 +1054,8 @@
 
     function bindRow(li, result, index) {
         li.className = ROW_CLASS + (index === activeIndex ? ROW_ACTIVE_CLASS : ROW_IDLE_CLASS);
+        var item = result && result.item;
+        li.dataset.summary = (item && (item.summary || item.snippet || item.description)) || ''; // the Heuresis footer line
         li.addEventListener('mouseenter', function () {
             activeIndex = index;
             autoActive = false;
@@ -1137,6 +1190,7 @@
             var isActive = Number(items[i].dataset.index) === activeIndex;
             items[i].className = ROW_CLASS + (isActive ? ROW_ACTIVE_CLASS : ROW_IDLE_CLASS);
         }
+        syncHeuresisFoot();
     }
 
     /**
@@ -1669,7 +1723,8 @@
         var shorthand = entityJumpEnabled && !!parseShorthand(input.value);
         // A question-shaped query picks Ask, whatever the screens say (issue #2302); the record-jump
         // grammar stays Command. The chip flips back on its own when the text stops being a question.
-        if (features.ask && !shorthand && isQuestionShaped(value)) {
+        // Heuresis's All tab only lists (Q5): asking is the Ask tab, Ctrl+J or the `?` prefix.
+        if (features.ask && !heuresisOn && !shorthand && isQuestionShaped(value)) {
             cancelSearch();
             cancelRecordRequest();
             autoVerdict = 'ask';
@@ -1749,6 +1804,9 @@
         if (event.key === 'Escape') {
             event.preventDefault();
             closeOmnibar();
+        } else if (event.key === 'Tab' && heuresisOn) {
+            // In the dialog Tab is an ordinary Tab between its controls (Q4); Alt+Left/Right switch tabs.
+            return;
         } else if (event.key === 'Tab' && !event.shiftKey && MODE_ORDER.length > 1) {
             // Tab cycles the mode and freezes it (section 7); it never leaves the omnibar.
             event.preventDefault();
@@ -1770,6 +1828,292 @@
                 navigateTo(target, modifier);
             }
         }
+    }
+
+    // --- Heuresis dialog (working title; proposal docs/proposals/2026-11-30-omnibar-tabs.md, step 1) ---
+    // Opt-in through data-omnibar-features="... heuresis". The header input becomes a launcher: a click
+    // or a keystroke in it opens a floating, non-modal <dialog> (show(), not showModal(), so the page stays
+    // readable behind it) that holds its own input, a tab strip and the app's existing results list
+    // (#command-palette-overlay is moved into it, ids kept). Every other omnibar behaviour (matching,
+    // Search, Ask, records, Enter) is unchanged: the code above simply works on the dialog's input.
+    // The tab strip drags the dialog; its bottom-right corner resizes it (CSS resize). Position, size and
+    // the last tab are saved per user through the panel prefs endpoint (PanelState leftPx/topPx/widthPx/
+    // heightPx/tab, panel id "heuresis"), read back from the launcher's data-heuresis-state JSON. No
+    // localStorage. Keys: Alt+Left/Right switch tabs, Tab moves between the dialog's controls, Esc closes.
+
+    var HEURESIS_PANEL_ID = 'heuresis';
+    var heuresisOn = false;
+    var heuresisDialog = null;
+    var heuresisLauncher = null; // the header's #command-palette-input once the dialog owns typing
+    var heuresisTabButtons = {};
+    var heuresisFoot = null;
+    var heuresisSaved = {}; // the viewer's saved state: leftPx, topPx, widthPx, heightPx, tab
+    var heuresisReturnFocus = null;
+    var heuresisSizeTimer = null;
+
+    function heuresisSave(field, value) {
+        if (heuresisSaved[field] === value) {
+            return;
+        }
+        heuresisSaved[field] = value;
+        var meta = document.querySelector('meta[name="oconeco-panel-prefs-url"]');
+        if (!meta || !meta.content) {
+            return;
+        }
+        var body = { panelId: HEURESIS_PANEL_ID };
+        body[field] = value;
+        var headers = csrfHeaders();
+        headers['Content-Type'] = 'application/json';
+        fetch(meta.content, { method: 'PUT', credentials: 'same-origin', headers: headers, body: JSON.stringify(body) })
+            .catch(function () { /* a lost save only costs the remembered box or tab */ });
+    }
+
+    function heuresisCurrentTab() {
+        return heuresisTabFor(currentMode, frozen);
+    }
+
+    function heuresisTabOpts(tabId) {
+        var tab = heuresisTabs(features).filter(function (t) { return t.id === tabId; })[0] || HEURESIS_TABS[0];
+        return { mode: tab.mode, frozen: tab.frozen };
+    }
+
+    /** Marks the current tab selected and remembers it for the next Ctrl+K (Q3). */
+    function syncHeuresisTabs() {
+        if (!heuresisOn) {
+            return;
+        }
+        var current = heuresisCurrentTab();
+        Object.keys(heuresisTabButtons).forEach(function (id) {
+            var on = id === current;
+            heuresisTabButtons[id].setAttribute('aria-selected', on ? 'true' : 'false');
+            heuresisTabButtons[id].tabIndex = on ? 0 : -1;
+        });
+        if (isOpen) {
+            heuresisSave('tab', current);
+        }
+    }
+
+    function chooseHeuresisTab(tabId) {
+        var opts = heuresisTabOpts(tabId);
+        if (isOpen) {
+            setMode(opts.mode, opts.frozen);
+            syncHeuresisTabs(); // setMode is a no-op when the mode is unchanged
+        } else {
+            openOmnibar({ mode: opts.mode, frozen: opts.frozen });
+        }
+    }
+
+    function placeHeuresis() {
+        var g = heuresisGeometry(heuresisSaved, window.innerWidth, window.innerHeight);
+        heuresisDialog.style.left = g.leftPx + 'px';
+        heuresisDialog.style.top = g.topPx + 'px';
+        heuresisDialog.style.width = g.widthPx + 'px';
+        heuresisDialog.style.height = g.heightPx + 'px';
+    }
+
+    /** The footer: the highlighted row's summary on the left, the Enter hint on the right. */
+    function syncHeuresisFoot() {
+        if (!heuresisFoot) {
+            return;
+        }
+        var active = resultsList.querySelector('[data-index="' + activeIndex + '"]');
+        heuresisFoot.firstChild.textContent = active ? (active.dataset.summary || '') : '';
+    }
+
+    function startHeuresisDrag(event) {
+        if (event.button !== 0 || event.target.closest('button, input, a')) {
+            return;
+        }
+        event.preventDefault();
+        var startX = event.clientX;
+        var startY = event.clientY;
+        var rect = heuresisDialog.getBoundingClientRect();
+        function move(e) {
+            var g = heuresisGeometry({ leftPx: rect.left + e.clientX - startX, topPx: rect.top + e.clientY - startY,
+                widthPx: rect.width, heightPx: rect.height }, window.innerWidth, window.innerHeight);
+            heuresisDialog.style.left = g.leftPx + 'px';
+            heuresisDialog.style.top = g.topPx + 'px';
+        }
+        function up() {
+            document.removeEventListener('pointermove', move);
+            document.removeEventListener('pointerup', up);
+            heuresisSave('leftPx', parseInt(heuresisDialog.style.left, 10));
+            heuresisSave('topPx', parseInt(heuresisDialog.style.top, 10));
+        }
+        document.addEventListener('pointermove', move);
+        document.addEventListener('pointerup', up);
+    }
+
+    function noteHeuresisResize() {
+        if (!isOpen) {
+            return;
+        }
+        clearTimeout(heuresisSizeTimer);
+        heuresisSizeTimer = setTimeout(function () {
+            var rect = heuresisDialog.getBoundingClientRect();
+            heuresisSave('widthPx', Math.round(rect.width));
+            heuresisSave('heightPx', Math.round(rect.height));
+        }, 400);
+    }
+
+    /** Alt+Left/Right switch tabs and Esc closes, from anywhere in the dialog. */
+    function handleHeuresisKeydown(event) {
+        if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+            event.preventDefault(); // Alt+Left is the browser's Back otherwise
+            var next = heuresisStep(heuresisTabs(features), heuresisCurrentTab(), event.key === 'ArrowRight' ? 1 : -1);
+            chooseHeuresisTab(next);
+            if (heuresisTabButtons[next] && document.activeElement && document.activeElement.getAttribute('role') === 'tab') {
+                heuresisTabButtons[next].focus();
+            }
+        } else if (event.key === 'Escape' && isOpen) {
+            event.preventDefault();
+            closeOmnibar();
+        } else if (!event.altKey && event.target.getAttribute('role') === 'tab' && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+            // A focused tab answers plain arrows too (WAI-ARIA tabs pattern).
+            event.preventDefault();
+            var to = heuresisStep(heuresisTabs(features), heuresisCurrentTab(), event.key === 'ArrowRight' ? 1 : -1);
+            chooseHeuresisTab(to);
+            heuresisTabButtons[to].focus();
+        }
+    }
+
+    /** Typing into the header launcher moves the text into the dialog, on the last tab used. */
+    function handleLauncherInput() {
+        var text = heuresisLauncher.value;
+        heuresisLauncher.value = '';
+        var opts = isOpen ? { mode: currentMode, frozen: frozen } : heuresisTabOpts(heuresisSaved.tab);
+        if (!isOpen) {
+            openOmnibar(opts);
+        }
+        input.value = text;
+        input.dispatchEvent(new Event('input'));
+    }
+
+    function buildHeuresis() {
+        heuresisLauncher = input;
+        try {
+            heuresisSaved = JSON.parse(heuresisLauncher.getAttribute('data-heuresis-state') || '{}') || {};
+        } catch (e) {
+            heuresisSaved = {};
+        }
+        heuresisLauncher.setAttribute('aria-haspopup', 'dialog');
+        heuresisLauncher.setAttribute('aria-controls', 'heuresis-dialog');
+        heuresisLauncher.removeAttribute('aria-autocomplete');
+        heuresisLauncher.removeAttribute('role'); // a plain text box now: what is typed moves into the dialog
+        heuresisLauncher.setAttribute('aria-expanded', 'false');
+
+        heuresisDialog = document.createElement('dialog');
+        heuresisDialog.id = 'heuresis-dialog';
+        heuresisDialog.className = 'heuresis';
+        heuresisDialog.setAttribute('aria-label', 'Search');
+
+        var head = document.createElement('div');
+        head.className = 'heuresis-head';
+        head.setAttribute('data-heuresis-drag', '');
+        var strip = document.createElement('div');
+        strip.setAttribute('role', 'tablist');
+        strip.setAttribute('aria-label', 'What to look for');
+        heuresisTabs(features).forEach(function (tab) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.setAttribute('role', 'tab');
+            b.id = 'heuresis-tab-' + tab.id;
+            b.setAttribute('data-heuresis-tab', tab.id);
+            b.setAttribute('aria-controls', 'command-palette-overlay');
+            b.textContent = tab.label;
+            b.addEventListener('click', function () {
+                chooseHeuresisTab(tab.id);
+                input.focus();
+            });
+            heuresisTabButtons[tab.id] = b;
+            strip.appendChild(b);
+        });
+        head.appendChild(strip);
+        var grip = document.createElement('span');
+        grip.className = 'heuresis-grip';
+        grip.setAttribute('aria-hidden', 'true');
+        head.appendChild(grip);
+        var close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'heuresis-close';
+        close.setAttribute('aria-label', 'Close (Esc)');
+        close.textContent = '×';
+        close.addEventListener('click', closeOmnibar);
+        head.appendChild(close);
+        head.addEventListener('pointerdown', startHeuresisDrag);
+        heuresisDialog.appendChild(head);
+
+        var row = document.createElement('div');
+        row.className = 'heuresis-input-row';
+        var dialogInput = document.createElement('input');
+        dialogInput.id = 'heuresis-input';
+        dialogInput.type = 'text';
+        dialogInput.autocomplete = 'off';
+        dialogInput.spellcheck = false;
+        dialogInput.setAttribute('role', 'combobox');
+        dialogInput.setAttribute('aria-expanded', 'false');
+        dialogInput.setAttribute('aria-autocomplete', 'list');
+        dialogInput.setAttribute('aria-controls', 'command-palette-results');
+        dialogInput.setAttribute('aria-label', 'Search');
+        row.appendChild(dialogInput);
+        heuresisDialog.appendChild(row);
+
+        overlay.className = 'heuresis-results';
+        resultsList.classList.remove('max-h-80');
+        heuresisDialog.appendChild(overlay);
+
+        heuresisFoot = document.createElement('div');
+        heuresisFoot.className = 'heuresis-foot';
+        heuresisFoot.appendChild(document.createElement('span'));
+        var hint = document.createElement('span');
+        hint.textContent = 'Alt+←/→ tabs · Enter ↵';
+        heuresisFoot.appendChild(hint);
+        heuresisDialog.appendChild(heuresisFoot);
+
+        document.body.appendChild(heuresisDialog);
+        heuresisDialog.addEventListener('keydown', handleHeuresisKeydown); // keymap-exempt: the dialog's own tab keys and Esc while focus is inside it
+        heuresisDialog.addEventListener('close', function () { closeOmnibar(); });
+        if (typeof ResizeObserver === 'function') {
+            new ResizeObserver(noteHeuresisResize).observe(heuresisDialog);
+        }
+
+        // The header input is a launcher only (Q6): typing or clicking opens the dialog.
+        heuresisLauncher.addEventListener('click', function () {
+            if (!isOpen) {
+                openOmnibar(heuresisTabOpts(heuresisSaved.tab));
+            }
+        });
+        heuresisLauncher.addEventListener('input', handleLauncherInput);
+        heuresisLauncher.addEventListener('keydown', function (event) { // keymap-exempt: launcher's own Enter/ArrowDown
+            if (event.key === 'Enter' || event.key === 'ArrowDown') {
+                event.preventDefault();
+                openOmnibar(heuresisTabOpts(heuresisSaved.tab));
+            }
+        });
+        input = dialogInput;
+    }
+
+    function showHeuresis() {
+        heuresisReturnFocus = document.activeElement === heuresisLauncher ? heuresisLauncher
+            : (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
+        placeHeuresis();
+        if (!heuresisDialog.open) {
+            heuresisDialog.show();
+        }
+        heuresisLauncher.setAttribute('aria-expanded', 'true');
+        syncHeuresisTabs();
+    }
+
+    function hideHeuresis() {
+        var hadFocus = heuresisDialog.contains(document.activeElement);
+        if (heuresisDialog.open) {
+            heuresisDialog.close();
+        }
+        heuresisLauncher.setAttribute('aria-expanded', 'false');
+        if (hadFocus && heuresisReturnFocus && heuresisReturnFocus.isConnected) {
+            heuresisReturnFocus.focus();
+        }
+        heuresisReturnFocus = null;
     }
 
     // --- Ask panel (issue #2302) ---
@@ -2086,7 +2430,11 @@
         isOpen = true;
         currentMode = mode;
         frozen = isFrozen;
-        overlay.classList.remove('hidden');
+        if (heuresisOn) {
+            showHeuresis();
+        } else {
+            overlay.classList.remove('hidden');
+        }
         input.setAttribute('aria-expanded', 'true');
         updateModeChip();
         if (hasPrefill) {
@@ -2126,9 +2474,13 @@
         isOpen = false;
         cancelRecordRequest(); // Esc/close also aborts the in-flight record request (design 4.6)
         cancelSearch(); // ... and the pending or in-flight search (issue #2150)
-        overlay.classList.add('hidden');
         input.setAttribute('aria-expanded', 'false');
         input.removeAttribute('aria-activedescendant');
+        if (heuresisOn) {
+            hideHeuresis();
+        } else {
+            overlay.classList.add('hidden');
+        }
     }
 
     // htmx.onLoad fires once for document.body on initial load, then again for each
@@ -2167,6 +2519,16 @@
         resumeEntry = buildResumeEntry();
         autoPlaceholder = input.getAttribute('placeholder');
         modeMenu = document.getElementById('command-palette-mode-menu');
+        heuresisOn = features.heuresis;
+        if (heuresisOn) {
+            // The header chip and its mode menu give way to the dialog's tab strip.
+            if (modeChip) {
+                modeChip.hidden = true;
+            }
+            modeChip = null;
+            modeMenu = null;
+            buildHeuresis(); // from here on `input` is the dialog's own input
+        }
         updateModeChip();
 
         // Both the header trigger and the sidebar command button (issue #1099) share this
@@ -2190,6 +2552,9 @@
                 return;
             }
             if (anchorEl && anchorEl.contains(event.target)) {
+                return;
+            }
+            if (heuresisDialog && heuresisDialog.contains(event.target)) {
                 return;
             }
             if (event.target.closest && event.target.closest('[data-command-palette-trigger]')) {
@@ -2232,7 +2597,7 @@
             modeMenu = null; // no menu markup (or no popover support): the chip cycles, as before
             modeChip.addEventListener('click', cycleMode);
         }
-        if (modeChip && features.search) {
+        if ((modeChip || heuresisOn) && features.search) {
             // Web toggle (issue #2303): built here so the header markup in each app stays unchanged.
             // Visible only in Search mode; a button, so Enter/Space work once it has focus.
             webToggle = document.createElement('button');
@@ -2240,7 +2605,11 @@
             webToggle.id = 'command-palette-web-toggle';
             webToggle.textContent = 'Web';
             webToggle.title = 'Also search the web (Ctrl+Shift+F)';
-            modeChip.insertAdjacentElement('afterend', webToggle);
+            if (heuresisOn) {
+                heuresisDialog.querySelector('.heuresis-close').insertAdjacentElement('beforebegin', webToggle);
+            } else {
+                modeChip.insertAdjacentElement('afterend', webToggle);
+            }
             webToggle.addEventListener('click', toggleWeb);
             syncWebToggle();
         }
@@ -2255,10 +2624,11 @@
                 id: 'nav.command-palette',
                 scope: 'global',
                 keys: ['$mod+K'],
-                label: 'Open omnibar in Command mode',
+                label: heuresisOn ? 'Open search on the last tab used' : 'Open omnibar in Command mode',
                 handler: function (event) {
                     event.preventDefault();
-                    isOpen ? closeOmnibar() : openOmnibar({ mode: 'command', frozen: true });
+                    // Heuresis: Ctrl+K reopens the last tab used, All the first time (Q3).
+                    isOpen ? closeOmnibar() : openOmnibar(heuresisOn ? heuresisTabOpts(heuresisSaved.tab) : { mode: 'command', frozen: true });
                 }
             });
             if (features.ask) {

@@ -276,6 +276,11 @@ reference pages):
 
 ## Omnibar
 
+- **Heuresis (decided 2026-12-01, policy §7; opt-in with the `heuresis` feature word):** the omnibar
+  is a floating, non-modal, draggable, resizable `<dialog>` with tabs (step 1: All, Pages & Actions,
+  Ask). The header input is a launcher only. All never switches to Ask by itself. Ctrl+K reopens the
+  last tab; Alt+←/→ switch tabs; Tab moves focus. Box and last tab saved as `PanelState` fields.
+  The bullets below describe apps not yet opted in.
 - **One input, three modes:** Command, Search, Ask. A chip shows the current mode.
 - `/` opens it in auto mode. Ctrl+K and Ctrl+J freeze the mode until it's dismissed.
 - Typing `>`, `?` or `#` as the first character freezes Command, Ask or Search.

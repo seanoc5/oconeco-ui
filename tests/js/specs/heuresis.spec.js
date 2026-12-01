@@ -1,0 +1,169 @@
+// Heuresis (working title): the omnibar as a floating, tabbed search dialog.
+// Proposal docs/proposals/2026-11-30-omnibar-tabs.md, build step 1. Opt-in: data-omnibar-features="... heuresis".
+const { test, expect } = require('@playwright/test');
+const { fixtureUrl } = require('./helpers');
+
+let pageErrors;
+test.beforeEach(({ page }) => {
+  pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+});
+test.afterEach(() => {
+  expect(pageErrors).toEqual([]);
+});
+
+const ENTRIES = [
+  { id: 'a', name: 'Opportunities', route: '/opportunities', summary: 'Browse notices', sectionName: 'Data', keywords: 'notices contracts' },
+  { id: 'b', name: 'Settings', route: '/settings', summary: 'Your settings', sectionName: 'Account', keywords: 'preferences' },
+];
+
+// Opens the fixture with Heuresis on; records every prefs PUT body and every Ask/agent call.
+async function open(page, testInfo, opts = {}) {
+  const saves = [];
+  const calls = [];
+  await page.route('**/api/**', (route) => {
+    const req = route.request();
+    const p = new URL(req.url()).pathname;
+    calls.push(p);
+    if (p === '/api/nav/palette') {
+      return route.fulfill({ json: { entries: ENTRIES }, headers: { ETag: '"v1"' } });
+    }
+    if (p === '/api/prefs/panel' && req.method() === 'PUT') {
+      saves.push(JSON.parse(req.postData()));
+      return route.fulfill({ status: 204, body: '' });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  const features = opts.features || 'ask heuresis';
+  let q = '&features=' + encodeURIComponent(features) + '&prefs=' + encodeURIComponent('/api/prefs/panel');
+  if (opts.state) {
+    q += '&state=' + encodeURIComponent(JSON.stringify(opts.state));
+  }
+  await page.goto(fixtureUrl('omnibar.html', testInfo) + q);
+  await expect(page.locator('#heuresis-dialog')).toHaveCount(1); // built at init, just before the keys are registered
+  return { saves, calls };
+}
+
+const dialog = (page) => page.locator('#heuresis-dialog');
+const tab = (page, id) => page.locator('[data-heuresis-tab="' + id + '"]');
+
+test('Ctrl+K opens a floating dialog on All the first time, with the results inside it', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  await expect(dialog(page)).not.toHaveAttribute('open', '');
+  await page.keyboard.press('Control+K');
+  await expect(dialog(page)).toHaveAttribute('open', '');
+  await expect(page.locator('#heuresis-input')).toBeFocused();
+  await expect(tab(page, 'all')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#heuresis-dialog #command-palette-results')).toHaveCount(1);
+  await page.keyboard.type('sett');
+  await expect(page.locator('#command-palette-results li[role="option"]')).toHaveCount(1);
+  await expect(page.locator('.heuresis-foot')).toContainText('Your settings');
+  // non-modal: the page behind stays usable
+  await expect(page.locator('#after')).toBeEnabled();
+});
+
+test('three tabs (All, Pages & Actions, Ask); only two without the Ask endpoint', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  await expect(page.locator('#heuresis-dialog [role="tab"]')).toHaveText(['All', 'Pages & Actions', 'Ask']);
+  await page.unrouteAll();
+  await open(page, testInfo, { features: 'heuresis' });
+  await expect(page.locator('#heuresis-dialog [role="tab"]')).toHaveText(['All', 'Pages & Actions']);
+});
+
+test('Alt+Right/Left switch tabs; Tab moves focus instead of cycling the mode', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  await page.keyboard.press('Control+K');
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(tab(page, 'pages')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(tab(page, 'ask')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(tab(page, 'all')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect(tab(page, 'ask')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#heuresis-input')).not.toBeFocused();
+  await expect(tab(page, 'ask')).toHaveAttribute('aria-selected', 'true'); // Tab did not change the tab
+  await expect(dialog(page)).toHaveAttribute('open', '');
+});
+
+test('All only lists: a question-shaped query does not switch to Ask (Q5)', async ({ page }, testInfo) => {
+  const { calls } = await open(page, testInfo, { features: 'ask heuresis' });
+  await page.keyboard.press('/');
+  await page.keyboard.type('how do I change my settings?');
+  await page.waitForTimeout(300);
+  await expect(tab(page, 'all')).toHaveAttribute('aria-selected', 'true');
+  expect(calls.filter((c) => c.includes('/api/agent'))).toEqual([]);
+});
+
+test('Esc closes it and returns focus; Ctrl+K then reopens the last tab used (Q3), saved through the prefs endpoint', async ({ page }, testInfo) => {
+  const { saves } = await open(page, testInfo);
+  await page.locator('#after').focus();
+  await page.keyboard.press('Control+K');
+  await page.keyboard.press('Alt+ArrowRight'); // Pages & Actions
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).not.toHaveAttribute('open', '');
+  await expect(page.locator('#after')).toBeFocused();
+  await page.keyboard.press('Control+K');
+  await expect(tab(page, 'pages')).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => saves.filter((s) => s.tab).map((s) => s.tab)).toContain('pages');
+  for (const s of saves) {
+    expect(s.panelId).toBe('heuresis');
+    expect(Object.keys(s).length).toBe(2); // one field per PUT, as the store requires
+  }
+});
+
+test('a saved tab and box are used on open, clamped onto the screen', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await open(page, testInfo, { state: { tab: 'ask', leftPx: 5000, topPx: 40, widthPx: 600, heightPx: 400 } });
+  await page.keyboard.press('Control+K');
+  await expect(tab(page, 'ask')).toHaveAttribute('aria-selected', 'true');
+  const box = await dialog(page).boundingBox();
+  expect(Math.round(box.width)).toBe(600);
+  expect(Math.round(box.height)).toBe(400);
+  expect(Math.round(box.x)).toBe(1200 - 600 - 16);
+  expect(Math.round(box.y)).toBe(40);
+});
+
+test('dragging the tab strip moves the dialog and saves the position', async ({ page }, testInfo) => {
+  const { saves } = await open(page, testInfo);
+  await page.keyboard.press('Control+K');
+  const before = await dialog(page).boundingBox();
+  const grip = await page.locator('.heuresis-grip').boundingBox();
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2 - 100, grip.y + grip.height / 2 + 50, { steps: 5 });
+  await page.mouse.up();
+  const after = await dialog(page).boundingBox();
+  expect(Math.round(after.x)).toBe(Math.round(before.x) - 100);
+  expect(Math.round(after.y)).toBe(Math.round(before.y) + 50);
+  await expect.poll(() => saves.some((s) => s.leftPx === Math.round(after.x))).toBe(true);
+  await expect.poll(() => saves.some((s) => s.topPx === Math.round(after.y))).toBe(true);
+});
+
+test('typing into the header box moves the text into the dialog (launcher only, Q6); outside click closes', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  await page.locator('#command-palette-input').click();
+  await expect(dialog(page)).toHaveAttribute('open', '');
+  await page.keyboard.press('Escape');
+  await page.locator('#command-palette-input').focus();
+  await page.keyboard.type('s');
+  await expect(dialog(page)).toHaveAttribute('open', '');
+  await expect(page.locator('#heuresis-input')).toBeFocused();
+  await page.keyboard.type('ett');
+  await expect(page.locator('#heuresis-input')).toHaveValue('sett');
+  await expect(page.locator('#command-palette-input')).toHaveValue('');
+  await page.mouse.click(5, 790);
+  await expect(dialog(page)).not.toHaveAttribute('open', '');
+});
+
+test('without the heuresis word nothing changes: no dialog, the old dropdown', async ({ page }, testInfo) => {
+  await page.route('**/api/**', (route) => (new URL(route.request().url()).pathname === '/api/nav/palette'
+    ? route.fulfill({ json: { entries: ENTRIES }, headers: { ETag: '"v1"' } })
+    : route.fulfill({ status: 404, body: '' })));
+  await page.goto(fixtureUrl('omnibar.html', testInfo) + '&features=ask');
+  await expect(page.locator('#command-palette-mode-chip')).not.toBeEmpty();
+  await page.keyboard.press('Control+K');
+  await expect(page.locator('#command-palette-overlay')).not.toHaveClass(/hidden/);
+  await expect(page.locator('#heuresis-dialog')).toHaveCount(0);
+});

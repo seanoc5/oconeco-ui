@@ -1,39 +1,60 @@
 package com.oconeco.ui.panel
 
 /**
- * One viewer's remembered state for one `oconeco/panel` (collapse + height resize) or one
- * `oconeco/split` column splitter (start-column width). A consuming app stores these its own way,
- * keyed by panel or splitter id, and hands the page a `panelStates: Map<String, PanelState>` model
- * attribute; the fragments read it, so no caller passes anything. A null field means "app
- * default": open, natural height, the splitter's own default width.
+ * One viewer's remembered state for one `oconeco/panel` (collapse + height resize), one
+ * `oconeco/split` column splitter (start-column width), or the Heuresis search dialog (panel id
+ * `heuresis`: position, size and last tab; docs/proposals/2026-11-30-omnibar-tabs.md). A consuming
+ * app stores these its own way, keyed by panel or splitter id, and hands the page a
+ * `panelStates: Map<String, PanelState>` model attribute; the fragments read it, so no caller passes
+ * anything. A null field means "app default": open, natural height, the splitter's own default
+ * width, a centred dialog on the All tab.
  *
- * panel.js and split.js PUT changes to the URL in `<meta name="oconeco-panel-prefs-url">` as
- * [PanelStateUpdate] JSON, one field at a time.
+ * panel.js, split.js and command-palette.js PUT changes to the URL in
+ * `<meta name="oconeco-panel-prefs-url">` as [PanelStateUpdate] JSON, one field at a time.
  */
 data class PanelState(
     val open: Boolean? = null,
     val heightPx: Int? = null,
     val widthPct: Int? = null,
+    val leftPx: Int? = null,
+    val topPx: Int? = null,
+    val widthPx: Int? = null,
+    val tab: String? = null,
 )
 
-/** The body panel.js / split.js send: [panelId] plus exactly one of [open], [heightPx] or [widthPct]. */
+/**
+ * The body the scripts send: [panelId] plus exactly one of [open], [heightPx], [widthPct], [leftPx],
+ * [topPx], [widthPx] or [tab].
+ */
 data class PanelStateUpdate(
     val panelId: String,
     val open: Boolean? = null,
     val heightPx: Int? = null,
     val widthPct: Int? = null,
+    val leftPx: Int? = null,
+    val topPx: Int? = null,
+    val widthPx: Int? = null,
+    val tab: String? = null,
 ) {
     /** True when exactly one state field is set -- what an app's save endpoint should require. */
     val isSingleField: Boolean
-        get() = listOfNotNull(open, heightPx, widthPct).size == 1
+        get() = listOfNotNull(open, heightPx, widthPct, leftPx, topPx, widthPx, tab).size == 1
 
-    /** Applies this update over [current] (null = nothing saved yet), clamping silly heights and widths. */
+    /** False for a [tab] that is not a short lowercase id (`all`, `pages`, `ask`, ...): reject it with a 400. */
+    val isValid: Boolean
+        get() = tab == null || TAB_ID.matches(tab)
+
+    /** Applies this update over [current] (null = nothing saved yet), clamping silly sizes and positions. */
     fun applyTo(current: PanelState?): PanelState {
         val base = current ?: PanelState()
         return base.copy(
             open = open ?: base.open,
             heightPx = heightPx?.coerceIn(MIN_HEIGHT_PX, MAX_HEIGHT_PX) ?: base.heightPx,
             widthPct = widthPct?.coerceIn(MIN_WIDTH_PCT, MAX_WIDTH_PCT) ?: base.widthPct,
+            leftPx = leftPx?.coerceIn(0, MAX_POSITION_PX) ?: base.leftPx,
+            topPx = topPx?.coerceIn(0, MAX_POSITION_PX) ?: base.topPx,
+            widthPx = widthPx?.coerceIn(MIN_WIDTH_PX, MAX_WIDTH_PX) ?: base.widthPx,
+            tab = tab?.takeIf { TAB_ID.matches(it) } ?: base.tab,
         )
     }
 
@@ -44,5 +65,12 @@ data class PanelStateUpdate(
         /** Outer bounds for any splitter; split.js clamps tighter (30-80% by default). */
         const val MIN_WIDTH_PCT = 10
         const val MAX_WIDTH_PCT = 90
+
+        /** A floating dialog's box; the script clamps it to the viewport again on every open. */
+        const val MAX_POSITION_PX = 10000
+        const val MIN_WIDTH_PX = 160
+        const val MAX_WIDTH_PX = 8000
+        const val MAX_TAB_LENGTH = 24
+        private val TAB_ID = Regex("^[a-z][a-z-]{0,${MAX_TAB_LENGTH - 1}}$")
     }
 }

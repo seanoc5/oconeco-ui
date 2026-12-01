@@ -38,3 +38,26 @@ class PanelStateUpdateTest {
         assertFalse(PanelStateUpdate("s", heightPx = 200, widthPct = 50).isSingleField)
     }
 }
+
+class PanelStateDialogUpdateTest {
+    @Test
+    fun `dialog box fields are single fields, clamped, and keep the others`() {
+        val saved = PanelState(leftPx = 100, topPx = 80, widthPx = 700, heightPx = 500, tab = "pages")
+        assertEquals(saved.copy(leftPx = 0), PanelStateUpdate("heuresis", leftPx = -40).applyTo(saved))
+        assertEquals(saved.copy(topPx = 10000), PanelStateUpdate("heuresis", topPx = 99999).applyTo(saved))
+        assertEquals(saved.copy(widthPx = 160), PanelStateUpdate("heuresis", widthPx = 3).applyTo(saved))
+        assertEquals(saved.copy(tab = "ask"), PanelStateUpdate("heuresis", tab = "ask").applyTo(saved))
+        assertTrue(PanelStateUpdate("heuresis", tab = "all").isSingleField)
+        assertFalse(PanelStateUpdate("heuresis", leftPx = 1, topPx = 2).isSingleField)
+    }
+
+    @Test
+    fun `a tab that is not a short lowercase id is invalid and never stored`() {
+        for (bad in listOf("", "All", "<script>", "a".repeat(30), "1x")) {
+            assertFalse(PanelStateUpdate("heuresis", tab = bad).isValid, bad)
+            assertEquals(PanelState(tab = "all"), PanelStateUpdate("heuresis", tab = bad).applyTo(PanelState(tab = "all")))
+        }
+        assertTrue(PanelStateUpdate("heuresis", tab = "pages").isValid)
+        assertTrue(PanelStateUpdate("p", open = true).isValid)
+    }
+}
