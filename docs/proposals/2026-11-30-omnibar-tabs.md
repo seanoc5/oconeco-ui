@@ -1,7 +1,7 @@
 # Omnibar as a tabbed search dialog (IntelliJ "Search Everywhere" style) — 2026-11-30
 
-**Status: proposal, not policy.** Awaiting Sean's ruling on the open questions (Q1–Q6). Nothing here
-changes `oconeco-ui-policy.md` §7 until a decision-log row says so. Workers: do not implement from this file.
+**Status: proposal, not policy. Q1–Q6 answered by Sean 2026-11-30 (see §5).** `oconeco-ui-policy.md` §7
+is rewritten, with a decision-log row, when build step 1 lands. Until then, workers: do not implement from this file.
 
 Builds on: policy §7 (omnibar modes), §8 rule 6 (page actions, decided 2026-11-30), oconeco-ui#119
 (palette ACTION entries + `highlight.js`). Prompted by Sean, 2026-11-30:
@@ -41,7 +41,7 @@ input stays as a launcher (click or type into it → the dialog opens with that 
 
 | Tab | Finds | Source today |
 |---|---|---|
-| **All** | Today's smart behaviour: screens first, then whatever the router picks | auto mode + `/api/v1/query/omnibar` |
+| **All** | Screens and actions first, then records and content; never switches to Ask by itself (Q5) | auto mode + `/api/v1/query/omnibar` |
 | **Pages & Actions** | Screens and page actions (rule 6: open and point, never run) | `/api/nav/palette` (ACTION kind, #119) |
 | **Content** | Documents and passages in the corpora | omnibar Search groups / Discover channel 2 |
 | **Records** | Forums, topics, questions, answers, comments | `/api/nav/palette/entities` (+ shorthand) |
@@ -75,7 +75,7 @@ mine. The easy path never needs it: pick a tab, get everything in it.
 
 | Key | Opens on | Today |
 |---|---|---|
-| `Ctrl`+`K` | All (or the last tab used: Q3) | Command, frozen |
+| `Ctrl`+`K` | the last tab used; All the first time (Q3) | Command, frozen |
 | `/` | All, auto mode | same |
 | `Ctrl`+`J` | Ask | same |
 | `Ctrl`+`Shift`+`F` | Content | Search mode |
@@ -83,7 +83,7 @@ mine. The easy path never needs it: pick a tab, get everything in it.
 | `Alt`+`←` / `Alt`+`→` in the dialog | previous / next tab | (Tab cycles modes) |
 
 No new global key is needed. `Alt`+letter is reserved by `keymap.js`, so tab switching uses
-`Alt`+arrows (or `Tab` as today: Q4). The prefixes `>` `?` `#` keep working and jump to Pages, Ask,
+`Alt`+arrows (Q4). The prefixes `>` `?` `#` keep working and jump to Pages, Ask,
 Content.
 
 ### 2.6 The dialog itself
@@ -100,8 +100,8 @@ Content.
 
 Discover's existing **channels** (`QueryChannel`: 1 Full-text/web, 2 Solr, 3 RAG/Chat, 4 Semantic,
 5 Concepts, 6–8 other apps) are mostly *how* to search, not *what*. Calling these tabs "channels"
-would give the word two meanings. Recommended: the tabs need no group name (IntelliJ's have none);
-**Scope** for where, **Method** for how. Discover keeps "channels" for its own checkboxes, and the
+would give the word two meanings. Decided (Q2): the tabs carry the working title **Heuresis** until a
+production name is chosen; **Scope** for where, **Method** for how. Discover keeps "channels" for its own checkboxes, and the
 dialog's `⧉` translates tab + method into Discover channel numbers.
 
 ## 4. Build order (if approved)
@@ -115,12 +115,23 @@ dialog's `⧉` translates tab + method into Discover channel numbers.
 
 Each step ships on its own; §7 is rewritten at step 1 with a decision-log row.
 
-## 5. Open questions for Sean
+## 5. Questions and Sean's answers (2026-11-30)
 
 - **Q1.** Tab set and order as in 2.1? (Chats and Web are the least certain.)
+  **Decided: yes, as proposed.** Chats still waits for build step 4.
 - **Q2.** Naming as in §3 (tabs unnamed, Scope, Method), or a group word for the tabs?
+  **Decided: Scope and Method as proposed, and the tabs get an obscure working title** that reads
+  plainly as "not the production name", to be replaced later. Working title: **Heuresis** (Greek
+  εὕρεσις, "finding, discovery"; same root as *eureka* and *heuristic*). Code uses `heuresis` in ids
+  and data attributes (e.g. `data-heuresis-tab="content"`) so a rename is one search-and-replace.
+  Runners-up if Sean prefers: *Vestigia* (Latin, "tracks, traces") or *Sonda* (Spanish/Italian, "probe").
 - **Q3.** `Ctrl`+`K`: always All, or the last tab used (IntelliJ remembers)?
+  **Decided: the last tab used** (saved with the dialog's size and position; All on first use).
 - **Q4.** Tab switching: `Alt`+arrows, or keep `Tab` cycling as today?
+  **Decided: `Alt`+`←` / `Alt`+`→`.** `Tab` moves focus between the dialog's controls.
 - **Q5.** Should "All" keep the auto-mode classifier (§7) choosing Search/Ask by itself, or only list
   and leave Ask to the Ask tab?
+  **Decided: All only lists.** Asking means the Ask tab, `Ctrl`+`J`, or the `?` prefix; the v1
+  classifier no longer switches modes by itself.
 - **Q6.** Keep the header dropdown as a quick-results preview while typing, or always open the dialog?
+  **Decided: always open the dialog.** The header input is a launcher only; there is one place for results.
