@@ -174,6 +174,13 @@ corpusminder has. They are **off unless the input opts in**:
 - A mode that is off has no prefix (the character is typed as is), no Tab stop, no shortcut and no
   request. With neither on, Tab is an ordinary Tab and the chip (if the markup has one) reads
   "Command".
+- `heuresis` (also a `data-omnibar-features` word): the floating tabbed search dialog (policy section 7, working
+  title Heuresis). The header input becomes a launcher; the script builds `#heuresis-dialog` and moves the
+  app's `#command-palette-overlay` into it (ids kept), and hides the mode chip and mode menu. The app also:
+  links `oconeco/css/heuresis.css`; renders the viewer's saved `panelStates['heuresis']` as JSON in
+  `data-heuresis-state` on the input (fields `leftPx`, `topPx`, `widthPx`, `heightPx`, `tab`; absent = centred
+  on All); and, to save it, has `<meta name="oconeco-panel-prefs-url">` whose PUT handler stores the new
+  `PanelState` fields (reject `!update.isValid` with a 400). Without the meta nothing is saved.
 - `data-omnibar-storage-key`: the sessionStorage key of the payload cache. Absent keeps
   `corpusminder.nav.palette.v1`.
 - **corpusminder turns the three modes on** by adding `data-omnibar-features="search ask jump"` (not `browse`) to the

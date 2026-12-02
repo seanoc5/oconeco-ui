@@ -1,7 +1,7 @@
 # Omnibar as a tabbed search dialog (IntelliJ "Search Everywhere" style) — 2026-11-30
 
-**Status: proposal, not policy. Q1–Q6 answered by Sean 2026-11-30 (see §5).** `oconeco-ui-policy.md` §7
-is rewritten, with a decision-log row, when build step 1 lands. Until then, workers: do not implement from this file.
+**Status: decided; build step 1 shipped 2026-12-01 (policy §7). Q1–Q6 answered by Sean 2026-11-30 (see §5).** Policy §7 now carries the rules
+for step 1; later steps are built from §4 below, one PR each.
 
 Builds on: policy §7 (omnibar modes), §8 rule 6 (page actions, decided 2026-11-30), oconeco-ui#119
 (palette ACTION entries + `highlight.js`). Prompted by Sean, 2026-11-30:

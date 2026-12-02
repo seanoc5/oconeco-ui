@@ -14,14 +14,14 @@ const src = fs.readFileSync(file, 'utf8');
 const m = src.match(/\/\/ BEGIN features[^\n]*\n([\s\S]*?)\/\/ END features/);
 assert.ok(m, 'BEGIN features / END features markers not found in command-palette.js');
 const ctx = {};
-vm.runInNewContext(m[1] + '\nthis.parseFeatures = parseFeatures; this.enabledModes = enabledModes; this.enabledPrefixes = enabledPrefixes; this.blankQueryEntries = blankQueryEntries;', ctx);
+vm.runInNewContext(m[1] + '\nthis.parseFeatures = parseFeatures; this.enabledModes = enabledModes; this.enabledPrefixes = enabledPrefixes; this.blankQueryEntries = blankQueryEntries; this.heuresisTabs = heuresisTabs; this.heuresisTabFor = heuresisTabFor; this.heuresisStep = heuresisStep; this.heuresisGeometry = heuresisGeometry;', ctx);
 const plain = (v) => JSON.parse(JSON.stringify(v)); // the vm context has its own Object prototype
 
 const ALL = 'search ask jump';
 
 test('modes on (corpusminder): all three features, Tab cycles command, search, ask', () => {
     const f = ctx.parseFeatures(ALL);
-    assert.deepEqual(plain(f), { search: true, ask: true, jump: true, browse: false });
+    assert.deepEqual(plain(f), { search: true, ask: true, jump: true, browse: false, heuresis: false });
     assert.deepEqual(plain(ctx.enabledModes(f)), ['command', 'search', 'ask']);
     assert.deepEqual(plain(ctx.enabledPrefixes(f)), { '>': 'command', '?': 'ask', '#': 'search' });
 });
@@ -29,7 +29,7 @@ test('modes on (corpusminder): all three features, Tab cycles command, search, a
 test('modes off (an app with no attribute): Command only, only the ">" prefix', () => {
     for (const attr of [undefined, null, '', '   ']) {
         const f = ctx.parseFeatures(attr);
-        assert.deepEqual(plain(f), { search: false, ask: false, jump: false, browse: false });
+        assert.deepEqual(plain(f), { search: false, ask: false, jump: false, browse: false, heuresis: false });
         assert.deepEqual(plain(ctx.enabledModes(f)), ['command']);
         assert.deepEqual(plain(ctx.enabledPrefixes(f)), { '>': 'command' });
     }
@@ -53,12 +53,12 @@ test('mode order is fixed whatever order the attribute lists them in', () => {
 
 test('commas, case and unknown words are tolerated', () => {
     const f = ctx.parseFeatures('Search,ASK  bogus');
-    assert.deepEqual(plain(f), { search: true, ask: true, jump: false, browse: false });
+    assert.deepEqual(plain(f), { search: true, ask: true, jump: false, browse: false, heuresis: false });
 });
 
 test('jump is independent of the two modes', () => {
     const f = ctx.parseFeatures('jump');
-    assert.deepEqual(plain(f), { search: false, ask: false, jump: true, browse: false });
+    assert.deepEqual(plain(f), { search: false, ask: false, jump: true, browse: false, heuresis: false });
     assert.deepEqual(plain(ctx.enabledModes(f)), ['command']);
 });
 
@@ -84,6 +84,42 @@ test('blank query with browse lists Resume, recents, then every other screen in 
 
 test('browse is parsed and independent of the modes', () => {
     const f = ctx.parseFeatures('browse');
-    assert.deepEqual(plain(f), { search: false, ask: false, jump: false, browse: true });
+    assert.deepEqual(plain(f), { search: false, ask: false, jump: false, browse: true, heuresis: false });
     assert.deepEqual(plain(ctx.enabledModes(f)), ['command']);
+});
+
+// Heuresis (working title, proposal docs/proposals/2026-11-30-omnibar-tabs.md, build step 1).
+test('heuresis: opt-in word; tabs follow the opted-in endpoints', () => {
+    assert.equal(ctx.parseFeatures('search ask jump heuresis').heuresis, true);
+    assert.equal(ctx.parseFeatures(ALL).heuresis, false);
+    assert.deepEqual(plain(ctx.heuresisTabs(ctx.parseFeatures('search ask heuresis')).map((t) => t.id)), ['all', 'pages', 'ask']);
+    // SAMlytics and civicstrata (no Ask endpoint): All and Pages & Actions only
+    assert.deepEqual(plain(ctx.heuresisTabs(ctx.parseFeatures('heuresis')).map((t) => t.id)), ['all', 'pages']);
+});
+
+test('heuresis: modes map onto tabs; a frozen Search shows under All until step 2', () => {
+    assert.equal(ctx.heuresisTabFor('command', false), 'all');
+    assert.equal(ctx.heuresisTabFor('search', false), 'all');
+    assert.equal(ctx.heuresisTabFor('search', true), 'all');
+    assert.equal(ctx.heuresisTabFor('command', true), 'pages');
+    assert.equal(ctx.heuresisTabFor('ask', true), 'ask');
+});
+
+test('heuresis: Alt+arrows step through the tabs and wrap', () => {
+    const tabs = ctx.heuresisTabs(ctx.parseFeatures('ask heuresis'));
+    assert.equal(ctx.heuresisStep(tabs, 'all', 1), 'pages');
+    assert.equal(ctx.heuresisStep(tabs, 'ask', 1), 'all');
+    assert.equal(ctx.heuresisStep(tabs, 'all', -1), 'ask');
+    assert.equal(ctx.heuresisStep(ctx.heuresisTabs(ctx.parseFeatures('heuresis')), 'ask', 1), 'pages'); // unknown tab starts from All
+});
+
+test('heuresis: geometry centres by default and clamps a saved box onto the screen', () => {
+    assert.deepEqual(plain(ctx.heuresisGeometry({}, 1600, 1000)), { leftPx: 416, topPx: 120, widthPx: 768, heightPx: 512 });
+    // saved off-screen (a bigger monitor last time): pulled back inside a 16px gutter
+    assert.deepEqual(plain(ctx.heuresisGeometry({ leftPx: 3000, topPx: -50, widthPx: 900, heightPx: 600 }, 1600, 1000)),
+        { leftPx: 684, topPx: 16, widthPx: 900, heightPx: 600 });
+    // phone width: the dialog fits with a 16px gutter each side
+    const phone = ctx.heuresisGeometry({}, 375, 700);
+    assert.equal(phone.widthPx, 343);
+    assert.equal(phone.leftPx, 16);
 });
