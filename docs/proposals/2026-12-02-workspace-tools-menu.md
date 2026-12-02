@@ -36,7 +36,7 @@ Each tool in the response has: `key`, `label`, `description`, `kind` (`STANDING_
 null), `settableHere`. One call answers "what is on at this forum (or this topic) and where did each setting come
 from", walking topic → forum → parent forums.
 
-That is enough for one list at one place. Four things it does **not** give (all listed in §11 for corpusminder, none
+That is enough for one list at one place. Four things it does **not** give (all listed under Follow-up suggestions for corpusminder, none
 needed for the read-only first build):
 
 1. **Standing processors have no truthful state.** Their real switch still lives on the corpus
@@ -207,7 +207,7 @@ exists, the row can add "On for 1 of 2 corpora" with no layout change.
 
 Assumption to confirm: the palette entry is **contextual** (it only exists on a forum or topic page, because it needs
 the forum id). Today's registry rules describe route entries without path variables. Whether corpusminder's
-registry has a "needs current forum" notion is not verified here: §11 item 5.
+registry has a "needs current forum" notion is not verified here: Follow-up suggestion 5.
 
 ## 7. Dialog behaviour
 
