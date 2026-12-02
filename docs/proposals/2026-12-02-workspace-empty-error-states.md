@@ -132,7 +132,7 @@ The proposal:
 ```
 
 - **Where it shows:** the Goggles panel on the settings page, **above the rows** (so it is read before the list), as N-warn. A warning, not an error: the page works, search works, only the goggle is not applied.
-- **Message:** "Too many rules to combine: 212, and the limit is 200. Search is not using this goggle until 12 are removed." The numbers (rule count, limit, how many over) come from `GoggleCompileStatus`; the template never holds the 200. "Search is not using this goggle" is the **assumed** effect of "refuses over-cap input" and needs the backend to confirm (open question B, and follow-up 1). If the backend instead falls back to something (the previous goggle, only this forum's rules), the sentence changes and nothing else does.
+- **Message:** "Too many rules to combine: 212, and the limit is 200. Search is not using this goggle until 12 are removed." The numbers (rule count, limit, how many over) come from `GoggleCompileStatus`; the template never holds the 200. "Search is not using this goggle" is the **assumed** effect of "refuses over-cap input" and needs the backend to confirm (open question C, and follow-up 1). If the backend instead falls back to something (the previous goggle, only this forum's rules), the sentence changes and nothing else does.
 - **Parent rules are named, not hidden:** the panel title carries "(212 rules, 120 from above)" so the reader sees where the bulk comes from. Rows keep their source labels, so "from workspace" rows are visible and each can be removed where it is set.
 - **One action, "Review rules":** scrolls to and focuses the first rule from the largest source (a link to `#goggles`, or, for a rule owned above, to the page that owns it, as settings 4.2 does for corpora). For an editor on a forum whose over-the-cap rules sit mostly above, the action reads "Review rules at FAND" when the viewer may edit there, and drops to plain text when not.
 - **A viewer who cannot edit:** the line shows with no action, and adds "Ask the owner to remove some." (the owner's name is not shown here; the header panel already has it).
@@ -155,7 +155,7 @@ Built and tested in this PR (`EmptyNoticeFragmentTest`, five cases: error, warn,
 - `tone = 'error'` renders `role="alert"` and `text-bad`; any other tone (use `'warn'`) renders `role="status"` and `text-warn`. Both carry an `aria-hidden` glyph and a screen-reader-only word ("Error:" or "Warning:"). A screen reader hears the word, then the message.
 - The message is escaped (`th:text`), so a forum label or query that contains markup cannot inject it.
 - No `keyHint`: an error line owns no key.
-- A Retry is `actionLabel='Retry'`, `actionHxGet=<the region's own URL>`, `actionHxTarget=<the region's id>`, `hx-swap="outerHTML"` (as `empty`). Because the region's content replaces the whole line, a second failure draws a fresh error and focus is not stolen.
+- A Retry is `actionLabel='Retry'`, `actionHxGet=<the region's own URL>`, `actionHxTarget=<the region's id>`, `hx-swap="outerHTML"` (as `empty`). The swap replaces the whole target region, and the Retry button has no `id`, so htmx cannot restore focus to it: after a Retry (failed or not) focus falls back to the page. The fragment does not manage focus; see section 6.
 - Same gating rule as `empty`: when a call carries a `th:if` on its own element, use `th:insert`, not `th:replace`.
 
 Colours stay on tokens (`text-bad`, `text-warn`); contrast is the themes' existing status pair (policy section 3 and the colour test). Nothing is added to `themes.css`.
@@ -165,7 +165,7 @@ Considered and rejected: a banner variant (a full-width tinted bar). The sibling
 ## 6. Keyboard and mobile for every state
 
 - **No state registers a key.** The one `keyHint` in the table is H1's New topic, which reuses a key the forum page already binds (the home proposal's 2.6). Retry and Review rules are reached by Tab.
-- **Focus after an HTMX swap that renders an error:** stays on the Retry button when the Retry itself failed again (same region id, so the swap replaces the button; focus lands on the new Retry), and otherwise on the region's heading. `role="alert"` makes a screen reader read a new error without moving focus.
+- **Focus after an HTMX swap that renders an error:** the fragment does not manage focus, and a swap that replaces the region drops focus on the replaced button (it has no `id`). `role="alert"` makes a screen reader read a new error without moving focus. Recommendation for the build: the caller gives the region a heading with an `id` and the swap handler focuses it (`hx-on::after-swap`), one line per call site; it is not built here because focus rules belong with the siblings' region markup (question E).
 - **Mobile (390x844):** every line wraps; actions have the 44 px coarse-pointer hit area; no state is hover-only (source labels and warning words are visible text); the dialog-based states (R-group) stay inside `100dvh`.
 
 ## 7. Findings
@@ -205,13 +205,20 @@ Recommendation: **C1**, with C2 as the fallback wording if the backend cannot sa
 
 Recommendation: **same words**. Default if silent: same words.
 
-**E. Pick any, or none: which of these extras do you want in the first build?**
+**E. Pick one: who restores focus after a Retry swap?**
 
-- **E1.** Move the table's `table.error` and a new `mini-table` error onto `notice` (a lib change touching two fragments; see follow-up 2).
-- **E2.** A "Review rules" action that scrolls and focuses the first offending rule (section 4); without it the action is a plain link to the panel.
-- **E3.** The "Goggles (rules that boost or bury sites in search)" explanation on the panel title (section 4).
+- **E1.** The caller, one `hx-on::after-swap` line per region, focusing the region heading (recommended).
+- **E2.** The `notice` fragment, by giving its Retry button an `id` derived from the region id (an extra argument; auto-focus after swap).
 
-Recommendation: E2 and E3 in the settings build; E1 as its own change. Default if silent: E2 and E3.
+Recommendation: **E1**. Default if silent: E1.
+
+**F. Pick any, or none: which of these extras do you want in the first build?**
+
+- **F1.** Move the table's `table.error` and a new `mini-table` error onto `notice` (a lib change touching two fragments; see follow-up 2).
+- **F2.** A "Review rules" action that scrolls and focuses the first offending rule (section 4); without it the action is a plain link to the panel.
+- **F3.** The "Goggles (rules that boost or bury sites in search)" explanation on the panel title (section 4).
+
+Recommendation: F2 and F3 in the settings build; F1 as its own change. Default if silent: F2 and F3.
 
 ## 9. Done-when check
 
