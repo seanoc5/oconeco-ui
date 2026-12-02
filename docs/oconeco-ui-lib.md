@@ -257,7 +257,7 @@ The chip beside a setting that says where its effective value comes from. Built 
 | `'inherited'` | true | **off in `<from>`** |
 | `null` or anything else | any | nothing |
 
-- **A standard forum renders nothing.** The page passes `source = null` for every setting when the forum has no sub-forums, so the plain list needs no `th:if` around the call.
+- **A standard forum renders nothing.** The page passes `source = null` for every setting when the forum has no ancestors and no descendants (a leaf forum inside a workspace is *not* standard and needs its labels), so the plain list needs no `th:if` around the call.
 - **`from` is resolved and read-checked by the server** ("workspace" or a forum label). `null` renders "a parent forum", the same hiding `describeInheritedForumDefaults` does for an ancestor the viewer cannot read. It is escaped text.
 - **Display only.** Override and revert are separate buttons the page puts after the chip; the fragment never checks access.
 - **Glyph and word on every state**, so none depends on colour. Neutral colours only: an off setting is not an error.
