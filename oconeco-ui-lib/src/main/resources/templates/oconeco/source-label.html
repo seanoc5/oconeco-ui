@@ -9,8 +9,9 @@
 
    source : 'inherited' | 'own' | null
               inherited = the value comes from an ancestor; own = set on this very page's forum;
-              null (or anything else) = render NOTHING. A forum with no sub-forums passes null for
-              every setting, so its page shows one plain list and never a source label.
+              null (or anything else) = render NOTHING. A standalone forum (no ancestors AND no
+              descendants; a leaf inside a workspace is NOT standalone and needs its labels) passes
+              null for every setting, so its page shows one plain list and never a source label.
    from   : plain text naming the ancestor for 'inherited': "workspace" or a forum's label, resolved
               and read-checked by the SERVER. null means the viewer may not read the ancestor, and
               the chip says "from a parent forum" (same hiding as describeInheritedForumDefaults).
