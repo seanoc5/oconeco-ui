@@ -202,7 +202,7 @@ double-click or a second admin from queuing the same job twice.
 | Choosing, nothing ticked | Rows enabled, Check disabled with "Tick at least one action" next to it |
 | Checking | Loading indicator on the table region; ticks locked until the answer arrives |
 | Checked | Numbers per row, confirm bar, Run enabled |
-| Checked, an action has 0 documents | Row greyed, "nothing to do: 0 documents would change", cannot be run; if every ticked row is 0, Run is disabled and the bar says "Nothing to do" |
+| Checked, an action has 0 documents | Row is unticked automatically and greyed, "nothing to do: 0 documents would change", cannot be run (the footer counts only the ticked rows); if every ticked row is 0, Run is disabled and the bar says "Nothing to do" |
 | Stale after Check | Any change to ticks, corpora or the radio returns to Choosing; Run refuses stale numbers (§4) |
 | Dry-run failed | An error row in the table ("Could not check: <short reason>") and a Retry link; ticks kept |
 | No LLM | LLM rows disabled with the §5 message |
