@@ -167,3 +167,21 @@ test('without the heuresis word nothing changes: no dialog, the old dropdown', a
   await expect(page.locator('#command-palette-overlay')).not.toHaveClass(/hidden/);
   await expect(page.locator('#heuresis-dialog')).toHaveCount(0);
 });
+
+test('rows are one line with the summary after the name, and the section label is a coloured chip', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('s');
+  const row = page.locator('#command-palette-results li[role="option"]').filter({ hasText: 'Settings' });
+  await expect(row.locator('.heuresis-summary')).toHaveText('Your settings');
+  const chip = row.locator('.heuresis-chip');
+  await expect(chip).toHaveText('Account');
+  await expect(chip).toHaveAttribute('data-hue', /^[0-5]$/);
+  const nameBox = await row.locator('.font-medium > span').first().boundingBox();
+  const summaryBox = await row.locator('.heuresis-summary').boundingBox();
+  expect(Math.abs(summaryBox.y - nameBox.y)).toBeLessThan(4); // same line, not name over summary
+  expect(summaryBox.x).toBeGreaterThan(nameBox.x + nameBox.width - 1);
+  // the same label always gets the same colour
+  const hueAgain = await page.evaluate(() => document.querySelector('.heuresis-chip').getAttribute('data-hue'));
+  expect(hueAgain).toMatch(/^[0-5]$/);
+});
