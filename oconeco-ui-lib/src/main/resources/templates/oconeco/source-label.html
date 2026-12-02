@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/source-label :: sourceLabel(source, from, off) (oconeco-ui#127, proposal
+ docs/proposals/2026-12-02-workspace-settings.md): the small chip beside a setting that says where
+ its effective value comes from. For the settings page of a forum that has sub-forums; generalises
+ the "from parent: X" note corpusminder #1789 shows for Purpose and search template.
+
+   source : 'inherited' | 'own' | null
+              inherited = the value comes from an ancestor; own = set on this very page's forum;
+              null (or anything else) = render NOTHING. A forum with no sub-forums passes null for
+              every setting, so its page shows one plain list and never a source label.
+   from   : plain text naming the ancestor for 'inherited': "workspace" or a forum's label, resolved
+              and read-checked by the SERVER. null means the viewer may not read the ancestor, and
+              the chip says "from a parent forum" (same hiding as describeInheritedForumDefaults).
+   off    : true when the effective value is "off" (a tool switched off). With 'own' the chip reads
+              "off here"; with 'inherited' it reads "off in <from>". false/null = the setting is on
+              or simply has a value.
+
+   Words rendered:   own -> "set here"   own+off -> "off here"
+                     inherited -> "from <from>"   inherited+off -> "off in <from>"
+ Every chip carries a glyph and a word, so no state depends on colour alone. The glyph is
+ decoration (aria-hidden); the word is the accessible name. This fragment is display only: the
+ override / revert actions are separate buttons the page puts after it, and it never checks access.
+ Needs static/oconeco/css/source-label.css. `from` is escaped (th:text), so a forum label that
+ contains markup renders as text.
+-->
+<th:block th:fragment="sourceLabel(source, from, off)">
+    <span th:if="${source == 'own'}"
+          th:class="${off == true} ? 'oc-source oc-source-own oc-source-off' : 'oc-source oc-source-own'"
+          th:attr="data-source='own'">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path th:if="${off != true}" d="M3 8.5l3.2 3L13 4.5"/><path th:if="${off == true}" d="M4 4l8 8M12 4l-8 8"/></svg>
+        <span th:text="${off == true} ? 'off here' : 'set here'">set here</span>
+    </span>
+    <span th:if="${source == 'inherited'}"
+          th:class="${off == true} ? 'oc-source oc-source-inherited oc-source-off' : 'oc-source oc-source-inherited'"
+          th:attr="data-source='inherited'">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg>
+        <span th:text="${(off == true ? 'off in ' : 'from ') + (from != null ? from : 'a parent forum')}">from workspace</span>
+    </span>
+</th:block>
+</body>
+</html>
