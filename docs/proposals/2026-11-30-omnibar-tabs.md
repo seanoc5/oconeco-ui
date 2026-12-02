@@ -1,6 +1,6 @@
 # Omnibar as a tabbed search dialog (IntelliJ "Search Everywhere" style) — 2026-11-30
 
-**Status: decided; build step 1 shipped 2026-12-01 (policy §7). Q1–Q6 answered by Sean 2026-11-30 (see §5).** Policy §7 now carries the rules
+**Status: decided; build steps 1 and 2 (Content, Records) shipped 2026-12-01 (policy §7); Web tab and Method checkbox still to do. Q1–Q6 answered by Sean 2026-11-30 (see §5).** Policy §7 now carries the rules
 for step 1; later steps are built from §4 below, one PR each.
 
 Builds on: policy §7 (omnibar modes), §8 rule 6 (page actions, decided 2026-11-30), oconeco-ui#119
@@ -108,7 +108,7 @@ dialog's `⧉` translates tab + method into Discover channel numbers.
 
 1. Dialog shell: launcher input, `<dialog>`, resize + saved size, tab strip with only today's three
    modes mapped to tabs (All, Pages & Actions, Ask). No new endpoints.
-2. Content, Records and Web tabs over the existing search endpoints; the Method checkbox.
+2. Content and Records tabs over the existing search endpoints (done). 2b: Web tab and the Method checkbox.
 3. Scope row (Forum, Lens) and `⧉` → Discover hand-over.
 4. Concepts and Chats tabs (Chats needs one small list endpoint in corpusminder).
 5. Filter menus per tab.
