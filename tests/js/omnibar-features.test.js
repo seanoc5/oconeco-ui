@@ -92,16 +92,20 @@ test('browse is parsed and independent of the modes', () => {
 test('heuresis: opt-in word; tabs follow the opted-in endpoints', () => {
     assert.equal(ctx.parseFeatures('search ask jump heuresis').heuresis, true);
     assert.equal(ctx.parseFeatures(ALL).heuresis, false);
-    assert.deepEqual(plain(ctx.heuresisTabs(ctx.parseFeatures('search ask heuresis')).map((t) => t.id)), ['all', 'pages', 'ask']);
+    assert.deepEqual(plain(ctx.heuresisTabs(ctx.parseFeatures('search ask jump heuresis')).map((t) => t.id)), ['all', 'pages', 'content', 'records', 'ask']);
+    assert.deepEqual(plain(ctx.heuresisTabs(ctx.parseFeatures('search ask heuresis')).map((t) => t.id)), ['all', 'pages', 'content', 'ask']); // Records needs jump
+    assert.deepEqual(plain(ctx.heuresisTabs(ctx.parseFeatures('ask heuresis')).map((t) => t.id)), ['all', 'pages', 'ask']); // Content needs search
     // SAMlytics and civicstrata (no Ask endpoint): All and Pages & Actions only
     assert.deepEqual(plain(ctx.heuresisTabs(ctx.parseFeatures('heuresis')).map((t) => t.id)), ['all', 'pages']);
 });
 
-test('heuresis: modes map onto tabs; a frozen Search shows under All until step 2', () => {
+test('heuresis: modes map onto tabs; a frozen Search is Content, a records-only Command is Records', () => {
     assert.equal(ctx.heuresisTabFor('command', false), 'all');
     assert.equal(ctx.heuresisTabFor('search', false), 'all');
-    assert.equal(ctx.heuresisTabFor('search', true), 'all');
+    assert.equal(ctx.heuresisTabFor('search', true), 'content');
     assert.equal(ctx.heuresisTabFor('command', true), 'pages');
+    assert.equal(ctx.heuresisTabFor('command', true, 'records'), 'records');
+    assert.equal(ctx.heuresisTabFor('command', false, 'records'), 'all'); // the filter only applies to a frozen tab
     assert.equal(ctx.heuresisTabFor('ask', true), 'ask');
 });
 

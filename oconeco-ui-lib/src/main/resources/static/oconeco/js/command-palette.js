@@ -176,10 +176,14 @@
     // Heuresis (working title, docs/proposals/2026-11-30-omnibar-tabs.md, build step 1): the omnibar as a
     // floating dialog with tabs. Step 1 maps today's three modes onto three tabs and adds no endpoint:
     // All = auto mode (lists only, never switches to Ask by itself, Q5), Pages & Actions = Command frozen,
-    // Ask = Ask frozen. A frozen Search (`#`) has no tab of its own until step 2 and shows under All.
+    // Ask = Ask frozen. Step 2 adds Content = Search frozen (the omnibar search endpoint; `#` lands here)
+    // and Records = Command frozen showing only the record rows (`only: 'records'`, the entity endpoint;
+    // `g f`/`g t`/... land here). Each tab needs the feature word whose endpoint it calls.
     var HEURESIS_TABS = [
         { id: 'all', label: 'All', mode: 'command', frozen: false },
         { id: 'pages', label: 'Pages & Actions', mode: 'command', frozen: true },
+        { id: 'content', label: 'Content', mode: 'search', frozen: true, needs: 'search' },
+        { id: 'records', label: 'Records', mode: 'command', frozen: true, only: 'records', needs: 'jump' },
         { id: 'ask', label: 'Ask', mode: 'ask', frozen: true, needs: 'ask' }
     ];
 
@@ -188,12 +192,18 @@
         return HEURESIS_TABS.filter(function (tab) { return !tab.needs || features[tab.needs]; });
     }
 
-    /** Which tab a mode belongs to. */
-    function heuresisTabFor(mode, isFrozen) {
+    /** Which tab a mode belongs to; [only] is the tab's row filter ('records' or null). */
+    function heuresisTabFor(mode, isFrozen, only) {
         if (mode === 'ask') {
             return 'ask';
         }
-        return mode === 'command' && isFrozen ? 'pages' : 'all';
+        if (!isFrozen) {
+            return 'all';
+        }
+        if (mode === 'search') {
+            return 'content';
+        }
+        return only === 'records' ? 'records' : 'pages';
     }
 
     /** The tab [delta] steps from [current] (wrapping), among [tabs]; an unknown current starts from All. */
@@ -592,6 +602,7 @@
         }
         currentMode = mode;
         frozen = isFrozen;
+        heuresisOnly = null; // a mode change (prefix, Ctrl+J, another tab) leaves the Records tab
         cancelRecordRequest();
         cancelSearch();
         updateModeChip();
@@ -937,6 +948,10 @@
         var actionRows = screenResults.filter(isActionEntry)
             .map(function (entry) { return { kind: 'action', item: entry }; });
         var recordRows = recordResults.map(function (row) { return { kind: 'record', item: row }; });
+        if (heuresisOnly === 'records') { // the Records tab: record rows only
+            screenRows = [];
+            actionRows = [];
+        }
         currentResults = shorthandActive
             ? recordRows.concat(screenRows, actionRows)
             : screenRows.concat(actionRows, recordRows);
@@ -1137,6 +1152,14 @@
             appendSignedOutNotice(); // before any row, so an expired session never reads as "No matches."
         }
 
+        if (heuresisOnly === 'records' && !shorthandActive && input.value.trim().length < ENTITY_MIN_CHARS) {
+            emptyState.classList.add('hidden');
+            appendSearchMessage(entityJumpEnabled
+                ? 'Type ' + ENTITY_MIN_CHARS + ' or more letters to find forums, topics, questions, answers and comments.'
+                : 'Record search is not switched on here.');
+            return;
+        }
+
         var hasQuery = input.value.trim() !== '';
         var searchesRecords = shorthandActive || (entityJumpEnabled && hasQuery && input.value.trim().length >= ENTITY_MIN_CHARS);
         // "Nothing to show yet" (blank query, no recent picks) is not "No matches" (issue #876
@@ -1144,7 +1167,7 @@
         // empty message waits for it rather than flashing "No matches." and then filling in.
         var settled = !searchesRecords || (recordsStatus !== 'pending' && recordsStatus !== 'idle');
         emptyState.classList.toggle('hidden', currentResults.length > 0 || !hasQuery || !settled || signedOut);
-        emptyState.textContent = recordsStatus === 'ok' || recordsStatus === 'partial'
+        emptyState.textContent = heuresisOnly === 'records' ? 'No matching records.' : recordsStatus === 'ok' || recordsStatus === 'partial'
             ? 'No matching screens or records.'
             : 'No matches.';
 
@@ -1869,6 +1892,7 @@
 
     var HEURESIS_PANEL_ID = 'heuresis';
     var heuresisOn = false;
+    var heuresisOnly = null; // the Records tab's row filter ('records'), else null; see HEURESIS_TABS
     var HEURESIS_CHIP_HUES = 6; // data-hue 0..5, one colour token each in heuresis.css
     var heuresisDialog = null;
     var heuresisLauncher = null; // the header's #command-palette-input once the dialog owns typing
@@ -1896,12 +1920,25 @@
     }
 
     function heuresisCurrentTab() {
-        return heuresisTabFor(currentMode, frozen);
+        return heuresisTabFor(currentMode, frozen, heuresisOnly);
     }
 
     function heuresisTabOpts(tabId) {
         var tab = heuresisTabs(features).filter(function (t) { return t.id === tabId; })[0] || HEURESIS_TABS[0];
-        return { mode: tab.mode, frozen: tab.frozen };
+        return { mode: tab.mode, frozen: tab.frozen, only: tab.only || null };
+    }
+
+    /** Sets the Records-style row filter and redraws the Command list if it changed. */
+    function setHeuresisOnly(only) {
+        only = only || null;
+        if (heuresisOnly === only) {
+            return;
+        }
+        heuresisOnly = only;
+        if (isOpen && currentMode === 'command') {
+            recomputeCommandResults();
+        }
+        syncHeuresisTabs();
     }
 
     /** Marks the current tab selected and remembers it for the next Ctrl+K (Q3). */
@@ -1923,10 +1960,11 @@
     function chooseHeuresisTab(tabId) {
         var opts = heuresisTabOpts(tabId);
         if (isOpen) {
-            setMode(opts.mode, opts.frozen);
-            syncHeuresisTabs(); // setMode is a no-op when the mode is unchanged
+            setMode(opts.mode, opts.frozen); // clears the row filter when the mode changes
+            setHeuresisOnly(opts.only);
+            syncHeuresisTabs(); // setMode is a no-op when the mode is unchanged (Pages <-> Records)
         } else {
-            openOmnibar({ mode: opts.mode, frozen: opts.frozen });
+            openOmnibar({ mode: opts.mode, frozen: opts.frozen, only: opts.only });
         }
     }
 
@@ -2455,14 +2493,18 @@
         var mode = MODE_ORDER.indexOf(opts.mode) === -1 ? 'command' : opts.mode;
         var isFrozen = !!opts.frozen;
         var hasPrefill = typeof opts.prefill === 'string';
+        // The Records tab's row filter: given by the caller, kept by a reopen that keeps the query, else cleared.
+        var only = 'only' in opts ? (opts.only || null) : (opts.preserveQuery ? heuresisOnly : null);
         if (isOpen) {
             setMode(mode, isFrozen, opts.prefill);
+            setHeuresisOnly(only);
             input.focus();
             return;
         }
         isOpen = true;
         currentMode = mode;
         frozen = isFrozen;
+        heuresisOnly = only;
         if (heuresisOn) {
             showHeuresis();
         } else {
@@ -2681,11 +2723,15 @@
                     id: 'omnibar.web-toggle',
                     scope: 'global',
                     keys: ['$mod+Shift+F'],
-                    label: 'Omnibar Search mode: toggle web results',
+                    label: heuresisOn ? 'Search content (again: toggle web results)' : 'Omnibar Search mode: toggle web results',
                     handler: function (event) {
                         if (isOpen && currentMode === 'search') {
                             event.preventDefault();
                             toggleWeb();
+                        } else if (heuresisOn) {
+                            // Heuresis step 2: the key that toggles web on Content also opens Content
+                            event.preventDefault();
+                            chooseHeuresisTab('content');
                         }
                     }
                 });
@@ -2713,7 +2759,7 @@
                     label: opener.label,
                     handler: function (event) {
                         event.preventDefault();
-                        openOmnibar({ mode: 'command', frozen: true, prefill: opener.key + ' ' });
+                        openOmnibar({ mode: 'command', frozen: true, prefill: opener.key + ' ', only: heuresisOn ? 'records' : null });
                     }
                 });
             });
