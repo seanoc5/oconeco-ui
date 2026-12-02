@@ -2072,7 +2072,13 @@
 
         document.body.appendChild(heuresisDialog);
         heuresisDialog.addEventListener('keydown', handleHeuresisKeydown); // keymap-exempt: the dialog's own tab keys and Esc while focus is inside it
-        heuresisDialog.addEventListener('close', function () { closeOmnibar(); });
+        // 'close' is dispatched as a later task: if the dialog was reopened in between (Esc, then a quick
+        // keystroke in the launcher), the late event must not shut the new one.
+        heuresisDialog.addEventListener('close', function () {
+            if (!heuresisDialog.open) {
+                closeOmnibar();
+            }
+        });
         if (typeof ResizeObserver === 'function') {
             new ResizeObserver(noteHeuresisResize).observe(heuresisDialog);
         }
