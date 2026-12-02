@@ -113,7 +113,7 @@ and the LLM rows spend money, and a re-run cannot be undone by Ctrl+Z. So it is 
 Flow:
 
 1. Tick actions (nothing is ticked by default; LLM rows are never ticked for you).
-2. **Check** (`Ctrl+Enter` while the dialog has focus). Only the table region shows a loading
+2. **Check** (`Ctrl+Enter` while the dialog has focus; this key only ever checks, never runs). Only the table region shows a loading
    indicator (policy "loading indicator on the table only"); the dialog stays usable.
 3. The `·` column fills in and the footer becomes the confirm bar:
 
@@ -124,10 +124,10 @@ Flow:
 │       ⚠ Uses "gpt-oss-20b" (from this workspace). May cost money. [Change model]        │
 │ ☐ Distinctiveness        RULE   nothing to do: 0 documents would change                 │
 │ ──────────────────────────────────────────────────────────────────────────────────────  │
-│ 3 actions · 5,604 documents · ~69 min · 1 uses an LLM     [ Back ]  [ Run 3 actions ]   │
+│ 3 actions · 4,980 distinct documents · ~69 min · 1 uses an LLM  [ Back ] [ Run 3 actions ] │
 ```
 
-- Counts are **per action across the ticked corpora**; a per-corpus breakdown opens from the count
+- Counts are **per action across the ticked corpora**; the footer total counts each document once ("distinct documents"), not the sum over actions; a per-corpus breakdown opens from the count
   (a plain disclosure, so the default stays one line per action).
 - Times are labelled with `~` and come from the server's estimate. If the server has no estimate
   for an action it shows the count only, never an invented time.
@@ -233,7 +233,7 @@ Existing `oconeco-ui-lib` pieces used:
 | `oconeco/job-progress :: jobProgress` | every running or finished job, unchanged |
 | `oconeco/empty :: empty` | "nothing to do", "no LLM set", "no jobs running", "can't analyse this corpus" |
 | native `<dialog>` | the container (policy: native dialog for modals), opened with `showModal()` (unlike the omnibar dialog) so the numbers cannot go stale behind a page you keep editing |
-| `keymap.js` | `Ctrl+Enter` (Check, then Run), `Esc` (via `pushLayer`) |
+| `keymap.js` | `Ctrl+Enter` (Check only; Run has no key), `Esc` (via `pushLayer`) |
 | page-action registry entry (policy §8 rule 6, `kind=ACTION`) | "Analyze corpora" in the palette: it opens the dialog and highlights the button, and never starts a job |
 
 Not used: `oconeco/table`, `mini-table` (no sort, search, paging or column chooser; fixed short
@@ -270,8 +270,7 @@ Keyboard (policy P4, §4; no new global key and no raw `keydown` listeners):
 - Open: palette entry "Analyze corpora" (§8 rule 6), or Tab to the button.
 - In the dialog, Tab follows reading order: corpora, group 1, 2, 3, then the confirm bar.
 - `Space` toggles the focused checkbox; arrow keys move within the chunking radio.
-- `Ctrl+Enter`: Check when the table is unchecked, Run when it is checked (the button label says
-  which). `Esc` closes through `keymap.pushLayer`, and closing never cancels running jobs.
+- `Ctrl+Enter`: Check only. **Run has no shortcut**: it needs a click or Enter on the focused button, so a double key press can never launch jobs (LLM ones included) unread. `Esc` closes through `keymap.pushLayer`, and closing never cancels running jobs.
 - Focus after Check lands on the confirm bar's heading; after Run, on the first new job's heading.
   A screen reader hears the summary line, because the confirm bar is `aria-live="polite"`.
 - The poll swap replaces job blocks, not the dialog, so focus is never lost to a poll.
