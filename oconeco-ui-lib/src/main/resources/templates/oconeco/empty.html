@@ -39,8 +39,8 @@
    tone : 'error' -> role="alert", text-bad, cross glyph, hidden word "Error:" for screen readers
           anything else (use 'warn') -> role="status", text-warn, triangle glyph, hidden word "Warning:"
  Every tone has a glyph AND a word, so nothing depends on colour alone. For a Retry, pass actionLabel
- 'Retry', actionHxGet (the section's own URL) and actionHxTarget (the section id): the swap replaces this
- line, as in empty. keyHint is not offered here: an error line owns no key.
+ 'Retry', actionHxGet (the section's own URL) and actionHxTarget (the section id): the swap replaces
+ the whole section (the target is the section's id, not this line), as in empty. keyHint is not offered here: an error line owns no key.
 -->
 <p th:fragment="notice(tone, message, actionLabel, actionHref, actionHxGet, actionHxTarget)"
    th:attr="role=${tone == 'error' ? 'alert' : 'status'}"
