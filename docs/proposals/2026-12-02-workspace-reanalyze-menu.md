@@ -132,8 +132,8 @@ Flow:
 - Times are labelled with `~` and come from the server's estimate. If the server has no estimate
   for an action it shows the count only, never an invented time.
 - The **Run** button names what it will do ("Run 3 actions"), so the last thing read before the
-  click is the size of the job. Changing any tick, corpus or radio after a Check drops back to the
-  pre-Check state (the numbers no longer describe the selection); nothing runs from stale numbers.
+  click is the size of the job. Changing a tick, corpus or radio yourself after a Check drops back to the
+  pre-Check state (the numbers no longer describe the selection); nothing runs from stale numbers. (The system unticking a 0-document row after a Check is not a change you made, so it keeps the Check.)
 - If the numbers changed between Check and Run (documents arrived, a job finished), the server
   recomputes at launch and, when any action grew by more than 10% or any LLM count grew at all, it
   refuses and returns the new numbers. The dialog shows "Counts changed since you checked" and the
@@ -203,7 +203,7 @@ double-click or a second admin from queuing the same job twice.
 | Checking | Loading indicator on the table region; ticks locked until the answer arrives |
 | Checked | Numbers per row, confirm bar, Run enabled |
 | Checked, an action has 0 documents | Row is unticked automatically and greyed, "nothing to do: 0 documents would change", cannot be run (the footer counts only the ticked rows); if every ticked row is 0, Run is disabled and the bar says "Nothing to do" |
-| Stale after Check | Any change to ticks, corpora or the radio returns to Choosing; Run refuses stale numbers (§4) |
+| Stale after Check | Any tick, corpus or radio change made by the user returns to Choosing; the system's own untick of a 0-document row does not; Run refuses stale numbers (§4) |
 | Dry-run failed | An error row in the table ("Could not check: <short reason>") and a Retry link; ticks kept |
 | No LLM | LLM rows disabled with the §5 message |
 | Already running | Row disabled with a link to the job (§6) |
