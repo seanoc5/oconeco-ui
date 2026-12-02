@@ -100,3 +100,58 @@ dialog.heuresis, dialog.heuresis * { box-sizing: border-box; }
 }
 .heuresis-foot > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .heuresis-foot > span:last-child { flex-shrink: 0; }
+
+/* ---- Rows (Sean, 2026-12-02: "less washed out", one line per item, distinct groups) ---------------- */
+/* One line: the name keeps its width, the muted summary after it is cut off (the footer shows it whole). */
+.heuresis-results [role="option"] { padding-top: 0.3rem; padding-bottom: 0.3rem; color: var(--ink); }
+.heuresis-results [role="option"] .font-medium { color: var(--ink); }
+.heuresis-results [role="option"] .font-medium > span:first-child { flex-shrink: 0; }
+.heuresis-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+/* Group headers (Pages, Actions, Records, ...): a band with a strong rule, so the groups read as groups. */
+.heuresis-group {
+  padding: 0.3rem 1rem 0.25rem;
+  margin-top: 0.25rem;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--band);
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line);
+}
+#command-palette-results > .heuresis-group:first-child { margin-top: 0; border-top: 0; }
+
+/* Section / type chip on the right: a tint of one theme colour behind ink text, picked from the label
+   text in command-palette.js (heuresisChip), so a label is always the same colour. */
+.heuresis-chip {
+  flex-shrink: 0;
+  padding: 0 0.4rem;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.6;
+  color: var(--ink);
+  border: 1px solid var(--oc-chip-hue, var(--line-strong));
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, var(--oc-chip-hue, var(--line)) 30%, var(--surface));
+}
+.heuresis-chip[data-hue="0"] { --oc-chip-hue: var(--link); }
+.heuresis-chip[data-hue="1"] { --oc-chip-hue: var(--ok); }
+.heuresis-chip[data-hue="2"] { --oc-chip-hue: var(--warn); }
+.heuresis-chip[data-hue="3"] { --oc-chip-hue: var(--accent); }
+.heuresis-chip[data-hue="4"] { --oc-chip-hue: var(--stripe-2); } /* not --bad: a section is never an error */
+.heuresis-chip[data-hue="5"] { --oc-chip-hue: var(--label); }
+@media (forced-colors: active) {
+  .heuresis-chip { border-color: CanvasText; background: Canvas; color: CanvasText; }
+}

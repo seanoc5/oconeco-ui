@@ -978,7 +978,13 @@
         }
         left.appendChild(nameRow);
 
-        if (entry.summary) {
+        if (entry.summary && heuresisOn) {
+            // Heuresis: one line per row, the summary muted after the name (the footer shows it in full).
+            var inlineSummary = document.createElement('span');
+            inlineSummary.className = 'heuresis-summary';
+            inlineSummary.textContent = entry.summary;
+            nameRow.appendChild(inlineSummary);
+        } else if (entry.summary) {
             var summaryEl = document.createElement('div');
             summaryEl.className = 'text-xs text-gray-500 truncate';
             summaryEl.textContent = entry.summary;
@@ -989,6 +995,7 @@
         var sectionBadge = document.createElement('span');
         sectionBadge.className = 'text-[11px] uppercase tracking-wide text-gray-400 flex-shrink-0';
         sectionBadge.textContent = entry.sectionName || '';
+        heuresisChip(sectionBadge);
         li.appendChild(sectionBadge);
         return li;
     }
@@ -1007,8 +1014,24 @@
         var typeBadge = document.createElement('span');
         typeBadge.className = 'text-[11px] uppercase tracking-wide text-gray-400 flex-shrink-0';
         typeBadge.textContent = row.context || row.type || '';
+        heuresisChip(typeBadge);
         li.appendChild(typeBadge);
         return li;
+    }
+
+    // Heuresis: the right-hand section/type label becomes a coloured chip. The hue comes from the label text, so
+    // "ADMIN" is the same colour in every list; the colours are theme tokens (heuresis.css), never literals.
+    function heuresisChip(badge) {
+        if (!heuresisOn || !badge.textContent) {
+            return;
+        }
+        var text = badge.textContent.toUpperCase();
+        var hash = 0;
+        for (var i = 0; i < text.length; i++) {
+            hash = (hash * 31 + text.charCodeAt(i)) % 997;
+        }
+        badge.className = 'heuresis-chip';
+        badge.setAttribute('data-hue', String(hash % HEURESIS_CHIP_HUES));
     }
 
     function isActionEntry(entry) {
@@ -1036,6 +1059,9 @@
         header.setAttribute('role', 'presentation'); // not an option: never focusable or selectable
         header.className = 'px-4 pt-2 pb-1 text-[11px] uppercase tracking-wide text-gray-400 border-t border-gray-100';
         header.textContent = label;
+        if (heuresisOn) {
+            header.className = 'heuresis-group';
+        }
         return header;
     }
 
@@ -1843,6 +1869,7 @@
 
     var HEURESIS_PANEL_ID = 'heuresis';
     var heuresisOn = false;
+    var HEURESIS_CHIP_HUES = 6; // data-hue 0..5, one colour token each in heuresis.css
     var heuresisDialog = null;
     var heuresisLauncher = null; // the header's #command-palette-input once the dialog owns typing
     var heuresisTabButtons = {};
