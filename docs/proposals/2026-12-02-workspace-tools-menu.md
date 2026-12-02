@@ -36,8 +36,8 @@ Each tool in the response has: `key`, `label`, `description`, `kind` (`STANDING_
 null), `settableHere`. One call answers "what is on at this forum (or this topic) and where did each setting come
 from", walking topic → forum → parent forums.
 
-That is enough for one list at one place. Four things it does **not** give (all listed under Follow-up suggestions for corpusminder, none
-needed for the read-only first build):
+That is enough for one list at one place. Four things it does **not** give (each has a Follow-up suggestion for corpusminder-spring: gap 1 is item 1, gap 2 is
+item 2, gap 3 is item 8, gap 4 is item 3; none needed for the read-only first build):
 
 1. **Standing processors have no truthful state.** Their real switch still lives on the corpus
    (`Corpus.extraAnalyses`); the table is not wired to it until carve 8. The API therefore reports the catalog default
@@ -352,11 +352,17 @@ Each step ships alone.
 5. **The palette needs a contextual entry** ("Tools — this forum"). **Decide:** does the registry get a "needs the
    current forum" kind, or does the entry live under the forum page's ☰ only? Recommend a contextual entry; default
    if silent: ☰ and `g` `o` only.
-6. **`applies-at` hint helper in `oconeco-ui-lib`.** **Do:** once step 1 above has shipped and #133's corpus grouping
-   needs the same words, move the function into the lib with a table-driven test. *(Where: new `oconeco/applies-at`
-   in `oconeco-ui-lib`.)*
-7. **State pill as a real fragment.** **Do:** extract policy §3's pill into `oconeco/state-pill` with a render test,
-   after this screen and corpusminder#2710 both use it. *(Where: `oconeco-ui-lib`, policy §3.)*
+6. **Every screen that shows an "applies at" line would otherwise carry its own copy of the wording**, so the
+   tools menu, the settings Tools panel and #133's corpus grouping could drift apart. **Do:** once step 1 above has
+   shipped and #133's corpus grouping needs the same words, move the function into the lib with a table-driven
+   test. *(Where: new `oconeco/applies-at` in `oconeco-ui-lib`.)*
+7. **Two screens would show On/Inherited/Off pills that look alike but are built separately, so a builder fixing one
+   misses the other.** **Do:** after this screen and corpusminder#2710 both use the pill, extract policy §3's pill
+   into `oconeco/state-pill` with a render test. *(Where: `oconeco-ui-lib`, policy §3.)*
+8. **The tools list cannot say whether a tool may be changed at the layer being viewed**, so the UI has to
+   guess from `layers` and can show an editable control that the server then refuses. **Do:** in corpusminder-spring,
+   make `settableHere` per layer: either compute it against the viewed scope rather than the whole chain, or add
+   `settableAt: [scopeType]` to each tool. *(Where: `EffectiveToolDto`, `ToolSettingsService`; §2 gap 3.)*
 
 ## Decision log (for policy §12, only if Sean accepts)
 
