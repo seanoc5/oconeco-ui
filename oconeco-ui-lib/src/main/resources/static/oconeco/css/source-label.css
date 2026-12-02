@@ -3,7 +3,9 @@
  * (where a setting's value comes from), so it must not be restyled by the taxonomy chips.
  *   inherited : dashed outline (the value is borrowed, not owned here)
  *   own       : solid outline
- *   off       : struck glyph plus the word "off"; neutral, not red (an off setting is not an error)
+ *   off       : its own glyph (a cross; an up arrow stopped by a bar when inherited) plus the
+ *               struck-through word ("off here" / "off in X"); neutral, not red (an off setting
+ *               is not an error)
  * Tokens only; every state also has a glyph and a word.
  */
 .oc-source {

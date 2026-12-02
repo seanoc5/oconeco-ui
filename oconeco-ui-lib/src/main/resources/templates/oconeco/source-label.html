@@ -21,7 +21,8 @@
 
    Words rendered:   own -> "set here"   own+off -> "off here"
                      inherited -> "from <from>"   inherited+off -> "off in <from>"
- Every chip carries a glyph and a word, so no state depends on colour alone. The glyph is
+ Glyphs: own = check, own+off = cross, inherited = up arrow, inherited+off = up arrow stopped by a
+ bar (the parent switched it off). Every chip carries a glyph and a word, so no state depends on colour alone. The glyph is
  decoration (aria-hidden); the word is the accessible name. This fragment is display only: the
  override / revert actions are separate buttons the page puts after it, and it never checks access.
  Needs static/oconeco/css/source-label.css. `from` is escaped (th:text), so a forum label that
@@ -37,7 +38,7 @@
     <span th:if="${source == 'inherited'}"
           th:class="${off == true} ? 'oc-source oc-source-inherited oc-source-off' : 'oc-source oc-source-inherited'"
           th:attr="data-source='inherited'">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path th:if="${off != true}" d="M8 13V3M4 7l4-4 4 4"/><path th:if="${off == true}" d="M3 3h10M8 13V6M5 9l3-3 3 3"/></svg>
         <span th:text="${(off == true ? 'off in ' : 'from ') + (from != null ? from : 'a parent forum')}">from workspace</span>
     </span>
 </th:block>

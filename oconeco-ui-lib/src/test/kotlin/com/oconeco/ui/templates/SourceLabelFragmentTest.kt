@@ -85,11 +85,14 @@ class SourceLabelFragmentTest {
 
     @Test
     fun `the off state changes the glyph, not only the colour`() {
-        val on = Regex("""<path[^>]*>""").findAll(render("own")).map { it.value }.toList()
-        val off = Regex("""<path[^>]*>""").findAll(render("own", off = true)).map { it.value }.toList()
-        assertEquals(1, on.size)
-        assertEquals(1, off.size)
-        assertFalse(on == off)
+        fun paths(html: String) = Regex("""<path[^>]*>""").findAll(html).map { it.value }.toList()
+        val own = paths(render("own"))
+        val ownOff = paths(render("own", off = true))
+        val inherited = paths(render("inherited", from = "workspace"))
+        val inheritedOff = paths(render("inherited", from = "workspace", off = true))
+        for (p in listOf(own, ownOff, inherited, inheritedOff)) assertEquals(1, p.size)
+        // all four states draw four different glyphs; inherited-off must not reuse the inherited-on arrow
+        assertEquals(4, setOf(own, ownOff, inherited, inheritedOff).size)
     }
 
     @Test
