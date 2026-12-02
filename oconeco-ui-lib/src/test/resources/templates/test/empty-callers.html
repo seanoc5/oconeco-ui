@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="error"><th:block th:insert="~{oconeco/empty :: notice('error', ${msg}, 'Retry', null, '/forums/1/feed', '#feed')}"></th:block></div>
+<div th:fragment="warn"><th:block th:insert="~{oconeco/empty :: notice('warn', ${msg}, 'Remove rules', '/forums/1/settings#goggles', null, null)}"></th:block></div>
+<div th:fragment="bare"><th:block th:insert="~{oconeco/empty :: notice('warn', ${msg}, null, null, null, null)}"></th:block></div>
+<div th:fragment="plain"><th:block th:insert="~{oconeco/empty :: empty(${msg}, 'New topic', '/topics/new', null, null, 'n')}"></th:block></div>
+</body>
+</html>
