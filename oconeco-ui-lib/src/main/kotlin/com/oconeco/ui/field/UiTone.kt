@@ -11,14 +11,21 @@ object UiTone {
     @JvmStatic
     fun badge(raw: String?): String = "ui-badge ui-badge-" + tone(raw)
 
+    /** Whole-token match (so "badge" never reads as "bad"); a "bg-"/"text-bg-" prefix is dropped. */
     private fun tone(raw: String?): String {
-        val s = raw?.lowercase().orEmpty()
+        val tokens = raw.orEmpty().lowercase().split(Regex("[\\s]+"))
+            .map { it.removePrefix("text-bg-").removePrefix("bg-") }
         return when {
-            "danger" in s || "bad" in s || "error" in s -> "bad"
-            "warn" in s -> "warn"
-            "success" in s || "ok" in s -> "ok"
-            "info" in s || "primary" in s -> "info"
+            tokens.any { it in BAD } -> "bad"
+            tokens.any { it in WARN } -> "warn"
+            tokens.any { it in OK } -> "ok"
+            tokens.any { it in INFO } -> "info"
             else -> "neutral"
         }
     }
+
+    private val BAD = setOf("bad", "danger", "error")
+    private val WARN = setOf("warn", "warning")
+    private val OK = setOf("ok", "success")
+    private val INFO = setOf("info", "primary")
 }

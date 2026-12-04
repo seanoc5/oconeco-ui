@@ -26,6 +26,8 @@
    Bound selects  fieldSelectStatic(fieldName, label, placeholder, options, required)
                   fieldSelectStaticFilled(fieldName, label, options, required)   (no blank option)
                   options = List<SelectOption>; a current value not in the list is kept as an extra option.
+                  fieldCheckboxGroup options are NOT SelectOption: any objects exposing value, badgeClass (a tone word, see
+                  UiTone) and description ('' for none); the bound property is a Collection.
    Locked         fieldTextReadonly(fieldName, label)       fieldCheckboxReadonly(fieldName, label)
                   `readonly`, not `disabled`, so the value still posts.
    Unbound        fieldTextPlain(fieldName, label, required, value, placeholder)

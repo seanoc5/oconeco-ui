@@ -177,6 +177,11 @@ class FieldFragmentTest {
         assertEquals("ui-badge ui-badge-bad", UiTone.badge("badge bg-danger"))
         assertEquals("ui-badge ui-badge-ok", UiTone.badge("ok"))
         assertEquals("ui-badge ui-badge-neutral", UiTone.badge(null))
+        assertEquals("ui-badge ui-badge-ok", UiTone.badge("badge bg-success"))
+        assertEquals("ui-badge ui-badge-warn", UiTone.badge("badge bg-warning"))
+        assertEquals("ui-badge ui-badge-info", UiTone.badge("badge text-bg-primary"))
+        assertEquals("ui-badge ui-badge-neutral", UiTone.badge("badge bg-secondary"))
+        assertEquals("ui-badge ui-badge-neutral", UiTone.badge("token"))
         assertTrue(UiTone.badge("warn").endsWith("warn"))
     }
 }
