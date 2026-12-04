@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/field (oconeco-ui#136, policy section 6 "One field fragment, three places"): form inputs and
+ read-mode values on one component. Ported from SAMlytics ui/field.html (SAMlytics#902) and
+ corpusminder's fragments/ui/field; styled by static/oconeco/css/field.css (load it after the app
+ stylesheet). Kotlin helpers: com.oconeco.ui.field.SelectOption and UiTone.
+
+ First slice only: no edit-in-place, no saving/saved/retry slot, no 409 display (they wait for the
+ PATCH-field endpoint, corpusminder-spring#1324), and no entity-typed search-as-you-type select.
+
+ Arity rule: Thymeleaf resolves th:fragment by NAME ALONE and rejects a call whose argument count
+ differs, so one name cannot have two arities. Instead of SAMlytics' P/Autofocus/ReadonlyConditional
+ variants there is ONE fieldText and ONE fieldTextarea; pass `null` for an optional argument you do
+ not need. (fieldTextReadonly, fieldCheckboxReadonly and the *Plain unbound fragments stay because
+ they are different controls, not optional-argument variants.)
+
+ Groups (fieldName is a property name; a bound fragment must sit inside <form th:object="${form}">):
+   Bound inputs   fieldText(fieldName, label, required, placeholder, readonly, autofocus)
+                  fieldTextarea(fieldName, label, rows, required, placeholder)
+                  fieldNumber(fieldName, label, required)   fieldEmail(fieldName, label, required)
+                  fieldTime(fieldName, label, required)     fieldDate(fieldName, label)
+                  fieldPassword(fieldName, label, required, minLength)
+                  fieldCheckbox(fieldName, label)           fieldCheckboxGroup(fieldName, label, options)
+   Bound selects  fieldSelectStatic(fieldName, label, placeholder, options, required)
+                  fieldSelectStaticFilled(fieldName, label, options, required)   (no blank option)
+                  options = List<SelectOption>; a current value not in the list is kept as an extra option.
+   Locked         fieldTextReadonly(fieldName, label)       fieldCheckboxReadonly(fieldName, label)
+                  `readonly`, not `disabled`, so the value still posts.
+   Unbound        fieldTextPlain(fieldName, label, required, value, placeholder)
+                  fieldNumberPlain(fieldName, label, value, min, max)
+                  fieldTextareaPlain(fieldName, label, rows, required, placeholder, hideLabel)
+                  fieldSelectPlain(fieldName, label, options, selectedValue)
+                  fieldCheckboxGroupPlain(fieldName, label, options)  (option: value/label/badgeClass/checked/disabled/count)
+   Read mode      inside a <dl>: fieldTextRead(label, value)  fieldTextareaRead  fieldNumberRead
+                  fieldDateTimeRead  fieldLinkRead(label, href, text)  fieldBooleanRead
+                  fieldBadgeRead(label, value, badgeClass)
+                  An empty value shows a muted dash (0 and false are values); always th:text, never th:utext.
+
+ Call: <div th:replace="~{oconeco/field :: fieldText('name', 'Name', true, null, false, false)}"></div>
+-->
+    <div th:fragment="fieldText(fieldName, label, required, placeholder, readonly, autofocus)" class="ui-field">
+        <label th:for="${fieldName}" class="ui-label">
+            <span th:text="${label}"></span><span th:if="${required}" class="ui-required" aria-hidden="true"> *</span>
+        </label>
+        <input type="text" th:id="${fieldName}" th:field="*{__${fieldName}__}" th:required="${required}"
+               th:placeholder="${placeholder}" th:readonly="${readonly}" th:autofocus="${autofocus}"
+               class="ui-control" th:aria-invalid="${#fields.hasErrors(fieldName)} ? 'true' : null"/>
+        <div class="ui-error" th:if="${#fields.hasErrors(fieldName)}" th:errors="*{__${fieldName}__}"></div>
+    </div>
+
+    <div th:fragment="fieldTextarea(fieldName, label, rows, required, placeholder)" class="ui-field">
+        <label th:for="${fieldName}" class="ui-label">
+            <span th:text="${label}"></span><span th:if="${required}" class="ui-required" aria-hidden="true"> *</span>
+        </label>
+        <textarea th:id="${fieldName}" th:field="*{__${fieldName}__}" th:rows="${rows}" th:required="${required}"
+                  th:placeholder="${placeholder}"
+                  class="ui-control" th:aria-invalid="${#fields.hasErrors(fieldName)} ? 'true' : null"></textarea>
+        <div class="ui-error" th:if="${#fields.hasErrors(fieldName)}" th:errors="*{__${fieldName}__}"></div>
+    </div>
+
+    <div th:fragment="fieldNumber(fieldName, label, required)" class="ui-field">
+        <label th:for="${fieldName}" class="ui-label">
+            <span th:text="${label}"></span><span th:if="${required}" class="ui-required" aria-hidden="true"> *</span>
+        </label>
+        <input type="number" th:id="${fieldName}" th:field="*{__${fieldName}__}" th:required="${required}"
+               class="ui-control" th:aria-invalid="${#fields.hasErrors(fieldName)} ? 'true' : null"/>
+        <div class="ui-error" th:if="${#fields.hasErrors(fieldName)}" th:errors="*{__${fieldName}__}"></div>
+    </div>
+
+    <div th:fragment="fieldSelectStatic(fieldName, label, placeholder, options, required)" class="ui-field"
+         th:with="_fssCurrentValue=*{__${fieldName}__}, _fssCurrentValueStr=${_fssCurrentValue != null ? T(java.lang.String).valueOf(_fssCurrentValue) : null}">
+        <label th:for="${fieldName}" class="ui-label">
+            <span th:text="${label}"></span><span th:if="${required}" class="ui-required" aria-hidden="true"> *</span>
+        </label>
+        <select th:id="${fieldName}" th:field="*{__${fieldName}__}" th:required="${required}"
+                class="ui-control" th:aria-invalid="${#fields.hasErrors(fieldName)} ? 'true' : null">
+            <option value="" th:text="${placeholder}"></option>
+            <option th:each="opt : ${options}" th:value="${opt.value}" th:text="${opt.label}"
+                    th:attr="data-description=${opt.description}"></option>
+            <option th:if="${_fssCurrentValueStr != null and not #strings.isEmpty(_fssCurrentValueStr) and not #lists.contains(options.![value], _fssCurrentValueStr)}"
+                    th:value="${_fssCurrentValueStr}" th:text="${_fssCurrentValueStr}"></option>
+        </select>
+        <div class="ui-error" th:if="${#fields.hasErrors(fieldName)}" th:errors="*{__${fieldName}__}"></div>
+    </div>
+
+    <div th:fragment="fieldSelectStaticFilled(fieldName, label, options, required)" class="ui-field"
+         th:with="_fssfCurrentValue=*{__${fieldName}__}, _fssfCurrentValueStr=${_fssfCurrentValue != null ? T(java.lang.String).valueOf(_fssfCurrentValue) : null}">
+        <label th:for="${fieldName}" class="ui-label">
+            <span th:text="${label}"></span><span th:if="${required}" class="ui-required" aria-hidden="true"> *</span>
+        </label>
+        <select th:id="${fieldName}" th:field="*{__${fieldName}__}" th:required="${required}"
+                class="ui-control" th:aria-invalid="${#fields.hasErrors(fieldName)} ? 'true' : null">
+            <option th:each="opt : ${options}" th:value="${opt.value}" th:text="${opt.label}"
+                    th:attr="data-description=${opt.description}"></option>
+            <option th:if="${_fssfCurrentValueStr != null and not #strings.isEmpty(_fssfCurrentValueStr) and not #lists.contains(options.![value], _fssfCurrentValueStr)}"
+                    th:value="${_fssfCurrentValueStr}" th:text="${_fssfCurrentValueStr}"></option>
+        </select>
+        <div class="ui-error" th:if="${#fields.hasErrors(fieldName)}" th:errors="*{__${fieldName}__}"></div>
+    </div>
+
+    <div th:fragment="fieldPassword(fieldName, label, required, minLength)" class="ui-field">
+        <label th:for="${fieldName}" class="ui-label">
+            <span th:text="${label}"></span><span th:if="${required}" class="ui-required" aria-hidden="true"> *</span>
+        </label>
+        <input type="password" th:id="${fieldName}" th:field="*{__${fieldName}__}" th:required="${required}"
+               th:minlength="${minLength}"
+               class="ui-control" th:aria-invalid="${#fields.hasErrors(fieldName)} ? 'true' : null"/>
+        <div class="ui-error" th:if="${#fields.hasErrors(fieldName)}" th:errors="*{__${fieldName}__}"></div>
+    </div>
+
+    <div th:fragment="fieldCheckbox(fieldName, label)" class="ui-check ui-switch">
+        <input class="ui-check-input" type="checkbox" th:id="${fieldName}" th:field="*{__${fieldName}__}"
+               th:aria-invalid="${#fields.hasErrors(fieldName)} ? 'true' : null"/>
+        <label class="ui-check-label" th:for="${fieldName}" th:text="${label}"></label>
+        <div class="ui-error" th:if="${#fields.hasErrors(fieldName)}" th:errors="*{__${fieldName}__}"></div>
+    </div>
+
+    <div th:fragment="fieldCheckboxGroup(fieldName, label, options)" class="ui-field">
+        <label class="ui-label" th:text="${label}"></label>
+        <div class="ui-checkgroup-item" th:each="option : ${options}">
+            <input class="ui-check-input" type="checkbox" th:id="${fieldName + '_' + option.value}"
+                   th:field="*{__${fieldName}__}" th:value="${option.value}"/>
+            <label class="ui-check-label" th:for="${fieldName + '_' + option.value}">
+                <span th:class="${T(com.oconeco.ui.field.UiTone).badge(option.badgeClass)}" th:text="${option.value}"></span>
+                <span th:if="${not #strings.isEmpty(option.description)}" class="ui-muted ui-ml" th:text="${option.description}"></span>
+            </label>
+        </div>
+        <div class="ui-error" th:if="${#fields.hasErrors(fieldName)}" th:errors="*{__${fieldName}__}"></div>
+    </div>
+
+    <th:block th:fragment="fieldTextRead(label, value)">
+        <div class="ui-read-row">
+            <dt class="ui-read-label" th:text="${label}"></dt>
+        <dd class="ui-read-value" th:text="${value != null and not #strings.isEmpty(#strings.trim(value))} ? ${value} : '—'"
+            th:classappend="${value == null or #strings.isEmpty(#strings.trim(value))} ? 'ui-muted' : ''"></dd>
+        </div>
+    </th:block>
+
+    <th:block th:fragment="fieldTextareaRead(label, value)">
+        <div class="ui-read-row">
+            <dt class="ui-read-label" th:text="${label}"></dt>
+        <dd class="ui-read-value ui-read-pre"
+            th:text="${value != null and not #strings.isEmpty(#strings.trim(value))} ? ${value} : '—'"
+            th:classappend="${value == null or #strings.isEmpty(#strings.trim(value))} ? 'ui-muted' : ''"></dd>
+        </div>
+    </th:block>
+
+    <th:block th:fragment="fieldNumberRead(label, value)">
+        <div class="ui-read-row">
+            <dt class="ui-read-label" th:text="${label}"></dt>
+        <dd class="ui-read-value" th:text="${value != null} ? ${value} : '—'"
+            th:classappend="${value == null} ? 'ui-muted' : ''"></dd>
+        </div>
+    </th:block>
+
+    <th:block th:fragment="fieldDateTimeRead(label, value)">
+        <div class="ui-read-row">
+            <dt class="ui-read-label" th:text="${label}"></dt>
+        <dd class="ui-read-value" th:text="${value != null} ? ${value} : '—'"
+            th:classappend="${value == null} ? 'ui-muted' : ''"></dd>
+        </div>
+    </th:block>
+
+    <th:block th:fragment="fieldLinkRead(label, href, text)">
+        <div class="ui-read-row">
+            <dt class="ui-read-label" th:text="${label}"></dt>
+        <dd class="ui-read-value">
+            <a th:if="${href != null}" th:href="${href}" th:text="${text}" class="ui-link"></a>
+            <span th:unless="${href != null}" class="ui-muted">—</span>
+        </dd>
+        </div>
+    </th:block>
+
+    <th:block th:fragment="fieldBooleanRead(label, value)">
+        <div class="ui-read-row">
+            <dt class="ui-read-label" th:text="${label}"></dt>
+        <dd class="ui-read-value">
+            <span th:if="${value == true}" class="ui-badge ui-badge-ok">Yes</span>
+            <span th:if="${value == false}" class="ui-badge ui-badge-neutral">No</span>
+            <span th:if="${value == null}" class="ui-muted">—</span>
+        </dd>
+        </div>
+    </th:block>
+
+    <th:block th:fragment="fieldBadgeRead(label, value, badgeClass)">
+        <div class="ui-read-row">
+            <dt class="ui-read-label" th:text="${label}"></dt>
+        <dd class="ui-read-value">
+            <span th:if="${value != null}" th:class="${T(com.oconeco.ui.field.UiTone).badge(badgeClass)}" th:text="${value}"></span>
+            <span th:if="${value == null}" class="ui-muted">—</span>
+        </dd>
+        </div>
+    </th:block>
+
+    <div th:fragment="fieldTextReadonly(fieldName, label)" class="ui-field">
+        <label th:for="${fieldName}" th:text="${label}" class="ui-label"></label>
+        <input type="text" th:id="${fieldName}" th:field="*{__${fieldName}__}" readonly class="ui-control"/>
+    </div>
+
+    <div th:fragment="fieldCheckboxReadonly(fieldName, label)" class="ui-check ui-switch">
+        <input class="ui-check-input" type="checkbox" th:id="${fieldName}" th:checked="*{__${fieldName}__}" disabled="disabled"/>
+        <label class="ui-check-label" th:for="${fieldName}" th:text="${label}"></label>
+        <input type="hidden" th:id="|${fieldName}-hidden|" th:field="*{__${fieldName}__}"/>
+    </div>
+
+    <div th:fragment="fieldEmail(fieldName, label, required)" class="ui-field">
+        <label th:for="${fieldName}" th:text="${label}" class="ui-label"></label>
+        <input type="email" th:id="${fieldName}" th:field="*{__${fieldName}__}" th:required="${required}"
+               class="ui-control" th:aria-invalid="${#fields.hasErrors(fieldName)} ? 'true' : null"/>
+        <div class="ui-error" th:if="${#fields.hasErrors(fieldName)}" th:errors="*{__${fieldName}__}"></div>
+    </div>
+
+    <div th:fragment="fieldDate(fieldName, label)" class="ui-field" th:with="dateValue=*{__${fieldName}__}">
+        <label th:for="${fieldName}" th:text="${label}" class="ui-label"></label>
+        <input type="date" th:id="${fieldName}" th:name="${fieldName}"
+               th:value="${dateValue != null ? #temporals.format(dateValue, 'yyyy-MM-dd') : ''}"
+               class="ui-control" th:aria-invalid="${#fields.hasErrors(fieldName)} ? 'true' : null"/>
+        <div class="ui-error" th:if="${#fields.hasErrors(fieldName)}" th:errors="*{__${fieldName}__}"></div>
+    </div>
+
+    <div th:fragment="fieldTextPlain(fieldName, label, required, value, placeholder)" class="ui-field">
+        <label th:for="${fieldName}" class="ui-label">
+            <span th:text="${label}"></span><span th:if="${required}" class="ui-required" aria-hidden="true"> *</span>
+        </label>
+        <input type="text" th:id="${fieldName}" th:name="${fieldName}" th:value="${value}" th:required="${required}"
+               th:placeholder="${placeholder}" class="ui-control"/>
+    </div>
+
+    <div th:fragment="fieldSelectPlain(fieldName, label, options, selectedValue)" class="ui-field">
+        <label th:for="${fieldName}" th:text="${label}" class="ui-label"></label>
+        <select th:id="${fieldName}" th:name="${fieldName}" class="ui-control">
+            <option th:each="opt : ${options}" th:value="${opt.value}" th:text="${opt.label}"
+                    th:selected="${opt.value == selectedValue}"></option>
+        </select>
+    </div>
+
+    <div th:fragment="fieldCheckboxGroupPlain(fieldName, label, options)" class="ui-field">
+        <label class="ui-label" th:text="${label}"></label>
+        <div class="ui-checkgroup-row">
+            <div class="ui-checkgroup-item" th:each="option : ${options}">
+                <input class="ui-check-input" type="checkbox" th:name="${fieldName}" th:value="${option.value}"
+                       th:id="${fieldName + '_' + option.value}" th:checked="${option.checked}" th:disabled="${option.disabled}"/>
+                <label class="ui-check-label" th:for="${fieldName + '_' + option.value}">
+                    <span th:class="${T(com.oconeco.ui.field.UiTone).badge(option.badgeClass)}" th:text="${option.label}">Label</span>
+                    <small th:if="${option.count != null}" class="ui-muted" th:text="${option.count}">0</small>
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <div th:fragment="fieldNumberPlain(fieldName, label, value, min, max)" class="ui-field">
+        <label th:for="${fieldName}" th:text="${label}" class="ui-label"></label>
+        <input type="number" th:id="${fieldName}" th:name="${fieldName}" th:value="${value}"
+               th:min="${min}" th:max="${max}" class="ui-control"/>
+    </div>
+
+    <div th:fragment="fieldTextareaPlain(fieldName, label, rows, required, placeholder, hideLabel)" class="ui-field">
+        <label th:for="${fieldName}" th:class="${hideLabel} ? 'sr-only' : 'ui-label'">
+            <span th:text="${label}"></span><span th:if="${required}" class="ui-required" aria-hidden="true"> *</span>
+        </label>
+        <textarea th:id="${fieldName}" th:name="${fieldName}" th:rows="${rows}" th:required="${required}"
+                  th:placeholder="${placeholder}" class="ui-control"></textarea>
+    </div>
+
+    <div th:fragment="fieldTime(fieldName, label, required)" class="ui-field">
+        <label th:for="${fieldName}" class="ui-label">
+            <span th:text="${label}"></span><span th:if="${required}" class="ui-required" aria-hidden="true"> *</span>
+        </label>
+        <input type="time" th:id="${fieldName}" th:field="*{__${fieldName}__}" th:required="${required}"
+               class="ui-control" th:aria-invalid="${#fields.hasErrors(fieldName)} ? 'true' : null"/>
+        <div class="ui-error" th:if="${#fields.hasErrors(fieldName)}" th:errors="*{__${fieldName}__}"></div>
+    </div>
+</body>
+</html>
