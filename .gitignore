@@ -7,3 +7,4 @@ node_modules/
 test-results/
 tests/mobile/mobile.config.json
 tests/mobile/auth.json
+.sandbox-env
