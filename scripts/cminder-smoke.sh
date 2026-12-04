@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test for the read-only corpusminder key: /api/me plus one search.
+# Smoke test for the swarm-reader corpusminder key: /api/me plus one search (read-only calls only).
 # Needs CM_KDEYOGA_URL and CM_KDEYOGA_API_KEY in the environment. Never prints the key.
 set -u
 
