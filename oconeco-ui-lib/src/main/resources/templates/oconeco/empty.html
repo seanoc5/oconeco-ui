@@ -31,5 +31,29 @@
             class="text-accent hover:underline ml-1" th:text="${actionLabel}">Add</button>
     <kbd th:if="${keyHint != null}" class="btn-kbd-hint ml-1" th:text="${keyHint}">a</kbd>
 </p>
+<!--
+ notice (issue #130, proposal docs/proposals/2026-12-02-workspace-empty-error-states.md): the same one muted
+ line as empty, for a section that is BROKEN or BLOCKED rather than merely empty: "Could not load the
+ forums.", "Too many goggle rules to combine". Everything empty does applies (message wording is the caller's;
+ at most one action; th:insert when gating with th:if), plus:
+   tone : 'error' -> role="alert", text-bad, cross glyph, hidden word "Error:" for screen readers
+          anything else (use 'warn') -> role="status", text-warn, triangle glyph, hidden word "Warning:"
+ Every tone has a glyph AND a word, so nothing depends on colour alone. For a Retry, pass actionLabel
+ 'Retry', actionHxGet (the section's own URL) and actionHxTarget (the section id): the swap replaces
+ the whole section (the target is the section's id, not this line), as in empty. keyHint is not offered here: an error line owns no key.
+-->
+<p th:fragment="notice(tone, message, actionLabel, actionHref, actionHxGet, actionHxTarget)"
+   th:attr="role=${tone == 'error' ? 'alert' : 'status'}"
+   th:class="${tone == 'error'} ? 'px-3 py-1.5 text-sm text-bad' : 'px-3 py-1.5 text-sm text-warn'"
+   data-notice="">
+    <svg class="inline-block w-3.5 h-3.5 align-text-bottom mr-1" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path th:if="${tone == 'error'}" d="M4 4l8 8M12 4l-8 8"/><path th:if="${tone != 'error'}" d="M8 2.5l6 10.5H2zM8 7v3M8 11.6v.1"/></svg>
+    <span class="sr-only" th:text="${tone == 'error' ? 'Error:' : 'Warning:'}">Warning:</span>
+    <span th:text="${message}">Something needs attention.</span>
+    <a th:if="${actionLabel != null and actionHref != null}" th:href="${actionHref}"
+       class="text-accent hover:underline ml-1" th:text="${actionLabel}">Open</a>
+    <button th:if="${actionLabel != null and actionHref == null and actionHxGet != null}" type="button"
+            th:hx-get="${actionHxGet}" th:hx-target="${actionHxTarget}" hx-swap="outerHTML"
+            class="text-accent hover:underline ml-1" th:text="${actionLabel}">Retry</button>
+</p>
 </body>
 </html>
