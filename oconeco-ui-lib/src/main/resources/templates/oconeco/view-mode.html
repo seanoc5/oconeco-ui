@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/view-mode (oconeco-ui#142, policy section 5 "Detail pages"): the Basic / Advanced toggle in
+ a detail page's header. Basic (the default for a viewer with nothing saved) hides every panel that
+ was rendered with `oconeco/panel :: panelview(..., advanced=true, advancedCount)`; Advanced shows all
+ of them. The choice is saved per viewer, server-side, per page type (every question page shares one
+ setting): it rides the same prefs endpoint and `panelStates` map as panel state, under the id
+ `view-mode:<pageType>` as PanelState.view = "basic" | "advanced" (a PanelStateUpdate with `view`).
+
+ Call site (once, in the page header; load oconeco/js/panel.js and oconeco/js/view-mode.js, and
+ oconeco/js/keymap.js before view-mode.js):
+   <th:block th:replace="~{oconeco/view-mode :: viewMode('question')}"></th:block>
+ and mark each advanced panel:
+   <th:block th:replace="~{oconeco/panel :: panelview('q-cites', 'Citations', null, null, null, ~{::body},
+                          null, null, 'h2', ${!cites.isEmpty()}, true, ${cites.size()})}"></th:block>
+
+ In Basic, when any hidden panel has an advancedCount above zero, view-mode.js shows one muted line
+ "Advanced view: 2 citations" (the panels' own titles and counts) with a button that switches to
+ Advanced, so hidden data is never silent. The visible label is "View" and the key is `v`, registered
+ through keymap.js (id `view.toggle`, scope global); the button and the line are the only controls.
+ The initial state is rendered here from `panelStates`; view-mode.js applies it to the panels on load
+ and after each htmx swap (hidden panels may flash for one frame until the script runs).
+-->
+<div th:fragment="viewMode(pageType)"
+     th:with="vs=${panelStates != null ? panelStates.get('view-mode:' + pageType) : null},
+              mode=${vs != null and vs.view == 'advanced' ? 'advanced' : 'basic'}"
+     data-oconeco-view-mode
+     th:attr="data-view-mode-id=${'view-mode:' + pageType},data-view=${mode}"
+     class="inline-flex items-center gap-2 text-xs">
+    <span id="view-mode-label" class="text-ink-muted">View</span>
+    <div role="group" aria-labelledby="view-mode-label" class="inline-flex rounded border border-line-strong overflow-hidden">
+        <button type="button" data-view-option="basic" th:aria-pressed="${mode == 'basic'}"
+                class="px-2 py-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent aria-pressed:bg-accent aria-pressed:text-accent-ink hover:bg-band">Basic</button>
+        <button type="button" data-view-option="advanced" th:aria-pressed="${mode == 'advanced'}"
+                class="px-2 py-0.5 border-l border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent aria-pressed:bg-accent aria-pressed:text-accent-ink hover:bg-band">Advanced</button>
+    </div>
+    <kbd data-keymap-hint="view.toggle" class="text-ink-muted">v</kbd>
+    <span data-view-hidden-note hidden aria-live="polite" class="text-ink-muted"></span>
+</div>
+</body>
+</html>

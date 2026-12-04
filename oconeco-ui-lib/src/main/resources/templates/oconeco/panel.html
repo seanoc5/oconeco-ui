@@ -67,6 +67,15 @@
  state does on first sight. panellevel passes true (so every existing caller is unchanged: open
  unless a saved state says closed); a caller that wants a collapsed-by-default panel (the cloud
  panel, oconeco/cloud-panel) calls panelopen with false. A saved open flag always wins over it.
+ panelview (oconeco-ui#142) adds two trailing arguments to panelopen: [advanced] (true marks the
+ section data-oconeco-advanced, so the page's oconeco/view-mode toggle hides it in the Basic view)
+ and [advancedCount] (how many items the panel holds, or null; the toggle's "Advanced view: N
+ hidden" line sums it so Basic never hides data silently). panelopen is panelview with false, null.
+
+ Empty cards (policy section 5): a caller whose panel has no rows, no text and only an add form
+ passes defaultOpen=${!empty} (false when empty). The viewer's saved open flag still wins in both
+ directions: someone who opened an empty card keeps it open; someone who closed a full one keeps it
+ closed.
  After each toggle panel.js fires a bubbling `oconeco:panel-toggle` CustomEvent on the section
  (detail {panelId, open}) so a panel's content can load on first open.
 -->
@@ -82,13 +91,17 @@
 <th:block th:fragment="panellevel(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level)"
           th:replace="~{oconeco/panel :: panelopen(${id}, ${title}, ${titleAside}, ${headerRight}, ${bodyClass}, ${body}, ${cueClass}, ${cues}, ${level}, true)}"></th:block>
 
-<section th:fragment="panelopen(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen)"
+<th:block th:fragment="panelopen(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen)"
+          th:replace="~{oconeco/panel :: panelview(${id}, ${title}, ${titleAside}, ${headerRight}, ${bodyClass}, ${body}, ${cueClass}, ${cues}, ${level}, ${defaultOpen}, false, null)}"></th:block>
+
+<section th:fragment="panelview(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen, advanced, advancedCount)"
           th:id="${id}"
           th:aria-labelledby="${id + '-title'}"
           th:with="ps=${panelStates != null ? panelStates.get(id) : null},
                    open=${ps != null and ps.open != null ? ps.open : defaultOpen != false},
                    h=${ps != null ? ps.heightPx : null}"
           data-panel
+          th:attr="data-oconeco-advanced=${advanced == true ? 'true' : null},data-oconeco-advanced-count=${advanced == true ? advancedCount : null}"
           th:classappend="${cueClass}"
           class="rounded-lg border border-line-strong bg-surface overflow-hidden">
     <div class="flex flex-wrap items-center gap-2 px-3 py-1.5 bg-band">

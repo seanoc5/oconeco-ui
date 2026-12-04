@@ -20,11 +20,13 @@ data class PanelState(
     val topPx: Int? = null,
     val widthPx: Int? = null,
     val tab: String? = null,
+    /** `basic` or `advanced`: a page type's detail-page view mode (panel id `view-mode:<pageType>`, `oconeco/view-mode`). */
+    val view: String? = null,
 )
 
 /**
  * The body the scripts send: [panelId] plus exactly one of [open], [heightPx], [widthPct], [leftPx],
- * [topPx], [widthPx] or [tab].
+ * [topPx], [widthPx], [tab] or [view].
  */
 data class PanelStateUpdate(
     val panelId: String,
@@ -35,14 +37,18 @@ data class PanelStateUpdate(
     val topPx: Int? = null,
     val widthPx: Int? = null,
     val tab: String? = null,
+    val view: String? = null,
 ) {
     /** True when exactly one state field is set -- what an app's save endpoint should require. */
     val isSingleField: Boolean
-        get() = listOfNotNull(open, heightPx, widthPct, leftPx, topPx, widthPx, tab).size == 1
+        get() = listOfNotNull(open, heightPx, widthPct, leftPx, topPx, widthPx, tab, view).size == 1
 
-    /** False for a [tab] that is not a short lowercase id (`all`, `pages`, `ask`, ...): reject it with a 400. */
+    /**
+     * False for a [tab] that is not a short lowercase id (`all`, `pages`, `ask`, ...) or a [view] other
+     * than `basic`/`advanced`: reject it with a 400.
+     */
     val isValid: Boolean
-        get() = tab == null || TAB_ID.matches(tab)
+        get() = (tab == null || TAB_ID.matches(tab)) && (view == null || view in VIEW_MODES)
 
     /** Applies this update over [current] (null = nothing saved yet), clamping silly sizes and positions. */
     fun applyTo(current: PanelState?): PanelState {
@@ -55,6 +61,7 @@ data class PanelStateUpdate(
             topPx = topPx?.coerceIn(0, MAX_POSITION_PX) ?: base.topPx,
             widthPx = widthPx?.coerceIn(MIN_WIDTH_PX, MAX_WIDTH_PX) ?: base.widthPx,
             tab = tab?.takeIf { TAB_ID.matches(it) } ?: base.tab,
+            view = view?.takeIf { it in VIEW_MODES } ?: base.view,
         )
     }
 
@@ -71,6 +78,9 @@ data class PanelStateUpdate(
         const val MIN_WIDTH_PX = 160
         const val MAX_WIDTH_PX = 8000
         const val MAX_TAB_LENGTH = 24
+
+        /** The two detail-page view modes (`oconeco/view-mode`); Basic is the default when nothing is saved. */
+        val VIEW_MODES = setOf("basic", "advanced")
         private val TAB_ID = Regex("^[a-z][a-z-]{0,${MAX_TAB_LENGTH - 1}}$")
     }
 }
