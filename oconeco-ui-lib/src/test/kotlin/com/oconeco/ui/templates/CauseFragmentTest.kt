@@ -80,4 +80,18 @@ class CauseFragmentTest {
         assertContains(html, "No differences.")
         assertFalse(html.contains("oc-coverage-bar"), html)
     }
+
+    @Test
+    fun `one unexplained cell never prints a rounded-up 100 percent explained`() {
+        val html = render("coverage", mapOf("explained" to 233_515L, "unexplained" to 1L))
+        assertContains(html, "99.9</span>%")
+        assertFalse(html.contains("100.0"), html)
+        assertContains(html, "1</span> unexplained")
+    }
+
+    @Test
+    fun `a zero share drops the minimum-width sliver`() {
+        assertContains(render("share", mapOf("share" to 0.0, "cls" to "decision")), "oc-share-zero")
+        assertFalse(render("share", mapOf("share" to 0.0004, "cls" to "decision")).contains("oc-share-zero"))
+    }
 }

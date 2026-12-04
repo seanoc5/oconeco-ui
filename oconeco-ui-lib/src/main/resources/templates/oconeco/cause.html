@@ -21,7 +21,8 @@
                         : the headline strip for level 1: a stacked bar and the sentence
                           "N of T cells explained (P%), U unexplained". Both args are cell counts (Long).
                           Zero total renders "No differences."; 0 unexplained is shown as "0 unexplained",
-                          never hidden (the unexplained row is always present, issue #145).
+                          never hidden (the unexplained row is always present, issue #145). With any unexplained cell the
+                          explained percent prints at most 99.9%, never a rounded-up 100.0%.
 -->
 <span th:fragment="classChip(cls)"
       th:if="${cls == 'consistency' or cls == 'decision' or cls == 'accepted' or cls == 'unexplained'}"
@@ -33,24 +34,26 @@
 <span th:fragment="shareBar(share, cls)" class="oc-share">
     <span th:if="${share != null}" class="oc-share-bar" aria-hidden="true">
         <span th:class="${cls == 'unexplained'} ? 'oc-share-fill oc-share-unexplained' : 'oc-share-fill'"
-              th:style="${'width:' + #numbers.formatDecimal(share * 100, 1, 'POINT', 2, 'POINT') + '%'}"></span>
+              th:style="${'width:' + #numbers.formatDecimal(share * 100, 1, 'POINT', 2, 'POINT') + '%'}"
+              th:classappend="${share <= 0} ? 'oc-share-zero'"></span>
     </span>
     <span class="oc-share-text tabular-nums"
           th:text="${share == null ? '-' : (share > 0 and share < 0.001 ? '<0.1%' : #numbers.formatDecimal(share * 100, 1, 'COMMA', 1, 'POINT') + '%')}">42.6%</span>
 </span>
 
 <div th:fragment="coverage(explained, unexplained)" class="oc-coverage text-sm"
-     th:with="total=${explained + unexplained}">
+     th:with="total=${explained + unexplained},
+              pct=${unexplained > 0 and (explained * 1000.0 / (explained + unexplained)) >= 999.5 ? 99.9 : (explained + unexplained > 0 ? explained * 100.0 / (explained + unexplained) : 0)}">
     <p th:if="${total == 0}" class="text-ink-muted">No differences.</p>
     <th:block th:if="${total > 0}">
         <div class="oc-coverage-bar" aria-hidden="true">
-            <span class="oc-coverage-explained" th:style="${'width:' + #numbers.formatDecimal(explained * 100.0 / total, 1, 'POINT', 2, 'POINT') + '%'}"></span>
+            <span class="oc-coverage-explained" th:style="${'width:' + #numbers.formatDecimal(pct, 1, 'POINT', 2, 'POINT') + '%'}"></span>
             <span class="oc-coverage-unexplained" th:style="${'width:' + #numbers.formatDecimal(unexplained * 100.0 / total, 1, 'POINT', 2, 'POINT') + '%'}"></span>
         </div>
         <p>
             <span class="tabular-nums" th:text="${#numbers.formatInteger(explained, 1, 'COMMA')}">233,000</span> of
             <span class="tabular-nums" th:text="${#numbers.formatInteger(total, 1, 'COMMA')}">233,515</span> cells explained
-            (<span class="tabular-nums" th:text="${#numbers.formatDecimal(explained * 100.0 / total, 1, 'COMMA', 1, 'POINT')}">99.8</span>%),
+            (<span class="tabular-nums" th:text="${#numbers.formatDecimal(pct, 1, 'COMMA', 1, 'POINT')}">99.8</span>%),
             <span class="tabular-nums" th:text="${#numbers.formatInteger(unexplained, 1, 'COMMA')}">515</span> unexplained.
         </p>
     </th:block>

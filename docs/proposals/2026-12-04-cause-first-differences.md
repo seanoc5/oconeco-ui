@@ -151,7 +151,7 @@ Fand-etl's membership allows one cell to carry several causes. Two honest ways t
 
 ## 7. What this PR builds in `oconeco-ui-lib`
 
-`templates/oconeco/cause.html` with three display-only fragments, `static/oconeco/css/cause.css` (tokens with fallbacks, forced-colors rules), `CauseFragmentTest` (7 tests: every class has glyph and word, unknown class renders nothing, share text and bar width, tiny share prints "<0.1%", unexplained gets the warn fill, null share is "-", coverage keeps "0 unexplained" and handles zero total), and an entry in `docs/oconeco-ui-lib.md`.
+`templates/oconeco/cause.html` with three display-only fragments, `static/oconeco/css/cause.css` (tokens with fallbacks, forced-colors rules), `CauseFragmentTest` (9 tests: every class has glyph and word, unknown class renders nothing, share text and bar width, tiny share prints "<0.1%", unexplained gets the warn fill, null share is "-", coverage keeps "0 unexplained", never rounds up to 100.0% with unexplained cells, and handles zero total; a zero share has no sliver), and an entry in `docs/oconeco-ui-lib.md`.
 
 - `classChip(cls)`: consistency (two bars) / decision (fork) / accepted (check) / unexplained (question mark, warn tone); outline solid / dashed / dotted / solid, so the three neutral classes differ by shape as well as word.
 - `shareBar(share, cls)`: share as a fraction; prints "42.6%" and a 4rem bar; under 0.1% prints "<0.1%" with a 1px minimum bar.
