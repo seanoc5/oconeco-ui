@@ -2,11 +2,13 @@ package com.oconeco.ui.templates
 
 import com.oconeco.ui.field.SelectOption
 import com.oconeco.ui.field.UiTone
+import org.springframework.beans.MutablePropertyValues
 import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.mock.web.MockServletContext
 import org.springframework.validation.BeanPropertyBindingResult
 import org.springframework.validation.BindingResult
+import org.springframework.validation.DataBinder
 import org.springframework.web.context.support.StaticWebApplicationContext
 import org.springframework.web.servlet.DispatcherServlet
 import org.springframework.web.servlet.support.RequestContext
@@ -33,7 +35,19 @@ class FieldFragmentTest {
         var kind: String? = "B"
         var enabled: Boolean = true
         var `when`: LocalDateTime? = LocalDateTime.of(2026, 1, 2, 3, 4)
+        var tags: MutableList<String> = mutableListOf("B")
     }
+
+    /** Option shapes the checkbox-group fragments read by property name (contract atop field.html). */
+    class GroupOption(val value: String, val badgeClass: String?, val description: String)
+    class PlainOption(
+        val value: String,
+        val label: String,
+        val badgeClass: String?,
+        val checked: Boolean,
+        val disabled: Boolean,
+        val count: Int?,
+    )
 
     private val engine = SpringTemplateEngine().apply {
         setTemplateResolver(ClassLoaderTemplateResolver().apply {
@@ -49,6 +63,7 @@ class FieldFragmentTest {
         vars: Map<String, Any?> = emptyMap(),
         form: Form? = null,
         errorOn: String? = null,
+        rejected: Pair<String, String>? = null,
     ): String {
         val servletContext = MockServletContext()
         val request = MockHttpServletRequest(servletContext)
@@ -57,7 +72,10 @@ class FieldFragmentTest {
         request.setAttribute(DispatcherServlet.WEB_APPLICATION_CONTEXT_ATTRIBUTE, wac)
         val model = HashMap<String, Any?>(vars)
         if (form != null) {
-            val result = BeanPropertyBindingResult(form, "form")
+            val result = if (rejected != null) {
+                // A real binding failure: the string cannot convert and the bean keeps its old value.
+                DataBinder(form, "form").apply { bind(MutablePropertyValues(mapOf(rejected))) }.bindingResult
+            } else BeanPropertyBindingResult(form, "form")
             if (errorOn != null) result.rejectValue(errorOn, "bad", "must be filled in")
             model["form"] = form
             model[BindingResult.MODEL_KEY_PREFIX + "form"] = result
@@ -139,6 +157,65 @@ class FieldFragmentTest {
     @Test
     fun `date input shows only the date part`() {
         assertContains(render("date", form = Form()), """value="2026-01-02"""")
+    }
+
+    @Test
+    fun `date input shows the rejected text again after a binding error`() {
+        val html = render("date", form = Form(), rejected = "when" to "2026-13-45")
+        assertContains(html, """value="2026-13-45"""")
+        assertContains(html, """aria-invalid="true"""")
+        assertContains(html, """class="ui-error"""")
+        assertFalse(html.contains("2026-01-02"), html)
+    }
+
+    private val groupOptions = listOf(
+        GroupOption("A", "ok", "first one"),
+        GroupOption("B", "badge bg-danger", ""),
+    )
+
+    @Test
+    fun `bound checkbox group checks only collection values and renders badge and description`() {
+        val html = render("checkgroup", mapOf("groupOptions" to groupOptions), Form())
+        fun input(id: String) = Regex("""<input[^>]*id="$id"[^>]*>""").find(html)?.value ?: error("no $id in $html")
+        assertContains(input("tags_B"), "checked")
+        assertFalse(input("tags_A").contains("checked"), html)
+        assertContains(input("tags_A"), """name="tags"""")
+        assertContains(html, """<span class="ui-badge ui-badge-ok">A</span>""")
+        assertContains(html, """<span class="ui-badge ui-badge-bad">B</span>""")
+        assertContains(html, """<span class="ui-muted ui-ml">first one</span>""")
+        // B's empty description adds no muted span.
+        assertEquals(1, Regex("ui-muted").findAll(html).count(), html)
+    }
+
+    @Test
+    fun `bound checkbox group shows the binding error`() {
+        val html = render("checkgroup", mapOf("groupOptions" to groupOptions), Form(), errorOn = "tags")
+        assertContains(html, """<div class="ui-error">must be filled in</div>""")
+    }
+
+    @Test
+    fun `plain checkbox group honours checked, disabled, badge class and count`() {
+        val opts = listOf(
+            PlainOption("lo", "Low", "ok", checked = true, disabled = false, count = 7),
+            PlainOption("hi", "High", "warn", checked = false, disabled = true, count = 0),
+            PlainOption("mid", "Mid", null, checked = false, disabled = false, count = null),
+        )
+        val html = render("checkgroup-plain", mapOf("plainOptions" to opts))
+        fun input(id: String) = Regex("""<input[^>]*id="$id"[^>]*>""").find(html)?.value ?: error("no $id in $html")
+        assertContains(input("levels_lo"), "checked")
+        assertFalse(input("levels_lo").contains("disabled"), html)
+        assertContains(input("levels_lo"), """name="levels"""")
+        assertContains(input("levels_lo"), """value="lo"""")
+        assertFalse(input("levels_hi").contains("checked"), html)
+        assertContains(input("levels_hi"), "disabled")
+        assertFalse(input("levels_mid").contains("checked") || input("levels_mid").contains("disabled"), html)
+        assertContains(html, """<span class="ui-badge ui-badge-ok">Low</span>""")
+        assertContains(html, """<span class="ui-badge ui-badge-warn">High</span>""")
+        assertContains(html, """<span class="ui-badge ui-badge-neutral">Mid</span>""")
+        assertContains(html, """<small class="ui-muted">7</small>""")
+        assertContains(html, """<small class="ui-muted">0</small>""")
+        // A null count renders no <small> at all.
+        assertEquals(2, Regex("<small").findAll(html).count(), html)
     }
 
     @Test

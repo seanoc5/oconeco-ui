@@ -26,19 +26,35 @@
    Bound selects  fieldSelectStatic(fieldName, label, placeholder, options, required)
                   fieldSelectStaticFilled(fieldName, label, options, required)   (no blank option)
                   options = List<SelectOption>; a current value not in the list is kept as an extra option.
-                  fieldCheckboxGroup options are NOT SelectOption: any objects exposing value, badgeClass (a tone word, see
-                  UiTone) and description ('' for none); the bound property is a Collection.
+                  fieldCheckboxGroup options are NOT SelectOption (see "Checkbox group option contract" below).
    Locked         fieldTextReadonly(fieldName, label)       fieldCheckboxReadonly(fieldName, label)
                   `readonly`, not `disabled`, so the value still posts.
    Unbound        fieldTextPlain(fieldName, label, required, value, placeholder)
                   fieldNumberPlain(fieldName, label, value, min, max)
                   fieldTextareaPlain(fieldName, label, rows, required, placeholder, hideLabel)
                   fieldSelectPlain(fieldName, label, options, selectedValue)
-                  fieldCheckboxGroupPlain(fieldName, label, options)  (option: value/label/badgeClass/checked/disabled/count)
+                  fieldCheckboxGroupPlain(fieldName, label, options)  (see "Checkbox group option contract" below)
    Read mode      inside a <dl>: fieldTextRead(label, value)  fieldTextareaRead  fieldNumberRead
                   fieldDateTimeRead  fieldLinkRead(label, href, text)  fieldBooleanRead
                   fieldBadgeRead(label, value, badgeClass)
                   An empty value shows a muted dash (0 and false are values); always th:text, never th:utext.
+
+ Checkbox group option contract. Options are untyped: they are read by property name, so a missing property
+ fails at render time with an expression error, not at compile time. Both fragments emit one checkbox per
+ option with id = fieldName + '_' + option.value.
+   fieldCheckboxGroup (bound; the form property is a Collection, an option is checked when its value is in it)
+     value        required  posted value; also the badge text
+     badgeClass   required  tone word for UiTone.badge (ok/warn/bad/info/neutral or a legacy Bootstrap class); null = neutral
+     description  required  muted text after the badge; '' for none (null would throw in #strings.isEmpty)
+   fieldCheckboxGroupPlain (unbound; the caller decides what is checked)
+     value        required  posted value
+     label        required  badge text
+     badgeClass   required  tone word, as above
+     checked      required  boolean; true renders checked
+     disabled     required  boolean; true renders disabled (a disabled box does not post)
+     count        required  Int or null: shown muted after the badge; null hides it, 0 shows "0"
+ fieldDate shows the submitted text again when binding it failed (e.g. "2026-13-45"), otherwise the stored
+ date as yyyy-MM-dd.
 
  Call: <div th:replace="~{oconeco/field :: fieldText('name', 'Name', true, null, false, false)}"></div>
 -->
@@ -216,9 +232,14 @@
 
     <div th:fragment="fieldDate(fieldName, label)" class="ui-field" th:with="dateValue=*{__${fieldName}__}">
         <label th:for="${fieldName}" th:text="${label}" class="ui-label"></label>
-        <input type="date" th:id="${fieldName}" th:name="${fieldName}"
+        <!-- After a binding error the bean still holds the old value; th:field reads Spring's BindStatus, which
+             returns the rejected input, so the user sees what they typed. Without an error we format the date
+             ourselves (th:field would print LocalDateTime.toString, which a date input rejects). -->
+        <input th:if="${#fields.hasErrors(fieldName)}" type="date" th:id="${fieldName}" th:field="*{__${fieldName}__}"
+               class="ui-control" aria-invalid="true"/>
+        <input th:unless="${#fields.hasErrors(fieldName)}" type="date" th:id="${fieldName}" th:name="${fieldName}"
                th:value="${dateValue != null ? #temporals.format(dateValue, 'yyyy-MM-dd') : ''}"
-               class="ui-control" th:aria-invalid="${#fields.hasErrors(fieldName)} ? 'true' : null"/>
+               class="ui-control"/>
         <div class="ui-error" th:if="${#fields.hasErrors(fieldName)}" th:errors="*{__${fieldName}__}"></div>
     </div>
 
