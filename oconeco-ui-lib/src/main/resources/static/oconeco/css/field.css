@@ -1,0 +1,69 @@
+/*
+ * oconeco/field styles (oconeco-ui#136): the .ui-field/.ui-label/.ui-control/.ui-error/.ui-read-*
+ * rules the templates/oconeco/field.html fragments emit. Plain CSS on the shared tokens (--ink,
+ * --surface, --line-strong, --bad, --accent, --band ...; see themes.css), so a theme change restyles
+ * every form and no app keeps a copy. Each token has a fallback so the file degrades, not breaks.
+ * Load it after the app stylesheet; it is unlayered, so it wins over Tailwind 4's layered utilities.
+ * Required fields get a marker AND a word-free asterisk marked aria-hidden; errors carry text, and
+ * the control carries aria-invalid, so colour is never the only cue.
+ */
+.ui-field { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.75rem; }
+.ui-label { font-size: 0.6875rem; font-weight: 600; color: var(--label, var(--ink-muted, #5b6470)); }
+.ui-required { color: var(--bad, #b42318); }
+.ui-hint { font-size: 0.6875rem; color: var(--ink-muted, #5b6470); }
+.ui-error { font-size: 0.75rem; color: var(--bad, #b42318); }
+.ui-muted { color: var(--ink-muted, #5b6470); }
+.ui-ml { margin-left: 0.5rem; }
+.ui-link { color: var(--link, var(--accent, #1f5fa8)); }
+.ui-link:hover { text-decoration: underline; }
+
+.ui-control {
+    width: 100%; box-sizing: border-box; padding: 0.25rem 0.5rem; font: inherit; font-size: 0.875rem;
+    color: var(--ink, #1a1f26); background: var(--surface, #fff);
+    border: 1px solid var(--line-strong, #9aa3ad); border-radius: 0.25rem;
+}
+.ui-control:focus-visible { outline: 2px solid var(--accent, #1f5fa8); outline-offset: 1px; }
+.ui-control[aria-invalid="true"] { border-color: var(--bad, #b42318); }
+.ui-control[readonly] { background: var(--band, #eef1f4); color: var(--ink-muted, #5b6470); }
+.ui-control:disabled { opacity: 0.6; cursor: not-allowed; }
+textarea.ui-control { resize: vertical; }
+
+/* Checkbox / switch: a real <input type=checkbox> (keyboard and form behaviour intact). */
+.ui-check { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+.ui-check-input { width: 1rem; height: 1rem; accent-color: var(--accent, #1f5fa8); }
+.ui-check-input:focus-visible { outline: 2px solid var(--accent, #1f5fa8); outline-offset: 2px; }
+.ui-check-label { font-size: 0.875rem; color: var(--ink, #1a1f26); }
+.ui-switch .ui-check-input {
+    appearance: none; width: 2rem; height: 1.125rem; border-radius: 999px; position: relative; cursor: pointer;
+    background: var(--line-strong, #9aa3ad); transition: background 0.15s;
+}
+.ui-switch .ui-check-input::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 0.875rem; height: 0.875rem;
+    border-radius: 50%; background: var(--surface, #fff); transition: transform 0.15s;
+}
+.ui-switch .ui-check-input:checked { background: var(--accent, #1f5fa8); }
+.ui-switch .ui-check-input:checked::after { transform: translateX(0.875rem); }
+.ui-switch .ui-check-input:disabled { opacity: 0.6; cursor: not-allowed; }
+.ui-checkgroup-item { display: flex; align-items: center; gap: 0.5rem; padding: 0.125rem 0; }
+.ui-checkgroup-row { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+
+/* Read mode: <dl> of rows, label left, value right (stacks on narrow screens). */
+.ui-read-row {
+    display: grid; grid-template-columns: minmax(8rem, 14rem) 1fr; gap: 0.5rem;
+    padding: 0.25rem 0; border-bottom: 1px solid var(--line, #dde2e7);
+}
+@media (max-width: 40rem) { .ui-read-row { grid-template-columns: 1fr; gap: 0; } }
+.ui-read-label { font-size: 0.6875rem; font-weight: 600; color: var(--label, var(--ink-muted, #5b6470)); }
+.ui-read-value { margin: 0; font-size: 0.875rem; color: var(--ink, #1a1f26); overflow-wrap: anywhere; }
+.ui-read-pre { white-space: pre-wrap; }
+
+/* Badges: tone word + soft fill. The text is always the value, never colour alone. */
+.ui-badge {
+    display: inline-block; padding: 0 0.5rem; font-size: 0.6875rem; font-weight: 600; line-height: 1.25rem;
+    border-radius: 999px; border: 1px solid transparent;
+}
+.ui-badge-neutral { background: var(--band, #eef1f4); color: var(--ink, #1a1f26); border-color: var(--line-strong, #9aa3ad); }
+.ui-badge-ok { background: var(--ok-soft, #e3f4ea); color: var(--ink, #1a1f26); border-color: var(--ok, #1a7f4b); }
+.ui-badge-warn { background: var(--warn-soft, #fdf0dc); color: var(--ink, #1a1f26); border-color: var(--warn, #b45309); }
+.ui-badge-bad { background: var(--bad-soft, #fde8e6); color: var(--ink, #1a1f26); border-color: var(--bad, #b42318); }
+.ui-badge-info { background: var(--accent-soft, #e4eefa); color: var(--ink, #1a1f26); border-color: var(--accent, #1f5fa8); }

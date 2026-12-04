@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<form th:fragment="text" th:object="${form}">
+    <div th:replace="~{oconeco/field :: fieldText('name', 'Name', true, 'e.g. Acme', false, false)}"></div>
+</form>
+<form th:fragment="text-locked" th:object="${form}">
+    <div th:replace="~{oconeco/field :: fieldText('name', 'Name', false, null, true, true)}"></div>
+</form>
+<form th:fragment="textarea" th:object="${form}">
+    <div th:replace="~{oconeco/field :: fieldTextarea('notes', 'Notes', 4, false, null)}"></div>
+</form>
+<form th:fragment="select" th:object="${form}">
+    <div th:replace="~{oconeco/field :: fieldSelectStatic('kind', 'Kind', 'Pick one', ${options}, true)}"></div>
+</form>
+<form th:fragment="checkbox" th:object="${form}">
+    <div th:replace="~{oconeco/field :: fieldCheckbox('enabled', 'Enabled')}"></div>
+    <div th:replace="~{oconeco/field :: fieldTextReadonly('name', 'Code')}"></div>
+</form>
+<form th:fragment="date" th:object="${form}">
+    <div th:replace="~{oconeco/field :: fieldDate('when', 'When')}"></div>
+</form>
+<div th:fragment="plain">
+    <div th:replace="~{oconeco/field :: fieldTextPlain('q', 'Search', false, ${q}, 'Type')}"></div>
+    <div th:replace="~{oconeco/field :: fieldNumberPlain('rows', 'Rows', ${rows}, 1, 100)}"></div>
+    <div th:replace="~{oconeco/field :: fieldSelectPlain('m', 'Method', ${options}, ${picked})}"></div>
+</div>
+<dl th:fragment="read">
+    <div th:replace="~{oconeco/field :: fieldTextRead('Text', ${text})}"></div>
+    <div th:replace="~{oconeco/field :: fieldNumberRead('Count', ${count})}"></div>
+    <div th:replace="~{oconeco/field :: fieldBooleanRead('Flag', ${flag})}"></div>
+    <div th:replace="~{oconeco/field :: fieldBadgeRead('Status', ${status}, 'badge bg-danger')}"></div>
+    <div th:replace="~{oconeco/field :: fieldLinkRead('Site', ${href}, ${text})}"></div>
+    <div th:replace="~{oconeco/field :: fieldDateTimeRead('Seen', ${seen})}"></div>
+</dl>
+</body>
+</html>

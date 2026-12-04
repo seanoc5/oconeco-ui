@@ -374,3 +374,13 @@ TableRow(..., panelHref = "/watchlist/${w.id}/panel")
   is still open.
 - Events: `table:expand`, `table:collapse` (as before) and `table:panel` bubble from the row.
 
+## Field fragments (issue #136, UI policy section 6)
+
+`templates/oconeco/field.html` is the one form-input and read-mode component; styles are `static/oconeco/css/field.css` (plain CSS on the theme tokens; link it after the app stylesheet). `com.oconeco.ui.field.SelectOption(value, label, description?)` feeds the selects; `UiTone.badge(...)` turns a tone word (`ok`, `warn`, `bad`, `info`, `neutral`, or a legacy `badge bg-danger`) into badge classes. The signature list is at the top of the template.
+
+- **One fragment per control, optional arguments passed as `null`.** Thymeleaf resolves `th:fragment` by name alone and rejects a call with the wrong argument count, so SAMlytics' `fieldTextP`/`Autofocus`/`ReadonlyConditional` variants are not carried over: use `fieldText(name, label, required, placeholder, readonly, autofocus)` and `fieldTextarea(name, label, rows, required, placeholder)`.
+- **Moving from the SAMlytics copy:** change the prefix `ui/field` to `oconeco/field`; call sites of `fieldText`, `fieldTextarea` and the three folded variants also gain their `null` arguments. `fieldSelect` (entity-typed search-as-you-type) is not here yet.
+- **Bound fragments need `<form th:object="${form}">`**; unbound `*Plain` fragments are for GET filter boxes. Locked fields use `readonly`, never `disabled`, so the value still posts.
+- **Read mode** goes inside a `<dl>`: an empty value shows a muted dash, `0` and `false` are values, text is always escaped.
+- **Not in this slice:** edit-in-place, the saving/saved/retry slot and the 409 conflict display (waiting on the PATCH-field endpoint, corpusminder-spring#1324).
+- **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add a "Fields" section there that calls each group once, plus a bound input with an error (put a `BindingResult` error on one property) and a read-mode `<dl>` with a null and a `0`. `FieldFragmentTest` and `test/field-callers.html` show the exact calls.
