@@ -1,0 +1,32 @@
+/* Source label chip (templates/oconeco/source-label.html, oconeco-ui#127).
+ * Same chip shape as .oc-chip (display-taxonomy.css) but kept separate: it has its own meaning
+ * (where a setting's value comes from), so it must not be restyled by the taxonomy chips.
+ *   inherited : dashed outline (the value is borrowed, not owned here)
+ *   own       : solid outline
+ *   off       : its own glyph (a cross; an up arrow stopped by a bar when inherited) plus the
+ *               struck-through word ("off here" / "off in X"); neutral, not red (an off setting
+ *               is not an error)
+ * Tokens only; every state also has a glyph and a word.
+ */
+.oc-source {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0 0.375rem;
+    font-size: 11px;
+    line-height: 1.125rem;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--ink-muted, var(--ink, inherit));
+    background: var(--surface, transparent);
+    border: 1px solid var(--line-strong, currentColor);
+    border-radius: 9999px;
+}
+.oc-source > svg { width: 0.75rem; height: 0.75rem; flex: none; }
+.oc-source-inherited { border-style: dashed; }
+.oc-source-own { color: var(--ink, inherit); }
+.oc-source-off > span { text-decoration: line-through; text-decoration-thickness: 1px; }
+
+@media (forced-colors: active) {
+    .oc-source { border-color: CanvasText; background: Canvas; color: CanvasText; }
+}

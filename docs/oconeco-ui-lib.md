@@ -17,6 +17,7 @@ seanoc5/corpusminder-spring#1339 phase 5, with its git history.
 | Keymap | `com.oconeco.ui.keymap.*` (`KeymapAction`, `KeymapCatalog`, `KeymapProfile`, `KeymapReservedCombos`), JS `static/oconeco/js/keymap.js` | the app's own action list |
 | Omnibar | JS `static/oconeco/js/command-palette.js`; see "Omnibar opt-in modes" below | the command registry (routes and labels), the omnibar markup, the Search / Ask / record endpoints it opts into |
 | Themes | CSS `static/oconeco/css/themes.css`, Kotlin `com.oconeco.ui.theme.{OconEcoTheme,OconEcoThemes}`, fragment `templates/oconeco/theme-picker.html`; see "Themes" below | the app's default theme, the hidden list, the saved choice in its own `user_settings`, the POST endpoint |
+| Source label (#127) | fragment `templates/oconeco/source-label.html` (`sourceLabel(source, from, off)`), CSS `static/oconeco/css/source-label.css`; see "Source label" below | which setting is inherited, the `from` text, the override / revert buttons |
 | Hover card | fragment `templates/oconeco/hover-card.html`, JS `static/oconeco/js/hover-card.js` | the data at each call site |
 | Job progress (#72) | `com.oconeco.ui.job.{JobProgress,JobProgressState}`, fragment `templates/oconeco/job-progress.html` (`jobProgress(id, job)`); see policy section 5 "Long-running job status" | the job record (counts, `lastProgressAt`, error text), the poll endpoint, the results link |
 | Toasts | JS `static/oconeco/js/{toast,undo-toast,job-toast}.js` | the response-header helper |
@@ -239,6 +240,28 @@ OconecoCloud.onFirstOpen(panelId, () => {});   // runs once, now if the panel is
 - **Staleness:** a newer `render`/`fetchAndRender` on the same box wins; an older layout or response is dropped.
 - **d3-cloud** loads on the first `cloud` render from `vendor/d3-cloud/` (override with `OconecoCloud.d3Url` or `data-d3-src`). If it cannot load, the words are drawn as chips and nothing throws. The box needs no child element; the renderer owns its contents (loading, empty and error text included).
 - **Panel:** `th:replace="~{oconeco/cloud-panel :: cloudPanel(id, title, headerRight, controls, open)}"` is collapsed by default (`open=false`; a saved state wins) and holds `controls` plus an empty `{id}-cloud` box. It uses `panel :: panelopen`, the same as `panellevel` with a trailing `defaultOpen`. `panel.js` now fires a bubbling `oconeco:panel-toggle` event (`detail: {panelId, open}`) after each toggle.
+
+## Source label (oconeco-ui#127)
+
+The chip beside a setting that says where its effective value comes from. Built for the settings page of a forum that has sub-forums ([proposal](proposals/2026-12-02-workspace-settings.md)); it generalises the "from parent: X" note corpusminder #1789 shows for Purpose and search template.
+
+```html
+<th:block th:replace="~{oconeco/source-label :: sourceLabel(${row.source}, ${row.from}, ${row.off})}"></th:block>
+```
+
+| `source` | `off` | Renders |
+|---|---|---|
+| `'own'` | false/null | **set here** |
+| `'own'` | true | **off here** (struck word and a cross glyph) |
+| `'inherited'` | false/null | **from `<from>`** (dashed outline) |
+| `'inherited'` | true | **off in `<from>`** |
+| `null` or anything else | any | nothing |
+
+- **A standard forum renders nothing.** The page passes `source = null` for every setting when the forum has no ancestors and no descendants (a leaf forum inside a workspace is *not* standard and needs its labels), so the plain list needs no `th:if` around the call.
+- **`from` is resolved and read-checked by the server** ("workspace" or a forum label). `null` renders "a parent forum", the same hiding `describeInheritedForumDefaults` does for an ancestor the viewer cannot read. It is escaped text.
+- **Display only.** Override and revert are separate buttons the page puts after the chip; the fragment never checks access.
+- **Glyph and word on every state**, so none depends on colour. Neutral colours only: an off setting is not an error.
+- CSS: `static/oconeco/css/source-label.css` (link it next to `display-taxonomy.css`). Test: `SourceLabelFragmentTest`.
 
 ## Themes (issue #7)
 
