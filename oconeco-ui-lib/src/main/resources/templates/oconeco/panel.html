@@ -69,8 +69,9 @@
  panel, oconeco/cloud-panel) calls panelopen with false. A saved open flag always wins over it.
  panelview (oconeco-ui#142) adds two trailing arguments to panelopen: [advanced] (true marks the
  section data-oconeco-advanced, so the page's oconeco/view-mode toggle hides it in the Basic view)
- and [advancedCount] (how many items the panel holds, or null; the toggle's "Advanced view: N
- hidden" line sums it so Basic never hides data silently). panelopen is panelview with false, null.
+ and [advancedCount] (how many items the panel holds, or null for "unknown"; the toggle's "Advanced
+ view: 2 citations" line names it, and a null still counts as "1 more section", so Basic never
+ hides content silently). panelopen is panelview with false, null.
 
  Empty cards (policy section 5): a caller whose panel has no rows, no text and only an add form
  passes defaultOpen=${!empty} (false when empty). The viewer's saved open flag still wins in both

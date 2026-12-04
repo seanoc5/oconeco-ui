@@ -34,6 +34,7 @@
 <div th:fragment="cloud-open"><th:block th:replace="~{oconeco/cloud-panel :: cloudPanel('c2', 'Concepts', null, null, true)}" /></div>
 <div th:fragment="panelopen-closed"><th:block th:replace="~{oconeco/panel :: panelopen('p10', 'Late', null, null, null, ~{:: lvl-body}, null, null, 'h2', false)}" /><p th:fragment="lvl-body">late body</p></div>
 <div th:fragment="panelview-advanced"><th:block th:replace="~{oconeco/panel :: panelview('p11', 'Citations', null, null, null, ~{:: lvl-body}, null, null, 'h2', false, true, 2)}" /><p th:fragment="lvl-body">adv body</p></div>
+<div th:fragment="panelview-advanced-unknown"><th:block th:replace="~{oconeco/panel :: panelview('p13', 'Citations', null, null, null, ~{:: lvl-body}, null, null, 'h2', true, true, null)}" /><p th:fragment="lvl-body">adv body</p></div>
 <div th:fragment="panelview-plain"><th:block th:replace="~{oconeco/panel :: panelview('p12', 'Notes', null, null, null, ~{:: lvl-body}, null, null, 'h2', true, false, null)}" /><p th:fragment="lvl-body">plain body</p></div>
 <div th:fragment="view-mode"><th:block th:replace="~{oconeco/view-mode :: viewMode('question')}" /></div>
 </body>

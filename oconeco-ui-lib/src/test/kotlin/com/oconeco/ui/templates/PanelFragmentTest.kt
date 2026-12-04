@@ -181,6 +181,14 @@ class PanelFragmentTest {
     }
 
     @Test
+    fun `an advanced panel with a null count is still marked, with no count attribute (unknown)`() {
+        // view-mode.js reads a missing count as "unknown" and counts the panel as "1 more section" in the Basic note.
+        val html = render("panelview-advanced-unknown")
+        assertContains(html, "data-oconeco-advanced=\"true\"")
+        assertFalse(html.contains("data-oconeco-advanced-count"), html)
+    }
+
+    @Test
     fun `a panel that is not advanced carries neither advanced attribute`() {
         val html = render("panelview-plain")
         assertFalse(html.contains("data-oconeco-advanced"), html)

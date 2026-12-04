@@ -16,9 +16,12 @@
    <th:block th:replace="~{oconeco/panel :: panelview('q-cites', 'Citations', null, null, null, ~{::body},
                           null, null, 'h2', ${!cites.isEmpty()}, true, ${cites.size()})}"></th:block>
 
- In Basic, when any hidden panel has an advancedCount above zero, view-mode.js shows one muted line
- "Advanced view: 2 citations" (the panels' own titles and counts) with a button that switches to
- Advanced, so hidden data is never silent. The visible label is "View" and the key is `v`, registered
+ In Basic, view-mode.js shows one muted line "Advanced view: 2 citations" (the hidden panels' own
+ titles and counts; "1 citation" for one) with a button that switches to Advanced, so hidden data is
+ never silent. A panel with advancedCount null is unknown, not skipped: it reads "1 more section"
+ ("Advanced view: 2 citations \u00b7 1 more section"). Only a known zero says nothing. A URL fragment
+ (#q-cites) that names a hidden advanced panel, or something inside one, shows Advanced for that visit
+ without saving the choice, and scrolls to it. The visible label is "View" and the key is `v`, registered
  through keymap.js (id `view.toggle`, scope global); the button and the line are the only controls.
  The initial state is rendered here from `panelStates`; view-mode.js applies it to the panels on load
  and after each htmx swap (hidden panels may flash for one frame until the script runs).

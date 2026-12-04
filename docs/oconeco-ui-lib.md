@@ -265,7 +265,8 @@ Two page-level rules, both saved per user on the server (the `panelStates` map a
 ```
 
 - **Where it is saved:** `PanelState.view` (`basic` or `advanced`) under the panel id `view-mode:<pageType>`; `PanelStateUpdate(panelId, view = ...)`, which `isValid` rejects for any other value. Every page type passed to `viewMode` has its own setting (D1); a viewer with nothing saved sees Basic (D2). An app's existing panel-prefs endpoint and store need no change beyond persisting the new field.
-- **Never silent:** in Basic, if a hidden panel has `advancedCount` above zero, `view-mode.js` shows "Advanced view: 2 citations" (panel titles and counts) as a button that switches to Advanced.
+- **Never silent:** in Basic, `view-mode.js` shows "Advanced view: 2 citations" (panel titles and counts; "1 citation" for one) as a button that switches to Advanced. A null `advancedCount` means "unknown", not "nothing": that panel still counts, as "1 more section" ("Advanced view: 2 citations \u00b7 1 more section"). Only a known zero is silent. The singular of a title is a heuristic (trailing `s`/`ies`/`xes`).
+- **Deep links:** a URL fragment (`#q-cites`) naming a hidden advanced panel, or an element inside one, shows Advanced for that visit only (the saved preference is untouched) and scrolls to it. Choosing Advanced afterwards saves it.
 - **Key:** `v` registers through `keymap.js` as `view.toggle` (scope global, D3). An app's action catalog should list it so it stays remappable.
 - **Known gap:** hiding is applied by `view-mode.js` on load and after each htmx swap, so an advanced panel can show for a frame in Basic. Server-side hiding is a follow-up.
 
