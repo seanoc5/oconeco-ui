@@ -230,16 +230,18 @@
         <div class="ui-error" th:if="${#fields.hasErrors(fieldName)}" th:errors="*{__${fieldName}__}"></div>
     </div>
 
-    <div th:fragment="fieldDate(fieldName, label)" class="ui-field" th:with="dateValue=*{__${fieldName}__}">
+    <div th:fragment="fieldDate(fieldName, label)" class="ui-field"
+         th:with="dateValue=*{__${fieldName}__}, _fdMismatch=${#lists.contains(#fields.detailedErrors(fieldName).![code], 'typeMismatch')}">
         <label th:for="${fieldName}" th:text="${label}" class="ui-label"></label>
-        <!-- After a binding error the bean still holds the old value; th:field reads Spring's BindStatus, which
-             returns the rejected input, so the user sees what they typed. Without an error we format the date
-             ourselves (th:field would print LocalDateTime.toString, which a date input rejects). -->
-        <input th:if="${#fields.hasErrors(fieldName)}" type="date" th:id="${fieldName}" th:field="*{__${fieldName}__}"
+        <!-- Only when the submitted text could not be converted (code typeMismatch) is the bean still holding the old
+             value; th:field reads Spring's BindStatus, which returns the rejected text, so the user sees what they
+             typed. Otherwise (no error, or a validator error on a good date) we format the date ourselves: th:field
+             would print LocalDateTime.toString, which a date input rejects. -->
+        <input th:if="${_fdMismatch}" type="date" th:id="${fieldName}" th:field="*{__${fieldName}__}"
                class="ui-control" aria-invalid="true"/>
-        <input th:unless="${#fields.hasErrors(fieldName)}" type="date" th:id="${fieldName}" th:name="${fieldName}"
+        <input th:unless="${_fdMismatch}" type="date" th:id="${fieldName}" th:name="${fieldName}"
                th:value="${dateValue != null ? #temporals.format(dateValue, 'yyyy-MM-dd') : ''}"
-               class="ui-control"/>
+               class="ui-control" th:aria-invalid="${#fields.hasErrors(fieldName)} ? 'true' : null"/>
         <div class="ui-error" th:if="${#fields.hasErrors(fieldName)}" th:errors="*{__${fieldName}__}"></div>
     </div>
 

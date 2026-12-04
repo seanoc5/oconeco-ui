@@ -168,6 +168,14 @@ class FieldFragmentTest {
         assertFalse(html.contains("2026-01-02"), html)
     }
 
+    @Test
+    fun `date input keeps the formatted date when a validator, not binding, rejected it`() {
+        val html = render("date", form = Form(), errorOn = "when")
+        assertContains(html, """value="2026-01-02"""")
+        assertContains(html, """aria-invalid="true"""")
+        assertContains(html, """<div class="ui-error">must be filled in</div>""")
+    }
+
     private val groupOptions = listOf(
         GroupOption("A", "ok", "first one"),
         GroupOption("B", "badge bg-danger", ""),
