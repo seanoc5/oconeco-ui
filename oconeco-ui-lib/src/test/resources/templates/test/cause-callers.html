@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="chip"><th:block th:replace="~{oconeco/cause :: classChip(${cls})}"></th:block></div>
+<div th:fragment="share"><th:block th:replace="~{oconeco/cause :: shareBar(${share}, ${cls})}"></th:block></div>
+<div th:fragment="coverage"><th:block th:replace="~{oconeco/cause :: coverage(${explained}, ${unexplained})}"></th:block></div>
+</body>
+</html>

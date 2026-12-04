@@ -18,6 +18,7 @@ seanoc5/corpusminder-spring#1339 phase 5, with its git history.
 | Omnibar | JS `static/oconeco/js/command-palette.js`; see "Omnibar opt-in modes" below | the command registry (routes and labels), the omnibar markup, the Search / Ask / record endpoints it opts into |
 | Themes | CSS `static/oconeco/css/themes.css`, Kotlin `com.oconeco.ui.theme.{OconEcoTheme,OconEcoThemes}`, fragment `templates/oconeco/theme-picker.html`; see "Themes" below | the app's default theme, the hidden list, the saved choice in its own `user_settings`, the POST endpoint |
 | Source label (#127) | fragment `templates/oconeco/source-label.html` (`sourceLabel(source, from, off)`), CSS `static/oconeco/css/source-label.css`; see "Source label" below | which setting is inherited, the `from` text, the override / revert buttons |
+| Cause-first differences (#145) | fragment `templates/oconeco/cause.html` (`classChip(cls)`, `shareBar(share, cls)`, `coverage(explained, unexplained)`), CSS `static/oconeco/css/cause.css`; see "Cause pieces" below | ranking, shares, samples, the unexplained remainder, the three drill-down pages and the CSV |
 | Hover card | fragment `templates/oconeco/hover-card.html`, JS `static/oconeco/js/hover-card.js` | the data at each call site |
 | Empty and notice (#130) | fragment `templates/oconeco/empty.html`: `empty(...)` for a section with nothing in it, `notice(tone, message, actionLabel, actionHref, actionHxGet, actionHxTarget)` for one that is broken (`error`, role alert) or blocked (`warn`, role status); see the fragment comment | the message wording, the one action, and the region URL for Retry |
 | Job progress (#72) | `com.oconeco.ui.job.{JobProgress,JobProgressState}`, fragment `templates/oconeco/job-progress.html` (`jobProgress(id, job)`); see policy section 5 "Long-running job status" | the job record (counts, `lastProgressAt`, error text), the poll endpoint, the results link |
@@ -263,6 +264,21 @@ The chip beside a setting that says where its effective value comes from. Built 
 - **Display only.** Override and revert are separate buttons the page puts after the chip; the fragment never checks access.
 - **Glyph and word on every state**, so none depends on colour. Neutral colours only: an off setting is not an error.
 - CSS: `static/oconeco/css/source-label.css` (link it next to `display-taxonomy.css`). Test: `SourceLabelFragmentTest`.
+
+## Cause pieces (oconeco-ui#145)
+
+Display pieces of the cause-first differences view ([proposal](proposals/2026-12-04-cause-first-differences.md)): a list of causes, then one cause's samples and evidence, then every affected cell. The pages use `oconeco/table`, `mini-table` and `panel`; only these three small fragments are new. They are display only: the app computes ranking, shares and the unexplained remainder and passes them in.
+
+```html
+<th:block th:replace="~{oconeco/cause :: coverage(${explainedCells}, ${unexplainedCells})}"></th:block>
+<th:block th:replace="~{oconeco/cause :: classChip(${row.causeClass})}"></th:block>
+<th:block th:replace="~{oconeco/cause :: shareBar(${row.share}, ${row.causeClass})}"></th:block>
+```
+
+- `classChip`: `'consistency' | 'decision' | 'accepted' | 'unexplained'` (fand-app's four classes); anything else renders nothing. Glyph and word on every class; only `unexplained` takes the warn tone.
+- `shareBar`: `share` is a fraction (0.426 prints "42.6%"); under 0.1% prints "<0.1%" with a 1px minimum bar; `null` prints "-".
+- `coverage`: two cell counts. Zero unexplained still prints "0 unexplained"; a zero total prints "No differences.". The bar is `aria-hidden`; the sentence is the accessible value.
+- CSS: `static/oconeco/css/cause.css` (link it next to `source-label.css`). Test: `CauseFragmentTest`.
 
 ## Themes (issue #7)
 
