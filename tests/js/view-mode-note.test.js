@@ -16,41 +16,40 @@ const ctx = {};
 vm.runInNewContext(m[1] + '\nthis.viewNoteText = viewNoteText;', ctx);
 const note = (items) => ctx.viewNoteText(items);
 
+const cit = { singular: 'citation', plural: 'citations' };
+
 test('known counts read "2 citations"', () => {
-  assert.equal(note([{ title: 'Citations', count: 2 }]), 'Advanced view: 2 citations');
+  assert.equal(note([{ ...cit, count: 2 }]), 'Advanced view: 2 citations');
 });
 
-test('one item is singular, not "1 citations"', () => {
-  assert.equal(note([{ title: 'Citations', count: 1 }]), 'Advanced view: 1 citation');
-  assert.equal(note([{ title: 'Entries', count: 1 }]), 'Advanced view: 1 entry');
-  assert.equal(note([{ title: 'Boxes', count: 1 }]), 'Advanced view: 1 box');
-  assert.equal(note([{ title: 'Analysis', count: 1 }]), 'Advanced view: 1 analysis');
-});
-
-test('plural stays plural above one', () => {
-  assert.equal(note([{ title: 'Entries', count: 3 }]), 'Advanced view: 3 entries');
+test('one item uses the caller\'s singular word, never a guess', () => {
+  assert.equal(note([{ ...cit, count: 1 }]), 'Advanced view: 1 citation');
+  assert.equal(note([{ singular: 'status', plural: 'statuses', count: 1 }]), 'Advanced view: 1 status');
+  assert.equal(note([{ singular: 'status', plural: 'statuses', count: 2 }]), 'Advanced view: 2 statuses');
+  assert.equal(note([{ singular: 'person', plural: 'people', count: 2 }]), 'Advanced view: 2 people');
 });
 
 test('a null count is unknown: the panel still shows up as "1 more section"', () => {
-  assert.equal(note([{ title: 'Citations', count: null }]), 'Advanced view: 1 more section');
-  assert.equal(note([{ title: 'Citations', count: undefined }]), 'Advanced view: 1 more section');
-  assert.equal(note([{ title: 'Citations', count: NaN }]), 'Advanced view: 1 more section');
+  assert.equal(note([{ ...cit, count: null }]), 'Advanced view: 1 more section');
+  assert.equal(note([{ ...cit, count: undefined }]), 'Advanced view: 1 more section');
+  assert.equal(note([{ ...cit, count: NaN }]), 'Advanced view: 1 more section');
 });
 
 test('known and unknown panels combine, unknowns pooled', () => {
-  assert.equal(note([{ title: 'Citations', count: 2 }, { title: 'Notes', count: null }]),
+  assert.equal(note([{ ...cit, count: 2 }, { singular: 'note', plural: 'notes', count: null }]),
     'Advanced view: 2 citations · 1 more section');
-  assert.equal(note([{ title: 'Notes', count: null }, { title: 'Log', count: null }, { title: 'Citations', count: 1 }]),
+  assert.equal(note([{ count: null }, { count: null }, { ...cit, count: 1 }]),
     'Advanced view: 1 citation · 2 more sections');
 });
 
 test('known empty panels say nothing; no panels at all means no note', () => {
-  assert.equal(note([{ title: 'Citations', count: 0 }]), '');
+  assert.equal(note([{ ...cit, count: 0 }]), '');
   assert.equal(note([]), '');
-  assert.equal(note([{ title: 'Citations', count: 0 }, { title: 'Notes', count: null }]), 'Advanced view: 1 more section');
+  assert.equal(note([{ ...cit, count: 0 }, { count: null }]), 'Advanced view: 1 more section');
 });
 
-test('a panel without a title falls back to "item(s)"', () => {
-  assert.equal(note([{ title: '', count: 1 }]), 'Advanced view: 1 item');
-  assert.equal(note([{ title: '', count: 4 }]), 'Advanced view: 4 items');
+test('a panel without words falls back to "item(s)"; the title is never used', () => {
+  assert.equal(note([{ count: 1 }]), 'Advanced view: 1 item');
+  assert.equal(note([{ title: 'Statuses', count: 4 }]), 'Advanced view: 4 items');
+  assert.equal(note([{ singular: 'status', plural: null, count: 4 }]), 'Advanced view: 4 items');
 });

@@ -72,6 +72,10 @@
  and [advancedCount] (how many items the panel holds, or null for "unknown"; the toggle's "Advanced
  view: 2 citations" line names it, and a null still counts as "1 more section", so Basic never
  hides content silently). panelopen is panelview with false, null.
+ panelnoun (oconeco-ui#144) adds [itemSingular] and [itemPlural] to panelview: the words that line
+ uses for the panel's items ('citation' / 'citations'), written by the caller because English plurals
+ cannot be guessed ("statuses"). Either one null falls back to "item" / "items"; the panel's title is
+ no longer used. panelview is panelnoun with null, null.
 
  Empty cards (policy section 5): a caller whose panel has no rows, no text and only an add form
  passes defaultOpen=${!empty} (false when empty). The viewer's saved open flag still wins in both
@@ -95,14 +99,17 @@
 <th:block th:fragment="panelopen(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen)"
           th:replace="~{oconeco/panel :: panelview(${id}, ${title}, ${titleAside}, ${headerRight}, ${bodyClass}, ${body}, ${cueClass}, ${cues}, ${level}, ${defaultOpen}, false, null)}"></th:block>
 
-<section th:fragment="panelview(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen, advanced, advancedCount)"
+<th:block th:fragment="panelview(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen, advanced, advancedCount)"
+          th:replace="~{oconeco/panel :: panelnoun(${id}, ${title}, ${titleAside}, ${headerRight}, ${bodyClass}, ${body}, ${cueClass}, ${cues}, ${level}, ${defaultOpen}, ${advanced}, ${advancedCount}, null, null)}"></th:block>
+
+<section th:fragment="panelnoun(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen, advanced, advancedCount, itemSingular, itemPlural)"
           th:id="${id}"
           th:aria-labelledby="${id + '-title'}"
           th:with="ps=${panelStates != null ? panelStates.get(id) : null},
                    open=${ps != null and ps.open != null ? ps.open : defaultOpen != false},
                    h=${ps != null ? ps.heightPx : null}"
           data-panel
-          th:attr="data-oconeco-advanced=${advanced == true ? 'true' : null},data-oconeco-advanced-count=${advanced == true ? advancedCount : null}"
+          th:attr="data-oconeco-advanced=${advanced == true ? 'true' : null},data-oconeco-advanced-count=${advanced == true ? advancedCount : null},data-oconeco-advanced-singular=${advanced == true ? itemSingular : null},data-oconeco-advanced-plural=${advanced == true ? itemPlural : null}"
           th:classappend="${cueClass}"
           class="rounded-lg border border-line-strong bg-surface overflow-hidden">
     <div class="flex flex-wrap items-center gap-2 px-3 py-1.5 bg-band">

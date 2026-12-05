@@ -189,6 +189,17 @@ class PanelFragmentTest {
     }
 
     @Test
+    fun `panelnoun carries the caller's singular and plural words, panelview carries none`() {
+        val html = render("panelnoun-advanced")
+        assertContains(html, "data-oconeco-advanced-singular=\"status\"")
+        assertContains(html, "data-oconeco-advanced-plural=\"statuses\"")
+        assertContains(html, "data-oconeco-advanced-count=\"3\"")
+        val plain = render("panelview-advanced")
+        assertFalse(plain.contains("data-oconeco-advanced-singular"), plain)
+        assertFalse(plain.contains("data-oconeco-advanced-plural"), plain)
+    }
+
+    @Test
     fun `a panel that is not advanced carries neither advanced attribute`() {
         val html = render("panelview-plain")
         assertFalse(html.contains("data-oconeco-advanced"), html)
