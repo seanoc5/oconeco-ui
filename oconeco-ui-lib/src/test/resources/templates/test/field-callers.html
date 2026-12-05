@@ -20,6 +20,12 @@
 <form th:fragment="date" th:object="${form}">
     <div th:replace="~{oconeco/field :: fieldDate('when', 'When')}"></div>
 </form>
+<form th:fragment="checkgroup" th:object="${form}">
+    <div th:replace="~{oconeco/field :: fieldCheckboxGroup('tags', 'Tags', ${groupOptions})}"></div>
+</form>
+<div th:fragment="checkgroup-plain">
+    <div th:replace="~{oconeco/field :: fieldCheckboxGroupPlain('levels', 'Levels', ${plainOptions})}"></div>
+</div>
 <div th:fragment="plain">
     <div th:replace="~{oconeco/field :: fieldTextPlain('q', 'Search', false, ${q}, 'Type')}"></div>
     <div th:replace="~{oconeco/field :: fieldNumberPlain('rows', 'Rows', ${rows}, 1, 100)}"></div>
