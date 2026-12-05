@@ -1,0 +1,24 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>view-mode fixture</title>
+<script src="load.js" data-widgets="view-mode"></script>
+</head><body>
+<!-- The markup oconeco/view-mode and oconeco/panel :: panelnoun render (see PanelFragmentTest).
+     Panels: advanced with a count, advanced with no count (unknown), a plain one. -->
+<div data-oconeco-view-mode data-view-mode-id="view-mode:question" data-view="basic">
+  <button type="button" data-view-option="basic" aria-pressed="true">Basic</button>
+  <button type="button" data-view-option="advanced" aria-pressed="false">Advanced</button>
+  <span data-view-hidden-note hidden></span>
+</div>
+<a id="to-cites" href="#q-cites">go to citations</a>
+<a id="to-log" href="#q-log">go to the log</a>
+<a id="to-inner" href="#q-cites-row">go to a row</a>
+<section id="q-plain" data-panel><h2 id="q-plain-title">Notes</h2><p>always shown</p></section>
+<section id="q-cites" data-panel data-oconeco-advanced data-oconeco-advanced-count="2"
+         data-oconeco-advanced-singular="citation" data-oconeco-advanced-plural="citations">
+  <h2 id="q-cites-title">Citations</h2><p id="q-cites-row">cite row</p>
+</section>
+<div style="height: 3000px"></div>
+<section id="q-log" data-panel data-oconeco-advanced>
+  <h2 id="q-log-title">Log</h2><p>log body</p>
+</section>
+</body></html>

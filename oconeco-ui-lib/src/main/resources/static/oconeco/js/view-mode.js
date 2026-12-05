@@ -2,7 +2,8 @@
  * view-mode.js -- the Basic / Advanced toggle of oconeco/view-mode (oconeco-ui#142).
  * DOM contract (see that fragment's comment): [data-oconeco-view-mode][data-view-mode-id][data-view]
  * holds two buttons [data-view-option="basic|advanced"] and a [data-view-hidden-note] line; any
- * section[data-oconeco-advanced] (optionally with data-oconeco-advanced-count) on the page is hidden in
+ * section[data-oconeco-advanced] (optionally with data-oconeco-advanced-count and the caller's
+ * data-oconeco-advanced-singular / -plural words) on the page is hidden in
  * Basic. In Basic the note reads "Advanced view: 2 citations" when a hidden panel holds items, so hidden
  * data is never silent; clicking the note's button switches to Advanced.
  *
@@ -34,23 +35,9 @@
 
     function toggleEl() { return document.querySelector('[data-oconeco-view-mode]'); }
 
-    function panelTitle(section) {
-        var h = section.querySelector('[id$="-title"]');
-        return h ? h.textContent.trim() : '';
-    }
-
     // BEGIN note (pure: no DOM; tests/js/view-mode-note.test.js runs this block alone)
-    // "citations" -> "citation" for a count of one. A heuristic over the panel's own title, enough for
-    // regular English plurals; a title it cannot singularise safely is left as written.
-    function singular(word) {
-        if (/ies$/i.test(word)) return word.slice(0, -3) + 'y';
-        if (/(ss|us|is)$/i.test(word)) return word;
-        if (/(sses|xes|ches|shes|zes)$/i.test(word)) return word.slice(0, -2);
-        if (/s$/i.test(word)) return word.slice(0, -1);
-        return word;
-    }
-
-    // items: [{title, count}] for the hidden advanced panels; count is a number, or null when the panel
+    // items: [{singular, plural, count}] for the hidden advanced panels (the caller's own words, from
+    // data-oconeco-advanced-singular/-plural; nothing is guessed from the title); count is a number, or null when the panel
     // did not say how many items it holds (unknown). Known counts above zero read "2 citations" (one
     // reads "1 citation"); unknown ones are not dropped but pooled as "1 more section" / "3 more sections",
     // so Basic never hides content silently. A known zero is empty and says nothing.
@@ -61,10 +48,9 @@
             var n = item.count;
             if (n === null || n === undefined || isNaN(n)) { unknown++; return; }
             if (n <= 0) return;
-            var title = (item.title || '').toLowerCase();
-            if (!title) title = n === 1 ? 'item' : 'items';
-            else if (n === 1) title = singular(title);
-            parts.push(n + ' ' + title);
+            var one = item.singular, many = item.plural;
+            if (!one || !many) { one = 'item'; many = 'items'; }
+            parts.push(n + ' ' + (n === 1 ? one : many));
         });
         if (unknown) parts.push(unknown + ' more ' + (unknown === 1 ? 'section' : 'sections'));
         return parts.length ? 'Advanced view: ' + parts.join(' \u00b7 ') : '';
@@ -74,7 +60,8 @@
     function noteText(hiddenPanels) {
         return viewNoteText(hiddenPanels.map(function (section) {
             var raw = section.getAttribute('data-oconeco-advanced-count');
-            return { title: panelTitle(section), count: raw === null || raw === '' ? null : parseInt(raw, 10) };
+            return { singular: section.getAttribute('data-oconeco-advanced-singular'),
+                     plural: section.getAttribute('data-oconeco-advanced-plural'), count: raw === null || raw === '' ? null : parseInt(raw, 10) };
         }));
     }
 
@@ -124,11 +111,11 @@
 
     // A deep link (#q-cites) to an advanced panel, or to something inside one, that Basic hides would land
     // on nothing: show Advanced for this visit without saving the preference, then scroll to the target.
+    // Runs for the load-time hash (once per toggle, so an htmx swap does not undo the viewer's choice)
+    // and for every later hashchange (an in-page link click).
     function revealHashTarget() {
         var el = toggleEl();
-        if (!el || hashHandled.has(el)) return;
-        hashHandled.add(el);
-        if (el.getAttribute('data-view') === 'advanced' || !location.hash || location.hash.length < 2) return;
+        if (!el || el.getAttribute('data-view') === 'advanced' || !location.hash || location.hash.length < 2) return;
         var id;
         try { id = decodeURIComponent(location.hash.slice(1)); } catch (e) { id = location.hash.slice(1); }
         var target = document.getElementById(id);
@@ -140,7 +127,16 @@
         target.scrollIntoView();
     }
 
-    function init() { apply(); revealHashTarget(); registerKey(); }
+    function revealOnLoad() {
+        var el = toggleEl();
+        if (!el || hashHandled.has(el)) return;
+        hashHandled.add(el);
+        revealHashTarget();
+    }
+
+    window.addEventListener('hashchange', revealHashTarget);
+
+    function init() { apply(); revealOnLoad(); registerKey(); }
 
     document.addEventListener('click', function (event) {
         var btn = event.target.closest && event.target.closest('[data-view-option]');
