@@ -153,4 +153,70 @@ class PanelFragmentTest {
         assertContains(html, """aria-expanded="false" aria-controls="p10-body"""")
         assertContains(html, """style="height: 200px"""")
     }
+    @Test
+    fun `an empty card passes defaultOpen false and starts collapsed`() {
+        val html = render("panelopen-closed")
+        assertContains(html, """aria-expanded="false"""")
+        assertContains(html, """<div id="p10-body" data-panel-body class="border-t border-line-strong" hidden="hidden">""")
+    }
+
+    @Test
+    fun `a saved open flag beats the empty default in both directions`() {
+        // empty card (defaultOpen=false) the viewer opened stays open ...
+        val opened = render("panelopen-closed", mapOf("panelStates" to mapOf("p10" to PanelState(open = true))))
+        assertContains(opened, """aria-expanded="true"""")
+        assertFalse(opened.contains(""" hidden="hidden""""), opened)
+        // ... and a full card (defaultOpen=true) the viewer closed stays closed.
+        val closed = render("panelview-plain", mapOf("panelStates" to mapOf("p12" to PanelState(open = false))))
+        assertContains(closed, """aria-expanded="false"""")
+        assertContains(closed, """<div id="p12-body" data-panel-body class="border-t border-line-strong" hidden="hidden">""")
+    }
+
+    @Test
+    fun `panelview marks an advanced panel and carries its item count`() {
+        val html = render("panelview-advanced")
+        assertContains(html, "data-oconeco-advanced=\"true\"")
+        assertContains(html, "data-oconeco-advanced-count=\"2\"")
+        assertFalse(html.contains("th:"), html)
+    }
+
+    @Test
+    fun `an advanced panel with a null count is still marked, with no count attribute (unknown)`() {
+        // view-mode.js reads a missing count as "unknown" and counts the panel as "1 more section" in the Basic note.
+        val html = render("panelview-advanced-unknown")
+        assertContains(html, "data-oconeco-advanced=\"true\"")
+        assertFalse(html.contains("data-oconeco-advanced-count"), html)
+    }
+
+    @Test
+    fun `a panel that is not advanced carries neither advanced attribute`() {
+        val html = render("panelview-plain")
+        assertFalse(html.contains("data-oconeco-advanced"), html)
+    }
+
+    @Test
+    fun `panelopen callers are unchanged and never advanced`() {
+        assertFalse(render("panelopen-closed").contains("data-oconeco-advanced"))
+    }
+
+    @Test
+    fun `view-mode defaults to Basic for a new viewer`() {
+        val html = render("view-mode")
+        assertContains(html, "data-view-mode-id=\"view-mode:question\"")
+        assertContains(html, "data-view=\"basic\"")
+        assertContains(html, """data-view-option="basic" aria-pressed="true"""")
+        assertContains(html, """data-view-option="advanced" aria-pressed="false"""")
+        assertContains(html, ">View<")
+        assertContains(html, "data-keymap-hint=\"view.toggle\"")
+        assertFalse(html.contains("th:"), html)
+    }
+
+    @Test
+    fun `view-mode renders the saved Advanced choice for its page type only`() {
+        val html = render("view-mode", mapOf("panelStates" to mapOf("view-mode:question" to PanelState(view = "advanced"))))
+        assertContains(html, "data-view=\"advanced\"")
+        assertContains(html, """data-view-option="advanced" aria-pressed="true"""")
+        val other = render("view-mode", mapOf("panelStates" to mapOf("view-mode:corpus" to PanelState(view = "advanced"))))
+        assertContains(other, "data-view=\"basic\"")
+    }
 }

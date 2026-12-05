@@ -60,4 +60,20 @@ class PanelStateDialogUpdateTest {
         assertTrue(PanelStateUpdate("heuresis", tab = "pages").isValid)
         assertTrue(PanelStateUpdate("p", open = true).isValid)
     }
+
+    @Test
+    fun `a view update keeps the other fields and counts as a single field`() {
+        val u = PanelStateUpdate("view-mode:question", view = "advanced")
+        assertTrue(u.isSingleField)
+        assertTrue(u.isValid)
+        assertEquals(PanelState(open = true, view = "advanced"), u.applyTo(PanelState(open = true)))
+        assertEquals(PanelState(view = "basic"), PanelStateUpdate("v", view = "basic").applyTo(PanelState(view = "advanced")))
+    }
+
+    @Test
+    fun `an unknown view is invalid and never applied`() {
+        val u = PanelStateUpdate("v", view = "expert")
+        assertFalse(u.isValid)
+        assertEquals(PanelState(view = "basic"), u.applyTo(PanelState(view = "basic")))
+    }
 }

@@ -10,7 +10,7 @@ seanoc5/corpusminder-spring#1339 phase 5, with its git history.
 | Area | Library | Stays in each app |
 |---|---|---|
 | Table kit | `com.oconeco.ui.table.*` (`TableModel`, `MiniTableModel`, `PageSizePolicy`, `HoverCardMeta`, `Cell`, `TreeRows`), fragments `templates/oconeco/{table,mini-table,column-chooser,view-prefs-toolbar,entity-icons}.html`, JS `static/oconeco/js/{column-chooser,view-prefs-toolbar,table-expand,table-tree,row-detail-toggle,bulk-select-kit}.js` | page-specific table JS, the app's own persistence for saved view prefs |
-| Building blocks | fragments `templates/oconeco/{panel,split,empty,button,composer}.html`, JS `static/oconeco/js/{panel,split}.js`, `com.oconeco.ui.panel.{PanelState,PanelStateUpdate,PanelStatesAdvice}` | storing panel state per user (open, height, splitter width) behind its prefs endpoint |
+| Building blocks | fragments `templates/oconeco/{panel,split,empty,button,composer,view-mode}.html`, JS `static/oconeco/js/{panel,split,view-mode}.js`, `com.oconeco.ui.panel.{PanelState,PanelStateUpdate,PanelStatesAdvice}` | storing panel state per user (open, height, splitter width) behind its prefs endpoint |
 | Menu active edge | CSS `static/oconeco/css/menu-active-edge.css` (token `--menu-active-edge`; see `app-palettes.md`) | the per-app token value and the menu markup |
 | Display taxonomy | CSS `static/oconeco/css/display-taxonomy.css`, fragments `templates/oconeco/{taxonomy,display-mode}.html` (and `panel :: panelcue`), JS `static/oconeco/js/display-mode.js`; see `display-taxonomy.md` | the server-side resolvers and the stored preference |
 | View prefs | `com.oconeco.ui.viewprefs.SavedViewPrefs` (interface), `ViewPrefsDefaults` | the app's own view-prefs table and service |
@@ -241,6 +241,34 @@ OconecoCloud.onFirstOpen(panelId, () => {});   // runs once, now if the panel is
 - **Staleness:** a newer `render`/`fetchAndRender` on the same box wins; an older layout or response is dropped.
 - **d3-cloud** loads on the first `cloud` render from `vendor/d3-cloud/` (override with `OconecoCloud.d3Url` or `data-d3-src`). If it cannot load, the words are drawn as chips and nothing throws. The box needs no child element; the renderer owns its contents (loading, empty and error text included).
 - **Panel:** `th:replace="~{oconeco/cloud-panel :: cloudPanel(id, title, headerRight, controls, open)}"` is collapsed by default (`open=false`; a saved state wins) and holds `controls` plus an empty `{id}-cloud` box. It uses `panel :: panelopen`, the same as `panellevel` with a trailing `defaultOpen`. `panel.js` now fires a bubbling `oconeco:panel-toggle` event (`detail: {panelId, open}`) after each toggle.
+
+## Empty cards and Basic / Advanced view (oconeco-ui#142, UI policy §5 "Detail pages")
+
+Two page-level rules, both saved per user on the server (the `panelStates` map and the `oconeco-panel-prefs-url` endpoint; no localStorage).
+
+**Empty cards start collapsed.** Pass `defaultOpen=false` when the panel has no rows, no text and only an add form. A saved open flag always wins, in both directions.
+
+```html
+<th:block th:replace="~{oconeco/panel :: panelopen('q-attachments', 'Attachments', null, null, null, ~{:: attachments-body},
+                       null, null, 'h2', ${!attachments.isEmpty()})}"></th:block>
+```
+
+**Basic / Advanced.** Mark advanced panels with `panelview` (the same as `panelopen` plus `advanced` and `advancedCount`), and put one toggle in the page header. Load `oconeco/js/panel.js`, `keymap.js` and `oconeco/js/view-mode.js`.
+
+```html
+<!-- header: label "View", Basic | Advanced, key v -->
+<th:block th:replace="~{oconeco/view-mode :: viewMode('question')}"></th:block>
+
+<!-- an advanced panel; the last two arguments are advanced and its item count -->
+<th:block th:replace="~{oconeco/panel :: panelview('q-cites', 'Citations', null, null, null, ~{:: cites-body},
+                       null, null, 'h2', ${!cites.isEmpty()}, true, ${cites.size()})}"></th:block>
+```
+
+- **Where it is saved:** `PanelState.view` (`basic` or `advanced`) under the panel id `view-mode:<pageType>`; `PanelStateUpdate(panelId, view = ...)`, which `isValid` rejects for any other value. Every page type passed to `viewMode` has its own setting (D1); a viewer with nothing saved sees Basic (D2). An app's existing panel-prefs endpoint and store need no change beyond persisting the new field.
+- **Never silent:** in Basic, `view-mode.js` shows "Advanced view: 2 citations" (panel titles and counts; "1 citation" for one) as a button that switches to Advanced. A null `advancedCount` means "unknown", not "nothing": that panel still counts, as "1 more section" ("Advanced view: 2 citations \u00b7 1 more section"). Only a known zero is silent. The singular of a title is a heuristic (trailing `s`/`ies`/`xes`).
+- **Deep links:** a URL fragment (`#q-cites`) naming a hidden advanced panel, or an element inside one, shows Advanced for that visit only (the saved preference is untouched) and scrolls to it. Choosing Advanced afterwards saves it.
+- **Key:** `v` registers through `keymap.js` as `view.toggle` (scope global, D3). An app's action catalog should list it so it stays remappable.
+- **Known gap:** hiding is applied by `view-mode.js` on load and after each htmx swap, so an advanced panel can show for a frame in Basic. Server-side hiding is a follow-up.
 
 ## Source label (oconeco-ui#127)
 

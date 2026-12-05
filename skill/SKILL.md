@@ -225,8 +225,10 @@ reference pages):
 - **A wide main column** (contents, threads, jobs) plus **a narrow rail** (settings,
   sharing, links, launch actions), flex-wrap so they stack on narrow screens. A list-member
   entity can add a `?layout=triage` toggle with a sibling column and `j`/`k`.
-- **Panels:** every card is an `oconeco/panel` (collapses, height-resizable), bordered, with the same thin `bg-band` header. Empty sections are one line with
-  their add action, and at most one composer is open by default.
+- **Panels:** every card is an `oconeco/panel` (collapses, height-resizable), bordered, with the same thin `bg-band` header. Empty panels start collapsed
+  (`panelopen` with `defaultOpen=false`); a saved open/closed state always wins. At most one composer is open by default.
+- **Basic / Advanced view** (2026-12-04, oconeco-ui#142): mark advanced panels with `panelview(..., advanced, count)` and put
+  `oconeco/view-mode :: viewMode(pageType)` in the header (key `v`); Basic hides them and says "Advanced view: N items" when they hold data. Saved per user per page type.
 - **Action lists** are rows with a cost tag (free · LLM $ · local LLM · eval), never a
   button wall.
 - **Links:** underline only in running text. Elsewhere use the accent colour; in a table
