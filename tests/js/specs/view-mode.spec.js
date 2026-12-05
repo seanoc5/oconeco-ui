@@ -51,11 +51,11 @@ test('a load-time deep link to a hidden advanced panel shows Advanced for this v
 
 test('a hashchange to a hidden advanced panel shows Advanced for this visit, unsaved, and scrolls', async ({ page }, testInfo) => {
   const saves = await open(page, testInfo);
-  await expect(page.locator('#q-cites')).toBeHidden();
-  await page.locator('#to-cites').click();
+  await expect(page.locator('#q-log')).toBeHidden();
+  await page.locator('#to-log').click(); // #q-log sits below a 3000px spacer: only a scroll brings it into view
   await expect(toggle(page)).toHaveAttribute('data-view', 'advanced');
-  await expect(page.locator('#q-cites')).toBeVisible();
-await expect.poll(() => inViewport(page, '#q-cites')).toBe(true);
+  await expect(page.locator('#q-log')).toBeVisible();
+  await expect.poll(() => inViewport(page, '#q-log')).toBe(true);
   expect(saves).toEqual([]);
 });
 
