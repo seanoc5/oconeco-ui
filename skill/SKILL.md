@@ -273,6 +273,14 @@ reference pages):
 - **Table keys:** ↑↓ or `j`/`k` move the cursor, Enter opens (Ctrl+Enter in a new
   tab), `e`/F2 edits inline, Space selects (Shift+↑↓ extends), `[` `]` page, `f` toggles
   filters, `i` shows the hover card.
+- **Several tables on one page:** `j`/`k` work with nothing focused (the first row of the first
+  visible table, or the table whose id is in `data-default-table` on `<main>`; arrows keep
+  scrolling). `j` at a table's last row continues on the next visible table, `k` at the first row
+  goes back; a table opts out with `data-cursor-wrap="stop"`. Tables in a folded panel are skipped.
+  Enter, `e` and `o` still need a row focused.
+- **Panel keys (scope `panel`):** Shift+J / Shift+K jump to the next / previous panel header
+  (scrolled into view, focus ring on its chevron), `z` folds or unfolds the panel holding focus.
+  Shift+J/K, not `]p`/`[p`, so no key sequence starts with the pager's `]`/`[`.
 - **Editing keys:** Tab saves and moves on, Ctrl+S saves now, Ctrl+Enter submits.
 - Leave Ctrl+F to the browser.
 
