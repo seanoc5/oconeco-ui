@@ -1,6 +1,6 @@
 # Omnibar as a tabbed search dialog (IntelliJ "Search Everywhere" style) — 2026-11-30
 
-**Status: decided; build steps 1 and 2 (Content, Records) shipped 2026-12-01 (policy §7); Web tab and Method checkbox still to do. Q1–Q6 answered by Sean 2026-11-30 (see §5).** Policy §7 now carries the rules
+**Status: decided; build steps 1 and 2 (Content, Records) shipped 2026-12-01 and step 2b (Web tab) shipped 2026-12-05 (policy §7); the Method checkbox ("Meaning, not just words") is NOT built: the omnibar search endpoint has no semantic field yet (waiting on a corpusminder-spring change). Q1–Q6 answered by Sean 2026-11-30 (see §5).** Policy §7 now carries the rules
 for step 1; later steps are built from §4 below, one PR each.
 
 Builds on: policy §7 (omnibar modes), §8 rule 6 (page actions, decided 2026-11-30), oconeco-ui#119
