@@ -101,6 +101,10 @@ test('request body sends web:true only while the toggle is on, and keeps scope a
   assert.equal(on.q, 'brave news');
   assert.equal(on.forumId, 3);
   assert.equal('web' in ctx.buildSearchBody({ forumId: 3 }, 'x', false), false);
+  assert.equal('semantic' in ctx.buildSearchBody({ forumId: 3 }, 'x', false), false, 'as-you-type calls omit semantic');
+  assert.equal('semantic' in ctx.buildSearchBody({ forumId: 3 }, 'x', false, false), false);
+  assert.equal(ctx.buildSearchBody({ forumId: 3 }, 'x', false, true).semantic, true);
+  assert.equal('web' in ctx.buildSearchBody({}, 'x', false, true), false, 'semantic does not imply web');
 });
 test('web notice: message required, settings link kept only when site-relative', () => {
   assert.equal(ctx.normalizeWebNotice(null), null);

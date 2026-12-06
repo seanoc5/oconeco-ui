@@ -397,11 +397,16 @@
 
     // The POST body for one Search-mode query: the scope ids, the text, and `web: true` only while the
     // Web toggle is on (the server then ticks channel 1 and lifts its own-content-only limit).
-    function buildSearchBody(scope, query, web) {
+    // `semantic: true` (the "Meaning, not just words" checkbox) makes the server embed the query, so the caller
+    // passes it only for a committed search (Enter), never for an as-you-type call.
+    function buildSearchBody(scope, query, web, semantic) {
         var body = Object.assign({}, scope);
         body.q = query;
         if (web) {
             body.web = true;
+        }
+        if (semantic) {
+            body.semantic = true;
         }
         return body;
     }
@@ -1340,11 +1345,16 @@
             searchAbort = null;
         }
         searchSeq++; // any response still in flight is now stale
+        semanticInFlight = false; // commitSemantic sets it again right after its own cancelSearch()
     }
 
     function scheduleSearch() {
         cancelSearch();
         var query = input.value.trim();
+        semanticDone = ''; // this keyword search replaces any semantic answer on screen
+        if (query !== searchCommitted) {
+            searchCommitted = '';
+        }
         if (query.length < SEARCH_MIN_CHARS) {
             searchGroups = [];
             searchStatus = 'idle';
@@ -1372,8 +1382,32 @@
         }, SEARCH_DEBOUNCE_MS);
     }
 
-    function runSearch(query, mine) {
-        var body = buildSearchBody(searchScope(document.body ? document.body.dataset : null), query, webOnly);
+    // Semantic search costs an embedding call per request, so it is sent only on Enter (or when the box is
+    // ticked on a search already committed with Enter); as-you-type calls always omit it.
+    var semanticOn = false; // the "Meaning, not just words" checkbox (Content tab only)
+    var semanticDone = ''; // the query whose semantic answer is on screen
+    var semanticInFlight = false; // a meaning-based request is running: Enter must not start (and pay for) a second one
+    var searchCommitted = ''; // the query Enter was last pressed on in Search mode
+
+    function semanticApplies(query) {
+        return heuresisOn && heuresisCurrentTab() === 'content' && query.length >= SEARCH_MIN_CHARS;
+    }
+
+    function commitSemantic(query) {
+        cancelSearch();
+        semanticDone = '';
+        searchStatus = 'pending'; // no keyword rows to open while the meaning-based answer is on its way
+        semanticInFlight = true;
+        if (currentMode === 'search') {
+            currentResults = [];
+            activeIndex = -1;
+            renderResults();
+        }
+        runSearch(query, searchSeq, true);
+    }
+
+    function runSearch(query, mine, semantic) {
+        var body = buildSearchBody(searchScope(document.body ? document.body.dataset : null), query, webOnly, !!semantic);
         var headers = Object.assign({ 'Content-Type': 'application/json' }, csrfHeaders());
         var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
         searchAbort = controller;
@@ -1392,7 +1426,13 @@
                 if (mine !== searchSeq || !isOpen) {
                     return; // a newer keystroke, a mode change or a close got there first
                 }
+                if (semantic) {
+                    semanticInFlight = false;
+                }
                 applySearchAnswer(answer);
+                if (semantic) {
+                    semanticDone = query; // only a landed answer counts: a failed one lets the next Enter retry
+                }
             })
             .catch(function (e) {
                 if (!(e && e.name === 'AbortError')) {
@@ -1402,6 +1442,9 @@
                     return;
                 }
                 console.warn('omnibar search failed', e);
+                if (semantic) {
+                    semanticInFlight = false;
+                }
                 searchStatus = 'error';
                 if (currentMode === 'search' || signedOut) {
                     renderResults();
@@ -1886,6 +1929,17 @@
         } else if (event.key === 'Enter') {
             event.preventDefault();
             var modifier = event.ctrlKey || event.metaKey;
+            if (currentMode === 'search') {
+                var committed = input.value.trim();
+                searchCommitted = committed;
+                if (semanticInFlight) {
+                    return; // the meaning-based answer is still on its way: a second Enter neither re-asks nor opens a row
+                }
+                if (semanticOn && semanticDone !== committed && semanticApplies(committed)) {
+                    commitSemantic(committed); // first Enter asks for meaning-based results; the next one opens a row
+                    return;
+                }
+            }
             var target = enterTarget(currentResults, activeIndex, autoActive, currentMode, modifier);
             if (target) {
                 navigateTo(target, modifier);
@@ -1912,7 +1966,8 @@
     var heuresisLauncher = null; // the header's #command-palette-input once the dialog owns typing
     var heuresisTabButtons = {};
     var heuresisFoot = null;
-    var heuresisSaved = {}; // the viewer's saved state: leftPx, topPx, widthPx, heightPx, tab
+    var heuresisSaved = {}; // the viewer's saved state: leftPx, topPx, widthPx, heightPx, tab, semantic
+    var heuresisSemanticBox = null; // the "Meaning, not just words" label (Content tab only)
     var heuresisReturnFocus = null;
     var heuresisSizeTimer = null;
 
@@ -1966,6 +2021,9 @@
             heuresisTabButtons[id].setAttribute('aria-selected', on ? 'true' : 'false');
             heuresisTabButtons[id].tabIndex = on ? 0 : -1;
         });
+        if (heuresisSemanticBox) {
+            heuresisSemanticBox.hidden = current !== 'content';
+        }
         if (isOpen) {
             heuresisSave('tab', current);
         }
@@ -2128,6 +2186,32 @@
             strip.appendChild(b);
         });
         head.appendChild(strip);
+        if (features.search) {
+            heuresisSemanticBox = document.createElement('label');
+            heuresisSemanticBox.className = 'heuresis-semantic';
+            heuresisSemanticBox.hidden = true;
+            var semanticCheck = document.createElement('input');
+            semanticCheck.type = 'checkbox';
+            semanticCheck.id = 'heuresis-semantic';
+            semanticCheck.checked = semanticOn = heuresisSaved.semantic === true;
+            heuresisSemanticBox.appendChild(semanticCheck);
+            heuresisSemanticBox.appendChild(document.createTextNode(' Meaning, not just words'));
+            heuresisSemanticBox.title = 'Match by meaning as well as words (applies when you press Enter)';
+            semanticCheck.addEventListener('change', function () {
+                semanticOn = semanticCheck.checked;
+                heuresisSave('semantic', semanticOn);
+                var q = input.value.trim();
+                if (isOpen && currentMode === 'search' && q === searchCommitted && semanticApplies(q)) {
+                    if (semanticOn) {
+                        commitSemantic(q); // a search the user already committed: re-run it by meaning
+                    } else {
+                        scheduleSearch();
+                    }
+                }
+                input.focus();
+            });
+            head.appendChild(heuresisSemanticBox);
+        }
         var grip = document.createElement('span');
         grip.className = 'heuresis-grip';
         grip.setAttribute('aria-hidden', 'true');
