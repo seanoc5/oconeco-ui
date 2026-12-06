@@ -21,6 +21,7 @@ const ENTRIES = [
 async function open(page, testInfo, opts = {}) {
   const saves = [];
   const calls = [];
+  const bodies = [];
   await page.route('**/api/**', (route) => {
     const req = route.request();
     const p = new URL(req.url()).pathname;
@@ -32,6 +33,11 @@ async function open(page, testInfo, opts = {}) {
       return route.fulfill({ json: { status: 'ok', results: [{ type: 'TOPIC', id: 7, title: 'Settings migration', route: '/topics/7' }] } });
     }
     if (p === '/api/v1/query/omnibar') {
+      const body = JSON.parse(req.postData() || '{}');
+      bodies.push(body);
+      if (body.web) {
+        return route.fulfill({ json: { verdict: 'search', groups: [{ key: 'web', label: 'Web', count: 1, items: [{ title: 'Settings on the web', snippet: 'An outside page', url: 'https://example.org/settings', channel: 'full-text', domain: 'example.org' }] }] } });
+      }
       return route.fulfill({ json: { verdict: 'search', groups: [{ key: 'content', label: 'Documents', count: 1, items: [{ title: 'Settings guide', snippet: 'How to change settings', url: '/content/3', channel: 2 }] }] } });
     }
     if (p === '/api/prefs/panel' && req.method() === 'PUT') {
@@ -47,7 +53,7 @@ async function open(page, testInfo, opts = {}) {
   }
   await page.goto(fixtureUrl('omnibar.html', testInfo) + q);
   await expect(page.locator('#heuresis-dialog')).toHaveCount(1); // built at init, just before the keys are registered
-  return { saves, calls };
+  return { saves, calls, bodies };
 }
 
 const dialog = (page) => page.locator('#heuresis-dialog');
@@ -196,7 +202,7 @@ test('rows are one line with the summary after the name, and the section label i
 
 test('step 2: Content and Records tabs appear with the search and jump endpoints', async ({ page }, testInfo) => {
   await open(page, testInfo, { features: 'search ask jump heuresis' });
-  await expect(page.locator('#heuresis-dialog [role="tab"]')).toHaveText(['All', 'Pages & Actions', 'Content', 'Records', 'Ask']);
+  await expect(page.locator('#heuresis-dialog [role="tab"]')).toHaveText(['All', 'Pages & Actions', 'Content', 'Records', 'Web', 'Ask']);
 });
 
 test('Content tab searches documents only (the search endpoint), not screens', async ({ page }, testInfo) => {
@@ -244,11 +250,62 @@ test('"#" moves to Content; Ctrl+Shift+F opens Content; "g t" opens Records pref
   await expect.poll(() => saves.map((s) => s.tab).filter(Boolean)).toContain('records'); // Ctrl+K reopens Records next time
 });
 
-test('Alt+arrows step through all five tabs', async ({ page }, testInfo) => {
+test('Alt+arrows step through all six tabs', async ({ page }, testInfo) => {
   await open(page, testInfo, { features: 'search ask jump heuresis' });
   await page.keyboard.press('Control+K');
-  for (const id of ['pages', 'content', 'records', 'ask', 'all']) {
+  for (const id of ['pages', 'content', 'records', 'web', 'ask', 'all']) {
     await page.keyboard.press('Alt+ArrowRight');
     await expect(tab(page, id)).toHaveAttribute('aria-selected', 'true');
   }
+});
+
+// ---- Step 2b: the Web tab ------------------------------------------------------------------------------
+
+test('Web tab sends web:true, lists web rows with the source site, and Content still sends none', async ({ page }, testInfo) => {
+  const { bodies } = await open(page, testInfo, { features: 'search ask jump heuresis' });
+  await page.keyboard.press('Control+K');
+  await tab(page, 'content').click();
+  await page.locator('#heuresis-input').fill('settings');
+  await expect(page.locator('#command-palette-results li[role="option"]').first()).toContainText('Settings guide');
+  expect(bodies.some((b) => b.web)).toBe(false);
+  await tab(page, 'web').click(); // same mode as Content: the query must re-run with the flag
+  await expect(tab(page, 'web')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#command-palette-results li[role="option"]').first()).toContainText('Settings on the web');
+  await expect(page.locator('#command-palette-results')).toContainText('example.org');
+  await expect(page.locator('#command-palette-results')).not.toContainText('Settings guide');
+  expect(bodies[bodies.length - 1].web).toBe(true);
+  await tab(page, 'content').click(); // and back: the flag goes off again
+  await expect(page.locator('#command-palette-results li[role="option"]').first()).toContainText('Settings guide');
+  expect(bodies[bodies.length - 1].web).toBeFalsy();
+});
+
+test('Web tab is absent without the search word, so SAMlytics-style apps keep their short tab set', async ({ page }, testInfo) => {
+  await open(page, testInfo, { features: 'ask jump heuresis' });
+  await expect(page.locator('[data-heuresis-tab="web"]')).toHaveCount(0);
+});
+
+test('Web tab: Ctrl+K restores it as the last tab used, and the toggle and tab agree', async ({ page }, testInfo) => {
+  const { saves, bodies } = await open(page, testInfo, { features: 'search ask jump heuresis' });
+  await page.keyboard.press('Control+K');
+  await page.keyboard.press('Alt+ArrowRight');
+  await page.keyboard.press('Alt+ArrowRight');
+  await page.keyboard.press('Alt+ArrowRight');
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(tab(page, 'web')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#command-palette-web-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => saves.map((s) => s.tab).filter(Boolean)).toContain('web');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { document.activeElement && document.activeElement.blur(); });
+  await page.keyboard.press('Control+K');
+  await expect(tab(page, 'web')).toHaveAttribute('aria-selected', 'true');
+  await page.locator('#heuresis-input').fill('settings');
+  await expect.poll(() => bodies.some((b) => b.web === true)).toBe(true);
+  await page.locator('#command-palette-web-toggle').click(); // toggling Web off lands on Content
+  await expect(tab(page, 'content')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a saved Web tab is used on open', async ({ page }, testInfo) => {
+  await open(page, testInfo, { features: 'search ask jump heuresis', state: { tab: 'web' } });
+  await page.keyboard.press('Control+K');
+  await expect(tab(page, 'web')).toHaveAttribute('aria-selected', 'true');
 });

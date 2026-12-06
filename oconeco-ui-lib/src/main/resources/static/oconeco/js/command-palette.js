@@ -184,6 +184,8 @@
         { id: 'pages', label: 'Pages & Actions', mode: 'command', frozen: true },
         { id: 'content', label: 'Content', mode: 'search', frozen: true, needs: 'search' },
         { id: 'records', label: 'Records', mode: 'command', frozen: true, only: 'records', needs: 'jump' },
+        // Step 2b: Web = Search frozen with the forced-web flag on (what the Web toggle does); same endpoint, same `search` word.
+        { id: 'web', label: 'Web', mode: 'search', frozen: true, web: true, needs: 'search' },
         { id: 'ask', label: 'Ask', mode: 'ask', frozen: true, needs: 'ask' }
     ];
 
@@ -192,8 +194,8 @@
         return HEURESIS_TABS.filter(function (tab) { return !tab.needs || features[tab.needs]; });
     }
 
-    /** Which tab a mode belongs to; [only] is the tab's row filter ('records' or null). */
-    function heuresisTabFor(mode, isFrozen, only) {
+    /** Which tab a mode belongs to; [only] is the tab's row filter ('records' or null), [web] the forced-web flag. */
+    function heuresisTabFor(mode, isFrozen, only, web) {
         if (mode === 'ask') {
             return 'ask';
         }
@@ -201,7 +203,7 @@
             return 'all';
         }
         if (mode === 'search') {
-            return 'content';
+            return web ? 'web' : 'content';
         }
         return only === 'records' ? 'records' : 'pages';
     }
@@ -576,6 +578,7 @@
             return;
         }
         webToggle.setAttribute('aria-pressed', webOnly ? 'true' : 'false');
+        syncHeuresisTabs(); // the Web tab is the same state as the toggle
         webToggle.className = 'shrink-0 text-xs font-medium px-1.5 py-0.5 rounded-sm '
             + (webOnly ? 'bg-accent text-accent-ink' : 'text-ink-muted hover:text-ink hover:bg-surface-2')
             + (currentMode === 'search' ? '' : ' hidden');
@@ -1920,12 +1923,12 @@
     }
 
     function heuresisCurrentTab() {
-        return heuresisTabFor(currentMode, frozen, heuresisOnly);
+        return heuresisTabFor(currentMode, frozen, heuresisOnly, webOnly);
     }
 
     function heuresisTabOpts(tabId) {
         var tab = heuresisTabs(features).filter(function (t) { return t.id === tabId; })[0] || HEURESIS_TABS[0];
-        return { mode: tab.mode, frozen: tab.frozen, only: tab.only || null };
+        return { mode: tab.mode, frozen: tab.frozen, only: tab.only || null, web: !!tab.web };
     }
 
     /** Sets the Records-style row filter and redraws the Command list if it changed. */
@@ -1957,9 +1960,22 @@
         }
     }
 
+    /** Sets the forced-web flag; on a live Search list it re-runs the query (setMode is a no-op for Content <-> Web). */
+    function setWebOnly(on) {
+        if (webOnly === on) {
+            return;
+        }
+        webOnly = on;
+        syncWebToggle();
+        if (isOpen && currentMode === 'search') {
+            scheduleSearch();
+        }
+    }
+
     function chooseHeuresisTab(tabId) {
         var opts = heuresisTabOpts(tabId);
         if (isOpen) {
+            setWebOnly(opts.web);
             setMode(opts.mode, opts.frozen); // clears the row filter when the mode changes
             setHeuresisOnly(opts.only);
             syncHeuresisTabs(); // setMode is a no-op when the mode is unchanged (Pages <-> Records)
@@ -2495,6 +2511,9 @@
         var hasPrefill = typeof opts.prefill === 'string';
         // The Records tab's row filter: given by the caller, kept by a reopen that keeps the query, else cleared.
         var only = 'only' in opts ? (opts.only || null) : (opts.preserveQuery ? heuresisOnly : null);
+        if ('web' in opts) {
+            setWebOnly(!!opts.web); // a Heuresis tab: Web on, every other tab off
+        }
         if (isOpen) {
             setMode(mode, isFrozen, opts.prefill);
             setHeuresisOnly(only);
