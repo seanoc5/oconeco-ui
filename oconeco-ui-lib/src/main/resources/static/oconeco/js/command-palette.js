@@ -1345,6 +1345,7 @@
             searchAbort = null;
         }
         searchSeq++; // any response still in flight is now stale
+        semanticInFlight = false; // commitSemantic sets it again right after its own cancelSearch()
     }
 
     function scheduleSearch() {
@@ -1385,6 +1386,7 @@
     // ticked on a search already committed with Enter); as-you-type calls always omit it.
     var semanticOn = false; // the "Meaning, not just words" checkbox (Content tab only)
     var semanticDone = ''; // the query whose semantic answer is on screen
+    var semanticInFlight = false; // a meaning-based request is running: Enter must not start (and pay for) a second one
     var searchCommitted = ''; // the query Enter was last pressed on in Search mode
 
     function semanticApplies(query) {
@@ -1395,6 +1397,7 @@
         cancelSearch();
         semanticDone = '';
         searchStatus = 'pending'; // no keyword rows to open while the meaning-based answer is on its way
+        semanticInFlight = true;
         if (currentMode === 'search') {
             currentResults = [];
             activeIndex = -1;
@@ -1423,6 +1426,9 @@
                 if (mine !== searchSeq || !isOpen) {
                     return; // a newer keystroke, a mode change or a close got there first
                 }
+                if (semantic) {
+                    semanticInFlight = false;
+                }
                 applySearchAnswer(answer);
                 if (semantic) {
                     semanticDone = query; // only a landed answer counts: a failed one lets the next Enter retry
@@ -1436,6 +1442,9 @@
                     return;
                 }
                 console.warn('omnibar search failed', e);
+                if (semantic) {
+                    semanticInFlight = false;
+                }
                 searchStatus = 'error';
                 if (currentMode === 'search' || signedOut) {
                     renderResults();
@@ -1923,6 +1932,9 @@
             if (currentMode === 'search') {
                 var committed = input.value.trim();
                 searchCommitted = committed;
+                if (semanticInFlight) {
+                    return; // the meaning-based answer is still on its way: a second Enter neither re-asks nor opens a row
+                }
                 if (semanticOn && semanticDone !== committed && semanticApplies(committed)) {
                     commitSemantic(committed); // first Enter asks for meaning-based results; the next one opens a row
                     return;

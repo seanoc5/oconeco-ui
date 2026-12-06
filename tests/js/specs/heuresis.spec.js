@@ -38,6 +38,9 @@ async function open(page, testInfo, opts = {}) {
     if (p === '/api/v1/query/omnibar') {
       const body = JSON.parse(req.postData() || '{}');
       bodies.push(body);
+      if (body.semantic && opts.semanticDelayMs) {
+        return new Promise((resolve) => setTimeout(resolve, opts.semanticDelayMs)).then(() => route.fulfill({ json: { verdict: 'search', groups: [{ key: 'content', label: 'Documents', count: 1, items: [{ title: 'Settings guide', snippet: 'How to change settings', url: '/content/3', channel: 2 }] }] } }));
+      }
       if (body.web) {
         return route.fulfill({ json: { verdict: 'search', groups: [{ key: 'web', label: 'Web', count: 1, items: [{ title: 'Settings on the web', snippet: 'An outside page', url: 'https://example.org/settings', channel: 'full-text', domain: 'example.org' }] }] } });
       }
@@ -412,4 +415,25 @@ test('Meaning checkbox: a saved choice is checked when the dialog opens, and it 
   await box.focus();
   await page.keyboard.press('Space');
   await expect(box).not.toBeChecked();
+});
+
+test('Meaning checkbox: a second Enter while the meaning-based search runs sends nothing and opens nothing (#156)', async ({ page }, testInfo) => {
+  const { bodies } = await open(page, testInfo, { features: 'search ask jump heuresis', state: { tab: 'content', semantic: true }, semanticDelayMs: 800 });
+  await page.keyboard.press('Control+K');
+  await page.locator('#heuresis-input').fill('settings');
+  await expect(page.locator('#command-palette-results li[role="option"]').first()).toContainText('Settings guide');
+  const url = page.url();
+  await page.locator('#heuresis-input').press('Enter');
+  await expect.poll(() => bodies.filter((b) => b.semantic).length).toBe(1);
+  await page.locator('#heuresis-input').press('Enter'); // before the response arrives
+  await page.waitForTimeout(300);
+  expect(bodies.filter((b) => b.semantic).length).toBe(1);
+  expect(page.url()).toBe(url);
+  await expect(page.locator('#command-palette-results li[role="option"]').first()).toContainText('Settings guide'); // answer lands
+  await page.waitForTimeout(1000);
+  expect(bodies.filter((b) => b.semantic).length).toBe(1);
+  // once it has landed, Enter is the normal "open a row" again (and does not re-ask)
+  await page.locator('#heuresis-input').press('Enter');
+  await page.waitForTimeout(300);
+  expect(bodies.filter((b) => b.semantic).length).toBe(1);
 });
