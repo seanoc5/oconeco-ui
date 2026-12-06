@@ -57,6 +57,11 @@ dialog.heuresis, dialog.heuresis * { box-sizing: border-box; }
 .heuresis-head [role="tab"]:focus-visible,
 .heuresis-close:focus-visible,
 #heuresis-input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.heuresis-semantic { align-self: center; display: inline-flex; align-items: center; gap: 0.25rem; padding: 0 0.5rem; font-size: 0.75rem; color: var(--ink-muted); cursor: pointer; white-space: nowrap; }
+.heuresis-semantic[hidden] { display: none; }
+.heuresis-semantic:hover { color: var(--ink); }
+.heuresis-semantic input { cursor: pointer; accent-color: var(--accent); }
+.heuresis-semantic:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
 .heuresis-grip { flex: 1; min-width: 1rem; }
 .heuresis-head #command-palette-web-toggle { align-self: center; cursor: pointer; }
 .heuresis-close {

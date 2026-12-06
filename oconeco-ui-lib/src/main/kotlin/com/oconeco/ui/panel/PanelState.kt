@@ -22,11 +22,13 @@ data class PanelState(
     val tab: String? = null,
     /** `basic` or `advanced`: a page type's detail-page view mode (panel id `view-mode:<pageType>`, `oconeco/view-mode`). */
     val view: String? = null,
+    /** Heuresis' "Meaning, not just words" Method checkbox (panel id `heuresis`): ask the search endpoint for semantic matching on Enter. */
+    val semantic: Boolean? = null,
 )
 
 /**
  * The body the scripts send: [panelId] plus exactly one of [open], [heightPx], [widthPct], [leftPx],
- * [topPx], [widthPx], [tab] or [view].
+ * [topPx], [widthPx], [tab], [view] or [semantic].
  */
 data class PanelStateUpdate(
     val panelId: String,
@@ -38,10 +40,11 @@ data class PanelStateUpdate(
     val widthPx: Int? = null,
     val tab: String? = null,
     val view: String? = null,
+    val semantic: Boolean? = null,
 ) {
     /** True when exactly one state field is set -- what an app's save endpoint should require. */
     val isSingleField: Boolean
-        get() = listOfNotNull(open, heightPx, widthPct, leftPx, topPx, widthPx, tab, view).size == 1
+        get() = listOfNotNull(open, heightPx, widthPct, leftPx, topPx, widthPx, tab, view, semantic).size == 1
 
     /**
      * False for a [tab] that is not a short lowercase id (`all`, `pages`, `ask`, ...) or a [view] other
@@ -62,6 +65,7 @@ data class PanelStateUpdate(
             widthPx = widthPx?.coerceIn(MIN_WIDTH_PX, MAX_WIDTH_PX) ?: base.widthPx,
             tab = tab?.takeIf { TAB_ID.matches(it) } ?: base.tab,
             view = view?.takeIf { it in VIEW_MODES } ?: base.view,
+            semantic = semantic ?: base.semantic,
         )
     }
 

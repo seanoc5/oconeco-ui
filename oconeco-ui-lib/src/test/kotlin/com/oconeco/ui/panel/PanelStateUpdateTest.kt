@@ -77,3 +77,15 @@ class PanelStateDialogUpdateTest {
         assertEquals(PanelState(view = "basic"), u.applyTo(PanelState(view = "basic")))
     }
 }
+
+class PanelStateSemanticUpdateTest {
+    @Test
+    fun `the semantic flag is a single field that keeps the others`() {
+        val saved = PanelState(tab = "content", widthPx = 700)
+        assertEquals(saved.copy(semantic = true), PanelStateUpdate("heuresis", semantic = true).applyTo(saved))
+        assertEquals(saved.copy(semantic = false), PanelStateUpdate("heuresis", semantic = false).applyTo(saved.copy(semantic = true)))
+        assertEquals(saved, PanelStateUpdate("heuresis", tab = "content").applyTo(saved))
+        assertTrue(PanelStateUpdate("heuresis", semantic = false).isSingleField)
+        assertFalse(PanelStateUpdate("heuresis", semantic = true, tab = "ask").isSingleField)
+    }
+}

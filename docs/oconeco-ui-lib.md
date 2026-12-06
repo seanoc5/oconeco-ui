@@ -181,7 +181,7 @@ corpusminder has. They are **off unless the input opts in**:
   title Heuresis). The header input becomes a launcher; the script builds `#heuresis-dialog` and moves the
   app's `#command-palette-overlay` into it (ids kept), and hides the mode chip and mode menu. The app also:
   links `oconeco/css/heuresis.css`; renders the viewer's saved `panelStates['heuresis']` as JSON in
-  `data-heuresis-state` on the input (fields `leftPx`, `topPx`, `widthPx`, `heightPx`, `tab`; absent = centred
+  `data-heuresis-state` on the input (fields `leftPx`, `topPx`, `widthPx`, `heightPx`, `tab`, `semantic`; absent = centred
   on All); and, to save it, has `<meta name="oconeco-panel-prefs-url">` whose PUT handler stores the new
   `PanelState` fields (reject `!update.isValid` with a 400). Without the meta nothing is saved.
 - `data-omnibar-storage-key`: the sessionStorage key of the payload cache. Absent keeps

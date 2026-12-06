@@ -357,3 +357,59 @@ test('Pages & Actions never lists records, even when the records response is slo
   await page.waitForTimeout(700); // longer than debounce + the slow response: a late record row would have landed by now
   await expect(page.locator('#command-palette-results')).not.toContainText('Settings migration');
 });
+
+// ---- "Meaning, not just words" (#156) ---------------------------------------------------------------
+
+test('Meaning checkbox: typing sends no semantic, Enter sends semantic:true, unchecked Enter sends none', async ({ page }, testInfo) => {
+  const { bodies } = await open(page, testInfo, { features: 'search ask jump heuresis' });
+  await page.keyboard.press('Control+K');
+  await tab(page, 'all').click();
+  await expect(page.getByLabel('Meaning, not just words')).toBeHidden(); // Content tab only
+  await tab(page, 'content').click();
+  const box = page.getByLabel('Meaning, not just words'); // the label text is clickable
+  await expect(box).toBeVisible();
+  await page.getByText('Meaning, not just words').click();
+  await expect(box).toBeChecked();
+  await page.locator('#heuresis-input').fill('settings');
+  await expect(page.locator('#command-palette-results li[role="option"]').first()).toContainText('Settings guide');
+  expect(bodies.length).toBeGreaterThan(0);
+  expect(bodies.some((b) => 'semantic' in b)).toBe(false);
+  const before = bodies.length;
+  await page.locator('#heuresis-input').press('Enter');
+  await expect.poll(() => bodies.length).toBe(before + 1);
+  expect(bodies[bodies.length - 1].semantic).toBe(true);
+  // unchecking after a committed search re-runs it without semantic
+  await box.uncheck();
+  await expect.poll(() => bodies.length).toBe(before + 2);
+  expect(bodies[bodies.length - 1].semantic).toBeUndefined();
+  // ticking it again on the same committed search re-runs it by meaning
+  await box.check();
+  await expect.poll(() => bodies.length).toBe(before + 3);
+  expect(bodies[bodies.length - 1].semantic).toBe(true);
+});
+
+test('Meaning checkbox: ticking it on a committed search re-runs it with semantic; the choice is saved and restored', async ({ page }, testInfo) => {
+  const { bodies, saves } = await open(page, testInfo, { features: 'search ask jump heuresis' });
+  await page.keyboard.press('Control+K');
+  await tab(page, 'content').click();
+  await page.locator('#heuresis-input').fill('settings');
+  await expect(page.locator('#command-palette-results li[role="option"]').first()).toContainText('Settings guide');
+  const box = page.getByLabel('Meaning, not just words');
+  await box.check(); // not committed yet: no request
+  await page.waitForTimeout(500);
+  expect(bodies.some((b) => b.semantic)).toBe(false);
+  expect(saves).toContainEqual({ panelId: 'heuresis', semantic: true });
+  await box.uncheck();
+  await page.waitForTimeout(500);
+  expect(bodies.some((b) => b.semantic)).toBe(false);
+});
+
+test('Meaning checkbox: a saved choice is checked when the dialog opens, and it is keyboard reachable', async ({ page }, testInfo) => {
+  await open(page, testInfo, { features: 'search ask jump heuresis', state: { tab: 'content', semantic: true } });
+  await page.keyboard.press('Control+K');
+  const box = page.getByLabel('Meaning, not just words');
+  await expect(box).toBeChecked();
+  await box.focus();
+  await page.keyboard.press('Space');
+  await expect(box).not.toBeChecked();
+});
