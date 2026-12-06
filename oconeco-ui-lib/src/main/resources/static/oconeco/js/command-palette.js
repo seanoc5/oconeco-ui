@@ -1194,6 +1194,15 @@
         resultsList.appendChild(li);
     }
 
+    /** The one selectable "Define"/"Retry" row: Enter on it runs the lookup for [query]. */
+    function appendGlossaryDefineRow(title, query) {
+        currentResults = [{ kind: 'define', item: { title: title, query: query } }];
+        activeIndex = 0;
+        var li = createSearchRow(currentResults[0], 0);
+        bindRow(li, currentResults[0], 0);
+        resultsList.appendChild(li);
+    }
+
     /**
      * Glossary mode's list: a "Define" row to press Enter on; then the matching concepts (selectable, Enter opens
      * the concept page), or the LLM's definition under the server's notice that it is not curated, or the server's
@@ -1214,8 +1223,10 @@
         } else if (glossaryStatus === 'pending' && glossaryQuery === query) {
             appendSearchMessage('Looking it up…');
         } else if (glossaryStatus === 'error' && glossaryQuery === query) {
+            // Keep a selectable row so Enter retries without editing the term first.
+            appendGlossaryDefineRow('Retry: ' + query, query);
             if (!signedOut) {
-                appendSearchMessage('Glossary is unavailable right now.');
+                appendSearchMessage('Glossary is unavailable right now. Enter retries.');
             }
         } else if (glossaryStatus === 'ok' && glossaryAnswer && glossaryQuery === query) {
             var entries = glossaryAnswer.entries || [];
@@ -1239,11 +1250,7 @@
                 appendSearchMessage(glossaryAnswer.notice || 'No concept you can see defines this term.');
             }
         } else {
-            currentResults = [{ kind: 'define', item: { title: 'Define: ' + query, query: query } }];
-            activeIndex = 0;
-            var defineLi = createSearchRow(currentResults[0], 0);
-            bindRow(defineLi, currentResults[0], 0);
-            resultsList.appendChild(defineLi);
+            appendGlossaryDefineRow('Define: ' + query, query);
             appendSearchMessage('Enter looks the term up in the concepts you can see. If none define it, an LLM may answer, labelled as such.');
         }
         syncActiveDescendant();
