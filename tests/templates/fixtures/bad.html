@@ -1,0 +1,14 @@
+<!-- Copy of the corpusminder item-detail pattern (corpusminder-spring#3853). -->
+<dl>
+  <dt>Source</dt>
+  <dd class="text-sm whitespace-pre-wrap">
+    <a th:href="@{/x}" th:text="${x.name}">name</a>
+    <code th:text="${x.id}">id</code>
+    <span th:text="${x.note}">note</span>
+  </dd>
+  <dd class="md:whitespace-pre-line"><th:block th:text="${a}"></th:block></dd>
+  <dd style="white-space: pre-wrap"><b>bold</b></dd>
+  <dd th:classappend="${wrap} ? 'whitespace-pre' : ''"><i>x</i></dd>
+  <dd class="whitespace-pre-wrap" data-allow-pre-children=""><i>empty reason</i></dd>
+</dl>
+<table><tr><td class="whitespace-pre-wrap"><a href="#">in a bare row</a></td></tr></table>

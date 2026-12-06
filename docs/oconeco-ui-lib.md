@@ -454,3 +454,14 @@ TableRow(..., panelHref = "/watchlist/${w.id}/panel")
 - **Read mode** goes inside a `<dl>`: an empty value shows a muted dash, `0` and `false` are values, text is always escaped.
 - **Not in this slice:** edit-in-place, the saving/saved/retry slot and the 409 conflict display (waiting on the PATCH-field endpoint, corpusminder-spring#1324).
 - **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add a "Fields" section there that calls each group once, plus a bound input with an error (put a `BindingResult` error on one property) and a read-mode `<dl>` with a null and a `0`. `FieldFragmentTest` and `test/field-callers.html` show the exact calls.
+
+## Template lint: `whitespace-pre*` on containers (oconeco-ui#160)
+
+`tests/templates/check.mjs` fails when an element with `whitespace-pre`, `whitespace-pre-wrap` or `whitespace-pre-line` (as a `class` token, with or without a variant prefix such as `md:`, inside `th:class`/`th:classappend`, or as `white-space: pre*` in `style`) also has child elements (a `th:block` counts). The browser renders the template's own newlines and indentation inside such an element, so rows grow tall with the value floating mid-box. Move the class to the leaf element that holds the text.
+
+- **Run it in an app** (needs Node 22; one dependency, `parse5`). From a checkout of this repo or the app's submodule:
+  `cd tests/templates && npm ci && node check.mjs ../../src/main/resources/templates`
+  Several directories or files can be passed. Output is one `file:line: <tag class=...> has whitespace-pre* and child tags; move it to the text element` per hit; exit 1 on any hit, 0 when clean, 2 on a usage error.
+- **Exempt:** `<pre>` elements. **Opt out** on a real need with `data-allow-pre-children="<reason>"`; an empty reason still fails.
+- **Self-test** (CI job `templates`): `cd tests/templates && npm ci && npm test` runs the checker over `fixtures/bad.html` (must report each hit by line) and `fixtures/good.html` (must pass).
+- Wiring it into each app's CI is per-app work, not done here.

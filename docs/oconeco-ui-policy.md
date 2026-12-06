@@ -303,6 +303,7 @@ Built and reviewed on corpusminder's question page (#1476: thread and triage lay
 - **Composer:** one `ui/composer` (textarea, Markdown preview toggle, Ctrl+Enter submits), opened by one key per kind (`a` answer, `c` comment).
 - **Loading and errors:** every `hx-*` region has an indicator. `htmx:responseError` shows an inline error with Retry in that region, never a blank swap. Error pages keep the app chrome.
 - **Header chips:** any persistent scope or context chip has a visible label or hover card saying what it scopes, and a key to change it.
+- **`whitespace-pre*` goes on the leaf, never a container** (decided 2026-12-06, oconeco-ui#160). Put `whitespace-pre-wrap` (or `-pre`, `-pre-line`, `white-space: pre*`) on the element that holds only text (`<span th:text>`). On an element with child tags (`<dd>` around `<a>`, `<code>`), the template's own newlines and indentation render and every row grows tall. `<pre>` is exempt; a real exception carries `data-allow-pre-children="<reason>"`. Checked by `tests/templates` (see `oconeco-ui-lib.md`, "Template lint").
 - **Lists inside the page** follow Sub-tables above. A list cut short without a pager says "newest N of M", and that is duct tape to replace.
 
 ## 6 · Editing, autosave, undo

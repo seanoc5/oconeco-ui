@@ -1,0 +1,13 @@
+<!-- Leaf, pre-with-spans, opted out, and look-alikes that must not trip the check. -->
+<dl>
+  <dt>Note</dt>
+  <dd class="text-sm"><span class="whitespace-pre-wrap" th:text="${x.note}">note</span></dd>
+  <dd><span class="whitespace-pre-line" th:utext="${x.html}">html</span></dd>
+  <dd class="whitespace-pre-wrap">Text only, no tags.</dd>
+  <dd class="whitespace-pre-wrap"><!-- comment only --></dd>
+  <dd class="whitespace-normal"><a href="#">normal wrapping is fine</a></dd>
+  <dd class="whitespace-nowrap"><a href="#">nowrap is fine</a></dd>
+  <dd class="whitespace-pre-wrap" data-allow-pre-children="highlighted diff lines need literal newlines"><span class="add">+a</span></dd>
+</dl>
+<pre class="whitespace-pre-wrap"><span class="k">select</span> 1</pre>
+<tr><td class="whitespace-pre-wrap" th:text="${v}">leaf cell</td></tr>
