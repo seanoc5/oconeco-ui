@@ -382,13 +382,19 @@
     // Table for the j/k cursor keys. Same as currentTable() whenever focus is in a table or the page
     // has one table (so a single-table page behaves exactly as before). On a multi-table page with
     // nothing focused, only the plain letters j/k reach in -- the arrows keep scrolling the page --
-    // and the cursor starts on the default table's first row (`entered` tells the caller to do that).
+    // and the cursor starts on the first row of the focused panel's table, else the default table
+    // (`entered` tells the caller to do that).
     function cursorTable(event) {
         var tables = getTables();
         var table = currentTable(tables);
         if (table) return { table: table, entered: false };
         if (tables.length < 2 || (event.key !== 'j' && event.key !== 'k')) return null;
-        var entry = defaultTable(visibleTables());
+        var visible = visibleTables();
+        // Focus on a panel (e.g. after the panel jump key) means "this panel's table", ahead of the default.
+        var active = document.activeElement;
+        var panel = active && active.closest ? active.closest('[data-panel]') : null;
+        var inPanel = panel ? visible.filter(function (t) { return panel.contains(t); }) : [];
+        var entry = inPanel.length ? inPanel[0] : defaultTable(visible);
         return entry ? { table: entry, entered: true } : null;
     }
 

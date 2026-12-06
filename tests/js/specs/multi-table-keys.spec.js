@@ -57,6 +57,13 @@ test.describe('j/k reach every table (issue #162)', () => {
     expect(await focusedId(page)).toBe('c-row-2');
   });
 
+  test('after jumping to a panel, j enters that panel\'s table, not the default', async ({ page }) => {
+    await page.keyboard.press('Shift+J');
+    await page.keyboard.press('Shift+J');   // panel Beta's toggle
+    await page.keyboard.press('j');
+    expect(await focusedId(page)).toBe('b-row-0');
+  });
+
   test('data-default-table picks the entry table', async ({ page }, testInfo) => {
     await page.goto(fixtureUrl('multi-table.html', testInfo) + '&default=b');
     await expect(page.locator('#a-row-0')).toHaveAttribute('data-table-expand-bound', 'true');
