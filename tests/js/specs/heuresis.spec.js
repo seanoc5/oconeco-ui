@@ -309,3 +309,34 @@ test('a saved Web tab is used on open', async ({ page }, testInfo) => {
   await page.keyboard.press('Control+K');
   await expect(tab(page, 'web')).toHaveAttribute('aria-selected', 'true');
 });
+
+test('Web tab, close, Ctrl+Shift+F: reopens on Content and searches without web (no stale flag)', async ({ page }, testInfo) => {
+  const { bodies } = await open(page, testInfo, { features: 'search ask jump heuresis' });
+  await page.keyboard.press('Control+K');
+  await tab(page, 'web').click();
+  await expect(tab(page, 'web')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).not.toHaveAttribute('open', '');
+  await page.evaluate(() => { document.activeElement && document.activeElement.blur(); });
+  await page.keyboard.press('Control+Shift+F');
+  await expect(dialog(page)).toHaveAttribute('open', '');
+  await expect(tab(page, 'content')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#command-palette-web-toggle')).toHaveAttribute('aria-pressed', 'false');
+  const before = bodies.length;
+  await page.locator('#heuresis-input').fill('settings');
+  await expect(page.locator('#command-palette-results li[role="option"]').first()).toContainText('Settings guide');
+  expect(bodies.length).toBeGreaterThan(before);
+  expect(bodies.slice(before).some((b) => b.web)).toBe(false);
+});
+
+test('leaving the Web tab for Ask does not save a transient Content tab', async ({ page }, testInfo) => {
+  const { saves } = await open(page, testInfo, { features: 'search ask jump heuresis' });
+  await page.keyboard.press('Control+K');
+  await tab(page, 'web').click();
+  await expect.poll(() => saves.map((s) => s.tab).filter(Boolean)).toContain('web');
+  const mark = saves.length;
+  await tab(page, 'ask').click();
+  await expect(tab(page, 'ask')).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => saves.slice(mark).map((s) => s.tab).filter(Boolean)).toContain('ask');
+  expect(saves.slice(mark).map((s) => s.tab).filter(Boolean)).not.toContain('content');
+});

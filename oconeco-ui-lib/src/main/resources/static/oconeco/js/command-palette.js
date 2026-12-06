@@ -1975,12 +1975,19 @@
     function chooseHeuresisTab(tabId) {
         var opts = heuresisTabOpts(tabId);
         if (isOpen) {
-            setWebOnly(opts.web);
-            setMode(opts.mode, opts.frozen); // clears the row filter when the mode changes
+            if (opts.web) {
+                setWebOnly(true);
+                setMode(opts.mode, opts.frozen); // clears the row filter when the mode changes
+            } else {
+                // Mode first: leaving Web for Ask must not save a transient Content tab (the flag
+                // clears while the mode is still Search, which reads as Content).
+                setMode(opts.mode, opts.frozen);
+                setWebOnly(false);
+            }
             setHeuresisOnly(opts.only);
             syncHeuresisTabs(); // setMode is a no-op when the mode is unchanged (Pages <-> Records)
         } else {
-            openOmnibar({ mode: opts.mode, frozen: opts.frozen, only: opts.only });
+            openOmnibar({ mode: opts.mode, frozen: opts.frozen, only: opts.only, web: opts.web });
         }
     }
 
@@ -2513,6 +2520,8 @@
         var only = 'only' in opts ? (opts.only || null) : (opts.preserveQuery ? heuresisOnly : null);
         if ('web' in opts) {
             setWebOnly(!!opts.web); // a Heuresis tab: Web on, every other tab off
+        } else if (!isOpen && !opts.preserveQuery) {
+            setWebOnly(false); // a fresh open from any other entry point never inherits a stale Web flag
         }
         if (isOpen) {
             setMode(mode, isFrozen, opts.prefill);
