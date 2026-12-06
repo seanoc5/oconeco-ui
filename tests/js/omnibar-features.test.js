@@ -21,7 +21,7 @@ const ALL = 'search ask jump';
 
 test('modes on (corpusminder): all three features, Tab cycles command, search, ask', () => {
     const f = ctx.parseFeatures(ALL);
-    assert.deepEqual(plain(f), { search: true, ask: true, jump: true, browse: false, heuresis: false });
+    assert.deepEqual(plain(f), { search: true, ask: true, glossary: false, jump: true, browse: false, heuresis: false });
     assert.deepEqual(plain(ctx.enabledModes(f)), ['command', 'search', 'ask']);
     assert.deepEqual(plain(ctx.enabledPrefixes(f)), { '>': 'command', '?': 'ask', '#': 'search' });
 });
@@ -29,7 +29,7 @@ test('modes on (corpusminder): all three features, Tab cycles command, search, a
 test('modes off (an app with no attribute): Command only, only the ">" prefix', () => {
     for (const attr of [undefined, null, '', '   ']) {
         const f = ctx.parseFeatures(attr);
-        assert.deepEqual(plain(f), { search: false, ask: false, jump: false, browse: false, heuresis: false });
+        assert.deepEqual(plain(f), { search: false, ask: false, glossary: false, jump: false, browse: false, heuresis: false });
         assert.deepEqual(plain(ctx.enabledModes(f)), ['command']);
         assert.deepEqual(plain(ctx.enabledPrefixes(f)), { '>': 'command' });
     }
@@ -53,12 +53,12 @@ test('mode order is fixed whatever order the attribute lists them in', () => {
 
 test('commas, case and unknown words are tolerated', () => {
     const f = ctx.parseFeatures('Search,ASK  bogus');
-    assert.deepEqual(plain(f), { search: true, ask: true, jump: false, browse: false, heuresis: false });
+    assert.deepEqual(plain(f), { search: true, ask: true, glossary: false, jump: false, browse: false, heuresis: false });
 });
 
 test('jump is independent of the two modes', () => {
     const f = ctx.parseFeatures('jump');
-    assert.deepEqual(plain(f), { search: false, ask: false, jump: true, browse: false, heuresis: false });
+    assert.deepEqual(plain(f), { search: false, ask: false, glossary: false, jump: true, browse: false, heuresis: false });
     assert.deepEqual(plain(ctx.enabledModes(f)), ['command']);
 });
 
@@ -84,7 +84,7 @@ test('blank query with browse lists Resume, recents, then every other screen in 
 
 test('browse is parsed and independent of the modes', () => {
     const f = ctx.parseFeatures('browse');
-    assert.deepEqual(plain(f), { search: false, ask: false, jump: false, browse: true, heuresis: false });
+    assert.deepEqual(plain(f), { search: false, ask: false, glossary: false, jump: false, browse: true, heuresis: false });
     assert.deepEqual(plain(ctx.enabledModes(f)), ['command']);
 });
 
@@ -142,4 +142,16 @@ test('heuresis: geometry centres by default and clamps a saved box onto the scre
     const phone = ctx.heuresisGeometry({}, 375, 700);
     assert.equal(phone.widthPx, 343);
     assert.equal(phone.leftPx, 16);
+});
+
+test('glossary: opt-in word adds the mode last, the "=" prefix and a Glossary tab; off by default', () => {
+    const f = ctx.parseFeatures('search ask glossary');
+    assert.equal(f.glossary, true);
+    assert.deepEqual(plain(ctx.enabledModes(f)), ['command', 'search', 'ask', 'glossary']);
+    assert.deepEqual(plain(ctx.enabledPrefixes(f)), { '>': 'command', '?': 'ask', '#': 'search', '=': 'glossary' });
+    assert.deepEqual(plain(ctx.heuresisTabs(f)).map((t) => t.id), ['all', 'pages', 'content', 'web', 'ask', 'glossary']);
+    assert.equal(ctx.heuresisTabFor('glossary', true, null, false), 'glossary');
+    const off = ctx.parseFeatures(ALL);
+    assert.equal(ctx.enabledPrefixes(off)['='], undefined);
+    assert.ok(!plain(ctx.heuresisTabs(off)).some((t) => t.id === 'glossary'));
 });
