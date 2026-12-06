@@ -30,6 +30,9 @@ async function open(page, testInfo, opts = {}) {
       return route.fulfill({ json: { entries: ENTRIES, entityJump: true }, headers: { ETag: '"v1"' } });
     }
     if (p === '/api/nav/palette/entities') {
+      if (opts.entityDelayMs) {
+        return new Promise((resolve) => setTimeout(resolve, opts.entityDelayMs)).then(() => route.fulfill({ json: { status: 'ok', results: [{ type: 'TOPIC', id: 7, title: 'Settings migration', route: '/topics/7' }] } }));
+      }
       return route.fulfill({ json: { status: 'ok', results: [{ type: 'TOPIC', id: 7, title: 'Settings migration', route: '/topics/7' }] } });
     }
     if (p === '/api/v1/query/omnibar') {
@@ -339,4 +342,18 @@ test('leaving the Web tab for Ask does not save a transient Content tab', async 
   await expect(tab(page, 'ask')).toHaveAttribute('aria-selected', 'true');
   await expect.poll(() => saves.slice(mark).map((s) => s.tab).filter(Boolean)).toContain('ask');
   expect(saves.slice(mark).map((s) => s.tab).filter(Boolean)).not.toContain('content');
+});
+
+// Issue #149: the Pages & Actions tab must never list records, however late the records response lands.
+// The slow endpoint (400 ms) makes the old race deterministic: the record rows used to arrive after the tab switch.
+test('Pages & Actions never lists records, even when the records response is slow (#149)', async ({ page }, testInfo) => {
+  await open(page, testInfo, { features: 'search ask jump heuresis', entityDelayMs: 400 });
+  await page.keyboard.press('Control+K');
+  await tab(page, 'records').click();
+  await page.locator('#heuresis-input').fill('sett');
+  await expect(page.locator('#command-palette-results li[role="option"]')).toContainText('Settings migration');
+  await tab(page, 'pages').click();
+  await expect(page.locator('#command-palette-results li[role="option"]').first()).toContainText('Settings');
+  await page.waitForTimeout(700); // longer than debounce + the slow response: a late record row would have landed by now
+  await expect(page.locator('#command-palette-results')).not.toContainText('Settings migration');
 });

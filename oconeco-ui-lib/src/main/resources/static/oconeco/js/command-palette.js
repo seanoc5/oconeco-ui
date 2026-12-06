@@ -181,7 +181,7 @@
     // `g f`/`g t`/... land here). Each tab needs the feature word whose endpoint it calls.
     var HEURESIS_TABS = [
         { id: 'all', label: 'All', mode: 'command', frozen: false },
-        { id: 'pages', label: 'Pages & Actions', mode: 'command', frozen: true },
+        { id: 'pages', label: 'Pages & Actions', mode: 'command', frozen: true, only: 'pages' },
         { id: 'content', label: 'Content', mode: 'search', frozen: true, needs: 'search' },
         { id: 'records', label: 'Records', mode: 'command', frozen: true, only: 'records', needs: 'jump' },
         // Step 2b: Web = Search frozen with the forced-web flag on (what the Web toggle does); same endpoint, same `search` word.
@@ -950,7 +950,9 @@
             .map(function (entry) { return { kind: 'screen', item: entry }; });
         var actionRows = screenResults.filter(isActionEntry)
             .map(function (entry) { return { kind: 'action', item: entry }; });
-        var recordRows = recordResults.map(function (row) { return { kind: 'record', item: row }; });
+        var recordRows = heuresisOnly === 'pages' // the Pages & Actions tab never lists records (#149)
+            ? []
+            : recordResults.map(function (row) { return { kind: 'record', item: row }; });
         if (heuresisOnly === 'records') { // the Records tab: record rows only
             screenRows = [];
             actionRows = [];
@@ -1164,7 +1166,7 @@
         }
 
         var hasQuery = input.value.trim() !== '';
-        var searchesRecords = shorthandActive || (entityJumpEnabled && hasQuery && input.value.trim().length >= ENTITY_MIN_CHARS);
+        var searchesRecords = shorthandActive || (entityJumpEnabled && heuresisOnly !== 'pages' && hasQuery && input.value.trim().length >= ENTITY_MIN_CHARS);
         // "Nothing to show yet" (blank query, no recent picks) is not "No matches" (issue #876
         // self-review); and while a records request is still pending the verdict isn't in, so the
         // empty message waits for it rather than flashing "No matches." and then filling in.
@@ -1726,7 +1728,10 @@
      * screens search, no jump group, no "unavailable" line).
      */
     function recomputeCommandResults() {
-        var shorthand = parseShorthand(input.value);
+        // The Pages & Actions tab is screens and actions only (proposal omnibar-tabs): no records request,
+        // no shorthand. Without this, switching to it from Records re-ran the records search and the rows
+        // landed after the switch, whenever the response was slower than the user (issue #149).
+        var shorthand = heuresisOnly === 'pages' ? null : parseShorthand(input.value);
         shorthandActive = !!shorthand && entityJumpEnabled;
         if (shorthandActive) {
             // Screens are scored against the text after the letter the same way an ordinary query
@@ -1739,7 +1744,13 @@
             scheduleShorthand(shorthand);
         } else {
             screenResults = computeResults(input.value);
-            scheduleRecords(input.value.trim());
+            if (heuresisOnly === 'pages') {
+                cancelRecordRequest();
+                recordsStatus = 'idle';
+                recordResults = [];
+            } else {
+                scheduleRecords(input.value.trim());
+            }
         }
         // A new query starts a new list: the highlight resets to the top row, as before.
         currentResults = [];
@@ -1895,7 +1906,7 @@
 
     var HEURESIS_PANEL_ID = 'heuresis';
     var heuresisOn = false;
-    var heuresisOnly = null; // the Records tab's row filter ('records'), else null; see HEURESIS_TABS
+    var heuresisOnly = null; // the tab's row filter: 'records' (Records tab), 'pages' (Pages & Actions: no records), else null; see HEURESIS_TABS
     var HEURESIS_CHIP_HUES = 6; // data-hue 0..5, one colour token each in heuresis.css
     var heuresisDialog = null;
     var heuresisLauncher = null; // the header's #command-palette-input once the dialog owns typing
