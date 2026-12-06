@@ -13,7 +13,7 @@ test('bad fixture fails and reports file:line for each violation', () => {
   const r = run('fixtures/bad.html');
   assert.equal(r.status, 1);
   const lines = r.stdout.trim().split('\n');
-  assert.deepEqual(lines.map((l) => l.match(/^fixtures\/bad\.html:(\d+): /)?.[1]), ['4', '9', '10', '11', '12', '14']);
+  assert.deepEqual(lines.map((l) => l.match(/^fixtures\/bad\.html:(\d+): /)?.[1]), ['4', '9', '10', '11', '12', '14', '15']);
   assert.match(lines[0], /<dd class="text-sm whitespace-pre-wrap"> has whitespace-pre\* and child tags; move it to the text element/);
   assert.match(lines[4], /needs a reason/);
 });
