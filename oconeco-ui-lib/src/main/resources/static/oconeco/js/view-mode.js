@@ -113,11 +113,12 @@
     // on nothing: show Advanced for this visit without saving the preference, then scroll to the target.
     // Runs for the load-time hash (once per toggle, so an htmx swap does not undo the viewer's choice)
     // and for every later hashchange (an in-page link click).
-    function revealHashTarget() {
+    function revealHashTarget(hash) {
+        hash = typeof hash === 'string' ? hash : location.hash;
         var el = toggleEl();
-        if (!el || el.getAttribute('data-view') === 'advanced' || !location.hash || location.hash.length < 2) return;
+        if (!el || el.getAttribute('data-view') === 'advanced' || !hash || hash.length < 2) return;
         var id;
-        try { id = decodeURIComponent(location.hash.slice(1)); } catch (e) { id = location.hash.slice(1); }
+        try { id = decodeURIComponent(hash.slice(1)); } catch (e) { id = hash.slice(1); }
         var target = document.getElementById(id);
         var panel = target && target.closest('[data-oconeco-advanced]');
         if (!panel) return;
@@ -134,7 +135,16 @@
         revealHashTarget();
     }
 
-    window.addEventListener('hashchange', revealHashTarget);
+    window.addEventListener('hashchange', function () { revealHashTarget(); });
+
+    // Clicking a link to the hash already in the URL fires no hashchange, so the viewer who switched back
+    // to Basic would click a #citations link and see nothing. Handle that same-hash click here.
+    document.addEventListener('click', function (event) {
+        var link = event.target.closest && event.target.closest('a[href^="#"]');
+        if (!link || event.defaultPrevented) return;
+        var hash = link.getAttribute('href');
+        if (hash === location.hash) revealHashTarget(hash);
+    });
 
     function init() { apply(); revealOnLoad(); registerKey(); }
 
