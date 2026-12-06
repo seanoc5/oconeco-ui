@@ -166,10 +166,12 @@ corpusminder has. They are **off unless the input opts in**:
 <input id="command-palette-input" data-omnibar-features="search ask jump browse" data-omnibar-storage-key="corpusminder.nav.palette.v1" ...>
 ```
 
-- `data-omnibar-features`: any subset of `search`, `ask`, `jump`, `browse` (space or comma separated). Absent
+- `data-omnibar-features`: any subset of `search`, `ask`, `glossary`, `jump`, `browse` (space or comma separated). Absent
   or empty means Command only. `search` = Search mode (`#`, Tab, the Web toggle, Ctrl+Shift+F, auto
   mode's router call to `/api/v1/query/omnibar`); `ask` = Ask mode (`?`, Ctrl+J, Tab, auto mode's
-  question verdict, the side panel on `/api/agent/sessions`); `jump` = the `g f/t/q/a/c` openers
+  question verdict, the side panel on `/api/agent/sessions`); `glossary` = Glossary mode (`=`, a Tab stop after Ask, a
+  Glossary heuresis tab; Enter calls `GET /api/v1/glossary?q=`, never a keystroke, because a miss makes one LLM call on the
+  viewer's quota); `jump` = the `g f/t/q/a/c` openers
   (the entity requests themselves still follow the payload's `entityJump` flag); `browse` = a blank query
   lists every screen (uncapped, payload order) after Resume and recent picks, for an app with no
   recent-picks endpoint (without it a blank query lists only Resume and recents, so such an app opens

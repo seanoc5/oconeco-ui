@@ -26,7 +26,7 @@
  *
  * Opt-in modes (oconeco-ui issue: SAMlytics#904): Command mode is always on. Search, Ask and the record-jump
  * shorthand need server endpoints only some apps have, so each is off unless the input says so with
- * `data-omnibar-features="search ask jump browse"` (any subset, space or comma separated; absent = none).
+ * `data-omnibar-features="search ask glossary jump browse"` (any subset, space or comma separated; absent = none).
  * An app that leaves one off gets no chip entry, `#`/`?` prefix, Tab stop, Ctrl-J / Ctrl-Shift-F /
  * `g f` shortcut or auto-mode verdict for it, and never calls its endpoint. `browse` is the odd one
  * out: it adds behaviour, not a mode -- a blank query lists every screen after Resume and recent
@@ -115,6 +115,7 @@
         return {
             search: words.indexOf('search') !== -1,
             ask: words.indexOf('ask') !== -1,
+            glossary: words.indexOf('glossary') !== -1,
             jump: words.indexOf('jump') !== -1,
             browse: words.indexOf('browse') !== -1,
             heuresis: words.indexOf('heuresis') !== -1
@@ -158,6 +159,9 @@
         if (features.ask) {
             modes.push('ask');
         }
+        if (features.glossary) {
+            modes.push('glossary');
+        }
         return modes;
     }
 
@@ -169,6 +173,9 @@
         }
         if (features.search) {
             prefixes['#'] = 'search';
+        }
+        if (features.glossary) {
+            prefixes['='] = 'glossary';
         }
         return prefixes;
     }
@@ -186,7 +193,9 @@
         { id: 'records', label: 'Records', mode: 'command', frozen: true, only: 'records', needs: 'jump' },
         // Step 2b: Web = Search frozen with the forced-web flag on (what the Web toggle does); same endpoint, same `search` word.
         { id: 'web', label: 'Web', mode: 'search', frozen: true, web: true, needs: 'search' },
-        { id: 'ask', label: 'Ask', mode: 'ask', frozen: true, needs: 'ask' }
+        { id: 'ask', label: 'Ask', mode: 'ask', frozen: true, needs: 'ask' },
+        // Glossary: "what does X mean here?" from the concept descriptions the viewer can see (GET /api/v1/glossary, issue #158).
+        { id: 'glossary', label: 'Glossary', mode: 'glossary', frozen: true, needs: 'glossary' }
     ];
 
     /** The tabs this app shows: the ones whose endpoints it opted into. */
@@ -198,6 +207,9 @@
     function heuresisTabFor(mode, isFrozen, only, web) {
         if (mode === 'ask') {
             return 'ask';
+        }
+        if (mode === 'glossary') {
+            return 'glossary';
         }
         if (!isFrozen) {
             return 'all';
@@ -239,12 +251,14 @@
     var MODE_META = {
         command: { icon: '⌘', label: 'Command' },
         search: { icon: '⌕', label: 'Search' },
-        ask: { icon: '✦', label: 'Ask' }
+        ask: { icon: '✦', label: 'Ask' },
+        glossary: { icon: '≡', label: 'Glossary' }
     };
     var MODE_PLACEHOLDER = {
         command: 'Go to a page or action…',
         search: 'Search your content…',
-        ask: 'Ask a question, then press Enter…'
+        ask: 'Ask a question, then press Enter…',
+        glossary: 'What does this term mean here? Press Enter…'
     };
     var PREFIX_MODES = enabledPrefixes(features);
     var currentMode = 'command';
@@ -285,6 +299,15 @@
     var searchAbort = null; // AbortController of the request in flight, where the browser has one
     var searchSeq = 0; // a response for an older query never lands over a newer one
     var autoVerdict = null; // 'search' | 'command' | 'ask' | null: what auto mode concluded for the current query
+
+    // --- Glossary mode (oconeco-ui issue #158; corpusminder-spring PR #3775, issue #2350) ---
+    // GET /api/v1/glossary?q=term answers {query, source: concepts|llm|none, entries[], llmDefinition, llmNotice, notice}.
+    // Enter runs it, never a keystroke: when no concept matches the server makes one LLM call on the viewer's quota.
+    var GLOSSARY_ENDPOINT = '/api/v1/glossary';
+    var GLOSSARY_MAX_CHARS = 300; // the server's limit; longer is a 400
+    var glossaryStatus = 'idle'; // idle | pending | ok | error
+    var glossaryAnswer = null;
+    var glossaryQuery = ''; // the trimmed query the answer (or the pending request) belongs to
 
     // --- Ask mode (issue #2302, epic #1338 carve 4) ---
     var AGENT_ENDPOINT = '/api/agent/sessions';
@@ -613,6 +636,7 @@
         heuresisOnly = null; // a mode change (prefix, Ctrl+J, another tab) leaves the Records tab
         cancelRecordRequest();
         cancelSearch();
+        resetGlossary();
         updateModeChip();
         if (hasPrefill) {
             applyPrefill(prefill);
@@ -1145,11 +1169,152 @@
         }
     }
 
+    /** Forgets any glossary answer or request in flight (a mode change, or a query that no longer matches the answer). */
+    function resetGlossary() {
+        glossaryStatus = 'idle';
+        glossaryAnswer = null;
+        glossaryQuery = '';
+    }
+
+    /** One text block in the Glossary list (not selectable): [lead] in ink, [muted] under it. */
+    function appendGlossaryBlock(lead, muted) {
+        var li = document.createElement('li');
+        li.setAttribute('role', 'presentation');
+        li.className = 'px-4 py-3';
+        var p = document.createElement('div');
+        p.className = 'text-sm text-ink';
+        p.textContent = lead;
+        li.appendChild(p);
+        if (muted) {
+            var note = document.createElement('div');
+            note.className = 'text-xs text-ink-muted mt-1';
+            note.textContent = muted;
+            li.appendChild(note);
+        }
+        resultsList.appendChild(li);
+    }
+
+    /** The one selectable "Define"/"Retry" row: Enter on it runs the lookup for [query]. */
+    function appendGlossaryDefineRow(title, query) {
+        currentResults = [{ kind: 'define', item: { title: title, query: query } }];
+        activeIndex = 0;
+        var li = createSearchRow(currentResults[0], 0);
+        bindRow(li, currentResults[0], 0);
+        resultsList.appendChild(li);
+    }
+
+    /**
+     * Glossary mode's list: a "Define" row to press Enter on; then the matching concepts (selectable, Enter opens
+     * the concept page), or the LLM's definition under the server's notice that it is not curated, or the server's
+     * "none" notice. The answer is only shown while the input still holds the query it was asked for.
+     */
+    function renderGlossary() {
+        emptyState.classList.add('hidden');
+        var query = input.value.trim();
+        currentResults = [];
+        activeIndex = -1;
+        if (signedOut) {
+            appendSignedOutNotice();
+        }
+        if (query === '') {
+            appendSearchMessage('Type a term and press Enter to see what it means here, from the concepts you can see.');
+        } else if (query.length > GLOSSARY_MAX_CHARS) {
+            appendSearchMessage('Keep the term under ' + GLOSSARY_MAX_CHARS + ' characters.');
+        } else if (glossaryStatus === 'pending' && glossaryQuery === query) {
+            appendSearchMessage('Looking it up…');
+        } else if (glossaryStatus === 'error' && glossaryQuery === query) {
+            // Keep a selectable row so Enter retries without editing the term first.
+            appendGlossaryDefineRow('Retry: ' + query, query);
+            if (!signedOut) {
+                appendSearchMessage('Glossary is unavailable right now. Enter retries.');
+            }
+        } else if (glossaryStatus === 'ok' && glossaryAnswer && glossaryQuery === query) {
+            var entries = glossaryAnswer.entries || [];
+            if (entries.length > 0) {
+                var wrapper = appendGroup('Defined here');
+                entries.forEach(function (entry, i) {
+                    var result = { kind: 'glossary', item: {
+                        title: entry.label + (entry.hierarchy ? ' · ' + entry.hierarchy : ''),
+                        snippet: entry.definition, summary: entry.definition, route: entry.url } };
+                    currentResults.push(result);
+                    var li = createSearchRow(result, i);
+                    bindRow(li, result, i);
+                    wrapper.appendChild(li);
+                });
+                activeIndex = 0;
+                appendSearchMessage('Enter opens the concept. Esc closes.');
+            } else if (glossaryAnswer.source === 'llm' && glossaryAnswer.llmDefinition) {
+                appendGlossaryBlock(glossaryAnswer.llmDefinition,
+                    glossaryAnswer.llmNotice || 'Not a curated definition: no concept you can see defines this term.');
+            } else {
+                appendSearchMessage(glossaryAnswer.notice || 'No concept you can see defines this term.');
+            }
+        } else {
+            appendGlossaryDefineRow('Define: ' + query, query);
+            appendSearchMessage('Enter looks the term up in the concepts you can see. If none define it, an LLM may answer, labelled as such.');
+        }
+        syncActiveDescendant();
+        if (statusEl) {
+            statusEl.textContent = '';
+        }
+    }
+
+    /** Runs the lookup for [query] (Enter on the Define row); one request at a time, a newer one wins. */
+    function runGlossary(query) {
+        if (query.length === 0 || query.length > GLOSSARY_MAX_CHARS) {
+            return;
+        }
+        cancelSearch(); // aborts any request in flight and stales its response
+        var mine = searchSeq;
+        glossaryStatus = 'pending';
+        glossaryAnswer = null;
+        glossaryQuery = query;
+        renderResults();
+        var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        searchAbort = controller;
+        var init = { method: 'GET', headers: { 'Accept': 'application/json' }, credentials: 'same-origin' };
+        if (controller) {
+            init.signal = controller.signal;
+        }
+        fetch(GLOSSARY_ENDPOINT + '?q=' + encodeURIComponent(query), init)
+            .then(function (response) {
+                if (!response.ok) {
+                    throw requestError('glossary ', GLOSSARY_ENDPOINT, response.status);
+                }
+                return response.json();
+            })
+            .then(function (answer) {
+                if (mine !== searchSeq || !isOpen || currentMode !== 'glossary') {
+                    return;
+                }
+                glossaryAnswer = answer;
+                glossaryStatus = 'ok';
+                autoActive = true;
+                renderResults();
+            })
+            .catch(function (e) {
+                if (!(e && e.name === 'AbortError')) {
+                    noteFailure(GLOSSARY_ENDPOINT, failureStatus(e));
+                }
+                if (mine !== searchSeq || !isOpen || currentMode !== 'glossary') {
+                    return;
+                }
+                console.warn('omnibar glossary failed', e);
+                glossaryStatus = 'error';
+                renderResults();
+            });
+    }
+
     function renderResults() {
         resultsList.innerHTML = '';
 
         if (currentMode === 'search') {
             renderSearch();
+            return;
+        }
+
+        if (currentMode === 'glossary') {
+            renderGlossary();
             return;
         }
 
@@ -1295,6 +1460,10 @@
             openAskPanel(result.item.query);
             return;
         }
+        if (result.kind === 'define') {
+            runGlossary(result.item.query);
+            return;
+        }
         reportPick(result);
         var route = result.item.route;
         if (result.kind === 'search' && typeof route === 'string' && /^https?:\/\//i.test(route)) {
@@ -1313,7 +1482,7 @@
                 window.ocHighlight.rememberHint(result.item.highlight, result.item.requires);
             }
         }
-        var url = result.kind === 'search' || result.kind === 'discover'
+        var url = result.kind === 'search' || result.kind === 'discover' || result.kind === 'glossary'
             ? route
             : withVia(route, result.kind === 'record' ? 'PALETTE_ENTITY' : 'PALETTE');
         if (inNewTab) {
@@ -1515,7 +1684,7 @@
         var left = document.createElement('div');
         left.className = 'min-w-0 flex flex-col';
         var title = document.createElement('div');
-        title.className = result.kind === 'discover' || result.kind === 'ask' ? 'text-accent font-medium truncate' : 'text-ink font-medium truncate';
+        title.className = result.kind === 'discover' || result.kind === 'ask' || result.kind === 'define' ? 'text-accent font-medium truncate' : 'text-ink font-medium truncate';
         title.textContent = result.item.title;
         left.appendChild(title);
         if (result.item.domain) {
@@ -1814,6 +1983,13 @@
             recomputeCommandResults();
         } else if (currentMode === 'search') {
             scheduleSearch();
+        } else if (currentMode === 'glossary') {
+            // Typing makes the shown answer stale: drop it (and any request in flight) back to the Define row.
+            if (glossaryQuery !== input.value.trim()) {
+                cancelSearch();
+                resetGlossary();
+            }
+            renderResults();
         } else {
             renderResults();
         }
