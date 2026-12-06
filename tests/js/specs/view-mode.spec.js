@@ -59,6 +59,19 @@ test('a hashchange to a hidden advanced panel shows Advanced for this visit, uns
   expect(saves).toEqual([]);
 });
 
+test('re-clicking a link to the hash already in the URL reveals the panel again after switching to Basic', async ({ page }, testInfo) => {
+  const saves = await open(page, testInfo, '#q-log');
+  await expect(toggle(page)).toHaveAttribute('data-view', 'advanced');
+  await page.locator('[data-view-option="basic"]').first().click();
+  await expect(page.locator('#q-log')).toBeHidden();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator('#to-log').click(); // same hash as the URL: no hashchange fires
+  await expect(toggle(page)).toHaveAttribute('data-view', 'advanced');
+  await expect(page.locator('#q-log')).toBeVisible();
+  await expect.poll(() => inViewport(page, '#q-log')).toBe(true);
+  expect(saves.map((b) => JSON.parse(b).view)).toEqual(['basic']); // only the explicit Basic click saved
+});
+
 test('a hashchange to a panel that is already visible leaves Basic alone', async ({ page }, testInfo) => {
   await open(page, testInfo);
   await page.evaluate(() => { location.hash = '#q-plain'; });
