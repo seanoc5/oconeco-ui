@@ -1393,7 +1393,13 @@
 
     function commitSemantic(query) {
         cancelSearch();
-        semanticDone = query;
+        semanticDone = '';
+        searchStatus = 'pending'; // no keyword rows to open while the meaning-based answer is on its way
+        if (currentMode === 'search') {
+            currentResults = [];
+            activeIndex = -1;
+            renderResults();
+        }
         runSearch(query, searchSeq, true);
     }
 
@@ -1418,6 +1424,9 @@
                     return; // a newer keystroke, a mode change or a close got there first
                 }
                 applySearchAnswer(answer);
+                if (semantic) {
+                    semanticDone = query; // only a landed answer counts: a failed one lets the next Enter retry
+                }
             })
             .catch(function (e) {
                 if (!(e && e.name === 'AbortError')) {
