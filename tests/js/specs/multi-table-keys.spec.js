@@ -64,6 +64,17 @@ test.describe('j/k reach every table (issue #162)', () => {
     expect(await focusedId(page)).toBe('b-row-0');
   });
 
+  test('j on a folded panel\'s header does nothing; after unfolding it enters that panel (issue #164)', async ({ page }) => {
+    await page.locator('#tc').focus();         // Gamma is folded
+    await page.keyboard.press('j');
+    expect(await focusedId(page)).toBe('tc');  // not the default table in Alpha
+    await page.keyboard.press('k');
+    expect(await focusedId(page)).toBe('tc');
+    await page.keyboard.press('z');            // unfold
+    await page.keyboard.press('j');
+    expect(await focusedId(page)).toBe('c-row-0');
+  });
+
   test('data-default-table picks the entry table', async ({ page }, testInfo) => {
     await page.goto(fixtureUrl('multi-table.html', testInfo) + '&default=b');
     await expect(page.locator('#a-row-0')).toHaveAttribute('data-table-expand-bound', 'true');
