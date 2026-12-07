@@ -287,13 +287,15 @@ A job status that shows only a state word ("Job 4962: RUNNING") cannot tell a wo
 
 ### Word cloud sizing (decided 2026-12-07, oconeco-ui#168)
 
-Word size must visibly follow occurrence count, in compact cards too. Corpusminder's forum Words card passed a 12 to 16 px range and every word looked the same.
+Word size must visibly follow occurrence count, in compact cards too. Corpusminder's forum Words card passed a 12 to 16 px range and every word looked the same. Compact chip lists therefore use tiers, not a continuous scale.
 
-- **Floor:** the largest size is at least 1.8 times the smallest (`maxPx >= 1.8 * minPx`). `cloud.js` enforces it: a narrower range is widened and the console warns once per render. Apps do not need to repeat the check.
-- **Default for chips:** 12 to 26 px (2.2 times). The full cloud default stays 11 to 33 px.
-- **Second cue:** the top quarter of the size range is also semibold, so rank survives when sizes are close.
+- **Tiers by rank:** words are ranked by count and split into thirds by rank (equal numbers of words per tier), never by count value: counts are heavily skewed, so value thirds would put almost every word in the bottom tier. Words with equal counts share a tier.
+- **Three sizes:** one font size per tier, default 12, 15 and 19 px (`tiers: [12, 15, 19]`). The smallest stays at 12 px, a readable floor.
+- **Three emphasis steps:** inside each tier, split again by rank: bottom third in muted ink (`--ink-muted`), middle third regular, top third semibold (600). So 9 or more words show 9 distinct looks in rank order; fewer than 3 words still render.
+- **Muted ink, not opacity:** 50% opacity fails the 4.5:1 text contrast rule on the themes; `--ink-muted` is checked per theme.
+- **Scope:** tiers are the default for `view: 'chips'`; a caller opts out with `tiers: false` (continuous scale, 12 to 26 px). The full-size `view: 'cloud'` keeps the continuous square-root scale (11 to 33 px, top quarter semibold).
 - **Counts:** the tooltip always reads `text (count)`. `showCount: true` adds a small muted count after each chip, for cards where the number matters.
-- **Contrast:** words keep the theme accent (`--oc-cloud-fill`), the count uses `--ink-muted`; both must stay at 4.5:1 on every theme.
+- **Contrast:** words keep the theme accent (`--oc-cloud-fill`), the count and the bottom step use `--ink-muted`; both must stay at 4.5:1 on every theme.
 
 ### Also standard
 
@@ -569,4 +571,4 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 | 2026-12-05 | Heuresis build step 2b: Web tab | Web = Search frozen with `web: true` (same endpoint, notice and source-site rows as the Web toggle), between Records and Ask, needs `search`; `Alt`+`←`/`→` and `Ctrl`+`K` include it. The Method checkbox "Meaning, not just words" is not built: the omnibar search endpoint has no semantic field (decision-needed filed). | Sean |
 | 2026-12-04 | Empty cards and Basic/Advanced view | (1) An empty panel starts collapsed (`defaultOpen=false`); the viewer's saved open/closed state always wins, both ways. (2) Detail pages get a Basic/Advanced toggle (`oconeco/view-mode`, key `v`); advanced panels are hidden in Basic with a muted "Advanced view: N items" line when they hold data; saved per user per page type, default Basic (issue #142 D1-D3, recommendations taken). | Sean |
 | 2026-12-07 | Visibility glyph for tables | Private/public shown as a compact glyph, not a word: lock in the new purple token `--vis-private` for private, globe in plain ink for public; each has a title, aria-label and sr-only word; unknown states fall back to their muted raw name; more states are one line. Shared fragment `oconeco/visibility` + `Cell.visibility` (oconeco-ui#166, first user corpusminder-spring#3184). | Sean |
-| 2026-12-07 | Word cloud sizing | Chip clouds default to 12 to 26 px; any range under 1.8x is widened by `cloud.js` with a console warning (widen, not just warn, so an old narrow override is fixed at once). Top quarter of sizes is semibold; `showCount` is opt-in. Rejected: warn only (leaves cards flat). | Sean |
+| 2026-12-07 | Word cloud sizing | Compact chip clouds use 3 tiers by rank (thirds by rank, not count value; ties share a tier): sizes 12/15/19 px (`tiers` option, `tiers: false` opts out), and within each tier bottom third muted ink, middle regular, top third semibold. Full-size cloud keeps the continuous scale. Muted token instead of 50% opacity (contrast); sizes raised from 9-10 px (readable floor). Replaces the earlier "top at least 1.8x bottom" rule. `showCount` is opt-in. | Sean |

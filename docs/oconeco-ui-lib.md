@@ -231,7 +231,7 @@ through data attributes.
 One renderer for SAMlytics and corpusminder-spring. `cloud.js` works from a plain `<script>`; the panel fragment is optional.
 
 ```js
-OconecoCloud.render(box, rows, { view: 'cloud', height: 160, minPx: 11, maxPx: 33, maxWords: 50, showCount: false,
+OconecoCloud.render(box, rows, { view: 'cloud', height: 160, minPx: 11, maxPx: 33, maxWords: 50, tiers: [12, 15, 19], showCount: false,
   label: 'Term cloud', emptyMessage: 'Nothing to show yet.',
   onClick: row => {}, classOf: row => '', datasetFor: row => null, onRendered: svg => {} });
 OconecoCloud.fetchAndRender(box, url, { toRows: json => rows, ...sameOptions });
@@ -239,7 +239,7 @@ OconecoCloud.onFirstOpen(panelId, () => {});   // runs once, now if the panel is
 ```
 
 - **Rows** are `[{text, weight, ...}]`; the app maps its own JSON in `toRows`. Keep the app's count on `count` (the tooltip shows `text (count)`), never in `weight`'s place: d3-cloud overwrites a word's `weight`, so the renderer lays out private copies and the caller's rows are never touched.
-- **Look:** fill is `var(--oc-cloud-fill, var(--accent))`, font is inherited, sizes are a square-root scale between `minPx` and `maxPx`. Defaults: cloud 11 to 33 px, `view: 'chips'` 12 to 26 px. A range with `maxPx < 1.8 * minPx` is widened to `ceil(1.8 * minPx)` with a console warning (oconeco-ui#168), so a compact card always shows rank. The top quarter of sizes is semibold. `showCount: true` (chips) adds a muted `(count)` after each word; the tooltip is unchanged. Pass `maxPx: 56, height: 360` for the large dialog size.
+- **Look:** fill is `var(--oc-cloud-fill, var(--accent))`, font is inherited. `view: 'cloud'` sizes by a square-root scale between `minPx` and `maxPx` (11 to 33 px; top quarter semibold); pass `maxPx: 56, height: 360` for the large dialog size. `view: 'chips'` uses **tiers** by default (oconeco-ui#168): words ranked by count, split into thirds by rank, one size per third from `tiers: [12, 15, 19]`; inside each third the bottom step is `--ink-muted`, the middle regular, the top semibold (600), so 9+ words show 9 distinct looks, ties share a look, and `minPx`/`maxPx` are ignored. `tiers: false` gives chips the continuous scale (12 to 26 px). `showCount: true` (chips) adds a muted `(count)` after each word; the tooltip is unchanged.
 - **`onClick`** makes words `tabindex=0 role=button` with Enter/Space and a focus outline. `view: 'chips'` draws a plain wrapped list with the same contract and never loads d3.
 - **Staleness:** a newer `render`/`fetchAndRender` on the same box wins; an older layout or response is dropped.
 - **d3-cloud** loads on the first `cloud` render from `vendor/d3-cloud/` (override with `OconecoCloud.d3Url` or `data-d3-src`). If it cannot load, the words are drawn as chips and nothing throws. The box needs no child element; the renderer owns its contents (loading, empty and error text included).

@@ -13,9 +13,12 @@
  * options (all optional):
  *   view         'cloud' (default) or 'chips' (a plain wrapped list, no d3)
  *   height       160   px height of the cloud's coordinate space
- *   minPx/maxPx  font size of the lightest / heaviest word (sqrt scale). Defaults: cloud 11/33, chips 12/26.
- *                A range whose max/min is below MIN_RATIO (1.8) is widened (maxPx = ceil(minPx*1.8)) and a
- *                console.warn names the call, so a compact card can never look flat (oconeco-ui#168).
+ *   minPx/maxPx  font size of the lightest / heaviest word (sqrt scale). Defaults: cloud 11/33, chips 12/26. Used by view 'cloud'
+ *                and by chips with tiers:false; chips with tiers (the default) ignore them.
+ *   tiers        [12, 15, 19]  chips only (oconeco-ui#168): sizes of the bottom / middle / top third of the
+ *                words BY RANK (not by count value), then each third is split again by rank: bottom step muted
+ *                ink, middle regular, top semibold. 9+ words show 9 distinct looks; equal counts share a look.
+ *                Pass tiers:false for the continuous sqrt scale on chips; view 'cloud' always uses it.
  *   showCount    false  chips only: a small muted "(count)" after each word (the tooltip stays either way)
  *   maxWords     50    heaviest N rows are drawn
  *   label        'Term cloud'      svg aria-label (chips: the list's aria-label)
@@ -46,9 +49,9 @@
     if (!api.d3Url) api.d3Url = '/oconeco/vendor/d3-cloud/d3.layout.cloud.js';
 
     var SVGNS = 'http://www.w3.org/2000/svg';
-    var MIN_RATIO = 1.8;                          // smallest allowed maxPx/minPx; below it ranking is invisible
-    var CHIP_RANGE = { minPx: 12, maxPx: 26 };    // chips default: compact but visibly ranked (26/12 = 2.2)
-    var TOP_TIER = 0.75;                          // words at >= this share of the size range also go bold
+    var TIER_SIZES = [12, 15, 19];                // chips default font px, smallest tier first (>= 12: readable floor)
+    var CHIP_RANGE = { minPx: 12, maxPx: 26 };    // chips with tiers:false: continuous scale default
+    var TOP_SHARE = 0.75;                         // continuous scale: words at >= this share of the range go bold
     var DEFAULTS = {
         view: 'cloud', height: 160, minPx: 11, maxPx: 33, maxWords: 50,
         label: 'Term cloud', emptyMessage: 'Nothing to show yet.',
@@ -79,6 +82,7 @@
             '.oc-cloud-chip.oc-cloud-top{font-weight:600}' +
             '.oc-cloud-count{font-size:.7rem;font-weight:400;color:var(--ink-muted,inherit);margin-left:.2em}' +
             '.oc-cloud-chip{color:var(--oc-cloud-fill,var(--accent,#4338ca));line-height:1.3}' +
+            '.oc-cloud-chip.oc-cloud-low{color:var(--ink-muted,inherit)}' + // token, not opacity: 4.5:1 holds per theme
             'button.oc-cloud-chip:hover{text-decoration:underline}' +
             'button.oc-cloud-chip:focus-visible{outline:2px solid var(--oc-cloud-fill,var(--accent,#4338ca));outline-offset:2px}' +
             '.oc-cloud-msg{margin:0;font-size:.875em;opacity:.75}';
@@ -98,21 +102,20 @@
         return p;
     }
 
+    function validTiers(t) {
+        if (!Array.isArray(t) || t.length !== 3) return null;
+        var n = t.map(Number);
+        return n.every(function (x) { return x > 0 && isFinite(x); }) ? n : null;
+    }
+
     function cfg(options) {
         var o = {};
         Object.keys(DEFAULTS).forEach(function (k) { o[k] = DEFAULTS[k]; });
         var given = options || {};
-        if (given.view === 'chips') { o.minPx = CHIP_RANGE.minPx; o.maxPx = CHIP_RANGE.maxPx; }
+        if (given.view === 'chips') { o.minPx = CHIP_RANGE.minPx; o.maxPx = CHIP_RANGE.maxPx; } // used with tiers:false
         Object.keys(given).forEach(function (k) { if (given[k] !== undefined) o[k] = given[k]; });
-        var lo = Math.max(1, Number(o.minPx) || 1), hi = Number(o.maxPx) || lo;
-        if (hi < lo * MIN_RATIO) {
-            var widened = Math.ceil(lo * MIN_RATIO);
-            if (window.console && console.warn) {
-                console.warn('OconecoCloud: minPx ' + lo + ' / maxPx ' + hi + ' is under ' + MIN_RATIO +
-                    'x, so word size would not show rank; using maxPx ' + widened + '.');
-            }
-            hi = widened;
-        }
+        o.tiers = o.view === 'chips' && given.tiers !== false ? (validTiers(given.tiers) || TIER_SIZES) : false;
+        var lo = Math.max(1, Number(o.minPx) || 1), hi = Math.max(lo, Number(o.maxPx) || lo);
         o.minPx = lo; o.maxPx = hi;
         return o;
     }
@@ -123,10 +126,26 @@
             .map(function (r) { return { row: r, w: Math.max(0, Number(r.weight) || 0) }; });
         list.sort(function (a, b) { return b.w - a.w; });
         list = list.slice(0, Math.max(0, o.maxWords));
+        if (o.tiers) return tiered(list, o.tiers);
         var max = list.length ? list[0].w : 0;
         return list.map(function (e) {
             var t = max > 0 ? Math.sqrt(e.w / max) : 1;
-            return { text: String(e.row.text), size: Math.round(o.minPx + (o.maxPx - o.minPx) * t), top: t >= TOP_TIER, row: e.row };
+            return { text: String(e.row.text), size: Math.round(o.minPx + (o.maxPx - o.minPx) * t), top: t >= TOP_SHARE, row: e.row };
+        });
+    }
+
+    // Tiers by RANK, not count value (counts are skewed: value thirds would put nearly every word in the
+    // bottom tier). list is sorted heaviest first. Equal counts share the rank of the first of them, so
+    // they always land in the same tier and step. Rank r of n -> tier floor(3r/n) (0 = top third); inside
+    // that tier the same split gives step 0 = top (semibold), 1 = regular, 2 = bottom (muted ink).
+    function tiered(list, sizes) {
+        var n = list.length, first = 0;
+        return list.map(function (e, i) {
+            if (i > 0 && e.w !== list[i - 1].w) first = i;
+            var tier = Math.floor(first * 3 / n);
+            var start = Math.ceil(tier * n / 3), len = Math.ceil((tier + 1) * n / 3) - start;
+            var step = Math.min(2, Math.floor((first - start) * 3 / len));
+            return { text: String(e.row.text), size: sizes[2 - tier], top: step === 0, low: step === 2, row: e.row };
         });
     }
 
@@ -189,7 +208,7 @@
                 el.type = 'button';
                 li.appendChild(el);
             }
-            el.className = 'oc-cloud-chip' + (w.top ? ' oc-cloud-top' : '');
+            el.className = 'oc-cloud-chip' + (w.top ? ' oc-cloud-top' : '') + (w.low ? ' oc-cloud-low' : '');
             el.style.fontSize = w.size + 'px';
             el.textContent = w.text;
             if (o.showCount) {
