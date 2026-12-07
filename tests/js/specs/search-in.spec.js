@@ -75,7 +75,9 @@ test('the choice is read back from the server on the next page load', async ({ p
 });
 
 test('the Web row shows only while Web is on, opens Discover with the text, and never reaches an engine', async ({ page }, testInfo) => {
-  const state = await open(page, testInfo);
+  const all = [];
+  page.on('request', (r) => all.push(r.url())); // every request the page makes, routed or not
+  await open(page, testInfo);
   await page.keyboard.press('Control+K');
   await page.keyboard.type('alpha');
   await expect(page.locator('[data-web-handoff]')).toHaveCount(0);
@@ -84,8 +86,7 @@ test('the Web row shows only while Web is on, opens Discover with the text, and 
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('Search the web in Discover');
   await page.keyboard.press('Control+K'); // closes
-  expect(state.urls.every((u) => new URL(u).protocol === 'file:' || /\/api\/(nav\/palette|v1\/me\/palette-types)/.test(u))).toBe(true);
-  expect(state.urls.some((u) => /omnibar|brave|discover/.test(u))).toBe(false);
+  expect(all.filter((u) => /^https?:/.test(u) || /brave|discover|omnibar/.test(u))).toEqual([]);
   await page.keyboard.press('Control+K');
   await page.keyboard.type('alpha');
   await expect(page.locator('[data-web-handoff]')).toHaveCount(1);
