@@ -239,6 +239,16 @@ Open questions (Q5–Q7 open with the recommended answer applied until Sean rule
 - **Q9 click on long text (decided 2026-11-19):** the row click expands (or loads the details panel), and the full-content overlay opens from the expanded row.
 - **Q10 boost/bury on text (decided 2026-11-19, design issue first):** the same Boost · Bury · Note popover works on text you select by hand **and** on search-engine highlights (Solr `<mark>`s). One signal, two sources: each annotation stores the source document, the text span, the action and whether the span was manual or engine-highlighted, and feeds search terms and context (human-in-the-loop feedback). A lib popover with per-app storage; first built in SAMlytics.
 
+### Visibility glyph (decided 2026-12-07, issue #166)
+
+A table or tree-table cell that shows whether a row is private or public uses one shared glyph, `oconeco/visibility :: glyph(state)` (Kotlin: `Cell.visibility(state)`), not a word.
+
+- **Private** is a small lock in the purple token `--vis-private`; **public** is a small globe in plain `text-ink`. Purple, not red (red reads as an error) and not orange (orange is `--warn`); it is the fallback colour the Deadlines rule already names.
+- **The words still carry the meaning:** each glyph has a `title`, an `aria-label` and a sr-only label ("Private", "Public"). Colour only reinforces.
+- **Narrow column:** glyph only, header "Vis" (title "Visibility"), a fixed `widthRem` of about 4.
+- **More states** (shared, unlisted) are one `th:case` line in the fragment, plus a token if the state needs its own colour. A state the fragment does not know shows its raw name in muted text, so a new enum value never renders blank.
+- **Display only:** the glyph never changes who can see what.
+
 ### Sub-tables (lists inside a detail page)
 
 A list inside a detail page (a corpus's content, a forum's questions, a job history) is a real table, not a capped list. Any list that can grow past its default size gets the following. A silent "first N" cut-off, or a list that keeps stretching the page, is a bug.
@@ -548,3 +558,4 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 | 2026-12-01 | Heuresis build step 2: Content and Records tabs | Content = Search mode frozen (omnibar search endpoint, `#`, `Ctrl`+`Shift`+`F`); Records = Command frozen showing record rows only (entity endpoint, `g f`/`t`/`q`/`a`/`c`). Each needs its feature word. The Web tab and the Method checkbox are left for a later step (step 2b). | Sean |
 | 2026-12-05 | Heuresis build step 2b: Web tab | Web = Search frozen with `web: true` (same endpoint, notice and source-site rows as the Web toggle), between Records and Ask, needs `search`; `Alt`+`←`/`→` and `Ctrl`+`K` include it. The Method checkbox "Meaning, not just words" is not built: the omnibar search endpoint has no semantic field (decision-needed filed). | Sean |
 | 2026-12-04 | Empty cards and Basic/Advanced view | (1) An empty panel starts collapsed (`defaultOpen=false`); the viewer's saved open/closed state always wins, both ways. (2) Detail pages get a Basic/Advanced toggle (`oconeco/view-mode`, key `v`); advanced panels are hidden in Basic with a muted "Advanced view: N items" line when they hold data; saved per user per page type, default Basic (issue #142 D1-D3, recommendations taken). | Sean |
+| 2026-12-07 | Visibility glyph for tables | Private/public shown as a compact glyph, not a word: lock in the new purple token `--vis-private` for private, globe in plain ink for public; each has a title, aria-label and sr-only word; unknown states fall back to their muted raw name; more states are one line. Shared fragment `oconeco/visibility` + `Cell.visibility` (oconeco-ui#166, first user corpusminder-spring#3184). | Sean |

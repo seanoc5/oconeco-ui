@@ -60,7 +60,7 @@ class ThemesCssContrastTest {
         "page", "surface", "surface-2", "band", "line", "line-strong",
         "ink", "ink-muted", "label", "link",
         "accent", "accent-ink", "accent-soft",
-        "ok", "warn", "bad", "ok-soft", "warn-soft", "bad-soft",
+        "ok", "warn", "bad", "ok-soft", "warn-soft", "bad-soft", "vis-private",
         "sidebar-bg", "sidebar-hover", "sidebar-ink", "sidebar-muted", "sidebar-active-bg", "sidebar-active-ink",
         "header-bg", "header-ink", "header-muted",
         "stripe-1", "stripe-2", "stripe-3",
@@ -72,7 +72,7 @@ class ThemesCssContrastTest {
      * their own soft fill (and only their own: "ok on warn-soft" never occurs); the menu and
      * header have their own text/background groups.
      */
-    private val contentText = listOf("ink", "ink-muted", "label", "link", "accent", "ok", "warn", "bad")
+    private val contentText = listOf("ink", "ink-muted", "label", "link", "accent", "ok", "warn", "bad", "vis-private")
     private val contentBackgrounds = listOf("page", "surface", "surface-2", "band", "accent-soft")
     private val statusFills = mapOf("ok" to "ok-soft", "warn" to "warn-soft", "bad" to "bad-soft")
 

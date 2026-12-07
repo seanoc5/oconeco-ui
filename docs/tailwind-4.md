@@ -65,6 +65,7 @@ submodule sits.
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-bad: var(--bad);
+  --color-vis-private: var(--vis-private);          /* oconeco/visibility glyph (#166) */
   /* ...sidebar-*, header-*, stripe-*, ent-* the same way. */
 
   --font-sans: "DM Sans", system-ui, sans-serif;     /* corpusminder pair; brand/brand.css recommends the site pair, switch is a follow-up (#51) */

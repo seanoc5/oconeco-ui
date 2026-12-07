@@ -142,6 +142,24 @@ data class Cell(val kind: CellKind, val text: String? = null, val html: String? 
         fun empty() = Cell(CellKind.EMPTY)
 
         /**
+         * Compact visibility glyph (issue #166, policy section 5 "Visibility glyph"): a lock in the
+         * purple `--vis-private` token for `PRIVATE`, a globe in plain ink for `PUBLIC`, the raw
+         * name in muted text for any other state, a dash for null/blank. Pass the enum's `name`
+         * (or any string); the shared `oconeco/visibility` fragment owns the state map, so a new
+         * state is one line there. Declare the column narrow, e.g.
+         * `.column("vis", "Vis", title = "Visibility", widthRem = 4, chooserLabel = "Visibility")`.
+         *
+         * The state is placed inside a Thymeleaf string literal, so only letters, digits, space,
+         * `_` and `-` survive (other characters are dropped, `__` collapsed, 40 chars max): a
+         * state name can never break out of the literal or trigger `__..__` preprocessing.
+         */
+        fun visibility(state: String?): Cell {
+            val safe = state.orEmpty().filter { it.isLetterOrDigit() || it == ' ' || it == '_' || it == '-' }
+                .replace(Regex("_{2,}"), "_").take(40)
+            return fragment("oconeco/visibility :: glyph('$safe')")
+        }
+
+        /**
          * One badge/chip, auto-escaped, with an optional extra class (e.g. `ml-1`/`mr-1 mb-1` for
          * spacing between adjacent badges or chips) and `title` tooltip. [extraClass] is for
          * layout only -- never pass a colour utility there, or this defeats the point of having

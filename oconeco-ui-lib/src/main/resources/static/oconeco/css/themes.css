@@ -19,6 +19,8 @@
  *   text            --ink --ink-muted --label --link
  *   accent          --accent --accent-ink --accent-soft
  *   status          --ok --warn --bad (text colours) and --ok-soft --warn-soft --bad-soft (fills)
+ *   visibility      --vis-private (purple text/glyph colour for a private row; oconeco/visibility
+ *                   fragment, policy section 5 "Visibility glyph"; public uses plain --ink)
  *   left menu       --sidebar-bg --sidebar-hover --sidebar-ink --sidebar-muted
  *                   --sidebar-active-bg --sidebar-active-ink
  *   header          --header-bg --header-ink --header-muted
@@ -56,6 +58,7 @@
   --color-ok-soft: var(--ok-soft);
   --color-warn-soft: var(--warn-soft);
   --color-bad-soft: var(--bad-soft);
+  --color-vis-private: var(--vis-private);
   --color-sidebar-bg: var(--sidebar-bg);
   --color-sidebar-hover: var(--sidebar-hover);
   --color-sidebar-ink: var(--sidebar-ink);
@@ -89,6 +92,7 @@
   --ok-soft: #E3F1DA;
   --warn-soft: #FBEBD0;
   --bad-soft: #FBE1E1;
+  --vis-private: #6A2C9C;
   --header-ink: #FFFFFF;
 }
 
@@ -233,6 +237,7 @@
   --ok-soft: #1E3314;
   --warn-soft: #3A2A10;
   --bad-soft: #3D1A1A;
+  --vis-private: #C9A6F5;
   --sidebar-bg: #0B0E12;
   --sidebar-hover: #171B21;
   --sidebar-ink: #E6E9ED;
@@ -268,6 +273,7 @@
   --ok-soft: #E3F3DF;
   --warn-soft: #FFF0D6;
   --bad-soft: #FFE3E3;
+  --vis-private: #5A1A8A;
   --sidebar-bg: #000000;
   --sidebar-hover: #1A1A1A;
   --sidebar-ink: #FFFFFF;
