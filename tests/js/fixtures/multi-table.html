@@ -1,0 +1,26 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>multi-table fixture</title>
+<style>.hidden{display:none} [hidden]{display:none} :focus-visible{outline:2px solid blue}</style>
+<script src="load.js" data-widgets="table-expand,panel"></script>
+</head><body>
+<!-- Issue #162: three panels, two kit tables (a, b) plus a third table c that opts out of crossing
+     (data-cursor-wrap="stop") and sits in a panel that starts folded. data-default-table is unset. -->
+<main id="m">
+<section id="pa" data-panel><div><button type="button" id="ta" data-panel-toggle aria-expanded="true" aria-controls="pa-body">v</button><h2>Alpha</h2></div>
+  <div id="pa-body" data-panel-body><table id="a" data-table-expand="kit"><tbody></tbody></table></div></section>
+<section id="pb" data-panel><div><button type="button" id="tb" data-panel-toggle aria-expanded="true" aria-controls="pb-body">v</button><h2>Beta</h2></div>
+  <div id="pb-body" data-panel-body><table id="b" data-table-expand="kit"><tbody></tbody></table></div></section>
+<section id="pc" data-panel><div><button type="button" id="tc" data-panel-toggle aria-expanded="false" aria-controls="pc-body">v</button><h2>Gamma</h2></div>
+  <div id="pc-body" data-panel-body hidden><table id="c" data-table-expand="kit" data-cursor-wrap="stop"><tbody></tbody></table></div></section>
+</main>
+<script>
+  ['a', 'b', 'c'].forEach(function (t) {
+    var tb = document.querySelector('#' + t + ' tbody');
+    for (var i = 0; i < 3; i++) {
+      tb.insertAdjacentHTML('beforeend', '<tr id="' + t + '-row-' + i + '" tabindex="-1"><td>' + t + i + '</td></tr>');
+    }
+  });
+  // Lets a test point j at a different starting table.
+  if (location.search.indexOf('default=b') >= 0) document.getElementById('m').setAttribute('data-default-table', 'b');
+</script>
+</body></html>

@@ -346,14 +346,64 @@
 
     // Resolves which table a keyboard shortcut should act on: the table containing the
     // currently focused element, or (with no ambiguity) the page's one expandable table.
-    // A page with more than one and no row focused is out of scope for this resolver --
-    // every page #1133 touches (search-list, the /admin/ui-kit demo) has at most one.
+    // With several tables and none focused, Enter/e/o still do nothing (they act on a row the
+    // user is already on); only the j/k cursor keys reach in, via cursorTable() below (issue #162).
     function currentTable(tables) {
         if (tables.length === 0) return null;
         var active = document.activeElement;
         var closestTable = active && active.closest ? active.closest('table[data-table-expand]') : null;
         if (closestTable) return closestTable;
         return tables.length === 1 ? tables[0] : null;
+    }
+
+    function visibleRows(table) {
+        return getDataRows(table).filter(function (r) { return !r.classList.contains('hidden'); });
+    }
+
+    // A table the cursor can enter: rendered (not inside a folded panel or display:none) and holding
+    // at least one visible data row. Document order, so "next table" is the next one down the page.
+    function visibleTables() {
+        return getTables().filter(function (t) {
+            return t.getClientRects().length > 0 && visibleRows(t).length > 0;
+        });
+    }
+
+    // [data-default-table="<table id>"] on any ancestor (typically <main>) names the table j enters
+    // first; otherwise the first visible table.
+    function defaultTable(tables) {
+        var holder = document.querySelector('[data-default-table]');
+        var wanted = holder ? holder.getAttribute('data-default-table') : null;
+        for (var i = 0; i < tables.length; i++) {
+            if (wanted && tables[i].id === wanted) return tables[i];
+        }
+        return tables[0] || null;
+    }
+
+    // Table for the j/k cursor keys. Same as currentTable() whenever focus is in a table or the page
+    // has one table (so a single-table page behaves exactly as before). On a multi-table page with
+    // nothing focused, only the plain letters j/k reach in -- the arrows keep scrolling the page --
+    // and the cursor starts on the first row of the focused panel's table, else the default table
+    // (`entered` tells the caller to do that).
+    function cursorTable(event) {
+        var tables = getTables();
+        var table = currentTable(tables);
+        if (table) return { table: table, entered: false };
+        if (tables.length < 2 || (event.key !== 'j' && event.key !== 'k')) return null;
+        var visible = visibleTables();
+        // Focus on a panel (e.g. after the panel jump key) means "this panel's table", ahead of the default.
+        var active = document.activeElement;
+        var panel = active && active.closest ? active.closest('[data-panel]') : null;
+        var inPanel = panel ? visible.filter(function (t) { return panel.contains(t); }) : [];
+        var entry = inPanel.length ? inPanel[0] : defaultTable(visible);
+        return entry ? { table: entry, entered: true } : null;
+    }
+
+    function focusRow(table, row) {
+        var all = getDataRows(table);
+        getState(table).activeIndex = all.indexOf(row);
+        row.focus();
+        // Focus alone scrolls only if the row is off-screen; nearest keeps an on-screen row still.
+        if (row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
     }
 
     function isTypingTarget(target) {
@@ -395,10 +445,25 @@
         while (from > 0 && all[from] && all[from].classList.contains('hidden')) from--;
         var at = rows.indexOf(all[from]);
         var next = (at < 0 ? 0 : at) + delta;
+        if (at >= 0 && (next < 0 || next > rows.length - 1) && crossTables(table, delta)) return;
         if (next < 0) next = 0;
         if (next > rows.length - 1) next = rows.length - 1;
         st.activeIndex = all.indexOf(rows[next]);
         rows[next].focus();
+    }
+
+    // At a table's last row j continues on the next visible table's first row, and k at the first row
+    // on the previous table's last row (issue #162). A table opts out with data-cursor-wrap="stop";
+    // the cursor then stays put at the edge, as it always did. Returns true when focus moved.
+    function crossTables(table, delta) {
+        if (table.getAttribute('data-cursor-wrap') === 'stop') return false;
+        var tables = visibleTables();
+        var idx = tables.indexOf(table);
+        var target = idx < 0 ? null : tables[idx + (delta > 0 ? 1 : -1)];
+        if (!target) return false;
+        var rows = visibleRows(target);
+        focusRow(target, delta > 0 ? rows[0] : rows[rows.length - 1]);
+        return true;
     }
 
     // Drop the remembered open row (and its keymap layer) for one table.
@@ -554,11 +619,13 @@
             // guard doesn't cover it (only 'j' gets that for free) -- guard it here too, or
             // this would steal the arrow key from a textarea/select inside an open detail row.
             if (isTypingTarget(event.target) || keepsArrow(event)) return;
-            var table = currentTable(getTables());
-            if (!table) return;
-            if (inNonDataRow(table, event.target)) return;
+            var hit = cursorTable(event);
+            if (!hit) return;
+            var table = hit.table;
+            if (!hit.entered && inNonDataRow(table, event.target)) return;
             event.preventDefault();
-            moveCursor(table, 1);
+            if (hit.entered) focusRow(table, visibleRows(table)[0]);
+            else moveCursor(table, 1);
         }
     });
 
@@ -569,11 +636,13 @@
         label: 'Move row cursor up',
         handler: function (event) {
             if (isTypingTarget(event.target) || keepsArrow(event)) return;
-            var table = currentTable(getTables());
-            if (!table) return;
-            if (inNonDataRow(table, event.target)) return;
+            var hit = cursorTable(event);
+            if (!hit) return;
+            var table = hit.table;
+            if (!hit.entered && inNonDataRow(table, event.target)) return;
             event.preventDefault();
-            moveCursor(table, -1);
+            if (hit.entered) focusRow(table, visibleRows(table)[0]);
+            else moveCursor(table, -1);
         }
     });
 

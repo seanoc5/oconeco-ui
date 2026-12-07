@@ -442,6 +442,19 @@ TableRow(..., panelHref = "/watchlist/${w.id}/panel")
   link, Space or Enter on the focused glyph button expands, `e`/F2 expands (or loads the panel), `o` shows all, Esc collapses. `x` is still the
   bulk-select toggle (`bulk-select-kit.js`): policy §5 gives `x` to expansion, and that clash
   is still open.
+- **Several tables on one page** (issue #162): with no table focused, `j`/`k` (not the arrows, which
+  keep scrolling) start on the first visible row of the table named by `data-default-table="<table id>"`
+  on any element (put it on `<main>`), else the first visible table. At a table's last row `j` continues
+  on the next visible table's first row and `k` at the first row goes back; `data-cursor-wrap="stop"` on
+  a `<table>` opts that table out (the cursor stays at its edge). Tables inside a folded panel are
+  skipped. Enter, `e` and `o` still act only on a focused row. Rows show a focus outline (shape, not
+  colour). A one-table page is unchanged. Demo: `tests/js/fixtures/multi-table.html` (the lib has no
+  ui-kit page; add two tables in two panels to each app's `/admin/ui-kit`).
+- **Panel keys** (scope `panel`, `panel.js`): `panel.next` Shift+J, `panel.prev` Shift+K (focus the next
+  or previous rendered panel's chevron button and scroll it into view), `panel.fold` `z` (fold or unfold
+  the panel holding focus, or the one last reached). Shift+J/K was picked over `]p`/`[p` so no sequence
+  begins with the pager's `]`/`[`. An app's action catalog should list the three ids
+  (`KeymapScope.PANEL`) to keep them remappable.
 - Events: `table:expand`, `table:collapse` (as before) and `table:panel` bubble from the row.
 
 ## Field fragments (issue #136, UI policy section 6)

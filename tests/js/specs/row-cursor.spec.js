@@ -112,3 +112,15 @@ test.describe('keys inside a nested table in an open detail row stay there', () 
     });
   }
 });
+
+// Tripwire (issue #162): multi-table cursor entry must not change a one-table page. With nothing
+// focused, j already acted on the page's one table and lands on row 1 (moveCursor from "no row"),
+// not row 0 -- the multi-table entry rule (first row) must not leak into this path. The last row is
+// a hard stop: there is no next table to hand off to.
+test('single-table page: j with nothing focused behaves as before; the last row is a hard stop', async ({ page }) => {
+  await page.keyboard.press('j');
+  expect(await focusedRow(page)).toBe(1);
+  await page.locator('#t-row-7').focus();
+  await page.keyboard.press('j');
+  expect(await focusedRow(page)).toBe(7);
+});

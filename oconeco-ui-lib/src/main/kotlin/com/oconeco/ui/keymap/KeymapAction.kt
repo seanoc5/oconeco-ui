@@ -11,6 +11,7 @@ package com.oconeco.ui.keymap
 enum class KeymapScope(val label: String) {
     GLOBAL("Global"),
     TABLE("Table"),
+    PANEL("Panel"),
     EDITING("Editing"),
 }
 

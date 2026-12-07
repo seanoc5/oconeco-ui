@@ -193,7 +193,7 @@
  needed the outer row's poll to carry it along. `row()` below still composes this with the detail
  `<tr>` for the normal full-table render.
 -->
-<tr th:fragment="dataRow(table, row)" class="hover:bg-surface-2 [&[data-expanded=true]]:bg-surface-2 [&[data-expanded=true]]:shadow-[inset_3px_0_0_0_var(--accent)]" tabindex="-1" data-expanded="false"
+<tr th:fragment="dataRow(table, row)" class="hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent [&[data-expanded=true]]:bg-surface-2 [&[data-expanded=true]]:shadow-[inset_3px_0_0_0_var(--accent)]" tabindex="-1" data-expanded="false"
     th:with="tree=${table.tree ? table.treeStates.get(row.id) : null}"
     th:id="${table.tableId + '-row-' + row.id}"
     th:classappend="${(row.rowCssClass != null ? row.rowCssClass : '') + (tree != null and tree.hidden ? ' hidden' : '')}"
