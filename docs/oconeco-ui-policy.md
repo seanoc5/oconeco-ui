@@ -285,6 +285,16 @@ A job status that shows only a state word ("Job 4962: RUNNING") cannot tell a wo
 - **Polling:** about every 5 seconds, by the fragment re-fetching itself with `hx-swap="outerHTML"`; the terminal render simply omits `hx-trigger`, which is what stops it. The poll endpoint returns the same fragment as the full page (section 9, "Page and fragments live in one file").
 - **Built, not hand-written:** controllers build a `JobProgress` (`com.oconeco.ui.job`) and render `oconeco/job-progress :: jobProgress(id, job)`. Percent, rate, ETA and stall logic live in that Kotlin class and are unit-tested once, so apps do not re-derive them in templates. A job that finishes for the viewer who started it still raises the existing `job-finished` toast (`job-toast.js`).
 
+### Word cloud sizing (decided 2026-12-07, oconeco-ui#168)
+
+Word size must visibly follow occurrence count, in compact cards too. Corpusminder's forum Words card passed a 12 to 16 px range and every word looked the same.
+
+- **Floor:** the largest size is at least 1.8 times the smallest (`maxPx >= 1.8 * minPx`). `cloud.js` enforces it: a narrower range is widened and the console warns once per render. Apps do not need to repeat the check.
+- **Default for chips:** 12 to 26 px (2.2 times). The full cloud default stays 11 to 33 px.
+- **Second cue:** the top quarter of the size range is also semibold, so rank survives when sizes are close.
+- **Counts:** the tooltip always reads `text (count)`. `showCount: true` adds a small muted count after each chip, for cards where the number matters.
+- **Contrast:** words keep the theme accent (`--oc-cloud-fill`), the count uses `--ink-muted`; both must stay at 4.5:1 on every theme.
+
 ### Also standard
 
 Sticky header · checkbox column + bulk-action bar · column chooser (pick, and reorder with move up/down buttons or Alt+↑/↓; `cols=` order is the column order; Reset to default) · empty state that says why it's empty ("No concepts match 'foo' with 2 filters, *clear filters*") · loading indicator on the table only · an error row instead of a blank table.
@@ -559,3 +569,4 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 | 2026-12-05 | Heuresis build step 2b: Web tab | Web = Search frozen with `web: true` (same endpoint, notice and source-site rows as the Web toggle), between Records and Ask, needs `search`; `Alt`+`←`/`→` and `Ctrl`+`K` include it. The Method checkbox "Meaning, not just words" is not built: the omnibar search endpoint has no semantic field (decision-needed filed). | Sean |
 | 2026-12-04 | Empty cards and Basic/Advanced view | (1) An empty panel starts collapsed (`defaultOpen=false`); the viewer's saved open/closed state always wins, both ways. (2) Detail pages get a Basic/Advanced toggle (`oconeco/view-mode`, key `v`); advanced panels are hidden in Basic with a muted "Advanced view: N items" line when they hold data; saved per user per page type, default Basic (issue #142 D1-D3, recommendations taken). | Sean |
 | 2026-12-07 | Visibility glyph for tables | Private/public shown as a compact glyph, not a word: lock in the new purple token `--vis-private` for private, globe in plain ink for public; each has a title, aria-label and sr-only word; unknown states fall back to their muted raw name; more states are one line. Shared fragment `oconeco/visibility` + `Cell.visibility` (oconeco-ui#166, first user corpusminder-spring#3184). | Sean |
+| 2026-12-07 | Word cloud sizing | Chip clouds default to 12 to 26 px; any range under 1.8x is widened by `cloud.js` with a console warning (widen, not just warn, so an old narrow override is fixed at once). Top quarter of sizes is semibold; `showCount` is opt-in. Rejected: warn only (leaves cards flat). | Sean |

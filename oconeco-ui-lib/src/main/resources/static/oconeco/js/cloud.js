@@ -13,7 +13,10 @@
  * options (all optional):
  *   view         'cloud' (default) or 'chips' (a plain wrapped list, no d3)
  *   height       160   px height of the cloud's coordinate space
- *   minPx/maxPx  11/33 font size of the lightest / heaviest word (sqrt scale)
+ *   minPx/maxPx  font size of the lightest / heaviest word (sqrt scale). Defaults: cloud 11/33, chips 12/26.
+ *                A range whose max/min is below MIN_RATIO (1.8) is widened (maxPx = ceil(minPx*1.8)) and a
+ *                console.warn names the call, so a compact card can never look flat (oconeco-ui#168).
+ *   showCount    false  chips only: a small muted "(count)" after each word (the tooltip stays either way)
  *   maxWords     50    heaviest N rows are drawn
  *   label        'Term cloud'      svg aria-label (chips: the list's aria-label)
  *   emptyMessage 'Nothing to show yet.'
@@ -43,6 +46,9 @@
     if (!api.d3Url) api.d3Url = '/oconeco/vendor/d3-cloud/d3.layout.cloud.js';
 
     var SVGNS = 'http://www.w3.org/2000/svg';
+    var MIN_RATIO = 1.8;                          // smallest allowed maxPx/minPx; below it ranking is invisible
+    var CHIP_RANGE = { minPx: 12, maxPx: 26 };    // chips default: compact but visibly ranked (26/12 = 2.2)
+    var TOP_TIER = 0.75;                          // words at >= this share of the size range also go bold
     var DEFAULTS = {
         view: 'cloud', height: 160, minPx: 11, maxPx: 33, maxWords: 50,
         label: 'Term cloud', emptyMessage: 'Nothing to show yet.',
@@ -70,6 +76,8 @@
             '.oc-cloud text[role=button]:hover{text-decoration:underline}' +
             '.oc-cloud text[role=button]:focus,.oc-cloud text[role=button]:focus-visible{outline:2px solid var(--oc-cloud-fill,var(--accent,#4338ca));outline-offset:2px;text-decoration:underline}' +
             '.oc-cloud-chips{display:flex;flex-wrap:wrap;gap:.25rem .5rem;margin:0;padding:0;list-style:none}' +
+            '.oc-cloud-chip.oc-cloud-top{font-weight:600}' +
+            '.oc-cloud-count{font-size:.7rem;font-weight:400;color:var(--ink-muted,inherit);margin-left:.2em}' +
             '.oc-cloud-chip{color:var(--oc-cloud-fill,var(--accent,#4338ca));line-height:1.3}' +
             'button.oc-cloud-chip:hover{text-decoration:underline}' +
             'button.oc-cloud-chip:focus-visible{outline:2px solid var(--oc-cloud-fill,var(--accent,#4338ca));outline-offset:2px}' +
@@ -93,7 +101,19 @@
     function cfg(options) {
         var o = {};
         Object.keys(DEFAULTS).forEach(function (k) { o[k] = DEFAULTS[k]; });
-        Object.keys(options || {}).forEach(function (k) { if (options[k] !== undefined) o[k] = options[k]; });
+        var given = options || {};
+        if (given.view === 'chips') { o.minPx = CHIP_RANGE.minPx; o.maxPx = CHIP_RANGE.maxPx; }
+        Object.keys(given).forEach(function (k) { if (given[k] !== undefined) o[k] = given[k]; });
+        var lo = Math.max(1, Number(o.minPx) || 1), hi = Number(o.maxPx) || lo;
+        if (hi < lo * MIN_RATIO) {
+            var widened = Math.ceil(lo * MIN_RATIO);
+            if (window.console && console.warn) {
+                console.warn('OconecoCloud: minPx ' + lo + ' / maxPx ' + hi + ' is under ' + MIN_RATIO +
+                    'x, so word size would not show rank; using maxPx ' + widened + '.');
+            }
+            hi = widened;
+        }
+        o.minPx = lo; o.maxPx = hi;
         return o;
     }
 
@@ -106,7 +126,7 @@
         var max = list.length ? list[0].w : 0;
         return list.map(function (e) {
             var t = max > 0 ? Math.sqrt(e.w / max) : 1;
-            return { text: String(e.row.text), size: Math.round(o.minPx + (o.maxPx - o.minPx) * t), row: e.row };
+            return { text: String(e.row.text), size: Math.round(o.minPx + (o.maxPx - o.minPx) * t), top: t >= TOP_TIER, row: e.row };
         });
     }
 
@@ -169,9 +189,18 @@
                 el.type = 'button';
                 li.appendChild(el);
             }
-            el.className = 'oc-cloud-chip';
+            el.className = 'oc-cloud-chip' + (w.top ? ' oc-cloud-top' : '');
             el.style.fontSize = w.size + 'px';
             el.textContent = w.text;
+            if (o.showCount) {
+                var n = w.row.count != null ? w.row.count : w.row.weight;
+                if (n != null) {
+                    var c = document.createElement('span');
+                    c.className = 'oc-cloud-count';
+                    c.textContent = '(' + n + ')';
+                    el.appendChild(c);
+                }
+            }
             el.title = tip(w.row);
             decorate(el, w.row, o);
             ul.appendChild(li);
@@ -194,6 +223,7 @@
             var t = document.createElementNS(SVGNS, 'text');
             t.setAttribute('text-anchor', 'middle');
             t.setAttribute('font-size', w.size);
+            if (w.top) t.setAttribute('font-weight', '600');
             t.setAttribute('transform', 'translate(' + w.x + ',' + w.y + ')rotate(' + (w.rotate || 0) + ')');
             t.textContent = w.text;
             var title = document.createElementNS(SVGNS, 'title');

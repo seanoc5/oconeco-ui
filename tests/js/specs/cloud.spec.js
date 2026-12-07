@@ -288,3 +288,47 @@ test('without keymap.js, clickable words are drawn as native-button chips', asyn
   await page.keyboard.press(' ');
   expect(await page.evaluate(() => window.__clicks)).toEqual(['gamma']);
 });
+
+const SPREAD = Array.from({ length: 20 }, (_, i) => ({ text: 'w' + i, weight: i === 0 ? 1 : i * 5.2, count: i === 0 ? 1 : Math.round(i * 5.2) }));
+SPREAD[19].count = 100; SPREAD[19].weight = 100;
+
+test('chips default: 20 words with counts 1..100 -> top word at least 1.8x the bottom, top tier bold (#168)', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  const out = await page.evaluate(async (rows) => {
+    const box = document.getElementById('box');
+    await window.OconecoCloud.render(box, rows, { view: 'chips' });
+    const chips = [...box.querySelectorAll('.oc-cloud-chip')];
+    const px = (e) => parseFloat(e.style.fontSize);
+    const top = chips.find((c) => c.textContent === 'w19'), bottom = chips.find((c) => c.textContent === 'w0');
+    return { ratio: px(top) / px(bottom), topW: getComputedStyle(top).fontWeight, botW: getComputedStyle(bottom).fontWeight };
+  }, SPREAD);
+  expect(out.ratio).toBeGreaterThanOrEqual(1.8);
+  expect(out.topW).toBe('600');
+  expect(out.botW).not.toBe('600');
+});
+
+test('a too-narrow range is widened to 1.8x and warns once per render (#168)', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  const warnings = [];
+  page.on('console', (m) => { if (m.type() === 'warning') warnings.push(m.text()); });
+  const out = await page.evaluate(async (rows) => {
+    const box = document.getElementById('box');
+    await window.OconecoCloud.render(box, rows, { view: 'chips', minPx: 12, maxPx: 16 });
+    const sizes = [...box.querySelectorAll('.oc-cloud-chip')].map((c) => parseFloat(c.style.fontSize));
+    return Math.max(...sizes);
+  }, ROWS);
+  expect(out).toBe(22); // ceil(12 * 1.8)
+  expect(warnings.filter((w) => w.includes('OconecoCloud'))).toHaveLength(1);
+});
+
+test('showCount adds a muted (count) after each chip; the tooltip stays (#168)', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  const out = await page.evaluate(async (rows) => {
+    const box = document.getElementById('box');
+    await window.OconecoCloud.render(box, rows, { view: 'chips', showCount: true });
+    const first = box.querySelector('.oc-cloud-chip');
+    return { counts: [...box.querySelectorAll('.oc-cloud-count')].map((c) => c.textContent), title: first.title };
+  }, ROWS);
+  expect(out.counts).toEqual(['(40)', '(20)', '(10)', '(5)', '(2)']);
+  expect(out.title).toBe('alpha (40)');
+});
