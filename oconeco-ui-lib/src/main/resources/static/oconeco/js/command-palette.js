@@ -946,7 +946,7 @@
     var ROW_IDLE_CLASS = ' hover:bg-surface-2';
 
     function rowKey(result) {
-        return result.kind === 'screen' || result.kind === 'action'
+        return result.kind === 'screen' || result.kind === 'action' || result.kind === 'web'
             ? result.kind + ':' + result.item.id
             : 'record:' + result.item.type + ':' + result.item.id;
     }
@@ -989,6 +989,11 @@
         currentResults = shorthandActive
             ? recordRows.concat(screenRows, actionRows)
             : screenRows.concat(actionRows, recordRows);
+        var webQuery = input ? input.value.trim() : '';
+        if (searchInWebOn(searchInList) && webQuery !== '' && !shorthandActive && heuresisOnly === null) {
+            // Hand-off only (oconeco-ui#172): the row opens Discover; the palette never asks a web engine itself.
+            currentResults.push({ kind: 'web', item: { id: 'web-handoff', name: 'Search the web in Discover', summary: 'Opens Discover with "' + webQuery + '"', sectionName: 'Web', route: webHandoffUrl(webQuery) } });
+        }
         var nextIndex = -1;
         if (previousKey !== null) {
             for (var i = 0; i < currentResults.length; i++) {
@@ -1307,6 +1312,7 @@
 
     function renderResults() {
         resultsList.innerHTML = '';
+        syncSearchIn();
 
         if (currentMode === 'search') {
             renderSearch();
@@ -1360,6 +1366,13 @@
                 bindRow(actionLi, result, index);
                 actionsGroup = actionsGroup || appendGroup('Actions');
                 actionsGroup.appendChild(actionLi);
+                return;
+            }
+            if (result.kind === 'web') {
+                var webLi = createScreenRow(result.item, index);
+                webLi.dataset.webHandoff = '';
+                bindRow(webLi, result, index);
+                resultsList.appendChild(webLi);
                 return;
             }
             if (result.kind === 'screen') {
@@ -1482,7 +1495,7 @@
                 window.ocHighlight.rememberHint(result.item.highlight, result.item.requires);
             }
         }
-        var url = result.kind === 'search' || result.kind === 'discover' || result.kind === 'glossary'
+        var url = result.kind === 'search' || result.kind === 'discover' || result.kind === 'glossary' || result.kind === 'web'
             ? route
             : withVia(route, result.kind === 'record' ? 'PALETTE_ENTITY' : 'PALETTE');
         if (inNewTab) {
@@ -1814,6 +1827,42 @@
     }
     // END entity-url
 
+    // BEGIN search-in (pure: tests/js/search-in.test.js runs this block alone; keep it free of DOM and page globals)
+    // The "Search in" row (oconeco-ui#172): GET/PUT /api/v1/me/palette-types speak {types:[{key,label,defaultOn,on}]}
+    // out and {types:{key:boolean}} in. The PUT replaces every earlier choice, so it always carries every kind.
+    var SEARCH_IN_ENDPOINT = '/api/v1/me/palette-types';
+    var WEB_KIND = 'Web'; // the one toggle with no server results: it only shows the hand-off row
+
+    /** The options the API sent, minus anything malformed. */
+    function searchInOptions(body) {
+        return ((body && body.types) || []).filter(function (o) { return o && typeof o.key === 'string' && o.key; })
+            .map(function (o) { return { key: o.key, label: String(o.label || o.key), defaultOn: !!o.defaultOn, on: !!o.on }; });
+    }
+
+    /** The PUT body for [options]: every kind's current state. */
+    function searchInBody(options) {
+        var types = {};
+        options.forEach(function (o) { types[o.key] = !!o.on; });
+        return { types: types };
+    }
+
+    /** [options] with [key] flipped (a new list; unknown key = unchanged). */
+    function searchInFlip(options, key) {
+        return options.map(function (o) {
+            return o.key === key ? { key: o.key, label: o.label, defaultOn: o.defaultOn, on: !o.on } : o;
+        });
+    }
+
+    function searchInWebOn(options) {
+        return !!options && options.some(function (o) { return o.key === WEB_KIND && o.on; });
+    }
+
+    /** Where the Web hand-off row goes: Discover with the typed text. A same-origin page, never a web engine. */
+    function webHandoffUrl(query) {
+        return '/discover?q=' + encodeURIComponent(query);
+    }
+    // END search-in
+
     function fetchRecords(query) {
         var seq = ++requestSeq;
         var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -2143,6 +2192,11 @@
     var heuresisTabButtons = {};
     var heuresisFoot = null;
     var heuresisSaved = {}; // the viewer's saved state: leftPx, topPx, widthPx, heightPx, tab, semantic
+    var searchInRow = null; // the "Search in" toggle row (oconeco-ui#172); hidden until the saved choice has loaded
+    var searchInList = null; // [{key,label,defaultOn,on}] or null (not loaded, or this caller has no person: API key)
+    var searchInLocked = false; // a GUEST can read the choice but not save it
+    var searchInLoading = false;
+    var searchInSeq = 0;
     var heuresisSemanticBox = null; // the "Meaning, not just words" label (Content tab only)
     var heuresisReturnFocus = null;
     var heuresisSizeTimer = null;
@@ -2416,6 +2470,9 @@
         dialogInput.setAttribute('aria-label', 'Search');
         row.appendChild(dialogInput);
         heuresisDialog.appendChild(row);
+        if (features.jump) { // the kinds are the record kinds, so an app without record search has nothing to toggle
+            heuresisDialog.appendChild(buildSearchIn());
+        }
 
         overlay.className = 'heuresis-results';
         resultsList.classList.remove('max-h-80');
@@ -2458,6 +2515,158 @@
         input = dialogInput;
     }
 
+    // --- "Search in" row (oconeco-ui#172) ---
+
+    function searchInVisible() {
+        return !!searchInRow && !!searchInList && isOpen && currentMode === 'command' && heuresisOnly !== 'pages';
+    }
+
+    /** Shows or hides the row for the current tab, and redraws its buttons from [searchInList]. */
+    function syncSearchIn() {
+        if (!searchInRow) {
+            return;
+        }
+        searchInRow.hidden = !searchInVisible();
+        if (searchInRow.hidden) {
+            return;
+        }
+        var buttons = searchInRow.querySelector('[data-search-in-kinds]');
+        var sameKinds = buttons.children.length === searchInList.length && searchInList.every(function (option, i) {
+            return buttons.children[i].getAttribute('data-search-in') === option.key;
+        });
+        if (!sameKinds) {
+            // Built once: replacing a button inside its own click would detach the click target, and the
+            // document's outside-click handler would then read the click as outside the dialog and close it.
+            buttons.innerHTML = '';
+            searchInList.forEach(function (option) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'heuresis-searchin-kind';
+                b.setAttribute('data-search-in', option.key);
+                b.addEventListener('click', function () { toggleSearchIn(option.key); });
+                buttons.appendChild(b);
+            });
+        }
+        searchInList.forEach(function (option, i) {
+            var b = buttons.children[i];
+            b.setAttribute('aria-pressed', option.on ? 'true' : 'false');
+            b.textContent = option.label;
+            b.title = searchInLocked ? 'Sign in with an account to save this choice' : (option.on ? 'Searching ' : 'Not searching ') + option.label;
+            b.disabled = searchInLocked;
+        });
+        searchInRow.querySelector('[data-search-in-note]').textContent = searchInLocked ? 'Sign in with an account to save this choice.' : '';
+    }
+
+    function buildSearchIn() {
+        searchInRow = document.createElement('div');
+        searchInRow.className = 'heuresis-searchin';
+        searchInRow.setAttribute('role', 'group');
+        searchInRow.setAttribute('aria-label', 'Search in');
+        searchInRow.hidden = true;
+        var lead = document.createElement('span');
+        lead.className = 'heuresis-searchin-lead';
+        lead.textContent = 'Search in';
+        var kinds = document.createElement('span');
+        kinds.className = 'heuresis-searchin-kinds';
+        kinds.setAttribute('data-search-in-kinds', '');
+        var note = document.createElement('span');
+        note.className = 'heuresis-searchin-note';
+        note.setAttribute('data-search-in-note', '');
+        note.setAttribute('role', 'status');
+        searchInRow.appendChild(lead);
+        searchInRow.appendChild(kinds);
+        searchInRow.appendChild(note);
+        return searchInRow;
+    }
+
+    /** Reads the saved choice once per page load; a 403 (an API key has no person) or any failure leaves the row hidden. */
+    function loadSearchIn() {
+        if (!searchInRow || searchInList || searchInLoading) {
+            return;
+        }
+        searchInLoading = true;
+        fetch(SEARCH_IN_ENDPOINT, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+            .then(function (response) { return response.ok ? response.json() : null; })
+            .then(function (body) {
+                var list = searchInOptions(body);
+                searchInList = list.length > 0 ? list : null;
+                searchInLoading = false;
+                syncSearchIn();
+                if (searchInWebOn(searchInList) && isOpen && currentMode === 'command') {
+                    rebuildResults();
+                    renderResults();
+                }
+            })
+            .catch(function () { searchInLoading = false; /* a row that cannot load stays hidden: lookups use the shipped defaults */ });
+    }
+
+    /** Flips one kind: shown at once, saved server-side, and the next lookup runs with the new choice. */
+    function toggleSearchIn(key) {
+        if (!searchInList || searchInLocked) {
+            return;
+        }
+        var before = searchInList;
+        searchInList = searchInFlip(searchInList, key);
+        var seq = ++searchInSeq;
+        syncSearchIn();
+        if (key === WEB_KIND) {
+            rebuildResults(); // the hand-off row needs no server round trip
+            renderResults();
+        }
+        var headers = csrfHeaders();
+        headers['Content-Type'] = 'application/json';
+        headers['Accept'] = 'application/json';
+        fetch(SEARCH_IN_ENDPOINT, { method: 'PUT', credentials: 'same-origin', headers: headers, body: JSON.stringify(searchInBody(searchInList)) })
+            .then(function (response) {
+                if (response.status === 403) {
+                    searchInLocked = true; // a GUEST: the choice cannot be saved, so put it back and say why
+                    searchInList = before;
+                    syncSearchIn();
+                    if (isOpen && currentMode === 'command') {
+                        rebuildResults();
+                        renderResults();
+                    }
+                    return null;
+                }
+                if (!response.ok) {
+                    throw new Error('palette-types PUT ' + response.status);
+                }
+                return response.json();
+            })
+            .then(function (body) {
+                if (!body || seq !== searchInSeq) {
+                    return; // refused, or a later toggle's answer is the one that counts
+                }
+                var list = searchInOptions(body);
+                if (list.length > 0) {
+                    searchInList = list;
+                    syncSearchIn();
+                }
+                if (isOpen && currentMode === 'command' && heuresisOnly !== 'pages' && input.value.trim() !== '') {
+                    recomputeCommandResults(); // the next lookup, no reload
+                }
+            })
+            .catch(function (e) {
+                if (seq !== searchInSeq) {
+                    return;
+                }
+                searchInList = before; // not saved: show what the server still has
+                syncSearchIn();
+                searchInRow.querySelector('[data-search-in-note]').textContent = 'Could not save. Try again.';
+            });
+    }
+
+    /** Moves focus to the first Search-in toggle (keymap action omnibar.search-in, Alt+Down). */
+    function focusSearchIn() {
+        if (!searchInVisible()) {
+            return;
+        }
+        var first = searchInRow.querySelector('button:not([disabled])');
+        if (first) {
+            first.focus();
+        }
+    }
+
     function showHeuresis() {
         heuresisReturnFocus = document.activeElement === heuresisLauncher ? heuresisLauncher
             : (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
@@ -2467,6 +2676,7 @@
         }
         heuresisLauncher.setAttribute('aria-expanded', 'true');
         syncHeuresisTabs();
+        loadSearchIn();
     }
 
     function hideHeuresis() {
@@ -3045,6 +3255,22 @@
                     openOmnibar({ mode: 'command', frozen: false });
                 }
             });
+
+            if (heuresisOn && features.jump) {
+                window.keymap.register({
+                    id: 'omnibar.search-in',
+                    scope: 'global',
+                    keys: ['Alt+ArrowDown'],
+                    label: 'Jump to the "Search in" kinds while the search is open',
+                    allowWhileTyping: true,
+                    handler: function (event) {
+                        if (searchInVisible()) {
+                            event.preventDefault();
+                            focusSearchIn();
+                        }
+                    }
+                });
+            }
 
             // Keyboard jump shorthand openers (issue #1364): each opens Command mode frozen with
             // "<letter> " prefilled -- tinykeys' own typing-target guard (keymap.js) already keeps

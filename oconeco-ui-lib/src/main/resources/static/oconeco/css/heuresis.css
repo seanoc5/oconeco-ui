@@ -160,3 +160,15 @@ dialog.heuresis, dialog.heuresis * { box-sizing: border-box; }
 @media (forced-colors: active) {
   .heuresis-chip { border-color: CanvasText; background: Canvas; color: CanvasText; }
 }
+
+/* "Search in" row (oconeco-ui#172): which record kinds the lookup covers, saved per person. */
+.heuresis-searchin { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; padding: 0.375rem 0.5rem; border-bottom: 1px solid var(--line); font-size: 12px; }
+.heuresis-searchin[hidden] { display: none; }
+.heuresis-searchin-lead { color: var(--ink-muted); font-weight: 500; }
+.heuresis-searchin-kinds { display: flex; flex-wrap: wrap; gap: 0.25rem; min-width: 0; }
+.heuresis-searchin-kind { cursor: pointer; padding: 0.125rem 0.5rem; font-size: 12px; color: var(--ink-muted); background: none; border: 1px solid var(--line-strong); border-radius: 999px; }
+.heuresis-searchin-kind:hover:not(:disabled) { color: var(--ink); background: var(--surface-2); }
+.heuresis-searchin-kind[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.heuresis-searchin-kind:disabled { cursor: not-allowed; opacity: 0.6; }
+.heuresis-searchin-kind:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.heuresis-searchin-note { color: var(--ink-muted); }
