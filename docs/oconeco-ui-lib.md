@@ -470,6 +470,20 @@ TableRow(..., panelHref = "/watchlist/${w.id}/panel")
 - **Not in this slice:** edit-in-place, the saving/saved/retry slot and the 409 conflict display (waiting on the PATCH-field endpoint, corpusminder-spring#1324).
 - **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add a "Fields" section there that calls each group once, plus a bound input with an error (put a `BindingResult` error on one property) and a read-mode `<dl>` with a null and a `0`. `FieldFragmentTest` and `test/field-callers.html` show the exact calls.
 
+## Visibility glyph (oconeco-ui#166, UI policy §5 "Visibility glyph")
+
+`templates/oconeco/visibility.html` renders one compact lock (private, purple `--vis-private`) or globe (public, plain ink) for a table or tree-table cell; `Cell.visibility(state)` wraps it as a fragment cell. Pass the enum's `name`; matching ignores case and padding.
+
+```kotlin
+.column("vis", "Vis", title = "Visibility", widthRem = 4, chooserLabel = "Visibility")
+// per row:
+cells = mapOf("vis" to Cell.visibility(forum.visibility.name))
+```
+
+- **Colour:** `--vis-private` is defined in every theme in `themes.css` and mapped as `--color-vis-private`; an app that copies the `@theme inline` block adds the one line `--color-vis-private: var(--vis-private);`. `ThemesCssContrastTest` checks it at 4.5:1 on every surface.
+- **New state:** add one `th:case` line in `visibility.html` (key, label, colour utility, an `entity-icons` name; add the icon there if needed). An unknown or new enum value shows its raw name in muted text; null/blank shows a dash.
+- **ui-kit:** the lib has no ui-kit page. Add a "Visibility" row to each app's `/admin/ui-kit` that calls `oconeco/visibility :: glyph('PRIVATE')`, `'PUBLIC'` and `'UNLISTED'` (the unknown case). `VisibilityGlyphFragmentTest` and `test/visibility-callers.html` show the exact calls.
+
 ## Template lint: `whitespace-pre*` on containers (oconeco-ui#160)
 
 `tests/templates/check.mjs` fails when an element with `whitespace-pre`, `whitespace-pre-wrap` or `whitespace-pre-line` (as a `class` token, with or without a variant prefix such as `md:`, inside `th:class`/`th:classappend`, or as `white-space: pre*` in `style`) also has child elements (a `th:block` counts). The browser renders the template's own newlines and indentation inside such an element, so rows grow tall with the value floating mid-box. Move the class to the leaf element that holds the text.

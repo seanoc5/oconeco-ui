@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/visibility (issue #166, policy section 5 "Visibility glyph"): one compact glyph for a
+ row's visibility, for table and tree-table cells. Private is a lock in the purple --vis-private
+ token (text-vis-private; never red, which reads as an error, nor orange, which is --warn); public
+ is a globe in plain text-ink. The words still carry the meaning: the span has a title, an
+ aria-label and a sr-only label.
+
+ Call: `oconeco/visibility :: glyph('PRIVATE')`, or from Kotlin `Cell.visibility(state)` (a
+ Cell.fragment). [state] is matched case-insensitively against the th:case lines below.
+
+ ADDING A STATE (SHARED, UNLISTED, ...) is one th:case line below: (key, label, colour utility,
+ oconeco/entity-icons name). The colour must be a token-backed utility (text-ink, text-warn, ...),
+ never a literal colour; a new token goes through themes.css and its contrast test. A state with no
+ case shows its raw name in text-ink-muted, so a new enum value never renders blank or throws.
+ A null/blank state renders a muted dash.
+-->
+<span th:fragment="glyph(state)"
+      th:with="key=${state == null ? '' : #strings.toUpperCase(#strings.trim(state))}"
+      th:switch="${key}">
+    <!--/* One line per state: _render(key, label, colour utility, entity-icons name). */-->
+    <th:block th:case="'PRIVATE'"><th:block th:insert="~{:: _render('PRIVATE', 'Private', 'text-vis-private', 'lock')}"></th:block></th:block>
+    <th:block th:case="'PUBLIC'"><th:block th:insert="~{:: _render('PUBLIC', 'Public', 'text-ink', 'globe')}"></th:block></th:block>
+    <span th:case="''" class="text-ink-muted" data-visibility-glyph data-visibility="none">&mdash;</span>
+    <span th:case="*" class="text-xs text-ink-muted" data-visibility-glyph data-visibility="unknown"
+          th:text="${state}">UNLISTED</span>
+</span>
+
+<span th:fragment="_render(key, label, tone, icon)" class="inline-flex items-center align-middle"
+      th:classappend="${tone}" role="img" th:title="${label}" th:aria-label="${label}"
+      data-visibility-glyph th:attr="data-visibility=${key}">
+    <th:block th:insert="~{oconeco/entity-icons :: icon(${icon})}"></th:block>
+    <span class="sr-only" th:text="${label}">Private</span>
+</span>
+</body>
+</html>
