@@ -288,3 +288,93 @@ test('without keymap.js, clickable words are drawn as native-button chips', asyn
   await page.keyboard.press(' ');
   expect(await page.evaluate(() => window.__clicks)).toEqual(['gamma']);
 });
+
+// ---- Tiered chips (oconeco-ui#168): 3 sizes by rank x 3 emphasis steps by rank ----
+
+// Heavily skewed counts: by value, almost everything would be "small".
+const SKEWED = [1000, 400, 120, 60, 30, 12, 6, 3, 1].map((n, i) => ({ text: 'w' + i, weight: n, count: n }));
+
+async function looks(page, rows, options) {
+  return page.evaluate(async ({ rows, options }) => {
+    const box = document.getElementById('box');
+    await window.OconecoCloud.render(box, rows, Object.assign({ view: 'chips' }, options));
+    return [...box.querySelectorAll('.oc-cloud-chip')].map((c) => {
+      const cs = getComputedStyle(c);
+      return { text: c.textContent, size: parseFloat(c.style.fontSize), weight: cs.fontWeight, low: c.classList.contains('oc-cloud-low'), color: cs.color, title: c.title };
+    });
+  }, { rows, options: options || {} });
+}
+
+test('chips: 9 words get 9 distinct (size, weight, tone) steps in rank order, however skewed the counts', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  const out = await looks(page, SKEWED);
+  expect(out.map((o) => o.text)).toEqual(SKEWED.map((r) => r.text));
+  expect(out.map((o) => o.size)).toEqual([19, 19, 19, 15, 15, 15, 12, 12, 12]);
+  // within each tier: top third semibold, middle regular, bottom muted
+  expect(out.map((o) => o.weight)).toEqual(['600', '400', '400', '600', '400', '400', '600', '400', '400']);
+  expect(out.map((o) => o.low)).toEqual([false, false, true, false, false, true, false, false, true]);
+  const looksSeen = new Set(out.map((o) => [o.size, o.weight, o.low].join('/')));
+  expect(looksSeen.size).toBe(9);
+  expect(new Set(out.filter((o) => o.low).map((o) => o.color)).size).toBe(1);
+  expect(out[2].color).not.toBe(out[1].color); // muted ink is a real colour change, not opacity
+});
+
+test('chips: the tooltip still reads text (count) and tiers opt out with tiers:false', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  const tiered = await looks(page, SKEWED);
+  expect(tiered[0].title).toBe('w0 (1000)');
+  const flat = await looks(page, SKEWED, { tiers: false });
+  expect(flat[0].size).toBe(26);                       // continuous scale, chips default 12..26 kept
+  expect(flat.some((o) => o.low)).toBe(false);
+  expect(new Set(flat.map((o) => o.size)).size).toBeGreaterThan(3);
+});
+
+test('chips: tiers option sets the three sizes; a bad value falls back to 12/15/19', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  expect(new Set((await looks(page, SKEWED, { tiers: [10, 20, 30] })).map((o) => o.size))).toEqual(new Set([10, 20, 30]));
+  expect(new Set((await looks(page, SKEWED, { tiers: [10, 20] })).map((o) => o.size))).toEqual(new Set([12, 15, 19]));
+});
+
+test('chips: fewer than 3 words still render, largest first', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  expect((await looks(page, SKEWED.slice(0, 1))).map((o) => o.size)).toEqual([19]);
+  const two = await looks(page, SKEWED.slice(0, 2));
+  expect(two.map((o) => o.text)).toEqual(['w0', 'w1']);
+  expect(two[0].size).toBeGreaterThan(two[1].size);
+  expect(await looks(page, [])).toEqual([]);
+});
+
+test('chips: words with equal counts share a tier and an emphasis step', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  const rows = [50, 50, 50, 50, 5, 5, 1, 1, 1].map((n, i) => ({ text: 't' + i, weight: n, count: n }));
+  const out = await looks(page, rows);
+  const key = (o) => [o.size, o.weight, o.low].join('/');
+  expect(new Set(out.slice(0, 4).map(key)).size).toBe(1);
+  expect(new Set(out.slice(4, 6).map(key)).size).toBe(1);
+  expect(new Set(out.slice(6, 9).map(key)).size).toBe(1);
+  expect(out[0].size).toBeGreaterThan(out[4].size);
+  expect(out[4].size).toBeGreaterThanOrEqual(out[6].size);
+});
+
+test('view cloud keeps the continuous scale (tiers are for chips only)', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  const sizes = await page.evaluate(async (rows) => {
+    const box = document.getElementById('box');
+    await window.OconecoCloud.render(box, rows, { tiers: [12, 15, 19] });
+    return [...box.querySelectorAll('svg text')].map((t) => Number(t.getAttribute('font-size')));
+  }, SKEWED);
+  expect(Math.max(...sizes)).toBe(33);
+  expect(Math.min(...sizes)).toBeLessThan(19);
+});
+
+test('showCount adds a muted (count) after each chip; the tooltip stays (#168)', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  const out = await page.evaluate(async (rows) => {
+    const box = document.getElementById('box');
+    await window.OconecoCloud.render(box, rows, { view: 'chips', showCount: true });
+    const first = box.querySelector('.oc-cloud-chip');
+    return { counts: [...box.querySelectorAll('.oc-cloud-count')].map((c) => c.textContent), title: first.title };
+  }, ROWS);
+  expect(out.counts).toEqual(['(40)', '(20)', '(10)', '(5)', '(2)']);
+  expect(out.title).toBe('alpha (40)');
+});
