@@ -282,6 +282,8 @@ reference pages):
 - **Panel keys (scope `panel`):** Shift+J / Shift+K jump to the next / previous panel header
   (scrolled into view, focus ring on its chevron), `z` folds or unfolds the panel holding focus.
   Shift+J/K, not `]p`/`[p`, so no key sequence starts with the pager's `]`/`[`.
+  `j` on a panel header enters that panel's first visible table; on a **folded** panel's header it does
+  nothing (it never jumps to another panel's table), so press `z` to unfold, then `j`.
 - **Editing keys:** Tab saves and moves on, Ctrl+S saves now, Ctrl+Enter submits.
 - Leave Ctrl+F to the browser.
 

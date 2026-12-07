@@ -394,6 +394,9 @@
         var active = document.activeElement;
         var panel = active && active.closest ? active.closest('[data-panel]') : null;
         var inPanel = panel ? visible.filter(function (t) { return panel.contains(t); }) : [];
+        // A panel that holds tables but shows none (folded, issue #164): j/k do nothing rather than
+        // jumping to some other panel's table. `z` unfolds it, then j enters.
+        if (panel && !inPanel.length && panel.querySelector('table[data-table-expand]')) return null;
         var entry = inPanel.length ? inPanel[0] : defaultTable(visible);
         return entry ? { table: entry, entered: true } : null;
     }

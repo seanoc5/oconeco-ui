@@ -453,7 +453,9 @@ TableRow(..., panelHref = "/watchlist/${w.id}/panel")
 - **Panel keys** (scope `panel`, `panel.js`): `panel.next` Shift+J, `panel.prev` Shift+K (focus the next
   or previous rendered panel's chevron button and scroll it into view), `panel.fold` `z` (fold or unfold
   the panel holding focus, or the one last reached). Shift+J/K was picked over `]p`/`[p` so no sequence
-  begins with the pager's `]`/`[`. An app's action catalog should list the three ids
+  begins with the pager's `]`/`[`. `j`/`k` from a panel header enter that panel's first visible table
+  (ahead of `data-default-table`); on a folded panel's header they do nothing (decided in #164: no
+  surprise unfold, no jump to another panel). `z` unfolds, then `j` enters. An app's action catalog should list the three ids
   (`KeymapScope.PANEL`) to keep them remappable.
 - Events: `table:expand`, `table:collapse` (as before) and `table:panel` bubble from the row.
 
