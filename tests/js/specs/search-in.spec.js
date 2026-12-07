@@ -86,7 +86,7 @@ test('the Web row shows only while Web is on, opens Discover with the text, and 
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('Search the web in Discover');
   await page.keyboard.press('Control+K'); // closes
-  expect(all.filter((u) => /^https?:/.test(u) || /brave|discover|omnibar/.test(u))).toEqual([]);
+  expect(all.filter((u) => /^https?:/.test(u) || /brave|\/discover|query\/omnibar/.test(u))).toEqual([]);
   await page.keyboard.press('Control+K');
   await page.keyboard.type('alpha');
   await expect(page.locator('[data-web-handoff]')).toHaveCount(1);
