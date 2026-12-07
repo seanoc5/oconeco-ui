@@ -80,3 +80,22 @@ jobs:
       - run: npm ci
       - name: Self-test the mobile baseline check
         run: npm run selftest
+
+  # Template lint self-test (issue #160): whitespace-pre* on an element with child tags. Apps run
+  # tests/templates/check.mjs over their own Thymeleaf templates; see docs/oconeco-ui-lib.md.
+  templates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: tests/templates
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tests/templates/package-lock.json
+      - run: npm ci
+      - name: Self-test the template lint
+        run: npm test

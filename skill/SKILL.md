@@ -229,6 +229,7 @@ reference pages):
   (`panelopen` with `defaultOpen=false`); a saved open/closed state always wins. At most one composer is open by default.
 - **Basic / Advanced view** (2026-12-04, oconeco-ui#142): mark advanced panels with `panelview(..., advanced, count)` and put
   `oconeco/view-mode :: viewMode(pageType)` in the header (key `v`); Basic hides them and says "Advanced view: N items" when they hold data. Saved per user per page type.
+- **`whitespace-pre*` goes on the text leaf, never on a container with child tags** (`<span class="whitespace-pre-wrap" th:text>`, not the `<dd>` around `<a>`/`<code>`): template newlines render as giant rows. `<pre>` is exempt; opt out with `data-allow-pre-children="<reason>"`. CI check: `tests/templates` (oconeco-ui#160).
 - **Action lists** are rows with a cost tag (free · LLM $ · local LLM · eval), never a
   button wall.
 - **Links:** underline only in running text. Elsewhere use the accent colour; in a table

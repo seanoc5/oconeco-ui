@@ -1,0 +1,13 @@
+{
+  "name": "oconeco-ui-template-lint",
+  "private": true,
+  "description": "Template lint (issue #160): flags whitespace-pre* on elements that contain child tags. Dev tooling only.",
+  "type": "module",
+  "scripts": {
+    "check": "node check.mjs",
+    "test": "node --test selftest.test.mjs"
+  },
+  "dependencies": {
+    "parse5": "7.3.0"
+  }
+}
