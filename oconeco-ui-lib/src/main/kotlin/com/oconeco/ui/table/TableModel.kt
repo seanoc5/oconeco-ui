@@ -12,6 +12,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Fallback chain for a row's primary, linked column (issue #1092, UI policy section 5):
@@ -193,6 +194,62 @@ data class Cell(val kind: CellKind, val text: String? = null, val html: String? 
             if (instant == null) return empty()
             return html(dateSpan(RelativeTime.dateCompact(instant, now, zone), RelativeTime.full(instant, now, zone)))
         }
+
+        /**
+         * Glyph cell for a small categorical set (issue #179, policy section 5 "Glyph cells"): a ~14px
+         * icon from the lib icon set ([icon] = an `oconeco/entity-icons` name), coloured by the theme
+         * token `--[colorToken]` (e.g. `type-pdf`), with a hover card carrying [label] -- never `title=`.
+         * The cell also carries the label as screen-reader text and [key] as `data-glyph`, so
+         * sorting and filtering keep using the text value. Declare the column narrow
+         * (`widthRem = 3`). For a content type use [contentType], which owns the shared map.
+         *
+         * [key], [label], [icon] and [colorToken] go inside a Thymeleaf string literal, so only letters,
+         * digits, space, `_` and `-` survive (40 chars max; a token keeps only `a-z0-9-`).
+         */
+        fun glyph(key: String?, label: String?, colorToken: String?, icon: String = "dot"): Cell {
+            val k = literalSafe(key)
+            val l = literalSafe(label).ifEmpty { k }
+            if (k.isEmpty() && l.isEmpty()) return empty()
+            val token = colorToken.orEmpty().lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it == '-' }.take(40)
+            val ic = icon.lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it == '-' }.take(40)
+            val id = "glyph-card-${GLYPH_IDS.incrementAndGet()}"
+            return fragment("oconeco/glyph :: cell('$k', '$l', '$token', '$ic', '$id')")
+        }
+
+        /** Content-type glyph via [ContentTypeGlyphs]: a known key gets its icon, colour and label; an unknown one a neutral dot and its raw name. */
+        fun contentType(type: String?): Cell {
+            if (type.isNullOrBlank()) return empty()
+            val g = ContentTypeGlyphs.forKey(type)
+            return glyph(ContentTypeGlyphs.normalize(type), g.label, g.colorToken, g.icon)
+        }
+
+        /**
+         * Stacked two-line date (issue #179): line 1 the compact absolute date ([RelativeTime.dateCompact],
+         * `12-08` this year, `2024-12-08` older), line 2 smaller and muted the compact relative form
+         * ([RelativeTime.dayRelative]: `today`, `yesterday`, `4 wk`, `2 y`). The hover card (never `title=`)
+         * holds the same full text as [dateCompact] ([RelativeTime.full]). Needs two lines of row height;
+         * otherwise use [dateCompact]. Null renders the muted dash.
+         */
+        @JvmOverloads
+        fun dateStacked(instant: Instant?, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): Cell {
+            if (instant == null) return empty()
+            val id = "glyph-card-${GLYPH_IDS.incrementAndGet()}"
+            val line1 = HtmlUtils.htmlEscape(RelativeTime.dateCompact(instant, now, zone))
+            val line2 = HtmlUtils.htmlEscape(RelativeTime.dayRelative(instant, now, zone))
+            val full = HtmlUtils.htmlEscape(RelativeTime.full(instant, now, zone))
+            return html(
+                "<span class=\"inline-flex flex-col leading-tight tabular-nums\" tabindex=\"0\" data-date-stacked " +
+                    "data-hover-card-trigger=\"$id\"><span>$line1</span><span class=\"text-xs text-ink-muted\">$line2</span></span>" +
+                    "<div id=\"$id\" class=\"hidden fixed z-50 rounded-md border border-line-strong bg-surface px-2 py-1 text-xs shadow-lg\" " +
+                    "popover=\"auto\" role=\"tooltip\">$full</div>"
+            )
+        }
+
+        private val GLYPH_IDS = AtomicLong()
+
+        private fun literalSafe(value: String?): String =
+            value.orEmpty().trim().filter { it.isLetterOrDigit() || it == ' ' || it == '_' || it == '-' }
+                .replace(Regex("_{2,}"), "_").take(40)
 
         private fun dateSpan(shown: String, full: String) =
             "<span class=\"tabular-nums\" title=\"${HtmlUtils.htmlEscape(full)}\">${HtmlUtils.htmlEscape(shown)}</span>"
@@ -402,6 +459,22 @@ object RelativeTime {
         val date = instant.atZone(zone).toLocalDate()
         val pattern = if (date.year == now.atZone(zone).year) "MM-dd" else "yyyy-MM-dd"
         return DateTimeFormatter.ofPattern(pattern, Locale.US).format(date)
+    }
+
+    /**
+     * Second line of [Cell.dateStacked] (issue #179): `today` / `yesterday` by calendar day in [zone],
+     * otherwise [agoCompact] (`3 d`, `4 wk`, `2 y`). A future instant gives `now`.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun dayRelative(instant: Instant, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String {
+        val days = java.time.temporal.ChronoUnit.DAYS.between(instant.atZone(zone).toLocalDate(), now.atZone(zone).toLocalDate())
+        return when {
+            days < 0 -> "now"
+            days == 0L -> "today"
+            days == 1L -> "yesterday"
+            else -> agoCompact(instant, now)
+        }
     }
 
     /** Hover text for the compact forms: "2 months ago -- Tuesday 2026-10-03 15:15 EST" (server zone, weekday, 24 h). */
@@ -1402,5 +1475,39 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
          */
         fun encodeQueryValue(value: String): String =
             UriUtils.encodeQueryParam(value, StandardCharsets.UTF_8).replace("+", "%2B")
+    }
+}
+
+/**
+ * The shared content-type glyph map (issue #179): one icon (an `oconeco/entity-icons` name) and one
+ * `--type-*` theme token per type, so every app draws a webpage, PDF or email the same way. Keys are
+ * matched case-insensitively with spaces, dashes and slashes folded to `_` (`GitHub issue` is
+ * `github_issue`). An unknown key falls back to a neutral dot in `--type-other`, labelled with its raw
+ * name, so a new type never renders blank. Adding a type: one line here, one `--type-*` token in every
+ * theme of `themes.css` (the contrast test enforces both).
+ */
+object ContentTypeGlyphs {
+    data class Glyph(val label: String, val icon: String, val colorToken: String)
+
+    val MAP: Map<String, Glyph> = linkedMapOf(
+        "webpage" to Glyph("Webpage", "globe", "type-webpage"),
+        "article" to Glyph("Article", "file-text", "type-article"),
+        "pdf" to Glyph("PDF", "file", "type-pdf"),
+        "video" to Glyph("Video", "video", "type-video"),
+        "email" to Glyph("Email", "mail", "type-email"),
+        "github_issue" to Glyph("GitHub issue", "issue", "type-github"),
+        "github_pr" to Glyph("GitHub pull request", "git-pull-request", "type-github"),
+        "note" to Glyph("Note", "note", "type-note"),
+        "other" to Glyph("Other", "dot", "type-other"),
+    )
+
+    /** Every `--type-*` token the map (and its fallback) uses; each theme must define all of them. */
+    val TOKENS: Set<String> = MAP.values.map { it.colorToken }.toSet()
+
+    fun normalize(key: String): String = key.trim().lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+
+    fun forKey(key: String?): Glyph {
+        val raw = key.orEmpty().trim()
+        return MAP[normalize(raw)] ?: Glyph(raw, "dot", "type-other")
     }
 }

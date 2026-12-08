@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/glyph (issue #179, policy section 5 "Glyph cells"): a compact coloured icon for a table cell
+ whose column holds a small, fixed set of values (content type, status, kind). The label is in a hover
+ card (never title=), in aria-label and in a sr-only span; sorting/filtering keep using the text
+ value (data-glyph). Call from Kotlin: Cell.glyph(key, label, colorToken, icon) or
+ Cell.contentType(type); the card id must be unique on the page, Cell.glyph generates it.
+
+ The colour is the theme token --[tone] (style="color:var(--type-pdf)"), never a literal colour.
+ hover-card.js binds [data-hover-card-trigger] triggers (hover ~400ms, or focus + i).
+-->
+<span th:fragment="cell(key, label, tone, icon, cardId)" class="inline-flex items-center align-middle">
+    <span class="inline-flex items-center [&>svg]:w-3.5 [&>svg]:h-3.5" tabindex="0" role="img" data-glyph-cell
+          th:style="${#strings.isEmpty(tone)} ? null : ('color:var(--' + ${tone} + ')')"
+          th:attr="data-glyph=${key},aria-label=${label},data-hover-card-trigger=${cardId}">
+        <th:block th:insert="~{oconeco/entity-icons :: icon(${icon})}"></th:block>
+        <span class="sr-only" th:text="${label}">Webpage</span>
+    </span>
+    <div th:id="${cardId}" class="hidden fixed z-50 rounded-md border border-line-strong bg-surface px-2 py-1 text-xs shadow-lg"
+         popover="auto" role="tooltip" th:text="${label}">Webpage</div>
+</span>
+</body>
+</html>
