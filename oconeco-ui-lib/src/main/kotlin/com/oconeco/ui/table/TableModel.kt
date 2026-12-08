@@ -858,8 +858,9 @@ data class TableModel(
      * expands the row"):
      * - `kit`: [expandable] -- opens the row's detail row (and un-clips the row's cells);
      * - `panel`: [detailsPanelTarget] -- loads the row's [TableRow.panelHref] into the panel;
-     * - `inline`: every other [oneLineRows] table -- the row's cells show up to five lines each,
-     *   with "Show all" (`o`) opening the whole row in a `<dialog>`;
+     * - `inline`: every other [oneLineRows] table -- the row's cells show their full text (a cell
+     *   past about half its panel's height scrolls inside itself); `o` opens the row's detail link.
+     *   A row with nothing cut off draws no expand cue (table-expand.js, oconeco-ui#181);
      * - null: a [wrapRowsReason] table with no detail row, whose rows already show everything; or
      *   a table with a [detailRowFragment] but no [expandable], i.e. a page whose own script
      *   expands its rows (corpusminder's forums index, admin navigation): the lib stays out of
@@ -873,9 +874,6 @@ data class TableModel(
             oneLineRows -> "inline"
             else -> null
         }
-
-    /** Whether the expanded row offers "Show all" (`o`): a one-line table whose rows expand in place. */
-    val showAll: Boolean get() = oneLineRows && (expandMode == "kit" || expandMode == "inline")
 
     /**
      * The primary column's `<th>` width in one-line mode: [primaryColumnWidthPercent] if set, else

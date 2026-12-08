@@ -81,6 +81,14 @@
  passes defaultOpen=${!empty} (false when empty). The viewer's saved open flag still wins in both
  directions: someone who opened an empty card keeps it open; someone who closed a full one keeps it
  closed.
+ panelhelp (oconeco-ui#181) adds a trailing [help]: a com.oconeco.ui.panel.PanelHelp(text, keys, moreHref)
+ shown as a hover card on the title (hover or focus + `i`; the title takes tabindex 0). null = no card;
+ a panel without help is a gap the reviewer should fill (policy). panelnoun is panelhelp with null.
+ Click anywhere on the band folds (panel.js), except on a link, button, field or [data-no-fold].
+ Resize moves the content (oconeco-ui#181): the body is a flex column, and a table or list that marks
+ itself data-fill (ui/table does, as a direct child of the body or of one data-fill wrapper) takes the
+ height left, scrolling inside with its header row sticky and its pager in view. Dragging the handle
+ shows more or fewer rows and cannot grow past the content (panel.js clamps it).
  After each toggle panel.js fires a bubbling `oconeco:panel-toggle` CustomEvent on the section
  (detail {panelId, open}) so a panel's content can load on first open.
 -->
@@ -102,7 +110,10 @@
 <th:block th:fragment="panelview(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen, advanced, advancedCount)"
           th:replace="~{oconeco/panel :: panelnoun(${id}, ${title}, ${titleAside}, ${headerRight}, ${bodyClass}, ${body}, ${cueClass}, ${cues}, ${level}, ${defaultOpen}, ${advanced}, ${advancedCount}, null, null)}"></th:block>
 
-<section th:fragment="panelnoun(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen, advanced, advancedCount, itemSingular, itemPlural)"
+<th:block th:fragment="panelnoun(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen, advanced, advancedCount, itemSingular, itemPlural)"
+          th:replace="~{oconeco/panel :: panelhelp(${id}, ${title}, ${titleAside}, ${headerRight}, ${bodyClass}, ${body}, ${cueClass}, ${cues}, ${level}, ${defaultOpen}, ${advanced}, ${advancedCount}, ${itemSingular}, ${itemPlural}, null)}"></th:block>
+
+<section th:fragment="panelhelp(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen, advanced, advancedCount, itemSingular, itemPlural, help)"
           th:id="${id}"
           th:aria-labelledby="${id + '-title'}"
           th:with="ps=${panelStates != null ? panelStates.get(id) : null},
@@ -112,7 +123,7 @@
           th:attr="data-oconeco-advanced=${advanced == true ? 'true' : null},data-oconeco-advanced-count=${advanced == true ? advancedCount : null},data-oconeco-advanced-singular=${advanced == true ? itemSingular : null},data-oconeco-advanced-plural=${advanced == true ? itemPlural : null}"
           th:classappend="${cueClass}"
           class="rounded-lg border border-line-strong bg-surface overflow-hidden">
-    <div class="flex flex-wrap items-center gap-2 px-3 py-1.5 bg-band">
+    <div data-panel-band class="flex flex-wrap items-center gap-2 px-3 py-1.5 bg-band cursor-pointer hover:bg-surface-2">
         <button type="button" data-panel-toggle
                 th:aria-expanded="${open}"
                 th:aria-controls="${id + '-body'}"
@@ -121,11 +132,11 @@
             <svg class="w-3.5 h-3.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
         </button>
         <th:block th:switch="${level}">
-            <h3 th:case="'h3'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h3>
-            <h4 th:case="'h4'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h4>
-            <h5 th:case="'h5'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h5>
-            <h6 th:case="'h6'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h6>
-            <h2 th:case="*" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:text="${title}">Panel</h2>
+            <h3 th:case="'h3'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:classappend="${help != null} ? 'cursor-help'" th:attr="data-hover-card-trigger=${help != null} ? ${id + '-help'},tabindex=${help != null} ? '0'" th:text="${title}">Panel</h3>
+            <h4 th:case="'h4'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:classappend="${help != null} ? 'cursor-help'" th:attr="data-hover-card-trigger=${help != null} ? ${id + '-help'},tabindex=${help != null} ? '0'" th:text="${title}">Panel</h4>
+            <h5 th:case="'h5'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:classappend="${help != null} ? 'cursor-help'" th:attr="data-hover-card-trigger=${help != null} ? ${id + '-help'},tabindex=${help != null} ? '0'" th:text="${title}">Panel</h5>
+            <h6 th:case="'h6'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:classappend="${help != null} ? 'cursor-help'" th:attr="data-hover-card-trigger=${help != null} ? ${id + '-help'},tabindex=${help != null} ? '0'" th:text="${title}">Panel</h6>
+            <h2 th:case="*" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:classappend="${help != null} ? 'cursor-help'" th:attr="data-hover-card-trigger=${help != null} ? ${id + '-help'},tabindex=${help != null} ? '0'" th:text="${title}">Panel</h2>
         </th:block>
         <th:block th:if="${titleAside != null}"><th:block th:replace="${titleAside}"></th:block></th:block>
         <th:block th:if="${cues != null}"><th:block th:replace="${cues}"></th:block></th:block>
@@ -133,10 +144,26 @@
             <th:block th:insert="${headerRight}"></th:block>
         </div>
     </div>
+    <!-- Panel help (oconeco-ui#181): the title's hover card -- 1-2 sentences, optional keys, optional
+         "More" link. Never a title= tooltip (policy). Sits outside the band so a click inside it
+         never folds the panel. help is a com.oconeco.ui.panel.PanelHelp (or any object/Map with
+         text, keys, moreHref). -->
+    <div th:if="${help != null}" th:id="${id + '-help'}" data-panel-help
+         class="hidden fixed z-50 max-w-xs rounded-md border border-line-strong bg-surface px-3 py-2 text-xs font-normal text-ink shadow-lg whitespace-normal break-words"
+         popover="auto" role="tooltip">
+        <p th:text="${help.text}">What this panel is for.</p>
+        <p th:if="${help.keys != null and not #lists.isEmpty(help.keys)}" class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-muted">
+            <span th:each="key : ${help.keys}"><kbd class="font-mono rounded border border-line-strong px-1" th:text="${key}">z</kbd></span>
+        </p>
+        <p th:if="${help.moreHref != null}" class="mt-1.5"><a th:href="${help.moreHref}" class="text-accent hover:underline">More</a></p>
+    </div>
+    <!-- The body is a flex column (oconeco-ui#181): a table or list inside marks itself data-fill and
+         fills what the panel's height leaves (ui/table does). [&:not([hidden])]:flex, not `flex`, so a
+         folded panel's [hidden] still wins over the display value. -->
     <div th:id="${id + '-body'}" data-panel-body
          th:hidden="${!open}"
          th:style="${h != null} ? |height: ${h}px|"
-         class="border-t border-line-strong" th:classappend="${bodyClass}">
+         class="border-t border-line-strong flex-col [&:not([hidden])]:flex [&>[data-fill]]:flex [&>[data-fill]]:flex-col [&>[data-fill]]:flex-1 [&>[data-fill]]:min-h-0 [&>[data-fill]>[data-fill]]:flex [&>[data-fill]>[data-fill]]:flex-col [&>[data-fill]>[data-fill]]:flex-1 [&>[data-fill]>[data-fill]]:min-h-0" th:classappend="${bodyClass}">
         <th:block th:insert="${body}"></th:block>
     </div>
 </section>

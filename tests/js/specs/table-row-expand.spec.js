@@ -2,7 +2,8 @@ const { test, expect } = require('@playwright/test');
 const { fixtureUrl } = require('./helpers');
 
 // UI policy §5 (issue #107): the label is the only link and the leading glyph is the expand button; whitespace expands the row (one at a time,
-// not when the click ends a text selection); "Show all" (o) opens the row in a <dialog>; a
+// not when the click ends a text selection); an open row shows its full text (no "Show all" overlay,
+// oconeco-ui#181), a row with nothing cut off draws no expand cue, `o` opens the row's detail link; a
 // details-panel workspace loads the panel instead.
 test.beforeEach(async ({ page }, testInfo) => {
   page.on('pageerror', (e) => { throw e; });
@@ -22,7 +23,6 @@ test('clicking whitespace expands the row to several lines; clicking again colla
   await expect(row(page, 1)).toHaveAttribute('data-expanded', 'true');
   const after = (await page.locator('#label-clip-1').boundingBox()).height;
   expect(after).toBeGreaterThan(lineH * 1.5);
-  expect(after).toBeLessThanOrEqual(lineH * 5 + 1);
   await page.locator('#linked-1').click();
   await expect(row(page, 1)).toHaveAttribute('data-expanded', 'false');
 });
@@ -72,39 +72,50 @@ test('a click that ends a text selection does not expand', async ({ page }) => {
   await expect(row(page, 1)).toHaveAttribute('data-expanded', 'false');
 });
 
-test('Show all appears only on the expanded row and o opens the whole row in the dialog', async ({ page }) => {
-  await expect(page.locator('#show-all-1')).toBeHidden();
+test('there is no Show all button or dialog; o opens the expanded row\'s detail link', async ({ page }) => {
+  await expect(page.locator('[data-table-show-all], dialog')).toHaveCount(0);
   await page.locator('#glyph-1').click();
-  await expect(page.locator('#show-all-1')).toBeVisible();
-  await page.keyboard.press('o');
-  const dialog = page.locator('#t-show-all');
-  await expect(dialog).toBeVisible();
-  await expect(dialog.locator('[data-show-all-title]')).toHaveText(/^First post with a title long enough/);
-  await expect(dialog.locator('dt')).toHaveText(['Title', 'Linked to']);
-  await expect(dialog.locator('dd').nth(0)).toContainText('a matching snippet');
-  await expect(dialog.locator('dd mark')).toHaveText('matching');
-  await expect(dialog.locator('dd').nth(1)).toHaveText('Answer to a question about something rather long');
-  // Escape closes the dialog first and leaves the row open; the next Escape collapses the row.
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
   await expect(row(page, 1)).toHaveAttribute('data-expanded', 'true');
-  await page.keyboard.press('Escape');
-  await expect(row(page, 1)).toHaveAttribute('data-expanded', 'false');
+  await page.keyboard.press('o');
+  await expect(page).toHaveURL(/#post-1$/);
+  await expect(row(page, 1)).toHaveAttribute('data-expanded', 'true');
 });
 
-test('the Show all button opens the dialog and Close shuts it', async ({ page }) => {
-  await page.locator('#glyph-1').click();
-  await page.locator('#show-all-1').click();
-  await expect(page.locator('#t-show-all')).toBeVisible();
-  await expect(row(page, 1)).toHaveAttribute('data-expanded', 'true');
-  await page.locator('#show-all-close').click();
-  await expect(page.locator('#t-show-all')).toBeHidden();
+test('o opens the focused row\'s detail link with nothing expanded', async ({ page }) => {
+  await row(page, 2).focus();
+  await page.keyboard.press('o');
+  await expect(page).toHaveURL(/#post-2$/);
 });
 
-test('o does nothing with no row expanded', async ({ page }) => {
-  await row(page, 1).focus();
-  await page.keyboard.press('o');
-  await expect(page.locator('#t-show-all')).toBeHidden();
+test('an open row shows its full text; a cell past --oc-row-max scrolls inside itself', async ({ page }) => {
+  await page.locator('#glyph-1').click();
+  // Outside a panel the default is 50vh; a panel sets half its own height. Stand in for a short panel.
+  await page.evaluate(() => document.getElementById('t').style.setProperty('--oc-row-max', '30px'));
+  const clip = page.locator('#label-clip-1');
+  const m = await clip.evaluate((el) => ({ client: el.clientHeight, scroll: el.scrollHeight }));
+  expect(m.client).toBeLessThanOrEqual(31);
+  expect(m.scroll).toBeGreaterThan(m.client);
+});
+
+test('a row with nothing cut off draws no expand cue and does not expand', async ({ page }) => {
+  await expect(row(page, 3)).toHaveAttribute('data-expandable', 'false');
+  await expect(page.locator('#glyph-3')).toBeHidden();
+  await expect(row(page, 1)).toHaveAttribute('data-expandable', 'true');
+  await expect(page.locator('#glyph-1')).toBeVisible();
+  await page.locator('#linked-3').click();
+  await expect(row(page, 3)).toHaveAttribute('data-expanded', 'false');
+  await row(page, 3).focus();
+  await page.keyboard.press('e');
+  await expect(row(page, 3)).toHaveAttribute('data-expanded', 'false');
+});
+
+test('a row gains the cue when the table narrows enough to cut its text off', async ({ page }) => {
+  await expect(row(page, 3)).toHaveAttribute('data-expandable', 'false');
+  await page.evaluate(() => {
+    document.getElementById('label-link-3').textContent = 'Short no more: this title now runs past the end of its line, so the row has more to show';
+    document.getElementById('t').parentElement.style.width = '699px'; // a width change is what re-measures
+  });
+  await expect(row(page, 3)).toHaveAttribute('data-expandable', 'true');
 });
 
 test('Enter opens the label link of the focused row', async ({ page }) => {

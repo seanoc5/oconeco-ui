@@ -156,7 +156,7 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
   button (no chevron column; an open row has `aria-expanded` and a left accent border). A click anywhere else
   also expands the row to 3–5 lines, one row open at a time; a click ending a text selection
   does nothing. `x` toggles, Enter opens, `e`/F2 edits. In `oconeco/table` this is built in
-  (glyph from `entityIcon(...)`, "Show all" on `o`, `detailsPanel(target)` for workspaces);
+  (glyph from `entityIcon(...)`, `o` opens the detail link, `detailsPanel(target)` for workspaces);
   until the keymap is settled, `x` stays bulk-select and `e`/F2 toggles.
 - A hierarchy is a **tree table**, not a separate tree widget: `TableModelBuilder.tree(expandToDepth,
   expandAncestorsOf)` plus `TableRow.depth` on pre-order rows (policy §5 "Tree tables"). Same

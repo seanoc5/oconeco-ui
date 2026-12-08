@@ -218,7 +218,7 @@ class TableTreeTest {
     }
 
     @Test
-    fun `tree table the page expands itself, no entityIcon means no leading glyph, no Show all (issue 176)`() {
+    fun `tree table the page expands itself, no entityIcon means no leading glyph, no fake expand glyph (issue 176)`() {
         // The corpusminder forums case: a detail fragment without expandable() leaves expandMode null.
         val html = render(builder().detailRowFragment("test/table-detail :: detail").tree().build())
         assertFalse(html.contains("<button type=\"button\" data-table-expand-toggle"), html)
@@ -229,7 +229,7 @@ class TableTreeTest {
     }
 
     @Test
-    fun `tree table the page expands itself, with an entityIcon draws that icon and no Show all`() {
+    fun `tree table the page expands itself, with an entityIcon draws that icon`() {
         val html = render(builder().entityIcon("forum").detailRowFragment("test/table-detail :: detail").tree().build())
         assertTrue(html.contains("<svg"), html)
         assertFalse(html.contains("<button type=\"button\" data-table-expand-toggle"), html)
