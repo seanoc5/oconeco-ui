@@ -158,12 +158,12 @@
         <p th:if="${help.moreHref != null}" class="mt-1.5"><a th:href="${help.moreHref}" class="text-accent hover:underline">More</a></p>
     </div>
     <!-- The body is a flex column (oconeco-ui#181): a table or list inside marks itself data-fill and
-         fills what the panel's height leaves (ui/table does). [&:not([hidden])]:flex, not `flex`, so a
-         folded panel's [hidden] still wins over the display value. -->
+         fills what the panel's height leaves (ui/table does). `flex` is a plain class, so a caller's own bodyClass can still
+         override it; [&[hidden]]:hidden keeps a folded panel hidden whatever display value is in play. -->
     <div th:id="${id + '-body'}" data-panel-body
          th:hidden="${!open}"
          th:style="${h != null} ? |height: ${h}px|"
-         class="border-t border-line-strong flex-col [&:not([hidden])]:flex [&>[data-fill]]:flex [&>[data-fill]]:flex-col [&>[data-fill]]:flex-1 [&>[data-fill]]:min-h-0 [&>[data-fill]>[data-fill]]:flex [&>[data-fill]>[data-fill]]:flex-col [&>[data-fill]>[data-fill]]:flex-1 [&>[data-fill]>[data-fill]]:min-h-0" th:classappend="${bodyClass}">
+         class="border-t border-line-strong flex flex-col [&[hidden]]:hidden [&>[data-fill]]:flex [&>[data-fill]]:flex-col [&>[data-fill]]:flex-1 [&>[data-fill]]:min-h-0 [&>[data-fill]>[data-fill]]:flex [&>[data-fill]>[data-fill]]:flex-col [&>[data-fill]>[data-fill]]:flex-1 [&>[data-fill]>[data-fill]]:min-h-0" th:classappend="${bodyClass}">
         <th:block th:insert="${body}"></th:block>
     </div>
 </section>

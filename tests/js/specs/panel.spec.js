@@ -167,15 +167,3 @@ test('resize moves the content: taller shows more rows with no gap, growth stops
   const sb2 = await scroll.boundingBox();
   expect(Math.abs(th.y - sb2.y)).toBeLessThanOrEqual(2);
 });
-
-test('a saved height taller than the content is trimmed when the panel binds', async ({ page }, testInfo) => {
-  await page.goto(fixtureUrl('panel.html', testInfo));
-  const h = await page.evaluate(() => {
-    const b = document.getElementById('p4-body');
-    delete b.dataset.panelBound;
-    b.style.height = '2000px';
-    document.body.dispatchEvent(new CustomEvent('htmx:load', { bubbles: true, detail: { elt: b } })); // re-runs panel.js's onLoad binding
-    return b.offsetHeight;
-  });
-  expect(h).toBeLessThan(2000);
-});

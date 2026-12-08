@@ -11,7 +11,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PanelFragmentTest {
-    private val BODY = "border-t border-line-strong flex-col [&:not([hidden])]:flex [&>[data-fill]]:flex [&>[data-fill]]:flex-col [&>[data-fill]]:flex-1 [&>[data-fill]]:min-h-0 [&>[data-fill]>[data-fill]]:flex [&>[data-fill]>[data-fill]]:flex-col [&>[data-fill]>[data-fill]]:flex-1 [&>[data-fill]>[data-fill]]:min-h-0"
+    private val BODY = "border-t border-line-strong flex flex-col [&[hidden]]:hidden [&>[data-fill]]:flex [&>[data-fill]]:flex-col [&>[data-fill]]:flex-1 [&>[data-fill]]:min-h-0 [&>[data-fill]>[data-fill]]:flex [&>[data-fill]>[data-fill]]:flex-col [&>[data-fill]>[data-fill]]:flex-1 [&>[data-fill]>[data-fill]]:min-h-0"
 
     private val engine = TemplateEngine().apply {
         setTemplateResolver(ClassLoaderTemplateResolver().apply {
@@ -273,7 +273,7 @@ class PanelFragmentTest {
     @Test
     fun `body is a flex column that a data-fill child fills, and a folded body stays hidden`() {
         val html = render("five")
-        assertContains(html, "[&:not([hidden])]:flex")
+        assertContains(html, "flex flex-col [&[hidden]]:hidden")
         assertContains(html, "[&>[data-fill]]:flex-1 [&>[data-fill]]:min-h-0")
         val folded = render("five", mapOf("panelStates" to mapOf("p5" to PanelState(open = false))))
         assertContains(folded, """hidden="hidden"""")

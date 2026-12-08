@@ -11,8 +11,8 @@
  *
  * Resize moves the content (oconeco-ui#181): the body is a flex column and a [data-fill] table or
  * list inside takes the height the drag leaves. The drag cannot grow past the content: at
- * pointerdown the body's max-height is set to its natural (content) height, and a saved height
- * taller than that is clamped when the panel is bound or reopened.
+ * pointerdown the body's max-height is set to its natural (content) height. A saved height is not
+ * re-trimmed on load: content that arrives later (a lazy cloud panel) would be measured while empty.
  *
  * After every toggle a bubbling `oconeco:panel-toggle` CustomEvent (detail {panelId, open}) fires on
  * the section.
@@ -53,7 +53,6 @@
         var open = btn.getAttribute('aria-expanded') !== 'true';
         btn.setAttribute('aria-expanded', open ? 'true' : 'false');
         body.hidden = !open;
-        if (open) clampToContent(body);
         var section = btn.closest('[data-panel]');
         save({ panelId: section ? section.id : null, open: open });
         // Lets a panel's content load on first open (oconeco/cloud-panel, OconecoCloud.onFirstOpen).
@@ -83,17 +82,9 @@
         return natural;
     }
 
-    // A saved or dragged height taller than the content only adds blank space under the last row.
-    function clampToContent(body) {
-        if (!isResizable(body) || !body.style.height) return;
-        var natural = naturalHeight(body);
-        if (natural > 0 && body.offsetHeight > natural + 1) body.style.height = natural + 'px';
-    }
-
     function bindBody(body) {
         if (body.dataset.panelBound) return;
         body.dataset.panelBound = '1';
-        clampToContent(body);
         // A resize drag starts with pointerdown on the body's handle and may end anywhere, so the
         // pointerup is caught on the document, once per drag.
         body.addEventListener('pointerdown', function (event) {
