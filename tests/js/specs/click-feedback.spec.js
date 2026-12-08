@@ -146,6 +146,7 @@ for (const sel of ['#hash', '#blank', '#optout', '#js', '#dialog-submit']) {
 }
 
 test('an htmx poll (hx-trigger every ...) never shows the bar', async ({ page }) => {
+  slowHits = 0;
   await page.waitForTimeout(1200);
   expect(slowHits).toBeGreaterThan(0);
   expect(await barVisible(page)).toBe(false);

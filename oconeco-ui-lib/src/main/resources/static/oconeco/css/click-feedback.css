@@ -1,7 +1,8 @@
 /* Click feedback (oconeco-ui#189): styles for js/click-feedback.js. Load once in the layout.
  *
  * Top progress bar  .oc-progress (created by the script; fixed, never intercepts clicks).
- * Busy element      [aria-busy="true"] (set by the script on a clicked link, submit button or
+ * Busy element      (never a text field, so a search-as-you-type box does not dim while typed in)
+ *                   [aria-busy="true"] (set by the script on a clicked link, submit button or
  *                   form) and .htmx-request (set by htmx itself on the element that triggered a
  *                   request): dimmed, "progress" cursor and, on links and buttons, a small spinner.
  *
@@ -53,8 +54,8 @@
   white-space: nowrap;
 }
 
-:is(a, button, [role="button"], summary, input, select, textarea, label)[aria-busy="true"],
-:is(a, button, [role="button"], summary, input, select, textarea, label).htmx-request:not(.htmx-indicator) {
+:is(a, button, [role="button"], summary, label, select, input[type="submit"], input[type="button"], input[type="checkbox"], input[type="radio"])[aria-busy="true"],
+:is(a, button, [role="button"], summary, label, select, input[type="submit"], input[type="button"], input[type="checkbox"], input[type="radio"]).htmx-request:not(.htmx-indicator) {
   cursor: progress;
   opacity: .6;
   transition: opacity .1s .15s;
