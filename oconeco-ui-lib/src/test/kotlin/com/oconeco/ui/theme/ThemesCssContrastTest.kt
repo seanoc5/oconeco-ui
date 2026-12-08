@@ -62,6 +62,7 @@ class ThemesCssContrastTest {
         "accent", "accent-ink", "accent-soft",
         "ok", "warn", "bad", "ok-soft", "warn-soft", "bad-soft", "vis-private",
         "type-webpage", "type-article", "type-pdf", "type-video", "type-email", "type-github", "type-note", "type-other",
+        "type-document", "type-blog", "type-forum", "type-social", "type-image", "type-data", "type-code",
         "sidebar-bg", "sidebar-hover", "sidebar-ink", "sidebar-muted", "sidebar-active-bg", "sidebar-active-ink",
         "header-bg", "header-ink", "header-muted",
         "stripe-1", "stripe-2", "stripe-3",
@@ -74,7 +75,8 @@ class ThemesCssContrastTest {
      * header have their own text/background groups.
      */
     private val contentText = listOf("ink", "ink-muted", "label", "link", "accent", "ok", "warn", "bad", "vis-private",
-        "type-webpage", "type-article", "type-pdf", "type-video", "type-email", "type-github", "type-note", "type-other")
+        "type-webpage", "type-article", "type-pdf", "type-video", "type-email", "type-github", "type-note", "type-other",
+        "type-document", "type-blog", "type-forum", "type-social", "type-image", "type-data", "type-code")
     private val contentBackgrounds = listOf("page", "surface", "surface-2", "band", "accent-soft")
     private val statusFills = mapOf("ok" to "ok-soft", "warn" to "warn-soft", "bad" to "bad-soft")
 
