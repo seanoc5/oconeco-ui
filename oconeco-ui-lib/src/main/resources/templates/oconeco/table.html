@@ -105,15 +105,18 @@
                     <th th:each="col : ${table.columns}"
                         th:class="'px-3 py-1 text-xs font-semibold text-label uppercase ' + (${col.align.name() == 'RIGHT'} ? 'text-right' : 'text-left')"
                         th:style="${col.widthPercent != null} ? |width:${col.widthPercent}%;| : (${col.widthRem != null} ? |width:${col.widthRem}rem;min-width:${col.widthRem}rem;| : null)"
-                        th:data-hover-card-trigger="${col.title != null} ? ${table.tableId + '-colhelp-' + col.key} : null"
                         th:attr="aria-sort=${col.sortHref == null ? null : (col.sortDirection == 'asc' ? 'ascending' : (col.sortDirection == 'desc' ? 'descending' : 'none'))}">
-                        <a th:if="${col.sortHref != null}" th:href="${col.sortHref}" th:attr="hx-get=${table.inPlace} ? ${col.sortHref} : null,hx-target=${table.inPlace} ? ${table.swapTarget} : null,hx-swap=${table.inPlace} ? 'outerHTML' : null,hx-push-url=${table.inPlace} ? 'true' : null,hx-indicator=${table.inPlace} ? ${table.loadingSelector} : null" class="hover:text-ink">
+                        <a th:if="${col.sortHref != null}" th:href="${col.sortHref}" th:attr="data-hover-card-trigger=${col.title != null} ? ${table.tableId + '-colhelp-' + col.key} : null,hx-get=${table.inPlace} ? ${col.sortHref} : null,hx-target=${table.inPlace} ? ${table.swapTarget} : null,hx-swap=${table.inPlace} ? 'outerHTML' : null,hx-push-url=${table.inPlace} ? 'true' : null,hx-indicator=${table.inPlace} ? ${table.loadingSelector} : null" class="hover:text-ink">
                             <span th:text="${col.label}">Column</span>
                             <span th:if="${col.sortDirection != null}" th:text="${col.sortDirection == 'asc' ? '▲' : '▼'}"> </span>
                         </a>
-                        <span th:if="${col.sortHref == null}" th:text="${col.label}">Column</span>
+                        <span th:if="${col.sortHref == null}" th:text="${col.label}"
+                              th:attr="tabindex=${col.title != null} ? '0' : null,data-hover-card-trigger=${col.title != null} ? ${table.tableId + '-colhelp-' + col.key} : null"
+                              th:classappend="${col.title != null} ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent' : ''">Column</span>
                         <!-- Header help (issue #176, policy: hover cards, never title=): the column's
-                             `title` as a hover card, opened by hover-card.js on the <th>. -->
+                             `title` as a hover card. The trigger sits on the focusable element (the sort
+                             link, or a tabindex=0 label span when not sortable) so hover AND focus + 'i'
+                             open it; the <th> itself never takes focus. -->
                         <div th:if="${col.title != null}" th:id="${table.tableId + '-colhelp-' + col.key}" data-column-help
                              class="hidden fixed z-50 max-w-xs rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs font-normal normal-case text-ink shadow-lg whitespace-normal break-words"
                              popover="auto" role="tooltip" th:text="${col.title}"></div>

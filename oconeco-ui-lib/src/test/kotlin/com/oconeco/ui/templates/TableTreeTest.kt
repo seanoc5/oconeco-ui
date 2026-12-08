@@ -251,4 +251,20 @@ class TableTreeTest {
         assertFalse(html.contains("hover:bg-surface-2 focus-visible"), "row hover token replaced")
         assertContains(html, "cell-empty") // rows lack a 'docs' cell -> muted dash
     }
+
+    @Test
+    fun `column help trigger sits on a focusable element, never the th (issue 176)`() {
+        val html = render(
+            TableModelBuilder("forums", "/forums").primaryColumn("Name")
+                .column("docs", "Docs", title = "Documents in this forum", sortable = true)
+                .column("owner", "Owner", title = "Who owns it")
+                .rows(listOf(TableRow(id = 9, primaryLabel = "Bare", primaryHref = null))).page(0, 25, 1, 1, 1).build()
+        )
+        assertFalse(Regex("<th[^>]*data-hover-card-trigger").containsMatchIn(html), html)
+        assertTrue(Regex("<a[^>]*data-hover-card-trigger=\"forums-colhelp-docs\"").containsMatchIn(html), html)
+        assertTrue(
+            Regex("<span[^>]*tabindex=\"0\"[^>]*data-hover-card-trigger=\"forums-colhelp-owner\"|<span[^>]*data-hover-card-trigger=\"forums-colhelp-owner\"[^>]*tabindex=\"0\"")
+                .containsMatchIn(html), html
+        )
+    }
 }
