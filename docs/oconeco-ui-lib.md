@@ -23,6 +23,7 @@ seanoc5/corpusminder-spring#1339 phase 5, with its git history.
 | Empty and notice (#130) | fragment `templates/oconeco/empty.html`: `empty(...)` for a section with nothing in it, `notice(tone, message, actionLabel, actionHref, actionHxGet, actionHxTarget)` for one that is broken (`error`, role alert) or blocked (`warn`, role status); see the fragment comment | the message wording, the one action, and the region URL for Retry |
 | Job progress (#72) | `com.oconeco.ui.job.{JobProgress,JobProgressState}`, fragment `templates/oconeco/job-progress.html` (`jobProgress(id, job)`); see policy section 5 "Long-running job status" | the job record (counts, `lastProgressAt`, error text), the poll endpoint, the results link |
 | Toasts | JS `static/oconeco/js/{toast,undo-toast,job-toast}.js` | the response-header helper |
+| Click feedback (#189) | JS `static/oconeco/js/click-feedback.js`, CSS `static/oconeco/css/click-feedback.css`; see "Click feedback" below | the two tags in the layout, once; nothing per template |
 | Text annotations (Boost / Bury / Note) | fragment `templates/oconeco/text-annotate.html` (`popover`), JS `static/oconeco/js/text-annotate.js`, CSS `static/oconeco/css/text-annotate.css`, pure Kotlin `com.oconeco.ui.annotate.{AnnotatableText,TextAnchor,Reanchorer}`; see "Text annotations" below | the `text_annotation` table and service, the endpoints and roles, per-document caps, what search does with the signals |
 | Word / concept cloud (#85) | fragment `templates/oconeco/cloud-panel.html` (`cloudPanel`, built on `panel :: panelopen`), JS `static/oconeco/js/cloud.js`, vendored d3-cloud 1.2.7 under `static/oconeco/vendor/d3-cloud/` (BSD-3, lazy-loaded); see "Word cloud" below | fetching, caching and the JSON-to-rows mapping (`toRows`), what a click does |
 
@@ -125,7 +126,7 @@ cd tests/js && npm ci && npm test
 
 Needs Node 22 and Google Chrome installed. Every spec runs twice, once against htmx 1.9.10 and
 once against 2.0.11 (the newest 2.x an app vendors), both pinned in `tests/js/package.json`.
-Today it covers `text-annotate.js` (popover, ENGINE vs MANUAL, painting, keys), `table-expand.js` (toggle, one row open at a time, `e`/`j`/`k`) and `keymap.js`
+Today it covers `click-feedback.js` (needs a slow endpoint, so its spec starts a tiny http server instead of using `file://`), `text-annotate.js` (popover, ENGINE vs MANUAL, painting, keys), `table-expand.js` (toggle, one row open at a time, `e`/`j`/`k`) and `keymap.js`
 (single-key shortcuts fire with a checkbox, radio or button focused, not with a text input,
 textarea, select or contenteditable focused).
 
@@ -244,6 +245,23 @@ OconecoCloud.onFirstOpen(panelId, () => {});   // runs once, now if the panel is
 - **Staleness:** a newer `render`/`fetchAndRender` on the same box wins; an older layout or response is dropped.
 - **d3-cloud** loads on the first `cloud` render from `vendor/d3-cloud/` (override with `OconecoCloud.d3Url` or `data-d3-src`). If it cannot load, the words are drawn as chips and nothing throws. The box needs no child element; the renderer owns its contents (loading, empty and error text included).
 - **Panel:** `th:replace="~{oconeco/cloud-panel :: cloudPanel(id, title, headerRight, controls, open)}"` is collapsed by default (`open=false`; a saved state wins) and holds `controls` plus an empty `{id}-cloud` box. It uses `panel :: panelopen`, the same as `panellevel` with a trailing `defaultOpen`. `panel.js` now fires a bubbling `oconeco:panel-toggle` event (`detail: {panelId, open}`) after each toggle.
+
+## Click feedback (oconeco-ui#189)
+
+After a click that leaves the page or starts a request, the app shows at once that it saw it: a thin
+progress bar at the top and a busy state on the clicked element. One delegated listener, so no
+`onclick` on links and no `hx-indicator` on buttons.
+
+- **Load it once in the layout** (after htmx): `<link rel="stylesheet" href="/oconeco/css/click-feedback.css">` and `<script src="/oconeco/js/click-feedback.js" defer></script>`. No template changes.
+- **What starts it:** a same-origin `<a href>` click (primary button, no modifier key, not `target=_blank`, no `download`, not `#...` or `javascript:`, not a same-page hash jump); a `<form>` submit (not `method=dialog`, not `target=_blank`); an htmx request (`htmx:beforeRequest`). Anything another handler already cancelled (`preventDefault`) is skipped, so a boosted link or `hx-post` form counts once, through htmx.
+- **What ends it:** `pageshow` (also the back/forward cache); `htmx:afterRequest` (not only `afterSettle`, which a 204 or a failed request never reaches), `sendError`, `timeout`, `xhr:abort`; or 45 s after the start, for a link that never unloads the page (a file download).
+- **Threshold:** the bar and the dimmed/spinner state appear 150 ms after the click, so a fast page never flickers. Nothing delays or blocks the click (the bar has `pointer-events: none`).
+- **Busy element:** the script sets `aria-busy="true"` on the clicked link, the submit button (or the form) and the htmx trigger. htmx itself sets `htmx-request` on its trigger. The CSS dims links, buttons, summaries and form controls with either, shows a `progress` cursor and, on links, buttons and summaries, a small spinner (their `::after`; an element that already uses `::after` loses it while busy).
+- **Reduced motion:** `prefers-reduced-motion: reduce` gets a static "Loading…" strip at the top instead of the sliding bar and the spinning spinner.
+- **Opt out:** `data-no-progress` on the element or an ancestor. htmx polls (`hx-trigger` with `every`, such as the job card) are skipped without it, since a background refresh is not a click.
+- **Colour:** `--accent` and `--accent-soft` from `themes.css`, with a plain fallback.
+- **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add a "Click feedback" section with a link to a deliberately slow route (a `/admin/ui-kit/slow?ms=3000` that sleeps), a form posting to it, and an `hx-get` button to it, so the bar, the busy state and the reduced-motion strip can be looked at. `tests/js/fixtures/click-feedback.html` shows the markup and `tests/js/specs/click-feedback.spec.js` the slow endpoint.
+- **Test:** `tests/js/specs/click-feedback.spec.js` runs against the three htmx builds. On an idle machine the bar shows at about 152 ms; the spec allows 400 ms because the rest of the suite runs in parallel.
 
 ## Panel resize, band click and help (oconeco-ui#181)
 
