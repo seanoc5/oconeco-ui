@@ -60,6 +60,7 @@ class ThemesCssContrastTest {
         "page", "surface", "surface-2", "band", "line", "line-strong",
         "ink", "ink-muted", "label", "link",
         "accent", "accent-ink", "accent-soft",
+        "row-hover", "row-selected",
         "ok", "warn", "bad", "ok-soft", "warn-soft", "bad-soft", "vis-private",
         "sidebar-bg", "sidebar-hover", "sidebar-ink", "sidebar-muted", "sidebar-active-bg", "sidebar-active-ink",
         "header-bg", "header-ink", "header-muted",
@@ -73,7 +74,7 @@ class ThemesCssContrastTest {
      * header have their own text/background groups.
      */
     private val contentText = listOf("ink", "ink-muted", "label", "link", "accent", "ok", "warn", "bad", "vis-private")
-    private val contentBackgrounds = listOf("page", "surface", "surface-2", "band", "accent-soft")
+    private val contentBackgrounds = listOf("page", "surface", "surface-2", "band", "accent-soft", "row-hover", "row-selected")
     private val statusFills = mapOf("ok" to "ok-soft", "warn" to "warn-soft", "bad" to "bad-soft")
 
     private val pairs: List<Pair<String, String>> = buildList {

@@ -247,8 +247,8 @@ class TableTreeTest {
         assertContains(html, "data-hover-card-trigger=\"forums-colhelp-docs\"")
         assertContains(html, "id=\"forums-colhelp-docs\"")
         assertContains(html, "Documents in this forum")
-        assertContains(html, "hover:bg-accent/10")
-        assertFalse(html.contains("hover:bg-surface-2 focus-visible"), "row hover token replaced")
+        assertContains(html, "hover]:bg-row-hover")
+        assertFalse(html.contains("hover:bg-accent/10"), "row hover now uses the --row-hover token")
         assertContains(html, "cell-empty") // rows lack a 'docs' cell -> muted dash
     }
 

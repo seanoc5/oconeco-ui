@@ -65,17 +65,24 @@ class TableRowExpandTest {
         // header: primary + one column; the detail row spans exactly that
         assertEquals(2, Regex("<th ").findAll(html.substringBefore("</thead>")).count(), html)
         assertContains(html, "[&[data-expanded=true]]:shadow-")
+        // selected row (178): heavy tint plus the 3px accent bar; hover is the light tint
+        assertContains(html, "[&[data-selected=true]]:bg-row-selected")
+        assertContains(html, "[&[data-selected=true]]:shadow-[inset_3px_0_0_0_var(--accent)]")
+        assertContains(html, "[&:not([data-selected=true]):hover]:bg-row-hover")
         // the glyph button points at the row's detail row
         assertContains(html, "aria-controls=\"posts-detail-row-1\"")
         assertContains(html, "colspan=\"2\"")
     }
 
     @Test
-    fun `no entity icon falls back to the expand icon, not an open arrow`() {
+    fun `no entity icon falls back to a muted chevron, never the diagonal expand icon (178)`() {
         val html = render(builder())
         assertEquals(2, Regex("data-row-link").findAll(html).count(), html)
         assertFalse(html.contains("x1=\"4\" x2=\"20\" y1=\"9\" y2=\"9\""), html)
-        assertContains(html, "points=\"15 3 21 3 21 9\"")
+        assertEquals(2, Regex("data-expand-chevron").findAll(html).count(), html)
+        assertContains(html, "[tr[data-expanded=true]_&]:rotate-90")
+        assertContains(html, "opacity-60")
+        assertFalse(html.contains("points=\"15 3 21 3 21 9\""), html)
         assertFalse(html.contains("x1=\"7\" x2=\"17\" y1=\"17\" y2=\"7\""), html)
     }
 
