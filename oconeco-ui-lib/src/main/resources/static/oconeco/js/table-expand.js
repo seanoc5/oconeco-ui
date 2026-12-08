@@ -7,8 +7,11 @@
 //   panel  -- TableModelBuilder.detailsPanel(target): loads the row's data-panel-href into the
 //             table's data-details-panel-target instead of expanding.
 // A click on a link, button, field or label never expands; neither does a click that ends a text
-// selection. "Show all" (button or key o) on an expanded row opens the whole row in the table's one
-// <dialog>. Pages with their own bespoke row-expansion and no oconeco/table are untouched.
+// selection. An expanded row shows its full text (oconeco-ui#181: no "Show all" overlay any more); a
+// cell taller than about half its panel scrolls inside itself (--oc-row-max, set on expand). Key o
+// opens the row's detail link. A one-line row with nothing cut off has nothing to expand, so it
+// draws no expand cue and a click on it does nothing (data-expandable="false", refreshExpandable).
+// Pages with their own bespoke row-expansion and no oconeco/table are untouched.
 //
 // One detail row open per table (accordion). No persisted state (no URL/sessionStorage/
 // localStorage) -- state lives only in memory for the current page view, same precedent as
@@ -150,6 +153,15 @@
             }
     }
 
+    // An open row shows its full text; a cell taller than about half the panel it sits in scrolls
+    // inside itself instead (the CSS reads --oc-row-max, 50vh when the table is in no panel).
+    function setRowMax(table) {
+        var host = table.closest('[data-panel-body]');
+        var h = host ? host.clientHeight : 0;
+        if (h > 0) table.style.setProperty('--oc-row-max', Math.max(96, Math.round(h / 2)) + 'px');
+        else table.style.removeProperty('--oc-row-max');
+    }
+
     function expand(table, rowId) {
         var st = getState(table);
         if (st.expandedRowId === rowId) return;
@@ -167,6 +179,7 @@
         var detailRow = getDetailRow(table, rowId);
         if (!dataRow || !canExpand(table, detailRow)) return;
 
+        setRowMax(table);
         if (detailRow) detailRow.classList.remove('hidden');
         dataRow.dataset.expanded = 'true';
         var btn = getToggleButton(dataRow);
@@ -298,6 +311,7 @@
                 loadPanel(table, row);
                 return;
             }
+            if (notExpandable(table, row)) return;
             toggle(table, rowId);
         });
     }
@@ -363,6 +377,8 @@
             bindRows(table);
             restoreExpandedState(table);
             restoreSelectedState(table);
+            watchSize(table);
+            refreshExpandable(table);
         });
     }
 
@@ -452,6 +468,14 @@
         return !!tr && table.contains(tr) && rowIdFromElement(table, tr) === null;
     }
 
+    // The leading glyph is the row's link (UI policy §5); older markup falls back to its first link.
+    function openRowLink(row) {
+        var link = row.querySelector('a[data-row-link]') || row.querySelector('a[href]');
+        if (!link) return false;
+        link.click();
+        return true;
+    }
+
     function focusedDataRow(table) {
         var active = document.activeElement;
         return active && rowIdFromElement(table, active) !== null ? active : null;
@@ -517,68 +541,73 @@
         });
     }
 
-    // ---- "Show all" (UI policy §5 "Long text") ----------------------------------------------
-    // Fills the table's one <dialog> from the row: its label as the title, then the snippet and
-    // every column's cell under that column's header. Cells are copied from the server-rendered
-    // row (cloneNode), never rebuilt from strings.
-    function headerLabels(table) {
-        return Array.from(table.querySelectorAll('thead > tr > th')).map(function (th) {
-            return th.textContent.replace(/[▲▼]/g, '').trim();
-        });
-    }
-
-    function appendEntry(body, label, sourceEl) {
-        if (!sourceEl || sourceEl.textContent.trim() === '') return;
-        var dt = document.createElement('dt');
-        dt.textContent = label;
-        var dd = document.createElement('dd');
-        Array.from(sourceEl.childNodes).forEach(function (n) { dd.appendChild(n.cloneNode(true)); });
-        dd.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
-        dd.querySelectorAll('[popover], [data-table-show-all]').forEach(function (el) { el.remove(); });
-        body.appendChild(dt);
-        body.appendChild(dd);
-    }
-
-    function showAll(table, row) {
-        var dialog = document.getElementById(table.id + '-show-all');
-        if (!dialog || !row || typeof dialog.showModal !== 'function') return false;
-        var title = dialog.querySelector('[data-show-all-title]');
-        var body = dialog.querySelector('[data-show-all-body]');
-        var label = row.querySelector('[data-row-label]');
-        title.textContent = label ? label.textContent.trim() : '';
-        body.innerHTML = '';
-        var labels = headerLabels(table);
-        Array.from(row.children).forEach(function (td, i) {
-            if (td.querySelector('[data-bulk-row-checkbox]')) return;
-            if (td.querySelector('[data-row-label]')) {
-                var snippet = td.querySelector('[data-hover-card-clip]:not(:has([data-row-label]))');
-                appendEntry(body, labels[i] || '', snippet);
-                return;
-            }
-            var clip = td.querySelector('[data-hover-card-clip]');
-            if (clip) appendEntry(body, labels[i] || '', clip);
-        });
-        dialog.showModal();
-        if (window.keymap) {
-            window.keymap.pushLayer('table-show-all.' + table.id, function () { dialog.close(); });
-            dialog.addEventListener('close', function onClose() {
-                dialog.removeEventListener('close', onClose);
-                window.keymap.popLayer('table-show-all.' + table.id);
-                row.focus();
-            });
+    // ---- Rows with nothing to expand (oconeco-ui#181) ----------------------------------------
+    // In a one-line table (mode inline) a row whose cells are all shown whole has nothing more to
+    // reveal: it draws no expand cue (the generic expand glyph is hidden, the toggle disabled) and a
+    // click on it does nothing. "Cut off" is measured like hover-card.js does: a clip box taller than
+    // its line, or it or anything inside it wider than the space it has. Only layout can say, so this
+    // runs when the table is first laid out and again whenever its width changes.
+    function clipIsCutOff(box) {
+        if (box.clientHeight > 0 && box.scrollHeight > box.clientHeight + 1) return true;
+        var els = [box].concat(Array.prototype.slice.call(box.querySelectorAll('*')));
+        for (var i = 0; i < els.length; i++) {
+            if (els[i].clientWidth > 0 && els[i].scrollWidth > els[i].clientWidth + 1) return true;
         }
-        return true;
+        return false;
     }
 
-    document.addEventListener('click', function (event) {
-        var btn = event.target.closest ? event.target.closest('[data-table-show-all]') : null;
+    function rowHasMore(row) {
+        var clips = row.querySelectorAll('[data-hover-card-clip]');
+        // No clip boxes means markup this file cannot measure: assume there is more, as before.
+        if (clips.length === 0) return true;
+        for (var i = 0; i < clips.length; i++) {
+            if (clipIsCutOff(clips[i])) return true;
+        }
+        return false;
+    }
+
+    function setExpandable(row, has) {
+        row.dataset.expandable = has ? 'true' : 'false';
+        var btn = getToggleButton(row);
         if (!btn) return;
-        var table = btn.closest('table[data-table-expand]');
-        var row = btn.closest('tr');
-        if (!table || !row) return;
-        event.preventDefault();
-        showAll(table, row);
-    });
+        btn.disabled = !has;
+        if (!has) btn.removeAttribute('aria-expanded');
+        else if (!btn.hasAttribute('aria-expanded')) btn.setAttribute('aria-expanded', 'false');
+        // The generic expand glyph is only a cue; an entity icon is the row's glyph and stays.
+        btn.style.visibility = (!has && btn.hasAttribute('data-expand-cue')) ? 'hidden' : '';
+    }
+
+    function refreshExpandable(table) {
+        if (mode(table) !== 'inline' || table.getClientRects().length === 0) return;
+        getDataRows(table).forEach(function (row) {
+            // An open row is unclamped, so nothing in it reads as cut off; leave its state alone.
+            if (row.dataset.expanded === 'true') return;
+            setExpandable(row, rowHasMore(row));
+        });
+    }
+
+    function notExpandable(table, row) {
+        return mode(table) === 'inline' && row && row.dataset.expandable === 'false';
+    }
+
+    var refreshTimer = null;
+    function refreshAllSoon() {
+        if (refreshTimer) window.clearTimeout(refreshTimer);
+        refreshTimer = window.setTimeout(function () {
+            refreshTimer = null;
+            getTables().forEach(refreshExpandable);
+        }, 100);
+    }
+
+    var sizeWatcher = window.ResizeObserver ? new window.ResizeObserver(refreshAllSoon) : null;
+    function watchSize(table) {
+        if (table.dataset.tableExpandWatched === 'true') return;
+        table.dataset.tableExpandWatched = 'true';
+        if (sizeWatcher) sizeWatcher.observe(table); // also fires once on observe: the first measurement
+    }
+    if (!sizeWatcher) window.addEventListener('resize', refreshAllSoon);
+    // A table inside a folded panel has no layout until the panel opens.
+    document.addEventListener('oconeco:panel-toggle', refreshAllSoon);
 
     // Cache-miss Back (issue #93): the fetched page arrives all-collapsed, but the in-memory
     // open-row state can still name the row that was open before paging. htmx.onLoad runs in the
@@ -683,11 +712,7 @@
             if (!table) return;
             var row = focusedDataRow(table);
             if (!row) return;
-            // The leading glyph is the row's link (UI policy §5); older markup falls back to its first link.
-            var link = row.querySelector('a[data-row-link]') || row.querySelector('a[href]');
-            if (!link) return;
-            event.preventDefault();
-            link.click();
+            if (openRowLink(row)) event.preventDefault();
         }
     });
 
@@ -711,6 +736,7 @@
                     loadPanel(table, rows[st.activeIndex]);
                     return;
                 }
+                if (notExpandable(table, rows[st.activeIndex])) return;
                 var rowId = rowIdFromElement(table, rows[st.activeIndex]);
                 if (rowId !== null) toggle(table, rowId);
             }
@@ -718,16 +744,16 @@
     });
 
     window.keymap.register({
-        id: 'table-expand.show-all',
+        id: 'table-expand.open-detail',
         scope: 'table',
         keys: ['o'],
-        label: 'Show all of the expanded row',
+        label: 'Open the row\'s detail page',
         handler: function (event) {
             var table = currentTable(getTables());
             if (!table) return;
             var st = getState(table);
-            if (st.expandedRowId === null) return;
-            if (showAll(table, getDataRow(table, st.expandedRowId))) event.preventDefault();
+            var row = st.expandedRowId !== null ? getDataRow(table, st.expandedRowId) : focusedDataRow(table);
+            if (row && openRowLink(row)) event.preventDefault();
         }
     });
 })();

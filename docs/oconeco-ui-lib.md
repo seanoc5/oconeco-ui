@@ -245,6 +245,12 @@ OconecoCloud.onFirstOpen(panelId, () => {});   // runs once, now if the panel is
 - **d3-cloud** loads on the first `cloud` render from `vendor/d3-cloud/` (override with `OconecoCloud.d3Url` or `data-d3-src`). If it cannot load, the words are drawn as chips and nothing throws. The box needs no child element; the renderer owns its contents (loading, empty and error text included).
 - **Panel:** `th:replace="~{oconeco/cloud-panel :: cloudPanel(id, title, headerRight, controls, open)}"` is collapsed by default (`open=false`; a saved state wins) and holds `controls` plus an empty `{id}-cloud` box. It uses `panel :: panelopen`, the same as `panellevel` with a trailing `defaultOpen`. `panel.js` now fires a bubbling `oconeco:panel-toggle` event (`detail: {panelId, open}`) after each toggle.
 
+## Panel resize, band click and help (oconeco-ui#181)
+
+- **Resize moves the content.** The panel body is a flex column. A table or list marks itself `data-fill` and takes the height the panel leaves (`oconeco/table` does, as a direct child of the body or of one `data-fill` wrapper); it scrolls inside, with its header row sticky and its pager in view. Opt in to the drag handle as before (`bodyClass` with `resize-y overflow-auto`). Dragging taller shows more rows and stops at the content's height (`panel.js` caps it at pointerdown; a saved height is not re-trimmed on load, since lazy content may not have arrived); shorter makes the table scroll. The height is saved with the other panel prefs. The body is `flex flex-col`: a `grid` in `bodyClass` overrides it (and opts out of fill); `block` does not, because Tailwind emits `.flex` after `.block`.
+- **Band click folds.** A click anywhere on the header band folds or unfolds, except on `a, button, input, select, textarea, label, summary, [role=button], [contenteditable], [data-no-fold]`, inside a hover card, or a click that ends a text selection. The band has a pointer cursor and a hover tint; `aria-expanded` stays on the chevron button.
+- **Help.** `panelhelp(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen, advanced, advancedCount, itemSingular, itemPlural, help)` is `panelnoun` plus a trailing `help`: a `com.oconeco.ui.panel.PanelHelp(text, keys, moreHref)` shown as a hover card on the title (hover, or focus and `i`; the title takes `tabindex=0`; never `title=`). `panelnoun` and everything above it keep their signatures and pass no help. Every panel should have one; there is no template lint in this repo yet, so a reviewer (or an app's own lint) checks for the gap.
+
 ## Empty cards and Basic / Advanced view (oconeco-ui#142, UI policy §5 "Detail pages")
 
 Two page-level rules, both saved per user on the server (the `panelStates` map and the `oconeco-panel-prefs-url` endpoint; no localStorage).
@@ -425,8 +431,10 @@ TableRow(..., panelHref = "/watchlist/${w.id}/panel")
 - **Click anywhere else** (not on a link, button, field, label, htmx trigger, popover, or
   `[data-no-row-expand]`; not a click that ends a text selection) does what
   `TableModel.expandMode` says, written as `data-table-expand` on the `<table>`:
-  - `inline`, every one-line table: the row expands in place, each cell showing up to five
-    lines. No detail row needed.
+  - `inline`, every one-line table: the row expands in place, each cell showing its full text
+    (a cell taller than about half its panel scrolls inside itself, `--oc-row-max`). No detail
+    row needed. A row with nothing cut off has nothing to expand: it draws no expand cue and a
+    click on it does nothing (`data-expandable="false"`, set by `table-expand.js` from layout).
   - `kit`, `expandable()`: the detail row opens as before, and the row's cells un-clip too.
   - `panel`, `detailsPanel(target)`: `htmx.ajax('GET', panelHref, {target, swap: 'innerHTML'})`;
     the loaded row gets `aria-current="true"`. Can't be combined with `expandable()`.
@@ -434,12 +442,11 @@ TableRow(..., panelHref = "/watchlist/${w.id}/panel")
     or a table with `detailRowFragment(...)` but no `expandable()`: that is a page whose own
     script expands rows, so the lib leaves its clicks and keys alone. `expandable()` opts it in.
   One row open at a time; Esc collapses.
-- **Show all** (`o`, or the "Show all" button that appears on the expanded row) opens the row in
-  the table's one native `<dialog>` (`#<tableId>-show-all`): the label as the title, then the
-  snippet and each cell under its column header, copied from the rendered row. Esc closes the
-  dialog first, then the row.
+- **No "Show all" overlay** (retired, oconeco-ui#181): the expanded row already shows the full
+  text, so there is no button and no `<dialog>`. `o` opens the expanded (else focused) row's
+  detail link, the same link as Enter.
 - **Keys** (all through `keymap.js`): `j`/`k` or arrows move the row cursor, Enter opens the label
-  link, Space or Enter on the focused glyph button expands, `e`/F2 expands (or loads the panel), `o` shows all, Esc collapses. `x` is still the
+  link, Space or Enter on the focused glyph button expands, `e`/F2 expands (or loads the panel), `o` opens the detail link, Esc collapses. `x` is still the
   bulk-select toggle (`bulk-select-kit.js`): policy §5 gives `x` to expansion, and that clash
   is still open.
 - **Several tables on one page** (issue #162): with no table focused, `j`/`k` (not the arrows, which
