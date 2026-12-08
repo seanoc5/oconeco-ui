@@ -80,7 +80,8 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
    `TableModelBuilder.topCount(true/false)`. Below the threshold the top bar keeps
    Previous/Next when there are several pages and drops only the count text. Hand-written
    tables follow the same rule.
-4. **Sortable headers** with ▲/▼ and `aria-sort`.
+4. **Sortable headers** with ▲/▼ and `aria-sort`, on **every** column of every table and
+   sub-table; a column that can't sort says why in its header hover card.
 5. **Filters** sit in a panel above the table, collapsed by default. The toggle shows
    the active count ("Filters (2)"). Text search is debounced (`delay:300ms`).
 6. **State lives in the URL** (`hx-push-url`, `hx-include` across controls).
@@ -163,7 +164,9 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
   button (no chevron column; an open row has `aria-expanded` and a left accent border). A click anywhere else
   also expands the row to 3–5 lines, one row open at a time; a click ending a text selection
   does nothing. `x` toggles, Enter opens, `e`/F2 edits. In `oconeco/table` this is built in
-  (glyph from `entityIcon(...)`, "Show all" on `o`, `detailsPanel(target)` for workspaces);
+  (glyph from `entityIcon(...)`, `detailsPanel(target)` for workspaces); `o` opens the detail
+  page. **No "Show all" button or overlay** (retired 2026-12-07): the expanded row shows the
+  full content and the fields the row has no column for; nothing more to show = no expand;
   until the keymap is settled, `x` stays bulk-select and `e`/F2 toggles.
 - A hierarchy is a **tree table**, not a separate tree widget: `TableModelBuilder.tree(expandToDepth,
   expandAncestorsOf)` plus `TableRow.depth` on pre-order rows (policy §5 "Tree tables"). Same
@@ -177,8 +180,8 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
   view prefs. Built last.
 - Build order: one-line rows › expand › dates › glyph actions › column reorder/resize.
   Every option ships with a `tests/js/specs` browser test.
-- Long text: cut off; hover card up to ~a paragraph; full content in a `<dialog>` opened
-  from the expanded row (`o`). Density yields to importance only for named exceptions;
+- Long text: cut off; hover card up to ~a paragraph; full content in the expanded row
+  (scrolls inside the panel past ~half its height). Density yields to importance only for named exceptions;
   today one: search/match tables may add **one** full-width snippet line (highlighted).
 - Header hover cards for any non-obvious or glyph column (what, values, why blank). A
   near-constant column (Active = Yes) is hidden and becomes a filter defaulting to it.
@@ -237,6 +240,17 @@ reference pages):
   entity can add a `?layout=triage` toggle with a sibling column and `j`/`k`.
 - **Panels:** every card is an `oconeco/panel` (collapses, height-resizable), bordered, with the same thin `bg-band` header. Empty panels start collapsed
   (`panelopen` with `defaultOpen=false`); a saved open/closed state always wins. At most one composer is open by default.
+- **Panel behaviour** (2026-12-07): resizing a panel resizes its table/list (content fills the
+  body, scrolls inside with a sticky header; never blank space below or clipped rows); a click
+  anywhere on the header band folds it (controls in the band keep their own click); every
+  panel title has a hover card (`help`) saying what the card is for, replacing the muted
+  explanation line above it.
+- **Tooltips** are always `oconeco/hover-card` popovers (hover ~400ms, focus, `i`), never
+  `title=`: they show on keyboard and touch and can hold a heading, a paragraph and a link.
+- **Fact grid uses the width:** 2–4 pairs per row, only the label column tinted, no coloured
+  box around the grid. **Delete** is the quiet last action in the header band (muted `--bad`
+  glyph or ghost button, Undo toast), never a filled red button at the foot of the page.
+  **Every button is `oconeco/button`**; no raw browser-blue buttons.
 - **Basic / Advanced view** (2026-12-04, oconeco-ui#142): mark advanced panels with `panelview(..., advanced, count)` and put
   `oconeco/view-mode :: viewMode(pageType)` in the header (key `v`); Basic hides them and says "Advanced view: N items" when they hold data. Saved per user per page type.
 - **`whitespace-pre*` goes on the text leaf, never on a container with child tags** (`<span class="whitespace-pre-wrap" th:text>`, not the `<dd>` around `<a>`/`<code>`): template newlines render as giant rows. `<pre>` is exempt; opt out with `data-allow-pre-children="<reason>"`. CI check: `tests/templates` (oconeco-ui#160).
@@ -418,6 +432,8 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
 - [ ] Filtered item count at the bottom always ("0 items" when empty); at the top too on `xl`+ with 6+ content columns
 - [ ] Sortable headers; filter panel with count; debounced search; useful empty state
 - [ ] Every titled card is an `oconeco/panel` (collapses; height resize unless content cannot grow)
+- [ ] Dragging a panel taller/shorter shows more/fewer rows; header band click folds it; title has a hover card
+- [ ] No `title=` tooltips; no "Show all" button; every column sorts
 - [ ] Dense spacing; no cards on index pages; token colours only
 - [ ] A two-state value is one clickable state pill (`<button aria-pressed>`), not a pill plus a toggle link
 - [ ] A polled job shows `oconeco/job-progress` (n of N, rate, ETA, last checked, stall warning), not just a state word
