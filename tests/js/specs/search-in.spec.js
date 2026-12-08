@@ -20,7 +20,7 @@ const KINDS = () => [
 // Stateful stand-in for corpusminder: GET/PUT of the choice, and an entity lookup that answers by it.
 async function open(page, testInfo, opts = {}) {
   const state = { types: KINDS(), puts: [], urls: [], getStatus: opts.getStatus || 200, putStatus: opts.putStatus || 200 };
-  await page.route('**/api/**', (route) => {
+  await page.route('**/api/**', async (route) => {
     const req = route.request();
     const p = new URL(req.url()).pathname;
     state.urls.push(req.url());
@@ -40,6 +40,7 @@ async function open(page, testInfo, opts = {}) {
       }
       if (req.method() === 'PUT') {
         state.puts.push(JSON.parse(req.postData()));
+        if (state.holdFirstPut && state.puts.length === 1) await state.holdFirstPut; // oconeco-ui#174: keep the first save in flight
         if (state.putStatus !== 200) return route.fulfill({ status: state.putStatus, body: '' });
         const body = JSON.parse(req.postData()).types;
         state.types = state.types.map((t) => ({ ...t, on: body[t.key] }));
@@ -138,4 +139,22 @@ test('a GUEST (save refused with 403) gets the choice put back and the row disab
   await expect(kind(page, 'Comment')).toBeDisabled();
   await expect(kind(page, 'Comment')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.heuresis-searchin-note')).toContainText('Sign in');
+});
+
+test('two quick toggles save one at a time and the server ends on the newest choice (oconeco-ui#174)', async ({ page }, testInfo) => {
+  const state = await open(page, testInfo);
+  let release;
+  state.holdFirstPut = new Promise((r) => { release = r; });
+  await page.keyboard.press('Control+K');
+  await kind(page, 'Comment').click();
+  await expect.poll(() => state.puts.length).toBe(1);
+  await kind(page, 'Web').click(); // the first save is still unanswered
+  await page.waitForTimeout(300);
+  expect(state.puts).toHaveLength(1); // the second save waits for the first answer
+  release();
+  await expect.poll(() => state.puts.length).toBe(2);
+  expect(state.puts[1]).toEqual({ types: { Forum: true, Comment: true, Web: true } });
+  await expect.poll(() => state.types.map((t) => t.on)).toEqual([true, true, true]);
+  await expect(kind(page, 'Comment')).toHaveAttribute('aria-pressed', 'true');
+  await expect(kind(page, 'Web')).toHaveAttribute('aria-pressed', 'true');
 });
