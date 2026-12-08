@@ -1,12 +1,48 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><title>panel fixture</title>
 <meta name="oconeco-panel-prefs-url" content="/me/panel-prefs">
-<script src="load.js" data-widgets="panel"></script>
+<script src="load.js" data-widgets="panel,hover-card"></script>
+<style>
+  [hidden]{display:none!important}
+  [data-panel-body]{display:flex;flex-direction:column}
+  [data-fill]{display:flex;flex-direction:column;flex:1;min-height:0}
+  .scroll{flex:1;min-height:0;overflow:auto}
+  thead th{position:sticky;top:0;background:#eee}
+  .tall{height:300px}
+  .hidden{display:none}
+</style>
 </head><body>
 <!-- The markup oconeco/panel :: panelx renders (see PanelFragmentTest). -->
 <section id="p1" data-panel>
   <div><button type="button" id="t1" data-panel-toggle aria-expanded="true" aria-controls="p1-body">v</button><h2>One</h2></div>
-  <div id="p1-body" data-panel-body style="resize: vertical; overflow: auto; height: 100px">body one</div>
+  <div id="p1-body" data-panel-body style="resize: vertical; overflow: auto; height: 100px"><div class="tall">body one</div></div>
+</section>
+
+<!-- Band click: a title, a plain span, a search box and a button in the band; the help card hangs off the title. -->
+<section id="p3" data-panel>
+  <div id="band3" data-panel-band style="display:flex;gap:8px;padding:6px">
+    <button type="button" id="t3" data-panel-toggle aria-expanded="true" aria-controls="p3-body">v</button>
+    <h2 id="p3-title" tabindex="0" data-hover-card-trigger="p3-help">Three</h2>
+    <span id="plain3">count 4</span>
+    <input id="search3" type="search"><button type="button" id="act3">Go</button>
+    <a id="link3" href="#x">link</a><span id="nofold3" data-no-fold>keep</span>
+  </div>
+  <div id="p3-help" data-panel-help class="hidden" popover="auto" role="tooltip"><p id="help-text3">Help text.</p></div>
+  <div id="p3-body" data-panel-body>three</div>
+</section>
+
+<!-- Resize moves the content: a flex-column body holding a data-fill table whose wrapper scrolls (the markup oconeco/table renders). -->
+<section id="p4" data-panel>
+  <div data-panel-band><button type="button" id="t4" data-panel-toggle aria-expanded="true" aria-controls="p4-body">v</button><h2>Four</h2></div>
+  <div id="p4-body" data-panel-body style="resize: vertical; overflow: auto; height: 120px">
+    <div id="w4" data-fill>
+      <div class="scroll" id="scroll4"><table id="tbl4" style="width:100%"><thead><tr><th>Name</th></tr></thead><tbody>
+        <tr><td>r1</td></tr><tr><td>r2</td></tr><tr><td>r3</td></tr><tr><td>r4</td></tr><tr><td>r5</td></tr><tr><td>r6</td></tr>
+        <tr><td>r7</td></tr><tr><td>r8</td></tr><tr><td>r9</td></tr><tr><td>r10</td></tr>
+      </tbody></table></div>
+      <div id="pager4" style="flex-shrink:0">pager</div>
+    </div>
+  </div>
 </section>
 <div id="swap-target"></div>
 </body></html>

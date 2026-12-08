@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** UI policy §5: the label is the only link, the leading glyph expands the row, click anywhere else expands, "Show all" dialog, details-panel target. */
+/** UI policy §5: the label is the only link, the leading glyph expands the row, click anywhere else expands, no "Show all" (retired, #181), details-panel target. */
 class TableRowExpandTest {
     private val engine = TemplateEngine().apply {
         setTemplateResolver(ClassLoaderTemplateResolver().apply {
@@ -80,13 +80,30 @@ class TableRowExpandTest {
     }
 
     @Test
-    fun `a one-line table expands inline and offers Show all with one dialog`() {
+    fun `a one-line table expands inline with full text and has no Show all button or dialog`() {
         val html = render(builder())
         assertContains(html, "data-table-expand=\"inline\"")
-        assertEquals(3, Regex("data-table-show-all(?!-)").findAll(html).count(), html)
-        assertEquals(1, Regex("id=\"posts-show-all\"").findAll(html).count(), html)
-        assertContains(html, "[&_*]:min-w-0 [tr[data-expanded=true]_&]:whitespace-normal [tr[data-expanded=true]_&]:max-h-none [tr[data-expanded=true]_&]:line-clamp-5")
+        assertFalse(html.contains("show-all"), html)
+        assertFalse(html.contains("Show all"), html)
+        assertFalse(html.contains("<dialog"), html)
+        assertFalse(html.contains("line-clamp"), "an expanded row shows full text, not five lines: $html")
+        assertContains(html, "[&_*]:min-w-0 [tr[data-expanded=true]_&]:whitespace-normal [tr[data-expanded=true]_&]:max-h-[var(--oc-row-max,50vh)] [tr[data-expanded=true]_&]:overflow-y-auto")
         assertContains(html, "data-panel-href=\"/posts/1/panel\"")
+    }
+
+    @Test
+    fun `the table fills its panel - data-fill root, scrolling wrapper, sticky header, pager kept in view`() {
+        val html = render(builder())
+        assertContains(html, "id=\"posts-wrap\" data-fill")
+        assertContains(html, "overflow-x-auto overflow-y-auto flex-1 min-h-0")
+        assertContains(html, "<thead class=\"bg-surface-2 sticky top-0 z-10\">")
+        assertContains(html, "rounded-b-lg shrink-0")
+    }
+
+    @Test
+    fun `the generic expand glyph is marked as a cue only when no entity icon is set`() {
+        assertEquals(2, Regex("data-expand-cue=\"true\"").findAll(render(builder())).count())
+        assertFalse(render(builder().entityIcon("topic")).contains("data-expand-cue"))
     }
 
     @Test

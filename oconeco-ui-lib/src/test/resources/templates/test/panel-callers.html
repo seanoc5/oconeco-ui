@@ -37,6 +37,7 @@
 <div th:fragment="panelview-advanced-unknown"><th:block th:replace="~{oconeco/panel :: panelview('p13', 'Citations', null, null, null, ~{:: lvl-body}, null, null, 'h2', true, true, null)}" /><p th:fragment="lvl-body">adv body</p></div>
 <div th:fragment="panelnoun-advanced"><th:block th:replace="~{oconeco/panel :: panelnoun('p14', 'Statuses', null, null, null, ~{:: lvl-body}, null, null, 'h2', true, true, 3, 'status', 'statuses')}" /><p th:fragment="lvl-body">adv body</p></div>
 <div th:fragment="panelview-plain"><th:block th:replace="~{oconeco/panel :: panelview('p12', 'Notes', null, null, null, ~{:: lvl-body}, null, null, 'h2', true, false, null)}" /><p th:fragment="lvl-body">plain body</p></div>
+<div th:fragment="help-full"><th:block th:replace="~{oconeco/panel :: panelhelp('p15', 'Jobs', null, null, null, ~{:: lvl-body}, null, null, 'h2', true, false, null, null, null, ${help})}" /><p th:fragment="lvl-body">help body</p></div>
 <div th:fragment="view-mode"><th:block th:replace="~{oconeco/view-mode :: viewMode('question')}" /></div>
 </body>
 </html>

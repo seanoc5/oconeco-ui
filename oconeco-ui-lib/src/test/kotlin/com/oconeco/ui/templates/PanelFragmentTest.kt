@@ -11,6 +11,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PanelFragmentTest {
+    private val BODY = "border-t border-line-strong flex flex-col [&[hidden]]:hidden [&>[data-fill]]:flex [&>[data-fill]]:flex-col [&>[data-fill]]:flex-1 [&>[data-fill]]:min-h-0 [&>[data-fill]>[data-fill]]:flex [&>[data-fill]>[data-fill]]:flex-col [&>[data-fill]>[data-fill]]:flex-1 [&>[data-fill]>[data-fill]]:min-h-0"
+
     private val engine = TemplateEngine().apply {
         setTemplateResolver(ClassLoaderTemplateResolver().apply {
             prefix = "templates/"
@@ -93,14 +95,14 @@ class PanelFragmentTest {
         val html = render("six")
         assertContains(html, """Content</h2> <span class="badge">RUNNING</span><input type="search" class="flex-1">""")
         assertFalse(html.contains("ml-auto"), "no headerRight wrapper when headerRight is null: $html")
-        assertContains(html, """class="border-t border-line-strong px-3"> <p>six body</p>""")
+        assertContains(html, """class="${BODY} px-3"> <p>six body</p>""")
     }
 
     @Test
     fun `every panel is collapsible and open by default`() {
         val html = render("five")
         assertContains(html, """data-panel-toggle aria-expanded="true" aria-controls="p5-body" aria-label="Show or hide Jobs"""")
-        assertContains(html, """<div id="p5-body" data-panel-body class="border-t border-line-strong">""")
+        assertContains(html, """<div id="p5-body" data-panel-body class="${BODY}">""")
         assertFalse(html.contains(""" hidden="hidden""""), html)
         assertFalse(html.contains("height:"), html)
     }
@@ -113,7 +115,7 @@ class PanelFragmentTest {
         )
         val five = render("five", mapOf("panelStates" to states))
         assertContains(five, """aria-expanded="false"""")
-        assertContains(five, """<div id="p5-body" data-panel-body class="border-t border-line-strong" hidden="hidden">""")
+        assertContains(five, """<div id="p5-body" data-panel-body class="${BODY}" hidden="hidden">""")
         val six = render("six", mapOf("panelStates" to states))
         assertContains(six, """aria-expanded="true"""")
         assertContains(six, """style="height: 240px"""")
@@ -123,7 +125,7 @@ class PanelFragmentTest {
         val html = render("cloud-closed")
         assertContains(html, """<section id="c1" aria-labelledby="c1-title"""")
         assertContains(html, """aria-expanded="false" aria-controls="c1-body"""")
-        assertContains(html, """<div id="c1-body" data-panel-body class="border-t border-line-strong" hidden="hidden">""")
+        assertContains(html, """<div id="c1-body" data-panel-body class="${BODY}" hidden="hidden">""")
         assertContains(html, "cloud-right")
         assertContains(html, """<select name="mode">""")
         assertContains(html, """<div id="c1-cloud" data-cloud-box></div>""")
@@ -157,7 +159,7 @@ class PanelFragmentTest {
     fun `an empty card passes defaultOpen false and starts collapsed`() {
         val html = render("panelopen-closed")
         assertContains(html, """aria-expanded="false"""")
-        assertContains(html, """<div id="p10-body" data-panel-body class="border-t border-line-strong" hidden="hidden">""")
+        assertContains(html, """<div id="p10-body" data-panel-body class="${BODY}" hidden="hidden">""")
     }
 
     @Test
@@ -169,7 +171,7 @@ class PanelFragmentTest {
         // ... and a full card (defaultOpen=true) the viewer closed stays closed.
         val closed = render("panelview-plain", mapOf("panelStates" to mapOf("p12" to PanelState(open = false))))
         assertContains(closed, """aria-expanded="false"""")
-        assertContains(closed, """<div id="p12-body" data-panel-body class="border-t border-line-strong" hidden="hidden">""")
+        assertContains(closed, """<div id="p12-body" data-panel-body class="${BODY}" hidden="hidden">""")
     }
 
     @Test
@@ -229,5 +231,51 @@ class PanelFragmentTest {
         assertContains(html, """data-view-option="advanced" aria-pressed="true"""")
         val other = render("view-mode", mapOf("panelStates" to mapOf("view-mode:corpus" to PanelState(view = "advanced"))))
         assertContains(other, "data-view=\"basic\"")
+    }
+
+    @Test
+    fun `band is a fold target and the five-argument panel has no help card`() {
+        val html = render("five")
+        assertContains(html, "<div data-panel-band class=\"flex flex-wrap items-center gap-2 px-3 py-1.5 bg-band cursor-pointer hover:bg-surface-2\">")
+        assertFalse(html.contains("data-panel-help"), html)
+        assertFalse(html.contains("data-hover-card-trigger"), html)
+        assertFalse(html.contains("tabindex"), html)
+    }
+
+    @Test
+    fun `help renders a hover card on the title with text, keys and More, never a title attribute`() {
+        val help = com.oconeco.ui.panel.PanelHelp("Background jobs for this corpus.", listOf("z", "Shift+J"), "/docs/jobs")
+        val html = render("help-full", mapOf("help" to help))
+        assertContains(html, """id="p15-title"""")
+        assertContains(html, """data-hover-card-trigger="p15-help"""")
+        assertContains(html, """tabindex="0"""")
+        assertContains(html, """<div id="p15-help" data-panel-help""")
+        assertContains(html, """popover="auto" role="tooltip"""")
+        assertContains(html, "Background jobs for this corpus.")
+        assertContains(html, """<kbd class="font-mono rounded border border-line-strong px-1">z</kbd>""")
+        assertContains(html, """<kbd class="font-mono rounded border border-line-strong px-1">Shift+J</kbd>""")
+        assertContains(html, """<a href="/docs/jobs" class="text-accent hover:underline">More</a>""")
+        assertFalse(html.contains("title=\""), html)
+        assertFalse(html.contains("th:"), html)
+    }
+
+    @Test
+    fun `help with only text has no keys line and no More link, and null help has no card`() {
+        val html = render("help-full", mapOf("help" to com.oconeco.ui.panel.PanelHelp("Just text.")))
+        assertContains(html, "Just text.")
+        assertFalse(html.contains("<kbd"), html)
+        assertFalse(html.contains(">More<"), html)
+        val none = render("help-full")
+        assertFalse(none.contains("data-panel-help"), none)
+        assertFalse(none.contains("data-hover-card-trigger"), none)
+    }
+
+    @Test
+    fun `body is a flex column that a data-fill child fills, and a folded body stays hidden`() {
+        val html = render("five")
+        assertContains(html, "flex flex-col [&[hidden]]:hidden")
+        assertContains(html, "[&>[data-fill]]:flex-1 [&>[data-fill]]:min-h-0")
+        val folded = render("five", mapOf("panelStates" to mapOf("p5" to PanelState(open = false))))
+        assertContains(folded, """hidden="hidden"""")
     }
 }

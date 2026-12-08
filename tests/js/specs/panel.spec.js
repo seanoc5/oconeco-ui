@@ -47,7 +47,8 @@ test('a resize drag saves the new height once, a plain click saves nothing', asy
   await page.click('#p1-body');
   await page.evaluate(() => {
     const b = document.getElementById('p1-body');
-    b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    const r = b.getBoundingClientRect(); // the handle is the bottom-right corner
+    b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.right - 4, clientY: r.bottom - 4 }));
     b.style.height = '240px';
     document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
   });
@@ -67,4 +68,102 @@ test('a panel swapped in by htmx toggles too, and nothing is saved without the m
   await page.click('#t2');
   await expect(page.locator('#p2-body')).toBeHidden();
   expect(await s.saves()).toEqual([]);
+});
+
+// ---- oconeco-ui#181 -------------------------------------------------------------------------
+
+test('a click on a plain part of the band folds and unfolds; buttons, fields, links and [data-no-fold] do not', async ({ page }, testInfo) => {
+  const s = await setup(page, testInfo);
+  await page.click('#plain3');
+  await expect(page.locator('#p3-body')).toBeHidden();
+  await expect(page.locator('#t3')).toHaveAttribute('aria-expanded', 'false');
+  await page.click('#band3', { position: { x: 600, y: 4 } }); // empty band space
+  await expect(page.locator('#p3-body')).toBeVisible();
+  await page.click('#search3');
+  await page.click('#act3');
+  await page.click('#nofold3');
+  await page.evaluate(() => document.getElementById('link3').addEventListener('click', (e) => e.preventDefault()));
+  await page.click('#link3');
+  await expect(page.locator('#p3-body')).toBeVisible();
+  await expect(page.locator('#t3')).toHaveAttribute('aria-expanded', 'true');
+  expect(await s.saves()).toEqual([
+    { url: '/me/panel-prefs', method: 'PUT', body: { panelId: 'p3', open: false } },
+    { url: '/me/panel-prefs', method: 'PUT', body: { panelId: 'p3', open: true } },
+  ]);
+});
+
+test('a click that ends a text selection in the band does not fold', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.evaluate(() => {
+    const r = document.createRange();
+    r.selectNodeContents(document.getElementById('plain3'));
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    // What the browser sends when a drag-select ends: a click with the selection still in place.
+    document.getElementById('plain3').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await expect(page.locator('#p3-body')).toBeVisible();
+  await page.evaluate(() => window.getSelection().removeAllRanges());
+  await page.click('#plain3');
+  await expect(page.locator('#p3-body')).toBeHidden();
+});
+
+test('the band shows a hover card with the help, and a click inside the card does not fold', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.locator('#p3-title').focus();
+  await page.keyboard.press('i');
+  await expect(page.locator('#p3-help')).toBeVisible();
+  await page.locator('#help-text3').click();
+  await expect(page.locator('#p3-body')).toBeVisible();
+});
+
+test('resize moves the content: taller shows more rows with no gap, growth stops at the content, shorter scrolls under a sticky header', async ({ page }, testInfo) => {
+  const s = await setup(page, testInfo);
+  const body = page.locator('#p4-body');
+  const scroll = page.locator('#scroll4');
+  const visibleRows = () => page.evaluate(() => {
+    const sc = document.getElementById('scroll4').getBoundingClientRect();
+    return Array.from(document.querySelectorAll('#tbl4 tbody tr')).filter((tr) => tr.getBoundingClientRect().bottom <= sc.bottom + 1).length;
+  });
+  // Headless Chrome will not drive the native resize grip with synthetic mouse input, so this
+  // emulates what the grip does: pointerdown on the corner, then the height follows the pointer
+  // (the browser itself stops it at max-height, which panel.js sets to the content's height at
+  // pointerdown), then pointerup.
+  const drag = async (dy) => {
+    await page.evaluate((delta) => {
+      const b = document.getElementById('p4-body');
+      const r = b.getBoundingClientRect();
+      b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.right - 4, clientY: r.bottom - 4 }));
+      b.style.height = Math.max(40, r.height + delta) + 'px';
+      document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    }, dy);
+  };
+  const before = await visibleRows();
+  expect(before).toBeLessThan(10);
+  // The pager stays in view whatever the height.
+  await expect(page.locator('#pager4')).toBeVisible();
+  await drag(60);
+  const taller = await visibleRows();
+  expect(taller).toBeGreaterThan(before);
+  // Far past the content: capped, every row is visible, no blank gap below the last row.
+  await drag(900);
+  expect(await visibleRows()).toBe(10);
+  const m = await scroll.evaluate((el) => ({ client: el.clientHeight, scroll: el.scrollHeight }));
+  expect(m.scroll - m.client).toBeLessThanOrEqual(1);
+  const last = await page.locator('#tbl4 tbody tr').last().boundingBox();
+  const sb = await scroll.boundingBox();
+  expect(sb.y + sb.height - (last.y + last.height)).toBeLessThanOrEqual(2);
+  // The saved height is the capped one, not the dragged one.
+  const saved = (await s.saves()).filter((x) => x.body.heightPx);
+  expect(saved.length).toBe(2);
+  expect(saved[1].body.heightPx).toBeLessThan(900);
+  // Shorter: the table scrolls, its header row stays at the top of the scroll box.
+  await drag(-1000);
+  const small = await body.boundingBox();
+  expect(small.height).toBeLessThan(120);
+  await scroll.evaluate((el) => { el.scrollTop = 80; });
+  const th = await page.locator('#tbl4 thead th').boundingBox();
+  const sb2 = await scroll.boundingBox();
+  expect(Math.abs(th.y - sb2.y)).toBeLessThanOrEqual(2);
 });

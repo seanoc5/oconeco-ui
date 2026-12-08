@@ -5,6 +5,15 @@
  * includes `resize-y overflow-auto` has the browser's own drag handle; this file only records the
  * height the viewer settles on.
  *
+ * Band click (oconeco-ui#181): a click anywhere on the header band ([data-panel-band]) folds or
+ * unfolds, except on a link, button, field, [role=button], [data-no-fold] or inside a hover card, and
+ * except a click that ends a text selection. aria-expanded stays on the chevron button.
+ *
+ * Resize moves the content (oconeco-ui#181): the body is a flex column and a [data-fill] table or
+ * list inside takes the height the drag leaves. The drag cannot grow past the content: at
+ * pointerdown the body's max-height is set to its natural (content) height. A saved height is not
+ * re-trimmed on load: content that arrives later (a lazy cloud panel) would be measured while empty.
+ *
  * After every toggle a bubbling `oconeco:panel-toggle` CustomEvent (detail {panelId, open}) fires on
  * the section.
  *
@@ -52,9 +61,25 @@
         }));
     }
 
+    var HANDLE_PX = 24; // the browser's resize grip is about 15px; a little slack
+
     function isResizable(body) {
         var r = window.getComputedStyle(body).resize;
         return r === 'vertical' || r === 'both';
+    }
+
+    // The height the body would have with nothing forcing it taller: its fill children collapse to
+    // their content. Measured by lifting the inline height and max-height for one synchronous layout
+    // read, so nothing paints. 0 when the body is not rendered (folded, or not yet laid out).
+    function naturalHeight(body) {
+        if (body.hidden || body.getClientRects().length === 0) return 0;
+        var h = body.style.height, mh = body.style.maxHeight;
+        body.style.height = 'auto';
+        body.style.maxHeight = 'none';
+        var natural = body.offsetHeight;
+        body.style.height = h;
+        body.style.maxHeight = mh;
+        return natural;
     }
 
     function bindBody(body) {
@@ -62,11 +87,24 @@
         body.dataset.panelBound = '1';
         // A resize drag starts with pointerdown on the body's handle and may end anywhere, so the
         // pointerup is caught on the document, once per drag.
-        body.addEventListener('pointerdown', function () {
+        body.addEventListener('pointerdown', function (event) {
             if (!isResizable(body)) return;
+            // Only the handle (the bottom-right corner) resizes; a click on a row is not a drag, and
+            // measuring the content on every click would force a layout of the whole table.
+            var r = body.getBoundingClientRect();
+            if (event.clientX < r.right - HANDLE_PX || event.clientY < r.bottom - HANDLE_PX) return;
             var before = body.offsetHeight;
+            var natural = naturalHeight(body);
+            var priorMax = body.style.maxHeight;
+            // The browser's own handle honours max-height, so growth stops where the content does.
+            if (natural > 0) body.style.maxHeight = natural + 'px';
             document.addEventListener('pointerup', function () {
+                body.style.maxHeight = priorMax;
                 var after = body.offsetHeight;
+                if (natural > 0 && after > natural) {
+                    body.style.height = natural + 'px';
+                    after = natural;
+                }
                 if (Math.abs(after - before) > 2) {
                     var section = body.closest('[data-panel]');
                     save({ panelId: section ? section.id : null, heightPx: Math.round(after) });
@@ -80,10 +118,29 @@
         if (root.matches && root.matches('[data-panel-body]')) bindBody(root);
     }
 
+    // Anything a click on the band must leave alone: controls, links, a popped hover card.
+    var INTERACTIVE = 'a, button, input, select, textarea, label, summary, [role=button], [contenteditable], [data-no-fold], [popover]';
+
+    function endsTextSelection() {
+        var sel = window.getSelection ? window.getSelection() : null;
+        return !!sel && !sel.isCollapsed && String(sel).length > 0;
+    }
+
     // One delegated click listener covers panels swapped in later, with no per-button binding.
+    // The chevron button folds as before; a click elsewhere on the band folds too (oconeco-ui#181).
     document.addEventListener('click', function (event) {
-        var btn = event.target.closest && event.target.closest('[data-panel-toggle]');
-        if (btn) toggle(btn);
+        var target = event.target;
+        if (!target || !target.closest) return;
+        var btn = target.closest('[data-panel-toggle]');
+        if (btn) { toggle(btn); return; }
+        var band = target.closest('[data-panel-band]');
+        if (!band) return;
+        var inner = target.closest(INTERACTIVE);
+        if (inner && band.contains(inner)) return;
+        if (target.closest('[popover]')) return;
+        if (endsTextSelection()) return;
+        var own = band.querySelector('[data-panel-toggle]');
+        if (own) toggle(own);
     });
 
     // ---- keyboard (issue #162) --------------------------------------------------------------

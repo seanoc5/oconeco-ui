@@ -881,18 +881,13 @@ class TableModelBuilderTest {
     fun `expandMode follows the row click owner - kit, panel, inline, or none`() {
         fun b() = TableModelBuilder("t", "/t").primaryColumn("Title")
         assertEquals("inline", b().build().expandMode)
-        assertEquals(true, b().build().showAll)
         assertEquals("kit", b().detailRowFragment("f :: d").expandable().build().expandMode)
-        assertEquals(true, b().detailRowFragment("f :: d").expandable().build().showAll)
         val panel = b().detailsPanel("#details").build()
         assertEquals("panel", panel.expandMode)
-        assertEquals(false, panel.showAll)
         assertEquals(null, b().wrapRows("multi-line on purpose").build().expandMode)
         // a detail row without expandable() is a page's own bespoke expander: the lib stays out
         assertEquals(null, b().detailRowFragment("f :: d").build().expandMode)
-        assertEquals(false, b().detailRowFragment("f :: d").build().showAll)
         assertEquals("kit", b().wrapRows("multi-line on purpose").detailRowFragment("f :: d").expandable().build().expandMode)
-        assertEquals(false, b().wrapRows("multi-line on purpose").detailRowFragment("f :: d").expandable().build().showAll)
     }
 
     @Test
