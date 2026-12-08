@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>table row state fixture</title>
+<!-- Real table-expand.js and the real themes.css tokens (injected by the spec). The rules below stand
+     in for the Tailwind classes oconeco/table.html puts on a data row (issue #178). -->
+<script src="load.js" data-widgets="table-expand"></script>
+<style>
+  .hidden{display:none}
+  tbody tr:not([data-selected=true]):hover { background: var(--row-hover); }
+  tbody tr[data-selected=true] { background: var(--row-selected); box-shadow: inset 3px 0 0 0 var(--accent); }
+  tbody tr[data-expanded=true]:not([data-selected=true]) { background: var(--row-hover); }
+  .chev { display:inline-block; opacity:.6; }
+  tr:hover .chev, tr[data-selected=true] .chev { opacity:1; }
+  tr[data-expanded=true] .chev { transform: rotate(90deg); opacity:1; }
+</style>
+<body data-theme="charcoal">
+  <table id="t" data-table-expand="inline">
+    <tbody>
+      <tr id="t-row-1" tabindex="-1" data-expanded="false" data-row-id="1"><td><button type="button" data-table-expand-toggle aria-expanded="false" aria-label="Details: one"><span class="chev" data-expand-chevron>▸</span></button> <span class="lbl">one</span></td></tr>
+      <tr id="t-row-2" tabindex="-1" data-expanded="false" data-row-id="2"><td><button type="button" data-table-expand-toggle aria-expanded="false" aria-label="Details: two"><span class="chev" data-expand-chevron>▸</span></button> <span class="lbl">two</span></td></tr>
+      <tr id="t-row-3" tabindex="-1" data-expanded="false" data-row-id="3"><td><button type="button" data-table-expand-toggle aria-expanded="false" aria-label="Details: three"><span class="chev" data-expand-chevron>▸</span></button> <span class="lbl">three</span></td></tr>
+    </tbody>
+  </table>
+</body>

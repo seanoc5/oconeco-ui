@@ -18,6 +18,8 @@
  *   page content    --page --surface --surface-2 --band --line --line-strong
  *   text            --ink --ink-muted --label --link
  *   accent          --accent --accent-ink --accent-soft
+ *   table rows      --row-hover (light tint under the pointer) --row-selected (heavy tint for the
+ *                   cursor / last-clicked row, paired with a 3px accent bar; issue #178)
  *   status          --ok --warn --bad (text colours) and --ok-soft --warn-soft --bad-soft (fills)
  *   visibility      --vis-private (purple text/glyph colour for a private row; oconeco/visibility
  *                   fragment, policy section 5 "Visibility glyph"; public uses plain --ink)
@@ -56,6 +58,8 @@
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
+  --color-row-hover: var(--row-hover);
+  --color-row-selected: var(--row-selected);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-bad: var(--bad);
@@ -140,6 +144,8 @@
   --link: #0D5BA6;
   --accent: #0D5BA6;
   --accent-soft: #DCE8F4;
+  --row-hover: #F0F5FA;
+  --row-selected: #CFDEED;
   --sidebar-bg: #2B3138;
   --sidebar-hover: #363D46;
   --sidebar-ink: #ECEFF2;
@@ -163,6 +169,8 @@
   --link: #2F6B12;
   --accent: #2F6B12;
   --accent-soft: #DCEACF;
+  --row-hover: #F3F6F1;
+  --row-selected: #D5E1D0;
   /* Status OK is teal-leaning here, not the frame green (policy section 3 "Colour meanings"). */
   --ok: #00695C;
   --ok-soft: #E4F4F1;
@@ -189,6 +197,8 @@
   --link: #0057A3;
   --accent: #0057A3;
   --accent-soft: #D6E3F0;
+  --row-hover: #F0F5F9;
+  --row-selected: #CCDDED;
   --sidebar-bg: #002849;
   --sidebar-hover: #0A3760;
   --sidebar-ink: #E8F0F8;
@@ -212,6 +222,8 @@
   --link: #1A6B6C;
   --accent: #1A6B6C;
   --accent-soft: #D3E9E9;
+  --row-hover: #F1F6F6;
+  --row-selected: #D1E1E2;
   --sidebar-bg: #235454;
   --sidebar-hover: #2C6666;
   --sidebar-ink: #E9F5F5;
@@ -237,6 +249,8 @@
   --link: #4338CA;
   --accent: #4338CA;
   --accent-soft: #E0E3F8;
+  --row-hover: #F4F3FC;
+  --row-selected: #D9D7F4;
   --sidebar-bg: #2A3042;
   --sidebar-hover: #353C52;
   --sidebar-ink: #E9ECF5;
@@ -265,6 +279,8 @@
   --accent: #F2B33D;
   --accent-ink: #1C1203;
   --accent-soft: #3A2D12;
+  --row-hover: #292723;
+  --row-selected: #3A3325;
   --ok: #9BD36A;
   --warn: #FF8F5A; /* orange, not the gold accent (Colour meanings) */
   --bad: #FF8A80;
@@ -316,6 +332,8 @@
   --accent: #0033CC;
   --accent-ink: #FFFFFF;
   --accent-soft: #E3E9FF;
+  --row-hover: #F0F3FC;
+  --row-selected: #CCD6F5;
   --ok: #0B5A00;
   --warn: #7A3E00;
   --bad: #B00000;
@@ -364,6 +382,8 @@
   --link: #0B4C8C;
   --accent: #0C2340;
   --accent-soft: #F2E2BC;
+  --row-hover: #F0F2F4;
+  --row-selected: #D9DDE2;
   --sidebar-bg: #D89B2B;
   --sidebar-hover: #C98C1F;
   --sidebar-ink: #0C2340;
@@ -388,6 +408,8 @@
   --link: #1F5FA8;
   --accent: #2A2A26;
   --accent-soft: #EEEBE2;
+  --row-hover: #F2F2F2;
+  --row-selected: #E1E1E0;
   --sidebar-bg: #EFEBE1;
   --sidebar-hover: #E4DFD2;
   --sidebar-ink: #2A2A26;

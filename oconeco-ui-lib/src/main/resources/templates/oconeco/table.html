@@ -191,7 +191,7 @@
  needed the outer row's poll to carry it along. `row()` below still composes this with the detail
  `<tr>` for the normal full-table render.
 -->
-<tr th:fragment="dataRow(table, row)" class="hover:bg-accent/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent [&[data-expanded=true]]:bg-surface-2 [&[data-expanded=true]]:shadow-[inset_3px_0_0_0_var(--accent)]" tabindex="-1" data-expanded="false"
+<tr th:fragment="dataRow(table, row)" class="[&:not([data-selected=true]):hover]:bg-row-hover [&[data-selected=true]]:bg-row-selected focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent [&[data-selected=true]]:shadow-[inset_3px_0_0_0_var(--accent)] [&[data-expanded=true]:not([data-selected=true])]:bg-row-hover" tabindex="-1" data-expanded="false"
     th:with="tree=${table.tree ? table.treeStates.get(row.id) : null}"
     th:id="${table.tableId + '-row-' + row.id}"
     th:classappend="${(row.rowCssClass != null ? row.rowCssClass : '') + (tree != null and tree.hidden ? ' hidden' : '')}"
@@ -234,7 +234,12 @@
         <button th:if="${table.expandMode != null}" type="button" data-table-expand-toggle
                 class="inline-flex shrink-0 align-middle p-0.5 rounded text-ink-muted hover:text-accent focus-visible:text-accent"
                 th:attr="data-expand-cue=${row.entityIcon == null and table.entityIcon == null} ? 'true' : null,aria-label=${'Details: ' + row.primaryLabel},aria-expanded=${table.expandMode != 'panel'} ? 'false' : null,aria-controls=${table.expandMode == 'kit' and table.detailRowFragment != null} ? ${table.tableId + '-detail-row-' + row.id} : null">
-            <svg th:replace="~{oconeco/entity-icons :: icon(${row.entityIcon} ?: (${table.entityIcon} ?: 'expand'))}"></svg>
+            <!-- Expand cue (issue #178): a small muted chevron, ~60% opacity until the row is hovered or
+                 selected, rotating a quarter turn when the row is open. Never the diagonal arrow. A row
+                 or table that sets its own entity icon keeps that icon here instead. -->
+            <span th:if="${row.entityIcon == null and table.entityIcon == null}" aria-hidden="true" data-expand-chevron
+                  class="inline-block w-4 text-center leading-none opacity-60 transition-transform [tr:hover_&]:opacity-100 [tr[data-selected=true]_&]:opacity-100 [tr[data-expanded=true]_&]:rotate-90 [tr[data-expanded=true]_&]:opacity-100">▸</span>
+            <th:block th:unless="${row.entityIcon == null and table.entityIcon == null}"><svg th:replace="~{oconeco/entity-icons :: icon(${row.entityIcon} ?: ${table.entityIcon})}"></svg></th:block>
         </button>
         <!-- No expand mode: the glyph is only the table's own entity icon, never the generic `expand`
              (a control look-alike that does nothing; issue #176). No icon set, no glyph. -->

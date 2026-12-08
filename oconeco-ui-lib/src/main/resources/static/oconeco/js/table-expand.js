@@ -24,11 +24,11 @@
     if (window.__ocoTableExpandLoaded) return;
     window.__ocoTableExpandLoaded = true;
 
-    var stateByTableId = new Map(); // tableId -> {activeIndex, expandedRowId}
+    var stateByTableId = new Map(); // tableId -> {activeIndex, expandedRowId, selectedRowId}
 
     function getState(table) {
         if (!stateByTableId.has(table.id)) {
-            stateByTableId.set(table.id, { activeIndex: -1, expandedRowId: null });
+            stateByTableId.set(table.id, { activeIndex: -1, expandedRowId: null, selectedRowId: null });
         }
         return stateByTableId.get(table.id);
     }
@@ -263,10 +263,31 @@
         return row.contains(sel.anchorNode) || row.contains(sel.focusNode);
     }
 
+    // The selected row (issue #178): the keyboard cursor / last clicked or expanded row. One per
+    // table, kept after focus leaves it; CSS (table.html) gives it the heavy tint plus accent bar.
+    function markSelected(table, row) {
+        getDataRows(table).forEach(function (r) {
+            if (r !== row && r.dataset.selected) delete r.dataset.selected;
+        });
+        if (row.dataset.selected !== "true") row.dataset.selected = "true";
+        getState(table).selectedRowId = rowIdFromElement(table, row);
+    }
+
+    // A swap (poll redraw, history restore) re-renders the rows without data-selected; put it back
+    // on the remembered row. If that row is gone (paged away), forget it.
+    function restoreSelectedState(table) {
+        var st = getState(table);
+        if (st.selectedRowId === null) return;
+        var row = getDataRow(table, st.selectedRowId);
+        if (!row) { st.selectedRowId = null; return; }
+        markSelected(table, row);
+    }
+
     function setActiveIndex(table, row) {
         var st = getState(table);
         var idx = getDataRows(table).indexOf(row);
         if (idx >= 0) st.activeIndex = idx;
+        markSelected(table, row);
     }
 
     function bindRow(table, row) {
@@ -355,6 +376,7 @@
         getTables().forEach(function (table) {
             bindRows(table);
             restoreExpandedState(table);
+            restoreSelectedState(table);
             watchSize(table);
             refreshExpandable(table);
         });
@@ -420,6 +442,7 @@
     function focusRow(table, row) {
         var all = getDataRows(table);
         getState(table).activeIndex = all.indexOf(row);
+        markSelected(table, row);
         row.focus();
         // Focus alone scrolls only if the row is off-screen; nearest keeps an on-screen row still.
         if (row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
@@ -496,6 +519,7 @@
     // Drop the remembered open row (and its keymap layer) for one table.
     function forgetOpenRow(table) {
         var st = getState(table);
+        st.selectedRowId = null;
         if (st.expandedRowId !== null) {
             st.expandedRowId = null;
             if (window.keymap) window.keymap.popLayer('table-expand.' + table.id);

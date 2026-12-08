@@ -60,6 +60,7 @@ class ThemesCssContrastTest {
         "page", "surface", "surface-2", "band", "line", "line-strong",
         "ink", "ink-muted", "label", "link",
         "accent", "accent-ink", "accent-soft",
+        "row-hover", "row-selected",
         "ok", "warn", "bad", "ok-soft", "warn-soft", "bad-soft", "vis-private",
         "type-webpage", "type-article", "type-pdf", "type-video", "type-email", "type-github", "type-note", "type-other",
         "type-document", "type-blog", "type-forum", "type-social", "type-image", "type-data", "type-code",
@@ -77,7 +78,7 @@ class ThemesCssContrastTest {
     private val contentText = listOf("ink", "ink-muted", "label", "link", "accent", "ok", "warn", "bad", "vis-private",
         "type-webpage", "type-article", "type-pdf", "type-video", "type-email", "type-github", "type-note", "type-other",
         "type-document", "type-blog", "type-forum", "type-social", "type-image", "type-data", "type-code")
-    private val contentBackgrounds = listOf("page", "surface", "surface-2", "band", "accent-soft")
+    private val contentBackgrounds = listOf("page", "surface", "surface-2", "band", "accent-soft", "row-hover", "row-selected")
     private val statusFills = mapOf("ok" to "ok-soft", "warn" to "warn-soft", "bad" to "bad-soft")
 
     private val pairs: List<Pair<String, String>> = buildList {
