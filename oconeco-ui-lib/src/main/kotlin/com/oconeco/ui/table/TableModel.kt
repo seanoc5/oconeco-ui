@@ -1498,6 +1498,13 @@ object ContentTypeGlyphs {
         "github_issue" to Glyph("GitHub issue", "issue", "type-github"),
         "github_pr" to Glyph("GitHub pull request", "git-pull-request", "type-github"),
         "note" to Glyph("Note", "note", "type-note"),
+        "document" to Glyph("Document", "document", "type-document"),
+        "blog_post" to Glyph("Blog post", "blog", "type-blog"),
+        "forum_post" to Glyph("Forum post", "forum-post", "type-forum"),
+        "social_media" to Glyph("Social media", "social", "type-social"),
+        "image" to Glyph("Image", "image", "type-image"),
+        "data" to Glyph("Data", "database", "type-data"),
+        "code" to Glyph("Code", "code", "type-code"),
         "other" to Glyph("Other", "dot", "type-other"),
     )
 

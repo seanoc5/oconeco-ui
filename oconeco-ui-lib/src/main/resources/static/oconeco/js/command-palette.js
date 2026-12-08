@@ -2196,7 +2196,9 @@
     var searchInList = null; // [{key,label,defaultOn,on}] or null (not loaded, or this caller has no person: API key)
     var searchInLocked = false; // a GUEST can read the choice but not save it
     var searchInLoading = false;
-    var searchInSeq = 0;
+    var searchInSaving = false; // one PUT in flight at a time (oconeco-ui#174)
+    var searchInDirty = false; // the choice changed since the PUT in flight was sent
+    var searchInConfirmed = null; // the list the server last confirmed
     var heuresisSemanticBox = null; // the "Meaning, not just words" label (Content tab only)
     var heuresisReturnFocus = null;
     var heuresisSizeTimer = null;
@@ -2602,19 +2604,34 @@
             .catch(function () { searchInLoading = false; /* a row that cannot load stays hidden: lookups use the shipped defaults */ });
     }
 
-    /** Flips one kind: shown at once, saved server-side, and the next lookup runs with the new choice. */
+    /**
+     * Flips one kind: shown at once, saved server-side, and the next lookup runs with the new choice.
+     * Saves are serialized (oconeco-ui#174): one PUT in flight at a time, and toggles made meanwhile collapse into
+     * one follow-up PUT of the latest full state, so the server's last write is always the newest choice.
+     */
     function toggleSearchIn(key) {
         if (!searchInList || searchInLocked) {
             return;
         }
-        var before = searchInList;
+        if (!searchInSaving) {
+            searchInConfirmed = searchInList; // what the server holds right now: where a failed save puts the row back
+        }
         searchInList = searchInFlip(searchInList, key);
-        var seq = ++searchInSeq;
+        searchInDirty = true;
         syncSearchIn();
         if (key === WEB_KIND) {
             rebuildResults(); // the hand-off row needs no server round trip
             renderResults();
         }
+        if (!searchInSaving) {
+            flushSearchIn();
+        }
+    }
+
+    /** Sends the current choice; when the answer lands, sends again if the choice moved meanwhile. */
+    function flushSearchIn() {
+        searchInSaving = true;
+        searchInDirty = false;
         var headers = csrfHeaders();
         headers['Content-Type'] = 'application/json';
         headers['Accept'] = 'application/json';
@@ -2622,7 +2639,8 @@
             .then(function (response) {
                 if (response.status === 403) {
                     searchInLocked = true; // a GUEST: the choice cannot be saved, so put it back and say why
-                    searchInList = before;
+                    searchInDirty = false;
+                    searchInList = searchInConfirmed;
                     syncSearchIn();
                     if (isOpen && currentMode === 'command') {
                         rebuildResults();
@@ -2636,10 +2654,16 @@
                 return response.json();
             })
             .then(function (body) {
-                if (!body || seq !== searchInSeq) {
-                    return; // refused, or a later toggle's answer is the one that counts
+                if (!body) {
+                    return; // refused
                 }
                 var list = searchInOptions(body);
+                if (list.length > 0) {
+                    searchInConfirmed = list;
+                }
+                if (searchInDirty) {
+                    return; // a newer choice is waiting: its answer is the one that counts
+                }
                 if (list.length > 0) {
                     searchInList = list;
                     syncSearchIn();
@@ -2648,13 +2672,19 @@
                     recomputeCommandResults(); // the next lookup, no reload
                 }
             })
-            .catch(function (e) {
-                if (seq !== searchInSeq) {
-                    return;
+            .catch(function () {
+                if (searchInDirty) {
+                    return; // the newer full state is sent next and supersedes this failed one
                 }
-                searchInList = before; // not saved: show what the server still has
+                searchInList = searchInConfirmed; // not saved: show what the server still has
                 syncSearchIn();
                 searchInRow.querySelector('[data-search-in-note]').textContent = 'Could not save. Try again.';
+            })
+            .then(function () {
+                searchInSaving = false;
+                if (searchInDirty && !searchInLocked) {
+                    flushSearchIn();
+                }
             });
     }
 
