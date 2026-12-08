@@ -21,11 +21,11 @@
     if (window.__ocoTableExpandLoaded) return;
     window.__ocoTableExpandLoaded = true;
 
-    var stateByTableId = new Map(); // tableId -> {activeIndex, expandedRowId}
+    var stateByTableId = new Map(); // tableId -> {activeIndex, expandedRowId, selectedRowId}
 
     function getState(table) {
         if (!stateByTableId.has(table.id)) {
-            stateByTableId.set(table.id, { activeIndex: -1, expandedRowId: null });
+            stateByTableId.set(table.id, { activeIndex: -1, expandedRowId: null, selectedRowId: null });
         }
         return stateByTableId.get(table.id);
     }
@@ -257,6 +257,17 @@
             if (r !== row && r.dataset.selected) delete r.dataset.selected;
         });
         if (row.dataset.selected !== "true") row.dataset.selected = "true";
+        getState(table).selectedRowId = rowIdFromElement(table, row);
+    }
+
+    // A swap (poll redraw, history restore) re-renders the rows without data-selected; put it back
+    // on the remembered row. If that row is gone (paged away), forget it.
+    function restoreSelectedState(table) {
+        var st = getState(table);
+        if (st.selectedRowId === null) return;
+        var row = getDataRow(table, st.selectedRowId);
+        if (!row) { st.selectedRowId = null; return; }
+        markSelected(table, row);
     }
 
     function setActiveIndex(table, row) {
@@ -351,6 +362,7 @@
         getTables().forEach(function (table) {
             bindRows(table);
             restoreExpandedState(table);
+            restoreSelectedState(table);
         });
     }
 
@@ -483,6 +495,7 @@
     // Drop the remembered open row (and its keymap layer) for one table.
     function forgetOpenRow(table) {
         var st = getState(table);
+        st.selectedRowId = null;
         if (st.expandedRowId !== null) {
             st.expandedRowId = null;
             if (window.keymap) window.keymap.popLayer('table-expand.' + table.id);

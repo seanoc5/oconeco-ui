@@ -65,4 +65,28 @@ test.describe('row states in the browser', () => {
     await page.evaluate(() => document.activeElement && document.activeElement.blur());
     await expect(page.locator('#t-row-2')).toHaveAttribute('data-selected', 'true');
   });
+  test('only the cursor row has the bar: an open row that is not selected gets none', async ({ page }) => {
+    await page.locator('#t-row-1 .lbl').click();      // open + select A
+    await expect(page.locator('#t-row-1')).toHaveAttribute('data-expanded', 'true');
+    await page.keyboard.press('j');                   // cursor moves to B
+    await expect(page.locator('#t-row-2')).toHaveAttribute('data-selected', 'true');
+    await expect(page.locator('#t-row-1')).toHaveAttribute('data-expanded', 'true');
+    expect(await bar(page, 2)).toContain('3px');
+    expect(await bar(page, 1)).toBe('none');
+    expect(await bar(page, 3)).toBe('none');
+  });
+
+  test('selection survives an htmx-style swap of the rows', async ({ page }) => {
+    await page.locator('#t-row-2 .lbl').click();
+    await expect(page.locator('#t-row-2')).toHaveAttribute('data-selected', 'true');
+    // Re-render the tbody from scratch (no data-selected / data-expanded), as a polled redraw does.
+    await page.evaluate(() => {
+      const tb = document.querySelector('#t tbody');
+      tb.innerHTML = tb.innerHTML.replace(/ data-selected="true"/g, '').replace(/data-expanded="true"/g, 'data-expanded="false"');
+      document.body.dispatchEvent(new CustomEvent('htmx:load', { bubbles: true, detail: { elt: tb } }));
+    });
+    await expect(page.locator('#t-row-2')).toHaveAttribute('data-selected', 'true');
+    await expect(page.locator('#t-row-1')).not.toHaveAttribute('data-selected', 'true');
+    expect(await bar(page, 2)).toContain('3px');
+  });
 });

@@ -64,7 +64,9 @@ class TableRowExpandTest {
         assertFalse(html.contains("sr-only\">Expand"), html)
         // header: primary + one column; the detail row spans exactly that
         assertEquals(2, Regex("<th ").findAll(html.substringBefore("</thead>")).count(), html)
-        assertContains(html, "[&[data-expanded=true]]:shadow-")
+        // open-but-not-selected row: lighter raised background only, never the accent bar
+        assertContains(html, "[&[data-expanded=true]:not([data-selected=true])]:bg-row-hover")
+        assertFalse(html.contains("[&[data-expanded=true]]:shadow-"), html)
         // selected row (178): heavy tint plus the 3px accent bar; hover is the light tint
         assertContains(html, "[&[data-selected=true]]:bg-row-selected")
         assertContains(html, "[&[data-selected=true]]:shadow-[inset_3px_0_0_0_var(--accent)]")
