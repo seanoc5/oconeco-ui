@@ -98,6 +98,13 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
    muted (~25% opacity, `.cell-empty`; the lib does it). Column `title` is a header hover
    card, never `title=`. Fading-green freshness tokens `--fresh-1`…`--fresh-4` on a
    fast (days/weeks) or slow (months/years) scale, never red.
+   **Glyph cells** (decided 2026-12-08): a categorical column with about 10 or fewer
+   values (content type, status, kind) uses `Cell.glyph(key, label, colorToken, icon)`, or
+   `Cell.contentType(type)` for the shared type map (`--type-*` tokens): a ~14px coloured
+   icon, label in a hover card (never `title=`), narrow column. More values keep the text
+   badge. Dates default to the stacked `Cell.dateStacked(instant)` (compact date over a
+   muted `today` / `yesterday` / `4 wk` / `2 y`, full form in the hover) where row height
+   allows; one-line rows use `Cell.dateCompact`.
 10. An empty state that says why it's empty (filters active?).
     Per-view settings live in **one "Table settings" menu** per table (the lib's
     `oconeco/column-chooser :: chooser(table)`, corpusminder #1283/#1329; formerly the

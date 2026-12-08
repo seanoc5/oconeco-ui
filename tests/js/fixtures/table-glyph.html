@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>table-glyph fixture</title>
+<script src="load.js" data-widgets="hover-card"></script>
+<body>
+  <!-- Mirrors what Cell.contentType("pdf") (oconeco/glyph :: cell) and Cell.dateStacked render (issue #179):
+       the label lives in a hover card, never in a title attribute. -->
+  <table id="t"><tbody><tr>
+    <td><span class="inline-flex"><span id="glyph" tabindex="0" role="img" aria-label="PDF" data-glyph="pdf"
+          style="color:var(--type-pdf)" data-hover-card-trigger="glyph-card-1">
+        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/></svg>
+        <span class="sr-only">PDF</span></span>
+      <div id="glyph-card-1" class="hidden" popover="auto" role="tooltip">PDF</div></span></td>
+    <td><span id="date" class="inline-flex flex-col" tabindex="0" data-hover-card-trigger="glyph-card-2"><span>12-08</span><span>today</span></span>
+      <div id="glyph-card-2" class="hidden" popover="auto" role="tooltip">today &mdash; Tuesday 2026-12-08 09:00 EST</div></td>
+  </tr></tbody></table>
+</body>
