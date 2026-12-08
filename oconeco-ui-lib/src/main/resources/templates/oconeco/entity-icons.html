@@ -147,6 +147,40 @@
         <circle cx="15" cy="19" r="1"/>
     </g>
 
+    <!-- content-type glyphs (issue #179; see ContentTypeGlyphs): Lucide file-text / file / video / mail / git-pull-request / circle-dot / dot -->
+    <g th:case="'file-text'">
+        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+        <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+        <path d="M10 9H8"/>
+        <path d="M16 13H8"/>
+        <path d="M16 17H8"/>
+    </g>
+    <g th:case="'file'">
+        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+        <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+    </g>
+    <g th:case="'video'">
+        <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/>
+        <rect x="2" y="6" width="14" height="12" rx="2"/>
+    </g>
+    <g th:case="'mail'">
+        <rect width="20" height="16" x="2" y="4" rx="2"/>
+        <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+    </g>
+    <g th:case="'git-pull-request'">
+        <circle cx="18" cy="18" r="3"/>
+        <circle cx="6" cy="6" r="3"/>
+        <path d="M13 6h3a2 2 0 0 1 2 2v7"/>
+        <line x1="6" x2="6" y1="9" y2="21"/>
+    </g>
+    <g th:case="'issue'">
+        <circle cx="12" cy="12" r="10"/>
+        <circle cx="12" cy="12" r="1"/>
+    </g>
+    <g th:case="'dot'">
+        <circle cx="12" cy="12" r="4" fill="currentColor"/>
+    </g>
+
     <g th:case="*"></g>
 </svg>
 

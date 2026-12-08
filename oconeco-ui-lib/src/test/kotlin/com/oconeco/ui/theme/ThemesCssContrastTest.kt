@@ -62,6 +62,7 @@ class ThemesCssContrastTest {
         "accent", "accent-ink", "accent-soft",
         "row-hover", "row-selected",
         "ok", "warn", "bad", "ok-soft", "warn-soft", "bad-soft", "vis-private",
+        "type-webpage", "type-article", "type-pdf", "type-video", "type-email", "type-github", "type-note", "type-other",
         "sidebar-bg", "sidebar-hover", "sidebar-ink", "sidebar-muted", "sidebar-active-bg", "sidebar-active-ink",
         "header-bg", "header-ink", "header-muted",
         "stripe-1", "stripe-2", "stripe-3",
@@ -73,7 +74,8 @@ class ThemesCssContrastTest {
      * their own soft fill (and only their own: "ok on warn-soft" never occurs); the menu and
      * header have their own text/background groups.
      */
-    private val contentText = listOf("ink", "ink-muted", "label", "link", "accent", "ok", "warn", "bad", "vis-private")
+    private val contentText = listOf("ink", "ink-muted", "label", "link", "accent", "ok", "warn", "bad", "vis-private",
+        "type-webpage", "type-article", "type-pdf", "type-video", "type-email", "type-github", "type-note", "type-other")
     private val contentBackgrounds = listOf("page", "surface", "surface-2", "band", "accent-soft", "row-hover", "row-selected")
     private val statusFills = mapOf("ok" to "ok-soft", "warn" to "warn-soft", "bad" to "bad-soft")
 
@@ -134,6 +136,14 @@ class ThemesCssContrastTest {
     fun `the at-theme mapping covers every token`() {
         for (token in requiredTokens) {
             assertTrue("--color-$token: var(--$token);" in css, "@theme inline lacks a mapping for --$token")
+        }
+    }
+
+    @Test
+    fun `every theme defines every token the content-type glyph map uses (issue 179)`() {
+        for ((id, tokens) in themes) {
+            val missing = com.oconeco.ui.table.ContentTypeGlyphs.TOKENS.filter { it !in tokens }
+            assertTrue(missing.isEmpty(), "theme $id lacks content-type tokens: $missing")
         }
     }
 }

@@ -23,6 +23,9 @@
  *   status          --ok --warn --bad (text colours) and --ok-soft --warn-soft --bad-soft (fills)
  *   visibility      --vis-private (purple text/glyph colour for a private row; oconeco/visibility
  *                   fragment, policy section 5 "Visibility glyph"; public uses plain --ink)
+ *   content type    --type-webpage --type-article --type-pdf --type-video --type-email --type-github
+ *                   --type-note --type-other (glyph colours for a categorical Type column;
+ *                   ContentTypeGlyphs / Cell.glyph, policy section 5 "Glyph cells")
  *   left menu       --sidebar-bg --sidebar-hover --sidebar-ink --sidebar-muted
  *                   --sidebar-active-bg --sidebar-active-ink
  *   header          --header-bg --header-ink --header-muted
@@ -63,6 +66,14 @@
   --color-warn-soft: var(--warn-soft);
   --color-bad-soft: var(--bad-soft);
   --color-vis-private: var(--vis-private);
+  --color-type-webpage: var(--type-webpage);
+  --color-type-article: var(--type-article);
+  --color-type-pdf: var(--type-pdf);
+  --color-type-video: var(--type-video);
+  --color-type-email: var(--type-email);
+  --color-type-github: var(--type-github);
+  --color-type-note: var(--type-note);
+  --color-type-other: var(--type-other);
   --color-sidebar-bg: var(--sidebar-bg);
   --color-sidebar-hover: var(--sidebar-hover);
   --color-sidebar-ink: var(--sidebar-ink);
@@ -97,6 +108,14 @@
   --warn-soft: #FBEBD0;
   --bad-soft: #FBE1E1;
   --vis-private: #6A2C9C;
+  --type-webpage: #14598F;
+  --type-article: #1F6B5A;
+  --type-pdf: #9C2A5E;
+  --type-video: #4A3FB0;
+  --type-email: #7F5200;
+  --type-github: #333D47;
+  --type-note: #6B5E00;
+  --type-other: #52585F;
   --header-ink: #FFFFFF;
 }
 
@@ -254,6 +273,14 @@
   --warn-soft: #3A2A10;
   --bad-soft: #3D1A1A;
   --vis-private: #C9A6F5;
+  --type-webpage: #7DB6F0;
+  --type-article: #7FD6C0;
+  --type-pdf: #F29BC4;
+  --type-video: #B3A8FF;
+  --type-email: #F2C46D;
+  --type-github: #B4C0CC;
+  --type-note: #E0D26A;
+  --type-other: #9AA4B0;
   --sidebar-bg: #0B0E12;
   --sidebar-hover: #171B21;
   --sidebar-ink: #E6E9ED;
@@ -292,6 +319,14 @@
   --warn-soft: #FFF0D6;
   --bad-soft: #FFE3E3;
   --vis-private: #5A1A8A;
+  --type-webpage: #0033CC;
+  --type-article: #005A46;
+  --type-pdf: #8A0040;
+  --type-video: #3A1FA0;
+  --type-email: #6B3A00;
+  --type-github: #000000;
+  --type-note: #524800;
+  --type-other: #2E2E2E;
   --sidebar-bg: #000000;
   --sidebar-hover: #1A1A1A;
   --sidebar-ink: #FFFFFF;
@@ -319,7 +354,7 @@
   --accent: #0C2340;
   --accent-soft: #F2E2BC;
   --row-hover: #F0F2F4;
-  --row-selected: #CED3D9;
+  --row-selected: #D9DDE2;
   --sidebar-bg: #D89B2B;
   --sidebar-hover: #C98C1F;
   --sidebar-ink: #0C2340;

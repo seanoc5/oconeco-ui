@@ -103,6 +103,13 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
    left bar, kept when the pointer leaves, and unchanged by hovering it (`data-selected`, set by
    `table-expand.js`). The expand cue is a muted chevron `▸` (60% opacity until row hover, turns
    when open), never `↗`; the lib draws both.
+   **Glyph cells** (decided 2026-12-08): a categorical column with about 10 or fewer
+   values (content type, status, kind) uses `Cell.glyph(key, label, colorToken, icon)`, or
+   `Cell.contentType(type)` for the shared type map (`--type-*` tokens): a ~14px coloured
+   icon, label in a hover card (never `title=`), narrow column. More values keep the text
+   badge. Dates default to the stacked `Cell.dateStacked(instant)` (compact date over a
+   muted `today` / `yesterday` / `4 wk` / `2 y`, full form in the hover) where row height
+   allows; one-line rows use `Cell.dateCompact`.
 10. An empty state that says why it's empty (filters active?).
     Per-view settings live in **one "Table settings" menu** per table (the lib's
     `oconeco/column-chooser :: chooser(table)`, corpusminder #1283/#1329; formerly the
