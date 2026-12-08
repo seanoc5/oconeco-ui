@@ -54,9 +54,16 @@ class CellTest {
 
     @Test
     fun `glyph map covers every listed type and falls back for an unknown one (issue 179)`() {
-        for (k in listOf("webpage", "article", "pdf", "video", "email", "github_issue", "github_pr", "note", "other")) {
+        for (k in listOf("webpage", "article", "pdf", "video", "email", "github_issue", "github_pr", "note", "other",
+            "document", "blog_post", "forum_post", "social_media", "image", "data", "code")) {
             assertTrue(k in ContentTypeGlyphs.MAP, "missing $k")
         }
+        assertEquals(16, ContentTypeGlyphs.MAP.size)
+        val newSeven = listOf("document", "blog_post", "forum_post", "social_media", "image", "data", "code").map { ContentTypeGlyphs.MAP.getValue(it) }
+        assertEquals(7, newSeven.map { it.icon }.toSet().size, "icons must be distinct")
+        assertEquals(7, newSeven.map { it.colorToken }.toSet().size, "tokens must be distinct")
+        assertTrue(newSeven.none { it.icon == "dot" }, "no new type may use the fallback dot")
+        assertEquals("Blog post", ContentTypeGlyphs.forKey("BLOG_POST").label)
         assertEquals("PDF", ContentTypeGlyphs.forKey("PDF").label)
         assertEquals("GitHub issue", ContentTypeGlyphs.forKey("GitHub issue").label)
         assertEquals("git-pull-request", ContentTypeGlyphs.forKey("github-pr").icon)
