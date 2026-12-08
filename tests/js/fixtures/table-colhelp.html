@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>table-colhelp fixture</title>
+<script src="load.js" data-widgets="hover-card"></script>
+<body>
+  <!-- Mirrors oconeco/table.html's column-header help (issue #176): the trigger sits on the focusable
+       element (sort link, or a tabindex=0 label span when not sortable), never on the <th>. -->
+  <table id="forums"><thead><tr>
+    <th><a id="sortable-link" href="#s" data-hover-card-trigger="forums-colhelp-docs">Docs</a>
+      <div id="forums-colhelp-docs" class="hidden" popover="auto" role="tooltip">Documents in this forum</div></th>
+    <th><span id="plain-label" tabindex="0" data-hover-card-trigger="forums-colhelp-owner">Owner</span>
+      <div id="forums-colhelp-owner" class="hidden" popover="auto" role="tooltip">Who owns it</div></th>
+  </tr></thead><tbody><tr><td>x</td><td>y</td></tr></tbody></table>
+</body>

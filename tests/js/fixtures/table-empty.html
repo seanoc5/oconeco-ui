@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>table-empty fixture</title>
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css">
+<body>
+  <!-- Mirrors what oconeco/table.html and Cell.number(0) render: an empty cell is
+       <span class="cell-empty">&mdash;</span>, a zero keeps its compact/full spans plus cell-empty. -->
+  <table id="t">
+    <tbody>
+      <tr>
+        <td id="empty"><span class="cell-empty">&mdash;</span></td>
+        <td id="zero"><span class="cell-number-compact cell-empty" title="0">0</span></td>
+        <td id="real"><span class="cell-number-compact" title="12">12</span></td>
+      </tr>
+    </tbody>
+  </table>
+</body>

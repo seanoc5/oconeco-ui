@@ -216,4 +216,55 @@ class TableTreeTest {
         assertFalse(html.contains("forums-row-4"), "non-matching siblings are gone")
         assertEquals(emptyList(), TreeRows.keepMatchesWithAncestors(rows) { false })
     }
+
+    @Test
+    fun `tree table the page expands itself, no entityIcon means no leading glyph, no Show all (issue 176)`() {
+        // The corpusminder forums case: a detail fragment without expandable() leaves expandMode null.
+        val html = render(builder().detailRowFragment("test/table-detail :: detail").tree().build())
+        assertFalse(html.contains("<button type=\"button\" data-table-expand-toggle"), html)
+        assertFalse(html.contains("<button type=\"button\" data-table-show-all"), html)
+        assertFalse(html.contains("data-table-show-all-dialog"), html)
+        assertFalse(html.contains(">Show all"), html)
+        assertFalse(html.contains("<svg"), "no fake expand glyph: $html")
+    }
+
+    @Test
+    fun `tree table the page expands itself, with an entityIcon draws that icon and no Show all`() {
+        val html = render(builder().entityIcon("forum").detailRowFragment("test/table-detail :: detail").tree().build())
+        assertTrue(html.contains("<svg"), html)
+        assertFalse(html.contains("<button type=\"button\" data-table-expand-toggle"), html)
+        assertFalse(html.contains(">Show all"), html)
+    }
+
+    @Test
+    fun `column title renders a hover card, not a title attribute, and rows hover visibly (issue 176)`() {
+        val html = render(
+            TableModelBuilder("forums", "/forums").primaryColumn("Name")
+                .column("docs", "Docs", title = "Documents in this forum")
+                .rows(listOf(TableRow(id = 9, primaryLabel = "Bare", primaryHref = null))).page(0, 25, 1, 1, 1).build()
+        )
+        assertFalse(Regex("<th[^>]*title=").containsMatchIn(html), html)
+        assertContains(html, "data-hover-card-trigger=\"forums-colhelp-docs\"")
+        assertContains(html, "id=\"forums-colhelp-docs\"")
+        assertContains(html, "Documents in this forum")
+        assertContains(html, "hover:bg-accent/10")
+        assertFalse(html.contains("hover:bg-surface-2 focus-visible"), "row hover token replaced")
+        assertContains(html, "cell-empty") // rows lack a 'docs' cell -> muted dash
+    }
+
+    @Test
+    fun `column help trigger sits on a focusable element, never the th (issue 176)`() {
+        val html = render(
+            TableModelBuilder("forums", "/forums").primaryColumn("Name")
+                .column("docs", "Docs", title = "Documents in this forum", sortable = true)
+                .column("owner", "Owner", title = "Who owns it")
+                .rows(listOf(TableRow(id = 9, primaryLabel = "Bare", primaryHref = null))).page(0, 25, 1, 1, 1).build()
+        )
+        assertFalse(Regex("<th[^>]*data-hover-card-trigger").containsMatchIn(html), html)
+        assertTrue(Regex("<a[^>]*data-hover-card-trigger=\"forums-colhelp-docs\"").containsMatchIn(html), html)
+        assertTrue(
+            Regex("<span[^>]*tabindex=\"0\"[^>]*data-hover-card-trigger=\"forums-colhelp-owner\"|<span[^>]*data-hover-card-trigger=\"forums-colhelp-owner\"[^>]*tabindex=\"0\"")
+                .containsMatchIn(html), html
+        )
+    }
 }

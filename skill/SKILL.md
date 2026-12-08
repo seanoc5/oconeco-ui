@@ -91,9 +91,12 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
    search bar offers a **side-by-side narrow compare**: one column per engine showing
    rank, primary field and snippet, with items only one engine found highlighted.
 9. **Dense:** table text 12.5px, cells about `px-3 py-1.5`, no cards on index pages,
-   no `p-6` slabs. Numbers `tabular-nums` and right-aligned. Dates: "3 h ago",
-   "yesterday", "4 days ago", "3 weeks ago", then `yyyy-MM-dd` from one month on; exact
-   time in the hover card; fading-green freshness tokens `--fresh-1`…`--fresh-4` on a
+   no `p-6` slabs. Numbers `tabular-nums` and right-aligned. Dates are compact (decided
+   2026-12-07): `3 h`, `2 d`, `3 wk`, `2 mo`, `1 y` (`Cell.agoCompact`), or an absolute
+   `MM-dd` this year / `yyyy-MM-dd` earlier (`Cell.dateCompact`); the full form ("2 months
+   ago — Tuesday 2026-10-03 15:15 EST") is in the hover. Empty (`—`) and zero cells render
+   muted (~25% opacity, `.cell-empty`; the lib does it). Column `title` is a header hover
+   card, never `title=`. Fading-green freshness tokens `--fresh-1`…`--fresh-4` on a
    fast (days/weeks) or slow (months/years) scale, never red.
 10. An empty state that says why it's empty (filters active?).
     Per-view settings live in **one "Table settings" menu** per table (the lib's

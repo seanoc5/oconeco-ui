@@ -8,6 +8,7 @@ import java.math.BigDecimal
 import java.nio.charset.StandardCharsets
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -172,6 +173,31 @@ data class Cell(val kind: CellKind, val text: String? = null, val html: String? 
         }
 
         /**
+         * Compact relative time (issue #176): `3 h`, `2 d`, `3 wk`, `2 mo`, `1 y` ([RelativeTime.agoCompact]),
+         * with the full form ("2 months ago -- Tuesday 2026-10-03 15:15 EST", [RelativeTime.full]) as the
+         * span's tooltip. Null renders the muted dash. [zone] defaults to the server zone.
+         */
+        @JvmOverloads
+        fun agoCompact(instant: Instant?, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): Cell {
+            if (instant == null) return empty()
+            return html(dateSpan(RelativeTime.agoCompact(instant, now), RelativeTime.full(instant, now, zone)))
+        }
+
+        /**
+         * Compact absolute date (issue #176): `MM-dd` in the current year, `yyyy-MM-dd` for older
+         * (or future-year) dates -- a bare `09-30` on a 2024 row would read as this year. Same
+         * full-form tooltip as [agoCompact]. Null renders the muted dash.
+         */
+        @JvmOverloads
+        fun dateCompact(instant: Instant?, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): Cell {
+            if (instant == null) return empty()
+            return html(dateSpan(RelativeTime.dateCompact(instant, now, zone), RelativeTime.full(instant, now, zone)))
+        }
+
+        private fun dateSpan(shown: String, full: String) =
+            "<span class=\"tabular-nums\" title=\"${HtmlUtils.htmlEscape(full)}\">${HtmlUtils.htmlEscape(shown)}</span>"
+
+        /**
          * Compact/full-toggle numeric cell (issue #1301): renders both of [CompactNumber]'s two
          * pre-formatted strings for [value] -- the compact one (`12.3k`) visible by default, with
          * the full one (`12,345`) as its `title` tooltip, and the full one hidden alongside it.
@@ -190,7 +216,7 @@ data class Cell(val kind: CellKind, val text: String? = null, val html: String? 
          * unchanged from before this param existed).
          */
         fun number(value: Long, lowerBound: Boolean = false): Cell =
-            numberToggleCell(CompactNumber.compact(value), CompactNumber.full(value), lowerBound)
+            numberToggleCell(CompactNumber.compact(value), CompactNumber.full(value), lowerBound, value == 0L)
 
         /**
          * [BigDecimal] variant of [number] (issue #1303) -- for a metric that can carry a
@@ -199,14 +225,16 @@ data class Cell(val kind: CellKind, val text: String? = null, val html: String? 
          * ([CompactNumber.compact]/[CompactNumber.full]).
          */
         fun number(value: BigDecimal, lowerBound: Boolean = false): Cell =
-            numberToggleCell(CompactNumber.compactDecimal(value), CompactNumber.fullDecimal(value), lowerBound)
+            numberToggleCell(CompactNumber.compactDecimal(value), CompactNumber.fullDecimal(value), lowerBound, value.signum() == 0)
 
-        private fun numberToggleCell(compact: String, full: String, lowerBound: Boolean): Cell {
+        private fun numberToggleCell(compact: String, full: String, lowerBound: Boolean, isZero: Boolean): Cell {
             val compactTitle = if (lowerBound) "$full (${CompactNumber.lowerBoundNote()})" else full
             val fullTitleAttr = if (lowerBound) " title=\"${HtmlUtils.htmlEscape(CompactNumber.lowerBoundNote())}\"" else ""
+            // A zero is muted (issue #176): visible, but it stops competing with real numbers.
+            val muted = if (isZero) " cell-empty" else ""
             return html(
-                "<span class=\"cell-number-compact\" title=\"${HtmlUtils.htmlEscape(compactTitle)}\">${HtmlUtils.htmlEscape(compact)}</span>" +
-                    "<span class=\"cell-number-full\"$fullTitleAttr>${HtmlUtils.htmlEscape(full)}</span>"
+                "<span class=\"cell-number-compact$muted\" title=\"${HtmlUtils.htmlEscape(compactTitle)}\">${HtmlUtils.htmlEscape(compact)}</span>" +
+                    "<span class=\"cell-number-full$muted\"$fullTitleAttr>${HtmlUtils.htmlEscape(full)}</span>"
             )
         }
 
@@ -344,6 +372,43 @@ object RelativeTime {
         val years = Math.round(days / 365.0)
         return "$years " + (if (years == 1L) "year ago" else "years ago")
     }
+
+    private val FULL_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd HH:mm z", Locale.US)
+
+    /**
+     * Compact form (issue #176): `now`, `5 min`, `3 h`, `2 d`, `3 wk`, `2 mo`, `1 y`. Same rounding and
+     * thresholds as [ago]; the unit is the only difference.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun agoCompact(instant: Instant, now: Instant = Instant.now()): String {
+        val seconds = Duration.between(instant, now).seconds.coerceAtLeast(0)
+        if (seconds < 45) return "now"
+        val minutes = Math.round(seconds / 60.0)
+        if (minutes < 60) return "$minutes min"
+        val hours = Math.round(minutes / 60.0)
+        if (hours < 24) return "$hours h"
+        val days = Math.round(hours / 24.0)
+        if (days < 7) return "$days d"
+        if (days < 30) return "${Math.round(days / 7.0)} wk"
+        if (days < 365) return "${Math.round(days / 30.0)} mo"
+        return "${Math.round(days / 365.0)} y"
+    }
+
+    /** `MM-dd` for a date in [now]'s year (in [zone]), `yyyy-MM-dd` otherwise (issue #176). */
+    @JvmStatic
+    @JvmOverloads
+    fun dateCompact(instant: Instant, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String {
+        val date = instant.atZone(zone).toLocalDate()
+        val pattern = if (date.year == now.atZone(zone).year) "MM-dd" else "yyyy-MM-dd"
+        return DateTimeFormatter.ofPattern(pattern, Locale.US).format(date)
+    }
+
+    /** Hover text for the compact forms: "2 months ago -- Tuesday 2026-10-03 15:15 EST" (server zone, weekday, 24 h). */
+    @JvmStatic
+    @JvmOverloads
+    fun full(instant: Instant, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String =
+        ago(instant, now) + " \u2014 " + FULL_FORMAT.format(instant.atZone(zone))
 }
 
 /**
@@ -713,7 +778,7 @@ data class TableModel(
      * The leading glyph's `oconeco/entity-icons` name for every row (UI policy §5 "The label is the only link;
      * the leading glyph expands"): `topic`, `question`, ... It is the expand button at the start of the primary cell. A row with a [TableRow.primaryHref]
      * renders its label as the row's one link to the detail page.
-     * Null (and no [TableRow.entityIcon]) falls back to `expand` (the maximize icon, since the glyph is the expand button).
+     * Null (and no [TableRow.entityIcon]) falls back to `expand` where the glyph is the expand button; a table with no expand mode (every tree table) draws no glyph at all then (issue #176).
      */
     val entityIcon: String? = null,
     /**
