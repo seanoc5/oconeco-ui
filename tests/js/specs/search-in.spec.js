@@ -139,3 +139,14 @@ test('a GUEST (save refused with 403) gets the choice put back and the row disab
   await expect(kind(page, 'Comment')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.heuresis-searchin-note')).toContainText('Sign in');
 });
+
+test('the Web switch is hidden on the Records tab and shown on All (#175)', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  await page.keyboard.press('Control+K');
+  await expect(kind(page, 'Web')).toBeVisible();
+  await page.locator('[role="tab"]', { hasText: 'Records' }).click();
+  await expect(kind(page, 'Forum')).toBeVisible();
+  await expect(kind(page, 'Web')).toBeHidden();
+  await page.locator('[role="tab"]', { hasText: 'All' }).click();
+  await expect(kind(page, 'Web')).toBeVisible();
+});

@@ -2553,6 +2553,8 @@
             b.textContent = option.label;
             b.title = searchInLocked ? 'Sign in with an account to save this choice' : (option.on ? 'Searching ' : 'Not searching ') + option.label;
             b.disabled = searchInLocked;
+            // The Web hand-off row is listed on the All tab only, so the switch does nothing on Records (#175).
+            b.hidden = option.key === WEB_KIND && heuresisOnly === 'records';
         });
         searchInRow.querySelector('[data-search-in-note]').textContent = searchInLocked ? 'Sign in with an account to save this choice.' : '';
     }
