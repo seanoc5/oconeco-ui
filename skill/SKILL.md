@@ -422,6 +422,12 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
   modules.
 - Server-to-client events go in `HX-Trigger` (`entitySaved`, `toast`).
 - Use `hx-indicator` on the loading region and `hx-disabled-elt` on submit.
+- **Click feedback is global**: the layout loads `oconeco/js/click-feedback.js` and
+  `oconeco/css/click-feedback.css`, which put a top progress bar and a busy state
+  (`aria-busy`, `htmx-request`) on every same-origin link click, form submit and htmx request
+  after 150 ms. Never add a per-link `onclick` or a per-button `hx-indicator` for this; opt a
+  background element out with `data-no-progress` (polls using `every` are skipped already).
+  Details: `docs/oconeco-ui-lib.md`, "Click feedback".
 - After a swap, `autofocus` the intended element. Status text goes in `aria-live`.
 - Each app has an **`/admin/ui-kit`** page rendering every component in every state
   (including the state pill: on, off, busy and destructive-confirm).
