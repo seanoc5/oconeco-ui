@@ -251,3 +251,15 @@ test('a slow answer to an old keystroke never overwrites the list for the new te
   await expect(page.locator('[data-table-search-status]')).toHaveText('8 suggestions');
   await expect(options(page).first().locator('mark').first()).toHaveText(/^report$/i);
 });
+
+test('Enter pressed before the suggestions arrive applies the search and the list never opens afterwards', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.goto(`${ORIGIN}/desk`);
+  await input(page).pressSequentially('road', { delay: 10 });
+  await page.keyboard.press('Enter'); // inside the 300 ms window: no suggest request has gone out yet
+  await expect.poll(() => rowNames(page)).toEqual(['Roadmap']);
+  await page.waitForTimeout(600);
+  expect(suggestCalls()).toBe(0);
+  await expect(page.locator('#desk-search-list')).toBeHidden();
+  await expect(input(page)).toHaveAttribute('aria-expanded', 'false');
+});

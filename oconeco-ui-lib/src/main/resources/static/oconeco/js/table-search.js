@@ -275,9 +275,10 @@
                 var input = focusedInput();
                 if (!input) return;
                 var s = stateOf(input);
-                if (!s.open) return;
-                if (s.active < 0) { close(input); return; } // nothing selected: the form applies the search
-                if (go(s.options[s.active], event.ctrlKey || event.metaKey)) event.preventDefault();
+                // Nothing selected (or Enter before the list opened): the form applies the search, so drop any
+                // pending or in-flight suggestion request, or the list would pop open over the filtered table.
+                if (!s.open || s.active < 0) { close(input); return; }
+                if (go(s.options[s.active], false)) event.preventDefault();
             }
         });
 
