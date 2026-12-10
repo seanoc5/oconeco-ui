@@ -1,0 +1,57 @@
+width	page	page-hscroll	breadcrumb	crumbs	h1	firstRowPx	rows	inputs<16px	title
+1440	/	ok	-	0	0	-	0	1	SAMlytics Dashboard
+1440	/opportunities	ok	-	1	0	55	20	15	Opportunities - SAM.gov Contract Opportunities
+1440	/opportunities/278e1ebb768b44949b2b489af2923e20	ok	-	2	1	-	0	4	View Opportunity - SAM.gov Contract Opportunities
+1440	/opportunities/summary	ok	-	2	0	32	19	2	Notice summary
+1440	/opportunities/rate	ok	-	2	1	-	0	1	Rate Opportunities
+1440	/opportunities/search	ok	-	2	0	-	0	2	Search Opportunities
+1440	/opportunities/import	ok	-	2	0	65	20	2	Import Opportunities
+1440	/watchlists	ok	-	1	1	50	1	1	Watchlists
+1440	/watchlists/atc	ok	-	2	1	50	37	11	ATC Watchlist
+1440	/naics-codes	ok	-	1	0	38	20	2	NAICS Codes
+1440	/naics-codes/11	ok	-	2	1	-	0	1	NAICS Code: 11 - Agriculture, Forestry, Fishing and Hunting
+1440	/contentChunks	ok	-	0	1	32	50	2	Content Chunks
+1440	/interest-profiles	ok	-	1	0	50	1	2	Interest Profiles
+1440	/lenses	ok	-	1	0	-	0	1	Lenses
+1440	/classification/rules	ok	-	0	1	50	8	2	Classification Rules
+1440	/favorites	ok	-	1	1	-	0	1	My Favorites
+1440	/reminders	ok	-	1	1	-	0	1	Reminders
+1440	/search	ok	-	0	1	-	0	3	Multi-Method Search
+1440	/search/compare	ok	-	0	1	-	0	3	Search Compare
+1440	/help	ok	-	0	1	-	0	1	Help & Overview - SAMlytics
+1440	/profile	ok	-	0	1	-	0	1	My Profile - SAMlytics
+1440	/about	ok	-	0	1	-	0	1	About - SAMlytics
+1440	/profile/tokens	ok	-	0	1	-	0	3	API Tokens - SAMlytics
+1440	/profile/samgov-key	ok	-	0	1	-	0	5	My SAM.gov Key - SAMlytics
+1440	/classification/rules/test	ok	-	0	1	-	0	2	Test Classification Rules
+1440	/opportunities/create	ok	-	2	0	-	0	55	Create Opportunity
+1440	/interest-profiles/create	ok	-	2	0	-	0	10	Create Interest Profile
+1440	/naics-codes/upload	ok	-	2	0	-	0	2	Upload NAICS Codes
+390	/	ok	-	0	0	-	0	0	SAMlytics Dashboard
+390	/opportunities	ok	-	1	0	54	20	0	Opportunities - SAM.gov Contract Opportunities
+390	/opportunities/278e1ebb768b44949b2b489af2923e20	ok	-	2	1	-	0	0	View Opportunity - SAM.gov Contract Opportunities
+390	/opportunities/summary	ok	-	2	0	32	19	0	Notice summary
+390	/opportunities/rate	ok	-	2	1	-	0	0	Rate Opportunities
+390	/opportunities/search	ok	-	2	0	-	0	0	Search Opportunities
+390	/opportunities/import	ok	-	2	0	65	20	0	Import Opportunities
+390	/watchlists	ok	-	1	1	50	1	0	Watchlists
+390	/watchlists/atc	ok	-	2	1	50	37	0	ATC Watchlist
+390	/naics-codes	ok	-	1	0	38	20	0	NAICS Codes
+390	/naics-codes/11	ok	-	2	1	-	0	0	NAICS Code: 11 - Agriculture, Forestry, Fishing and Hunting
+390	/contentChunks	ok	-	0	1	32	50	0	Content Chunks
+390	/interest-profiles	ok	-	1	0	50	1	0	Interest Profiles
+390	/lenses	ok	-	1	0	-	0	0	Lenses
+390	/classification/rules	ok	-	0	1	50	8	0	Classification Rules
+390	/favorites	ok	-	1	1	-	0	0	My Favorites
+390	/reminders	ok	-	1	1	-	0	0	Reminders
+390	/search	ok	-	0	1	-	0	0	Multi-Method Search
+390	/search/compare	ok	-	0	1	-	0	0	Search Compare
+390	/help	ok	-	0	1	-	0	0	Help & Overview - SAMlytics
+390	/profile	ok	-	0	1	-	0	0	My Profile - SAMlytics
+390	/about	ok	-	0	1	-	0	0	About - SAMlytics
+390	/profile/tokens	H-SCROLL 564>390	-	0	1	-	0	0	API Tokens - SAMlytics
+390	/profile/samgov-key	ok	-	0	1	-	0	0	My SAM.gov Key - SAMlytics
+390	/classification/rules/test	ok	-	0	1	-	0	0	Test Classification Rules
+390	/opportunities/create	ok	-	2	0	-	0	0	Create Opportunity
+390	/interest-profiles/create	ok	-	2	0	-	0	0	Create Interest Profile
+390	/naics-codes/upload	ok	-	2	0	-	0	0	Upload NAICS Codes
