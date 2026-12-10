@@ -314,6 +314,8 @@
     var askSessionId = null; // the panel keeps one agent session; follow-ups continue it
     var askBusy = false; // an answer is streaming: the follow-up form waits
     var askSource = null; // EventSource of the answer in flight
+    var askRun = 0; // bumped by every question and follow-up; a late response for an older one is dropped
+    var askStoppedRun = 0; // the run Stop was pressed on, so its late POST response opens no stream
     var askPanel = null;
     var askLog = null;
     var askInput = null;
@@ -2837,6 +2839,7 @@
 
     /** Stop (button or Esc): drops the stream and frees the panel. The server is not told, so it may still finish the answer. */
     function stopAskAnswer() {
+        askStoppedRun = askRun; // also covers a Stop during the POST, before any stream exists
         closeAskStream();
         askWorkEnd();
         setAskBusy(false);
@@ -3013,6 +3016,7 @@
         closeAskStream();
         showAskPanel();
         askSessionId = null;
+        var run = ++askRun;
         askLastQuery = query;
         askLog.innerHTML = '';
         askDiscoverLink.href = discoverAskUrl(query, searchScope(document.body ? document.body.dataset : null));
@@ -3028,10 +3032,19 @@
                 return response.json();
             })
             .then(function (created) {
-                askSessionId = created.sessionId;
+                if (run !== askRun) {
+                    return; // a newer question owns the panel now
+                }
+                askSessionId = created.sessionId; // kept even after Stop, so a follow-up continues this session
+                if (askStoppedRun === run) {
+                    return;
+                }
                 streamAnswer(askSessionId);
             })
             .catch(function (e) {
+                if (run !== askRun || askStoppedRun === run) {
+                    return; // stopped or replaced: already reported
+                }
                 askWorkEnd();
                 setAskBusy(false);
                 addAskNote(e && e.message ? e.message : 'Ask is unavailable right now.');
@@ -3044,21 +3057,33 @@
     /** A follow-up typed in the panel: continues the same agent session. */
     function sendAskFollowUp() {
         var text = askInput ? askInput.value.trim() : '';
-        if (text === '' || askBusy || askSessionId === null) {
+        if (text === '' || askBusy) {
+            return;
+        }
+        if (askSessionId === null) {
+            // Stop was pressed while the first question was still being sent: the session id has not come back yet.
+            addAskNote('Still starting the last question. Try again in a moment.');
             return;
         }
         askInput.value = '';
         addAskTurn(text);
         setAskBusy(true);
+        var run = ++askRun;
         askWorkStart('Thinking');
         postJson(AGENT_ENDPOINT + '/' + askSessionId + '/messages', { message: text })
             .then(function (response) {
                 if (!response.ok) {
                     throw new Error(askFailureText(response));
                 }
+                if (run !== askRun || askStoppedRun === run) {
+                    return; // stopped before the server answered: no stream
+                }
                 streamAnswer(askSessionId);
             })
             .catch(function (e) {
+                if (run !== askRun || askStoppedRun === run) {
+                    return;
+                }
                 askWorkEnd();
                 setAskBusy(false);
                 addAskNote(e && e.message ? e.message : 'Ask is unavailable right now.');

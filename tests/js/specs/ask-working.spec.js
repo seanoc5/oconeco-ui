@@ -99,3 +99,33 @@ test('Esc stops a running answer first, and closes the panel only when nothing i
   await page.keyboard.press('Escape');
   await expect(page.locator('#omnibar-ask-panel')).toHaveClass(/\bhidden\b/); // the fixture has no Tailwind, so test the class
 });
+
+test('Stop pressed while the question is still being sent opens no stream when the reply arrives late', async ({ page }, testInfo) => {
+  await page.clock.install({ time: 0 });
+  await page.addInitScript(() => {
+    window.__sources = [];
+    window.EventSource = class {
+      constructor(url) { this.url = url; this.readyState = 1; this.l = {}; window.__sources.push(this); }
+      addEventListener(type, fn) { (this.l[type] = this.l[type] || []).push(fn); }
+      close() { this.readyState = 2; }
+    };
+  });
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  await page.route('**/api/nav/palette', (r) => r.fulfill({ json: { entries: [] }, headers: { ETag: '"v1"' } }));
+  await page.route('**/api/agent/sessions', async (r) => { await gate; await r.fulfill({ json: { sessionId: 's1' } }); });
+  await page.goto(fixtureUrl('omnibar.html', testInfo) + '&features=search%20ask%20jump');
+  await expect(page.locator('#command-palette-mode-chip')).not.toBeEmpty();
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('?what is the farm bill');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#ask-working')).toHaveAttribute('data-state', 'running');
+  await page.click('#ask-working [data-working-stop]'); // pressed during "Starting", before any session exists
+  await expect(page.locator('#ask-working')).toBeHidden();
+  await expect(page.locator('#omnibar-ask-panel input[type="text"]')).toBeEnabled();
+  release();
+  await page.waitForTimeout(300); // let the POST reply land
+  expect(await page.evaluate(() => window.__sources.length)).toBe(0);
+  await expect(page.locator('#ask-working')).toBeHidden();
+  await expect(page.locator('#omnibar-ask-panel input[type="text"]')).toBeEnabled();
+});
