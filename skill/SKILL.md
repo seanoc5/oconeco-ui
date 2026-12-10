@@ -87,7 +87,14 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
    change: no "Filter" button.** Selects, checkboxes, radios and dates apply at once;
    text applies after `delay:300ms` or on Enter. Collapsed by default unless a filter
    is active; the band shows the count ("Filters (2)"); a real "Clear filters" button
-   shows while one is active.
+   shows while one is active. **The table's search box is `oconeco/table-search`**
+   (`box(...)` on its own, `field(...)` inside the filters panel): search as you type
+   over title and description, the table filters in place, and up to 8 suggestions
+   (title with the match highlighted, a muted snippet) drop under the box from the app's
+   suggest endpoint (`GET <suggestUrl>?q=` returning `role="option"` + `data-href`
+   items; contract in the fragment comment). ↓/↑ move, Enter opens the selected row,
+   Enter with none selected just applies, Esc closes the list, a second Esc leaves the
+   box; Ctrl+/ focuses it. Never hand-write a search input with its own listeners.
 6. **State lives in the URL** (`hx-push-url`, `hx-include` across controls).
    Reloading a filtered, sorted view shows the same rows.
 7. **Inline row expansion** (`e`/F2) for editing. A separate edit page is optional.
@@ -325,7 +332,7 @@ reference pages):
   bar), Ctrl+Q (quits Firefox on Linux), and Ctrl+W/T/N/Tab.
 - Single-letter keys never fire while focus is in an input.
 - **Global keys:** `/` opens the omnibar (always), Ctrl+/ focuses the page's own search
-  box, `?` shows the shortcut list, Ctrl+K opens the omnibar in Command mode (in a Heuresis app:
+  box (`table-search.focus`), `?` shows the shortcut list, Ctrl+K opens the omnibar in Command mode (in a Heuresis app:
   on the last-used tab, see "Omnibar"), Ctrl+J
   opens it in Ask mode, `g` + letter goes to a place, Ctrl+Z / Ctrl+Shift+Z undo/redo
   (outside text fields), and Esc closes the top layer (never navigates).

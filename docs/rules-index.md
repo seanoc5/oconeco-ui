@@ -130,6 +130,9 @@
 | UI-FLT-03 | Text search is debounced (`delay:300ms`). | SK Tables 5 | 2026-10-07 | skill v1 |
 | UI-FLT-04 | Filters apply on change, with no "Filter" button: select, checkbox, radio and date at once, text after `delay:300ms` or on Enter; the request is an in-place htmx GET with `hx-push-url`, back to page 1, keeping sort/cols/size. A `<noscript>` Apply is the only submit button. | SK Tables 5; POL §5 Filters | 2026-12-09 | #191 |
 | UI-FLT-05 | A real "Clear filters" button (`btn-secondary`, not a text link) shows only while a filter is active; it resets every field and applies. Esc inside a field never clears it. | POL §5 Filters | 2026-12-09 | #191 |
+| UI-FLT-06 | The table's search box is `oconeco/table-search` (`box(...)` alone, or `field(...)` inside the filters panel), never a hand-written input: search as you type over title and description, the table filters in place and up to 8 suggestions (highlighted title, muted snippet) drop under the box from an app suggest endpoint (`GET <suggestUrl>?q=`, `role="option"` + `data-href` items). | SK Tables 5; POL §5 Table search | 2026-12-09 | #192 |
+| UI-FLT-07 | The search box is an accessible combobox (`role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`, listbox and option roles) and is `type="text"`, never `type="search"`. | POL §5 Table search | 2026-12-09 | #192 |
+| UI-FLT-08 | Search-box keys: Ctrl+/ focuses it; ↓/↑ move through the suggestions; Enter opens the selected row, with none selected it only applies; Esc closes the list, a second Esc leaves the box. All through `keymap.js`, no raw keydown listener, single letters never fire in the box. | SK Tables 5; POL §5 Table search | 2026-12-09 | #192 |
 
 ## Panels (PNL)
 
