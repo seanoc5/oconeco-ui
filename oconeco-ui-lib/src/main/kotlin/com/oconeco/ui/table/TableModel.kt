@@ -827,6 +827,13 @@ data class TableModel(
      * `<table>` so the exception is visible in the page source.
      */
     val wrapRowsReason: String? = null,
+    /**
+     * Table-level switch for the pop-out column (issue #195). Null (the default) infers it from the
+     * rows ([hasPopout]). A page that renders ONE row on its own (a `row.pollHref` endpoint swapping the
+     * `dataRow` fragment) must set this to the full table's value via [TableModelBuilder.popoutColumn],
+     * else a one-row model with no detail URL drops the cell and the row is a cell short of the header.
+     */
+    val popoutColumn: Boolean? = null,
     /** Fixed width in rem of the actions column's `<th>`; see [oneLineRows]. Null leaves it unsized. */
     val actionsColumnWidthRem: Int? = null,
     /**
@@ -917,7 +924,7 @@ data class TableModel(
      * policy §5): true when at least one row has a detail URL ([TableRow.primaryHref]). A row without
      * one gets an empty cell, so the columns stay aligned.
      */
-    val hasPopout: Boolean get() = rows.any { it.primaryHref != null }
+    val hasPopout: Boolean get() = popoutColumn ?: rows.any { it.primaryHref != null }
 
     /**
      * One-line rows (UI policy §5 "Full by default; rows are one line"), on unless [wrapRowsReason]
@@ -1034,6 +1041,7 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     private var numberToggle = false
     private var boundedHeightRem: Int? = null
     private var wrapRowsReason: String? = null
+    private var popoutColumn: Boolean? = null
     private var actionsColumnWidthRem: Int? = null
     private var inPlace = false
     private var entityIcon: String? = null
@@ -1142,6 +1150,13 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         require(reason.isNotBlank()) { "wrapRows needs a one-line reason (UI policy §5)" }
         this.wrapRowsReason = reason.trim()
     }
+
+    /**
+     * Pins the pop-out column on or off for this model instead of inferring it from the rows (see
+     * [TableModel.popoutColumn]). A row-poll endpoint passes the full table's setting (`true` when the
+     * table has the column) so the polled `<tr>` always has the cell, empty if the row has no detail URL.
+     */
+    fun popoutColumn(present: Boolean) = apply { this.popoutColumn = present }
 
     /** The leading glyph for every row; see [TableModel.entityIcon]. */
     fun entityIcon(name: String) = apply { this.entityIcon = name }
@@ -1390,6 +1405,7 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
             numberToggle = numberToggle,
             boundedHeightRem = boundedHeightRem,
             wrapRowsReason = wrapRowsReason,
+            popoutColumn = popoutColumn,
             actionsColumnWidthRem = actionsColumnWidthRem,
             inPlace = inPlace,
             entityIcon = entityIcon,

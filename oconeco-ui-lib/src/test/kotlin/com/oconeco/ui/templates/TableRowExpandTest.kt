@@ -151,6 +151,26 @@ class TableRowExpandTest {
     }
 
     @Test
+    fun `a polled row without a detail URL keeps the pop-out cell so it matches the header`() {
+        fun cells(html: String) = Regex("<td\\b").findAll(html).count()
+        fun poll(b: TableModelBuilder) = engine.process("oconeco/table", setOf("dataRow"),
+            Context().apply { val t = b.build(); setVariable("table", t); setVariable("row", t.rows.single()) })
+        fun one(row: TableRow) = TableModelBuilder("posts", "/posts").primaryColumn("Title")
+            .column("created", "Created", widthRem = 7).rows(listOf(row)).page(0, 20, 1, 1, 1)
+        val withUrl = TableRow(id = 1, primaryHref = "/posts/1", primaryLabel = "First", pollHref = "/posts/1/row")
+        val noUrl = TableRow(id = 3, primaryHref = null, primaryLabel = "No link", pollHref = "/posts/3/row")
+        // the header of a table with the pop-out column has primary + created + pop-out = 3 cells, and a row with a URL renders all 3
+        val headerCells = cells(poll(one(withUrl)))
+        assertEquals(3, headerCells)
+        // inferred from this one row alone, the cell is lost (the bug)
+        assertEquals(headerCells - 1, cells(poll(one(noUrl))))
+        // pinned to the table's setting: same cell count as the header, the pop-out cell empty
+        val pinned = poll(one(noUrl).popoutColumn(true))
+        assertEquals(headerCells, cells(pinned))
+        assertFalse(pinned.contains("data-row-popout"), pinned)
+    }
+
+    @Test
     fun `a table with no detail URLs draws no pop-out column`() {
         val b = TableModelBuilder("posts", "/posts").primaryColumn("Title")
             .rows(listOf(TableRow(id = 1, primaryHref = null, primaryLabel = "No link"))).page(0, 20, 1, 1, 1)
