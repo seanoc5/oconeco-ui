@@ -3307,12 +3307,14 @@
     }
 
     /** A restored panel must not show a cut-off answer as if it were complete: say where the rest went. */
-    function noteAnswerMovedToPage() {
+    function noteAnswerInterrupted(movedToPage) {
         var url = askSessionId !== null ? askPageUrl(askSessionId) : null;
         var note = document.createElement('div');
         note.className = 'text-xs text-ink-muted';
         note.setAttribute('data-ask-interrupted', '');
-        note.appendChild(document.createTextNode('Answer interrupted: it moved to the full page. '));
+        note.appendChild(document.createTextNode(movedToPage
+            ? 'Answer interrupted: it moved to the full page. '
+            : 'Answer interrupted: the page was left while it was still streaming. '));
         if (url) {
             var link = document.createElement('a');
             link.href = url;
@@ -3326,11 +3328,14 @@
 
     window.addEventListener('pageshow', function (event) {
         if (event.persisted) {
-            var interrupted = askMovedMidAnswer;
+            // Full page clears the busy flag before leaving (askMovedMidAnswer remembers it); any other route
+            // (a link, the address bar) leaves askBusy set, so a still-busy panel was cut off too (oconeco-ui#240).
+            var movedToPage = askMovedMidAnswer;
+            var interrupted = movedToPage || askBusy;
             askMovedMidAnswer = false;
             resetAskNavigationState();
             if (interrupted && askLog) {
-                noteAnswerMovedToPage();
+                noteAnswerInterrupted(movedToPage);
             }
         }
     });
