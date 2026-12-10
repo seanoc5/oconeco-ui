@@ -1,0 +1,6 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="page"><th:block th:insert="~{oconeco/ask-page :: askPage(${sessionId}, ${turns}, ${running}, ${contextPath}, ${contextLabel})}"></th:block></div>
+</body>
+</html>

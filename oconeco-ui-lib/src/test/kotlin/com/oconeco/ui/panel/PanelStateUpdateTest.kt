@@ -89,3 +89,28 @@ class PanelStateSemanticUpdateTest {
         assertFalse(PanelStateUpdate("heuresis", semantic = true, tab = "ask").isSingleField)
     }
 }
+
+class PanelStateAskInUpdateTest {
+    @Test
+    fun `askIn is a single field that keeps the other saved fields`() {
+        val saved = PanelState(tab = "ask", semantic = true)
+        assertEquals(saved.copy(askIn = "panel"), PanelStateUpdate("heuresis", askIn = "panel").applyTo(saved))
+        assertEquals(PanelState(askIn = "page"), PanelStateUpdate("heuresis", askIn = "page").applyTo(null))
+        assertTrue(PanelStateUpdate("heuresis", askIn = "page").isSingleField)
+        assertFalse(PanelStateUpdate("heuresis", askIn = "page", tab = "ask").isSingleField)
+    }
+
+    @Test
+    fun `an askIn other than page or panel is invalid and never stored`() {
+        for (bad in listOf("", "Page", "window", "<script>")) {
+            assertFalse(PanelStateUpdate("heuresis", askIn = bad).isValid, bad)
+            assertEquals(PanelState(askIn = "page"), PanelStateUpdate("heuresis", askIn = bad).applyTo(PanelState(askIn = "page")))
+        }
+        assertTrue(PanelStateUpdate("heuresis", askIn = "panel").isValid)
+    }
+
+    @Test
+    fun `nothing saved means the default, which the app reads as a full page`() {
+        assertEquals(null, PanelState().askIn)
+    }
+}

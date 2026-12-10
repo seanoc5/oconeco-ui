@@ -311,6 +311,30 @@
 
     // --- Ask mode (issue #2302, epic #1338 carve 4) ---
     var AGENT_ENDPOINT = '/api/agent/sessions';
+    // Where an Ask answer is shown (oconeco-ui#203). An app that hosts an Ask page renders
+    // <meta name="oconeco-ask-page-url" content="/ask/{sessionId}"> (the template; absent = side panel only, as
+    // before) and <meta name="oconeco-ask-open-in" content="page|panel"> (the viewer's saved choice; absent or
+    // anything else = page, the default). The Heuresis dialog's own saved `askIn` wins once the viewer changes it.
+    var askOpenInChoice = null; // 'page' | 'panel' once the viewer picked one in this page load
+    var askHandOverPending = false; // "Full page" was pressed before the session id arrived
+    function metaContent(name) {
+        var el = document.querySelector('meta[name="' + name + '"]');
+        return el && el.content ? el.content : null;
+    }
+    function askPageTemplate() {
+        var tpl = metaContent('oconeco-ask-page-url');
+        return tpl && tpl.indexOf('{sessionId}') !== -1 && tpl.charAt(0) === '/' && tpl.charAt(1) !== '/' ? tpl : null;
+    }
+    function askPageUrl(sessionId) {
+        return askPageTemplate().replace('{sessionId}', encodeURIComponent(sessionId));
+    }
+    function askOpenIn() {
+        var saved = askOpenInChoice || (typeof heuresisSaved === 'object' && heuresisSaved ? heuresisSaved.askIn : null) || metaContent('oconeco-ask-open-in');
+        return saved === 'panel' ? 'panel' : 'page';
+    }
+    function askOpensOnPage() {
+        return askPageTemplate() !== null && askOpenIn() === 'page';
+    }
     var askSessionId = null; // the panel keeps one agent session; follow-ups continue it
     var askBusy = false; // an answer is streaming: the follow-up form waits
     var askSource = null; // EventSource of the answer in flight
@@ -326,6 +350,7 @@
     var askDiscoverLink = null;
     var askAnswerEl = null; // the answer node tokens are appended to
     var askLastQuery = '';
+    var askFullPageBtn = null; // the panel's "Full page" button (only when the app renders oconeco-ask-page-url)
 
     // BEGIN failure (extracted and run by tests/js/omnibar-failure.test.js; keep it free of DOM and page globals)
     // A failed omnibar/palette call used to vanish into an empty list (corpusminder#2973: an expired
@@ -2456,7 +2481,7 @@
     var heuresisLauncher = null; // the header's #command-palette-input once the dialog owns typing
     var heuresisTabButtons = {};
     var heuresisFoot = null;
-    var heuresisSaved = {}; // the viewer's saved state: leftPx, topPx, widthPx, heightPx, tab, semantic
+    var heuresisSaved = {}; // the viewer's saved state: leftPx, topPx, widthPx, heightPx, tab, semantic, askIn
     var searchInRow = null; // the "Search in" toggle row (oconeco-ui#172); hidden until the saved choice has loaded
     var searchInList = null; // [{key,label,defaultOn,on}] or null (not loaded, or this caller has no person: API key)
     var searchInLocked = false; // a GUEST can read the choice but not save it
@@ -2464,6 +2489,7 @@
     var searchInSaving = false; // one PUT in flight at a time (oconeco-ui#174)
     var searchInDirty = false; // the choice changed since the PUT in flight was sent
     var searchInConfirmed = null; // the list the server last confirmed
+    var heuresisAskInBox = null; // the "Ask opens in" setting (Ask tab only, when the app has an Ask page)
     var heuresisSemanticBox = null; // the "Meaning, not just words" label (Content tab only)
     var heuresisReturnFocus = null;
     var heuresisSizeTimer = null;
@@ -2520,6 +2546,9 @@
         });
         if (heuresisSemanticBox) {
             heuresisSemanticBox.hidden = current !== 'content';
+        }
+        if (heuresisAskInBox) {
+            heuresisAskInBox.hidden = current !== 'ask';
         }
         if (isOpen) {
             heuresisSave('tab', current);
@@ -2708,6 +2737,28 @@
                 input.focus();
             });
             head.appendChild(heuresisSemanticBox);
+        }
+        if (features.ask && askPageTemplate()) {
+            heuresisAskInBox = document.createElement('label');
+            heuresisAskInBox.className = 'heuresis-semantic';
+            heuresisAskInBox.hidden = true;
+            heuresisAskInBox.appendChild(document.createTextNode('Ask opens in '));
+            var askInSelect = document.createElement('select');
+            askInSelect.id = 'heuresis-ask-in';
+            [['page', 'Full page'], ['panel', 'Side panel']].forEach(function (pair) {
+                var option = document.createElement('option');
+                option.value = pair[0];
+                option.textContent = pair[1];
+                askInSelect.appendChild(option);
+            });
+            askInSelect.value = askOpenIn();
+            askInSelect.addEventListener('change', function () {
+                askOpenInChoice = askInSelect.value === 'panel' ? 'panel' : 'page';
+                heuresisSave('askIn', askOpenInChoice);
+                input.focus();
+            });
+            heuresisAskInBox.appendChild(askInSelect);
+            head.appendChild(heuresisAskInBox);
         }
         var grip = document.createElement('span');
         grip.className = 'heuresis-grip';
@@ -3017,6 +3068,19 @@
         close.addEventListener('click', closeAskPanel);
         head.appendChild(title);
         head.appendChild(askDiscoverLink);
+        if (askPageTemplate()) {
+            askFullPageBtn = document.createElement('button');
+            askFullPageBtn.type = 'button';
+            askFullPageBtn.id = 'omnibar-ask-fullpage';
+            askFullPageBtn.className = ASK_BTN_CLASS;
+            askFullPageBtn.textContent = 'Full page';
+            askFullPageBtn.setAttribute('aria-label', 'Full page: open this conversation as a page');
+            askFullPageBtn.setAttribute('data-hover-card-trigger', 'omnibar-ask-fullpage-card'); // a hover card, never title= (policy section 5)
+            askFullPageBtn.addEventListener('click', handOverToAskPage);
+            askDiscoverLink.classList.remove('ml-auto');
+            askFullPageBtn.classList.add('ml-auto');
+            head.appendChild(askFullPageBtn);
+        }
         head.appendChild(close);
 
         askLog = document.createElement('div');
@@ -3055,8 +3119,19 @@
         panel.appendChild(askWorkEl);
         panel.appendChild(askLog);
         panel.appendChild(form);
+        if (askFullPageBtn) {
+            var card = document.createElement('div');
+            card.id = 'omnibar-ask-fullpage-card';
+            card.className = 'hidden fixed z-50 rounded-md border border-line-strong bg-surface px-2 py-1 text-xs shadow-lg';
+            card.setAttribute('popover', 'auto');
+            card.setAttribute('role', 'tooltip');
+            card.textContent = 'Open this conversation as a page';
+            panel.appendChild(card);
+        }
         document.body.appendChild(panel);
         askPanel = panel;
+        // hover-card.js binds triggers when htmx loads new content (its onLoad hook): announce the panel the same way.
+        document.body.dispatchEvent(new CustomEvent('htmx:load', { detail: { elt: panel } }));
     }
 
     function isAskPanelOpen() {
@@ -3268,10 +3343,64 @@
         });
     }
 
+    /** Moves the panel's session to the Ask page: no new question, the page re-attaches to the same session. */
+    function handOverToAskPage() {
+        if (!askPageTemplate()) {
+            return;
+        }
+        if (askSessionId === null) {
+            askHandOverPending = true; // the session is still being created: go as soon as it has an id
+            if (askFullPageBtn) {
+                askFullPageBtn.disabled = true;
+            }
+            return;
+        }
+        closeAskStream();
+        window.location.assign(askPageUrl(askSessionId));
+    }
+
+    function askPayload(query) {
+        return { task: query, pageContext: askContext(document.body ? document.body.dataset : null, window.location.pathname) };
+    }
+
+    /** Page mode: creates the session, then lands on its page, where the answer streams. A failure falls back to the panel to say why. */
+    function startAskOnPage(query) {
+        closeOmnibar();
+        var body = document.body;
+        if (body) {
+            body.style.cursor = 'progress';
+        }
+        postJson(AGENT_ENDPOINT, askPayload(query))
+            .then(function (response) {
+                if (!response.ok) {
+                    throw new Error(askFailureText(response));
+                }
+                return response.json();
+            })
+            .then(function (created) {
+                window.location.assign(askPageUrl(created.sessionId));
+            })
+            .catch(function (e) {
+                if (body) {
+                    body.style.cursor = '';
+                }
+                showAskPanel();
+                askSessionId = null;
+                askLog.innerHTML = '';
+                addAskTurn(query);
+                setAskBusy(false);
+                addAskNote(e && e.message ? e.message : 'Ask is unavailable right now.');
+            });
+    }
+
     /** A new question: starts a new agent session, with the page context, and streams its answer. */
     function openAskPanel(query) {
         query = String(query || '').trim();
         if (query === '' || !askAvailable()) {
+            return;
+        }
+        if (askOpensOnPage()) {
+            startAskOnPage(query);
             return;
         }
         closeOmnibar();
@@ -3280,14 +3409,17 @@
         askSessionId = null;
         askStarting = true;
         var run = ++askRun;
+        askHandOverPending = false;
+        if (askFullPageBtn) {
+            askFullPageBtn.disabled = false;
+        }
         askLastQuery = query;
         askLog.innerHTML = '';
         askDiscoverLink.href = discoverAskUrl(query, searchScope(document.body ? document.body.dataset : null));
         addAskTurn(query);
         setAskBusy(true);
         askWorkStart('Starting');
-        var payload = { task: query, pageContext: askContext(document.body ? document.body.dataset : null, window.location.pathname) };
-        postJson(AGENT_ENDPOINT, payload)
+        postJson(AGENT_ENDPOINT, askPayload(query))
             .then(function (response) {
                 if (!response.ok) {
                     throw new Error(askFailureText(response));
@@ -3302,11 +3434,19 @@
                 if (askStoppedRun === run) {
                     return;
                 }
+                if (askHandOverPending) {
+                    handOverToAskPage();
+                    return;
+                }
                 streamAnswer(askSessionId);
             })
             .catch(function (e) {
                 if (run !== askRun) {
                     return; // replaced by a newer question: it owns the panel
+                }
+                askHandOverPending = false;
+                if (askFullPageBtn) {
+                    askFullPageBtn.disabled = false;
                 }
                 var stopped = askStoppedRun === run;
                 if (!stopped) {

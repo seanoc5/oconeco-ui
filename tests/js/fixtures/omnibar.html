@@ -24,6 +24,9 @@
       if (q.get('features') !== null) { input.setAttribute('data-omnibar-features', q.get('features')); }
       if (q.get('state')) { input.setAttribute('data-heuresis-state', q.get('state')); }
       if (q.get('prefs')) { var m = document.createElement('meta'); m.name = 'oconeco-panel-prefs-url'; m.content = q.get('prefs'); document.head.appendChild(m); }
+      // oconeco-ui#203: ?askpage=<url template with {sessionId}> and ?openin=page|panel render the Ask page contract metas.
+      if (q.get('askpage')) { var p = document.createElement('meta'); p.name = 'oconeco-ask-page-url'; p.content = q.get('askpage'); document.head.appendChild(p); }
+      if (q.get('openin')) { var o = document.createElement('meta'); o.name = 'oconeco-ask-open-in'; o.content = q.get('openin'); document.head.appendChild(o); }
       if (q.get('key')) { input.setAttribute('data-omnibar-storage-key', q.get('key')); }
     })();
   </script>

@@ -1,0 +1,167 @@
+// Ask opens on a full page, or in the side panel, with a hand-over between them (oconeco-ui#203).
+const path = require('path');
+const { pathToFileURL } = require('url');
+const { test, expect } = require('@playwright/test');
+const { fixtureUrl } = require('./helpers');
+
+let pageErrors;
+test.beforeEach(({ page }) => {
+  pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+});
+test.afterEach(() => {
+  expect(pageErrors).toEqual([]);
+});
+
+const ENTRIES = [{ id: 'a', name: 'Settings', route: '/settings', summary: 'Your settings', sectionName: 'Account', keywords: 'preferences' }];
+// The page route is a real file so the navigation lands somewhere: /abs/path/ask-page.html?running=1&s={sessionId}
+const ASK_PAGE_FILE = path.join(__dirname, '..', 'fixtures', 'ask-page.html');
+const TEMPLATE = ASK_PAGE_FILE + '?running=1&s={sessionId}';
+const sse = (events) => events.map(([name, data]) => 'event: ' + name + '\ndata: ' + JSON.stringify(data) + '\n\n').join('');
+
+// Opens the omnibar fixture with the agent endpoints stubbed; records creates, follow-ups and prefs saves.
+async function open(page, testInfo, opts = {}) {
+  const log = { creates: [], messages: [], saves: [], bodies: [] };
+  await page.route('**/api/**', async (route) => {
+    const req = route.request();
+    const p = new URL(req.url()).pathname;
+    if (p === '/api/nav/palette') {
+      return route.fulfill({ json: { entries: ENTRIES }, headers: { ETag: '"v1"' } });
+    }
+    if (p === '/api/agent/sessions' && req.method() === 'POST') {
+      log.creates.push(JSON.parse(req.postData()));
+      if (opts.createGate) { await opts.createGate; }
+      return route.fulfill({ json: { sessionId: 's1' } });
+    }
+    if (/\/api\/agent\/sessions\/[^/]+\/messages$/.test(p)) {
+      log.messages.push(JSON.parse(req.postData()));
+      return route.fulfill({ status: 202, body: '' });
+    }
+    if (/\/api\/agent\/sessions\/[^/]+\/events$/.test(p)) {
+      if (opts.eventsGate && !page.url().includes('ask-page.html')) { await opts.eventsGate; }
+      return route.fulfill({
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream' },
+        body: sse([['token', { content: 'A body ' }], ['token', { content: 'of texts.' }], ['done', { status: 'DONE' }]]),
+      });
+    }
+    if (p === '/api/prefs/panel' && req.method() === 'PUT') {
+      log.saves.push(JSON.parse(req.postData()));
+      return route.fulfill({ status: 204, body: '' });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  let q = '&features=' + encodeURIComponent(opts.features || 'ask') + '&prefs=' + encodeURIComponent('/api/prefs/panel');
+  if (opts.template !== null) { q += '&askpage=' + encodeURIComponent(opts.template || TEMPLATE); }
+  if (opts.openin) { q += '&openin=' + opts.openin; }
+  if (opts.state) { q += '&state=' + encodeURIComponent(JSON.stringify(opts.state)); }
+  await page.goto(fixtureUrl('omnibar.html', testInfo) + q);
+  return log;
+}
+
+async function askFromKeyboard(page, text) {
+  await page.keyboard.press('Control+J');
+  await page.keyboard.type(text);
+  await page.keyboard.press('Enter'); // first Enter: the Ask row is selected, second Enter opens it
+}
+
+const onAskPage = (page) => expect(page).toHaveURL(/ask-page\.html\?running=1&s=s1/);
+
+test('default is the full page: Ctrl+J, type, Enter lands on the page and the answer streams there', async ({ page }, testInfo) => {
+  const log = await open(page, testInfo);
+  await askFromKeyboard(page, 'What is a corpus?');
+  await onAskPage(page);
+  await expect(page.locator('[data-ask-answer]')).toHaveText('A body of texts.');
+  expect(log.creates).toHaveLength(1);
+  expect(log.creates[0].task).toBe('What is a corpus?');
+  await expect(page.locator('#omnibar-ask-panel')).toHaveCount(0);
+});
+
+test('on the page a follow-up continues the same session', async ({ page }, testInfo) => {
+  const log = await open(page, testInfo);
+  await askFromKeyboard(page, 'What is a corpus?');
+  await onAskPage(page);
+  await expect(page.locator('[data-ask-answer]')).toHaveText('A body of texts.');
+  await page.getByLabel('Follow-up question').fill('And a forum?');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-ask-question]').nth(1)).toHaveText('And a forum?');
+  await expect(page.locator('[data-ask-answer]').nth(1)).toHaveText('A body of texts.');
+  expect(log.messages).toEqual([{ message: 'And a forum?' }]);
+  expect(log.creates).toHaveLength(1); // never re-asked as a new session
+  await expect(page.locator('[data-ask-context]')).toHaveAttribute('href', '/topics/7');
+});
+
+test('side-panel setting: the panel answers in place, no navigation, no page', async ({ page }, testInfo) => {
+  const log = await open(page, testInfo, { openin: 'panel' });
+  await askFromKeyboard(page, 'What is a corpus?');
+  await expect(page.locator('#omnibar-ask-panel')).toBeVisible();
+  await expect(page.locator('#omnibar-ask-panel [role="log"]')).toContainText('A body of texts.');
+  expect(page.url()).toContain('omnibar.html');
+  expect(log.creates).toHaveLength(1);
+});
+
+test('the panel\'s Full page button moves the same session to the page without re-asking', async ({ page }, testInfo) => {
+  const log = await open(page, testInfo, { openin: 'panel' });
+  await askFromKeyboard(page, 'What is a corpus?');
+  await expect(page.locator('#omnibar-ask-panel [role="log"]')).toContainText('A body of texts.');
+  await page.locator('#omnibar-ask-fullpage').click();
+  await onAskPage(page);
+  expect(log.creates).toHaveLength(1); // the page attached to s1; nothing was asked again
+});
+
+test('Full page mid-answer: the page re-attaches to the stream and shows the answer', async ({ page }, testInfo) => {
+  let release;
+  const eventsGate = new Promise((r) => { release = r; }); // the panel's stream is still waiting for its first token
+  const log = await open(page, testInfo, { openin: 'panel', eventsGate });
+  await askFromKeyboard(page, 'What is a corpus?');
+  await expect(page.locator('#omnibar-ask-panel')).toBeVisible();
+  await expect(page.locator('#omnibar-ask-fullpage')).toBeEnabled();
+  await page.locator('#omnibar-ask-fullpage').click();
+  await onAskPage(page);
+  await expect(page.locator('[data-ask-answer]')).toHaveText('A body of texts.');
+  expect(log.creates).toHaveLength(1);
+  release();
+});
+
+test('Full page pressed before the session exists waits for the id, then goes', async ({ page }, testInfo) => {
+  let release;
+  const createGate = new Promise((r) => { release = r; });
+  const log = await open(page, testInfo, { openin: 'panel', createGate });
+  await askFromKeyboard(page, 'What is a corpus?');
+  await expect(page.locator('#omnibar-ask-panel')).toBeVisible();
+  await page.locator('#omnibar-ask-fullpage').click();
+  await expect(page.locator('#omnibar-ask-fullpage')).toBeDisabled();
+  expect(page.url()).toContain('omnibar.html');
+  release();
+  await onAskPage(page);
+  expect(log.creates).toHaveLength(1);
+});
+
+test('an app without an Ask page keeps today\'s behaviour: the panel, and no Full page button', async ({ page }, testInfo) => {
+  await open(page, testInfo, { template: null });
+  await askFromKeyboard(page, 'What is a corpus?');
+  await expect(page.locator('#omnibar-ask-panel')).toBeVisible();
+  await expect(page.locator('#omnibar-ask-fullpage')).toHaveCount(0);
+});
+
+test('Ask opens in: a setting on the Ask tab, saved server-side, default Full page', async ({ page }, testInfo) => {
+  const log = await open(page, testInfo, { features: 'ask heuresis' });
+  await page.keyboard.press('Control+J');
+  const select = page.locator('#heuresis-ask-in');
+  await expect(select).toBeVisible();
+  await expect(select).toHaveValue('page');
+  await select.selectOption('panel');
+  await expect.poll(() => log.saves).toContainEqual({ panelId: 'heuresis', askIn: 'panel' });
+  await page.locator('#heuresis-input').fill('What is a corpus?');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#omnibar-ask-panel')).toBeVisible(); // the new choice applies at once
+});
+
+test('a saved Side panel choice is honoured on load; the setting is hidden off the Ask tab', async ({ page }, testInfo) => {
+  await open(page, testInfo, { features: 'ask heuresis', state: { askIn: 'panel' } });
+  await page.keyboard.press('Control+K');
+  await expect(page.locator('#heuresis-ask-in')).toBeHidden();
+  await page.keyboard.press('Control+J');
+  await expect(page.locator('#heuresis-ask-in')).toHaveValue('panel');
+});

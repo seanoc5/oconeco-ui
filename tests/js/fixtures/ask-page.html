@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>ask page fixture</title>
+<!-- The markup oconeco/ask-page :: askPage renders. ?s=<session id>, ?running=1 marks the last answer live (a hand-over mid-answer). -->
+<body>
+  <section id="ask" data-ask-page aria-label="Ask">
+    <a data-ask-context href="/topics/7"><span>Asked from</span> <span>Topic 7</span></a>
+    <div data-ask-log role="log">
+      <div data-ask-question>What is a corpus?</div>
+      <div data-ask-answer></div>
+    </div>
+    <div data-ask-status></div>
+    <form data-ask-form><input type="text" aria-label="Follow-up question"><button type="submit">Send</button></form>
+  </section>
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var root = document.getElementById('ask');
+      root.setAttribute('data-ask-session', q.get('s') || '');
+      root.setAttribute('data-ask-running', q.get('running') === '1' ? 'true' : 'false');
+      if (q.get('running') === '1') { root.querySelector('[data-ask-answer]').setAttribute('data-ask-live', 'true'); }
+    })();
+  </script>
+  <script src="../../../oconeco-ui-lib/src/main/resources/static/oconeco/js/ask-page.js"></script>
+</body>
