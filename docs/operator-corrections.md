@@ -64,5 +64,5 @@ These were requested on 2026-12-09 and are open issues; they are **not** rules y
 
 ## Not in this history
 
-- **Rules with no recorded operator quote.** Several rules came from Claude's proposals that Sean accepted in one line (for example UI-KEY-21/22 from #162/#164, UI-PNL-05, UI-TPL-05); the issues show no operator wording, so they are not listed above. The index's `From` column still names their issue.
+- **Rules with no recorded operator quote.** Several rules came from Claude's proposals that Sean accepted in one line (for example UI-KEY-21/22 from #162/#164, UI-TPL-05); the issues show no operator wording, so they are not listed above. The index's `From` column still names their issue.
 - **The issue and PR trail is richer than the log.** Closed issues for lib behaviour (#8, #11–#26, #41–#47, #59) fixed bugs and made no rule; they are not corrections.
