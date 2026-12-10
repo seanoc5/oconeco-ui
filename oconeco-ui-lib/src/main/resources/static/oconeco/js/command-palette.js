@@ -1010,7 +1010,10 @@
             }
         }
         var pendingShorthand = shorthandActive && recordsStatus === 'pending';
-        if (nextIndex === -1 && currentResults.length > 0 && !pendingShorthand) {
+        // A highlighted group header is a manual highlight too: with no row selected (its group is
+        // collapsed) a late refresh must not auto-pick a row and drop the header (issue #233).
+        var headerHeld = activeHeaderKey !== null && !autoActive;
+        if (nextIndex === -1 && currentResults.length > 0 && !pendingShorthand && !headerHeld) {
             nextIndex = 0;
             autoActive = true;
         }

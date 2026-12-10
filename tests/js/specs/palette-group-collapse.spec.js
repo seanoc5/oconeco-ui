@@ -215,7 +215,7 @@ test('outside Heuresis: plain Enter on a highlighted header only toggles it (#23
 // A late refresh (the "Search in" answer landing and re-rendering the list) replaces every header
 // element. The highlight must stay on the same group's header, so Enter still means "toggle".
 const activeH = (page) => page.locator('#heuresis-input').getAttribute('aria-activedescendant');
-test('a late refresh keeps the header highlight, so Enter and Ctrl+Enter still open nothing (#233)', async ({ page }, testInfo) => {
+async function openLateRefresh(page, testInfo) {
   let release;
   const held = new Promise((r) => { release = r; });
   await page.route('**/api/**', async (route) => {
@@ -234,6 +234,11 @@ test('a late refresh keeps the header highlight, so Enter and Ctrl+Enter still o
   await page.keyboard.press('Control+K');
   await page.keyboard.type('alpha');
   await expect(page.locator('#command-palette-results [role="option"]')).toHaveCount(2);
+  return release;
+}
+
+test('a late refresh keeps the header highlight, so Enter and Ctrl+Enter still open nothing (#233)', async ({ page }, testInfo) => {
+  const release = await openLateRefresh(page, testInfo);
   await page.keyboard.press('ArrowUp'); // from row 0: the Records header
   const before = await toggle(page, 'Records').getAttribute('id');
   expect(await activeH(page)).toBe(before);
@@ -250,5 +255,25 @@ test('a late refresh keeps the header highlight, so Enter and Ctrl+Enter still o
   await expect(page).toHaveURL(/omnibar\.html/);
   await page.keyboard.press('Enter');
   await expect(toggle(page, 'Records')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page).toHaveURL(/omnibar\.html/);
+});
+
+// With the highlighted header's group collapsed no row is selected; the refresh must not auto-pick one.
+test('a late refresh keeps the highlight on a collapsed group\'s header; Enter expands it, opens nothing (#233)', async ({ page }, testInfo) => {
+  const release = await openLateRefresh(page, testInfo);
+  await toggle(page, 'Records').click(); // collapse: the only group, so no visible row is selected
+  await page.locator('#heuresis-input').focus();
+  await page.keyboard.press('ArrowDown'); // first stop is the (collapsed) header
+  expect(await activeH(page)).toBe(await toggle(page, 'Records').getAttribute('id'));
+  release(); // the late answer adds the Web row after the collapsed group
+  await expect(page.locator('[data-web-handoff]')).toHaveCount(1);
+  expect(await activeH(page)).toBe(await toggle(page, 'Records').getAttribute('id'));
+  const opened = [];
+  page.context().on('page', (p) => opened.push(p));
+  await page.keyboard.press('Control+Enter');
+  await page.waitForTimeout(300);
+  expect(opened).toHaveLength(0);
+  await page.keyboard.press('Enter');
+  await expect(toggle(page, 'Records')).toHaveAttribute('aria-expanded', 'true');
   await expect(page).toHaveURL(/omnibar\.html/);
 });
