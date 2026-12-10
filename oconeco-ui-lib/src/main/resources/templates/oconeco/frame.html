@@ -65,6 +65,8 @@
  browser session (sessionStorage in frame.js: transient UI state, an allowed exception to the saved-
  prefs rule; the saved Auto focus switch is untouched and keeps showing the truth).
  Exiting restores exactly the prior frame, same as manual.
+ Only full-page drills enter auto focus: an htmx link (hx-get) is handled in place, the page does not
+ navigate, so it never enters auto focus even if marked drill (oconeco-ui#223). Enter focus by hand there.
 -->
 
 <!-- The collapse button. sidebarId: the id of the data-frame="sidebar" element (for aria-controls). -->
