@@ -83,8 +83,11 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
    tables follow the same rule.
 4. **Sortable headers** with ▲/▼ and `aria-sort`, on **every** column of every table and
    sub-table; a column that can't sort says why in its header hover card.
-5. **Filters** sit in a panel above the table, collapsed by default. The toggle shows
-   the active count ("Filters (2)"). Text search is debounced (`delay:300ms`).
+5. **Filters** sit in an `oconeco/filters :: panel` above the table and **apply on
+   change: no "Filter" button.** Selects, checkboxes, radios and dates apply at once;
+   text applies after `delay:300ms` or on Enter. Collapsed by default unless a filter
+   is active; the band shows the count ("Filters (2)"); a real "Clear filters" button
+   shows while one is active.
 6. **State lives in the URL** (`hx-push-url`, `hx-include` across controls).
    Reloading a filtered, sorted view shows the same rows.
 7. **Inline row expansion** (`e`/F2) for editing. A separate edit page is optional.

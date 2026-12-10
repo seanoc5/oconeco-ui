@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/*
+ oconeco/filters (oconeco-ui#191, UI policy section 5 "Filters"): the one filter panel for every
+ table. Every change applies at once, so there is no "Filter" button.
+
+ USAGE -- copy this into the page, above the table (the table must be built with .inPlace(), and its
+ controller must answer an htmx request with `oconeco/table :: table`, see TableFragmentRequest):
+
+   <th:block th:replace="~{oconeco/filters :: panel('desk-filters', '/desk', ${table}, ${activeFilterCount}, ~{:: desk-fields})}"></th:block>
+   <th:block th:if="false">   (this wrapper defines the fields without rendering them a second time, outside the form)
+   <th:block th:fragment="desk-fields">
+       <label class="flex flex-col gap-1 text-xs text-ink-muted">Stage
+           <select name="stage" class="ui-select">
+               <option value="">All</option>
+               <option value="0" th:selected="${stage == '0'}">0</option>
+           </select>
+       </label>
+       <label class="flex flex-col gap-1 text-xs text-ink-muted">Name
+           <input type="text" name="q" th:value="${q}" class="ui-input">
+       </label>
+   </th:block>
+   </th:block>
+   <script src="/oconeco/js/filters.js" defer></script>      (load it after panel.js and keymap.js)
+
+ A th:fragment written in the page renders where it sits as well as inside the form, so wrap it in
+ th:if="false" (above) or keep it in its own fragments file: `~{desk/filters :: fields}`.
+
+ Parameters: id = the panel's id (also prefixes the form id and the title id); action = the table's own
+ URL; table = the TableModel (its swapTarget and loadingSelector are the htmx target and indicator);
+ activeCount = how many filters the request has set (Int, null = 0); fields = a fragment expression with
+ the controls, each with a `name`.
+
+ What it does (all of it in oconeco/js/filters.js, no keydown listener, no localStorage):
+   - select, checkbox, radio, date and number-spinner changes apply on `change`; text inputs apply 300 ms
+     after the last keystroke, or at once on Enter or blur-with-a-change.
+   - the request is an htmx GET of `action` into the table's swap target (outerHTML, push-url), so the URL
+     carries the filters and a reload shows the same rows. `page` is dropped (back to page 1); `sort`, `cols`
+     and `size` are copied from the CURRENT URL, not from the DOM, because the table's own sort links
+     change the URL without touching this form (list them in data-filters-keep on the form to change that).
+   - "Filters (n)" in the band and the Clear button follow the controls at once. A server that wants the
+     count authoritative adds `oconeco/filters :: count(id, n)` to the table response (htmx out-of-band).
+   - a control is "off" at value "" (a checkbox: unchecked). A control whose off value is something else
+     says so: data-filter-off="0".
+   - Esc does nothing here. Use type="text", not type="search": Chrome clears a search field on Esc.
+   - the panel is collapsed unless a filter is active; a saved open/closed state still wins (panel.js).
+   - `f` toggles the panel (keymap id filters.toggle).
+   - No script: the form is a plain GET and the <noscript> Apply button submits it.
+*/-->
+<th:block th:fragment="panel(id, action, table, activeCount, fields)"
+          th:replace="~{oconeco/panel :: panelopen(${id}, ${activeCount != null and activeCount > 0 ? 'Filters (' + activeCount + ')' : 'Filters'}, null, null, null, ~{oconeco/filters :: form(${id}, ${action}, ${table}, ${activeCount}, ${fields})}, null, null, 'h2', ${activeCount != null and activeCount > 0})}"></th:block>
+
+<form th:fragment="form(id, action, table, activeCount, fields)"
+      th:id="${id + '-form'}" method="get" th:action="${action}"
+      data-filters-form th:attr="data-filters-panel=${id},hx-get=${action},hx-target=${table.swapTarget},hx-indicator=${table.loadingSelector}"
+      hx-swap="outerHTML" hx-push-url="true" hx-trigger="filters:apply" hx-sync="this:replace"
+      class="flex flex-wrap items-end gap-x-4 gap-y-2 px-3 py-2">
+    <th:block th:insert="${fields}"></th:block>
+    <button type="button" data-filters-clear th:hidden="${activeCount == null or activeCount == 0}"
+            class="btn-secondary text-xs [&[hidden]]:hidden">Clear filters</button>
+    <noscript><button type="submit" class="btn-primary text-xs">Apply</button></noscript>
+</form>
+
+<!-- Out-of-band band title: put this in the table response so the server's own count wins. -->
+<span th:fragment="count(id, n)" hidden th:attr="hx-swap-oob=${'innerHTML:#' + id + '-title'}"
+      th:text="${n != null and n > 0 ? 'Filters (' + n + ')' : 'Filters'}">Filters</span>
+</body>
+</html>
