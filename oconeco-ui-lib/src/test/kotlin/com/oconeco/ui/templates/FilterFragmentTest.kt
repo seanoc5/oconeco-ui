@@ -7,6 +7,7 @@ import org.thymeleaf.templatemode.TemplateMode
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -74,5 +75,15 @@ class FilterFragmentTest {
         val html = render("count", 3)
         assertContains(html, """hx-swap-oob="innerHTML:#desk-filters-title"""")
         assertContains(html, ">Filters (3)</span>")
+    }
+
+    @Test
+    fun `the documented usage renders each control once, inside the form`() {
+        val html = render("desk", 0)
+        assertEquals(1, Regex("""name="stage"""").findAll(html).count(), html)
+        assertEquals(1, Regex("""name="q"""").findAll(html).count(), html)
+        val form = html.substring(html.indexOf("<form"), html.indexOf("</form>"))
+        assertContains(form, """name="stage"""")
+        assertContains(form, """name="q"""")
     }
 }

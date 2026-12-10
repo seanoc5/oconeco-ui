@@ -9,6 +9,7 @@
  controller must answer an htmx request with `oconeco/table :: table`, see TableFragmentRequest):
 
    <th:block th:replace="~{oconeco/filters :: panel('desk-filters', '/desk', ${table}, ${activeFilterCount}, ~{:: desk-fields})}"></th:block>
+   <th:block th:if="false">   <!-- defines the fields without rendering them a second time, outside the form -->
    <th:block th:fragment="desk-fields">
        <label class="flex flex-col gap-1 text-xs text-ink-muted">Stage
            <select name="stage" class="ui-select">
@@ -20,7 +21,11 @@
            <input type="text" name="q" th:value="${q}" class="ui-input">
        </label>
    </th:block>
+   </th:block>
    <script src="/oconeco/js/filters.js" defer></script>      <!-- after panel.js and keymap.js -->
+
+ A th:fragment written in the page renders where it sits as well as inside the form, so wrap it in
+ th:if="false" (above) or keep it in its own fragments file: `~{desk/filters :: fields}`.
 
  Parameters: id = the panel's id (also prefixes the form id and the title id); action = the table's own
  URL; table = the TableModel (its swapTarget and loadingSelector are the htmx target and indicator);
