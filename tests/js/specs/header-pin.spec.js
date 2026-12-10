@@ -160,6 +160,37 @@ test.describe('phone behaviour below lg', () => {
     });
   }
 
+  test('scroll: a header with a focused text field or an open menu is pinned when the page scrolls (not left behind)', async ({ page }, testInfo) => {
+    await open(page, testInfo, 'scroll', PHONE);
+    await page.evaluate(() => document.getElementById('omni').focus({ preventScroll: true }));
+    await scrollTo(page, 600);
+    await new Promise((r) => setTimeout(r, 350));
+    expect((await rect(page)).top).toBeCloseTo(0, 0);
+    await page.evaluate(() => document.getElementById('omni').blur());
+    await scrollTo(page, 0);
+    await page.evaluate(() => document.getElementById('nav-toggle').setAttribute('aria-expanded', 'true'));
+    await scrollTo(page, 700);
+    await new Promise((r) => setTimeout(r, 350));
+    expect((await rect(page)).top).toBeCloseTo(0, 0);
+  });
+
+  test('choosing "Scrolls away" while the header menu is open (the picker lives there) keeps the header on screen', async ({ page }, testInfo) => {
+    await open(page, testInfo, 'large', PHONE);
+    await scrollTo(page, 600);
+    await hidden(page);
+    await scrollTo(page, 560);
+    await pinned(page);
+    await page.evaluate(() => document.getElementById('nav-toggle').setAttribute('aria-expanded', 'true'));
+    await page.evaluate(() => document.documentElement.setAttribute('data-header', 'scroll'));
+    await frames(page);
+    await new Promise((r) => setTimeout(r, 350));
+    expect((await rect(page)).top).toBeCloseTo(0, 0);
+    // With the menu closed again, the next scroll down lets it go.
+    await page.evaluate(() => document.getElementById('nav-toggle').setAttribute('aria-expanded', 'false'));
+    await scrollTo(page, 700);
+    await hidden(page);
+  });
+
   test('scroll: the header leaves with the page first (nothing is hidden while it is still in view)', async ({ page }, testInfo) => {
     await open(page, testInfo, 'scroll', PHONE);
     await scrollTo(page, 20);

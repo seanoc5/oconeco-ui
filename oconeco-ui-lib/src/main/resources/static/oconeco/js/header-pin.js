@@ -105,11 +105,15 @@
         if (dy === 0) return;
         if ((dy > 0) !== (run > 0)) run = 0;
         run += dy;
-        if (run >= THRESHOLD) {
+        if (run >= THRESHOLD && busy(h)) {
+            // The user is working in the header: keep it on screen. In "scroll" it would otherwise
+            // be left behind by the page, so pin it; in "large" it is pinned already.
+            if (mode() === 'scroll' && !isPeeking(h)) show(h);
+        } else if (run >= THRESHOLD) {
             if (mode() === 'scroll' && y < h.offsetHeight) {
                 // Still within the header's own height: let it scroll away with the page.
                 if (isHidden(h) || isPeeking(h)) clear(h);
-            } else if (!isHidden(h) && !busy(h)) {
+            } else if (!isHidden(h)) {
                 hide(h);
             }
         } else if (run <= -THRESHOLD) {
@@ -133,7 +137,10 @@
         if (!h) return;
         clear(h);
         if (moves() && mode() === 'scroll' && lastY >= h.offsetHeight && h.offsetHeight > 0) {
-            h.setAttribute('data-header-hidden', '');
+            // Parked above the viewport, unless the user is in one of its menus (the picker lives
+            // there): then keep it pinned so the menu does not vanish under their finger.
+            if (busy(h)) h.setAttribute('data-header-peek', '');
+            else h.setAttribute('data-header-hidden', '');
         }
     }
 
