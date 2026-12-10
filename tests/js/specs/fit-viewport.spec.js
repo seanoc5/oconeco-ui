@@ -71,9 +71,8 @@ for (const size of SIZES) {
         document.querySelector('main').prepend(spacer);
         window.dispatchEvent(new Event('resize'));
       });
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await expect.poll(async () => (await box(page, 'primary')).section).toBeGreaterThan(size.height * 0.5);
       const b = await box(page, 'primary');
-      expect(b.section).toBeGreaterThan(size.height * 0.5);
       expect(b.section).toBeLessThanOrEqual(Math.floor(size.height * 0.95) + 1);
     });
 
@@ -133,8 +132,62 @@ for (const size of SIZES) {
     test('resizing the window refits an automatic panel', async ({ page }, testInfo) => {
       await open(page, testInfo, size);
       await page.setViewportSize({ width: size.width, height: 600 });
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-      expect((await box(page, 'text')).section).toBeLessThanOrEqual(570 + 1);
+      // The refit is debounced, so wait for it rather than for a fixed number of frames.
+      await expect.poll(async () => (await box(page, 'text')).section).toBeLessThanOrEqual(570 + 1);
+    });
+
+    // A refit (window resize, fold, htmx swap) must not move a panel the viewer has scrolled.
+    const scrolledHalf = async (page) => page.evaluate(() => {
+      const b = document.getElementById('text-body');
+      b.scrollTop = Math.floor((b.scrollHeight - b.clientHeight) / 2);
+      return b.scrollTop;
+    });
+    const settle = (page) => page.evaluate(() => new Promise((r) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(r)), 250)));
+    const textTop = (page) => page.evaluate(() => document.getElementById('text-body').scrollTop);
+
+    test('resizing the window keeps a scrolled panel where it was', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      const before = await scrolledHalf(page);
+      expect(before).toBeGreaterThan(100);
+      const h = (await box(page, 'text')).section;
+      await page.setViewportSize({ width: size.width, height: size.height - 150 });
+      await expect.poll(async () => (await box(page, 'text')).section).toBeLessThan(h); // the refit ran
+      await settle(page);
+      await expect.poll(() => textTop(page)).toBeGreaterThan(before - 2);
+      await expect.poll(() => textTop(page)).toBeLessThan(before + 2);
+    });
+
+    test('folding and unfolding a sibling panel keeps a scrolled panel where it was', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      const before = await scrolledHalf(page);
+      for (const id of ['short', 'primary']) {
+        await page.locator(`#${id} [data-panel-toggle]`).click();
+        await expect(page.locator(`#${id} [data-panel-body]`)).toBeHidden();
+        await settle(page);
+        await expect.poll(() => textTop(page)).toBeGreaterThan(before - 2);
+        await expect.poll(() => textTop(page)).toBeLessThan(before + 2);
+        await page.locator(`#${id} [data-panel-toggle]`).click();
+        await expect(page.locator(`#${id} [data-panel-body]`)).toBeVisible();
+        await settle(page);
+        await expect.poll(() => textTop(page)).toBeGreaterThan(before - 2);
+        await expect.poll(() => textTop(page)).toBeLessThan(before + 2);
+      }
+    });
+
+    test('an htmx swap of a sibling fragment keeps a scrolled panel where it was', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      const before = await scrolledHalf(page);
+      // file:// has no server to answer a request, so do what htmx does after a swap: replace the
+      // sibling's content, then fire htmx:load on it (the event htmx.onLoad listens to).
+      await page.evaluate(() => {
+        const target = document.getElementById('short-body');
+        target.innerHTML = '<p>Swapped in.</p><p>' + 'More swapped text. '.repeat(400) + '</p>';
+        window.htmx.trigger(target, 'htmx:load');
+      });
+      await expect(page.locator('#short-body')).toContainText('Swapped in.');
+      await settle(page);
+      await expect.poll(() => textTop(page)).toBeGreaterThan(before - 2);
+      await expect.poll(() => textTop(page)).toBeLessThan(before + 2);
     });
   });
 }

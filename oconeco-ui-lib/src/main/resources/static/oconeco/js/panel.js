@@ -23,8 +23,9 @@
  * later table panel gets the 95% cap only. The cap is an inline max-height, never a
  * height, so content shorter than the cap leaves no blank space. A height the viewer dragged (or a
  * saved one, rendered as an inline height) always wins, in either direction: the cap is dropped for
- * that panel and the automatic size is never saved. Refit on window resize, on htmx swaps inside the
- * panel and on unfold.
+ * that panel and the automatic size is never saved. Refit (debounced) on window resize, on htmx swaps inside the
+ * panel and on unfold; a refit never moves a panel's scroll position and writes nothing to a
+ * panel whose cap is unchanged.
  *
  * After every toggle a bubbling `oconeco:panel-toggle` CustomEvent (detail {panelId, open}) fires on
  * the section.
@@ -127,10 +128,9 @@
             if (body.style.height) { body.dataset.fitUser = '1'; return; }
         }
         if (body.hidden || body.getClientRects().length === 0) return;
-        body.style.maxHeight = '';
         var vh = window.innerHeight;
         var header = pinnedHeaderPx();
-        var chrome = section.offsetHeight - body.offsetHeight; // band, borders
+        var chrome = section.offsetHeight - body.offsetHeight; // band, borders (independent of the cap)
         var cap = WINDOW_CAP * (vh - header) - chrome;
         if (primary) {
             // The top is measured on the document, not the scrolled view, so scrolling never changes
@@ -140,8 +140,22 @@
             var share = TABLE_SHARE * (vh - Math.max(docTop, header)) - chrome - GAP_PX;
             if (share >= MIN_TABLE_PX) cap = Math.min(cap, share);
         }
-        body.style.maxHeight = Math.max(Math.floor(cap), 80) + 'px';
-        body.style.overflowY = body.querySelector('[data-fill]') ? '' : 'auto';
+        var maxHeight = Math.max(Math.floor(cap), 80) + 'px';
+        var overflowY = body.querySelector('[data-fill]') ? '' : 'auto';
+        // Unchanged cap: write nothing, so a refit triggered by something elsewhere on the page
+        // cannot disturb this panel (oconeco-ui#194).
+        if (body.style.maxHeight === maxHeight && body.style.overflowY === overflowY) return;
+        // Changing max-height can reset or clamp the scroll position of the body and of the
+        // scrolling table inside it: put each back, clamped by the browser to the new range.
+        var saved = scrollers(body).map(function (el) { return [el, el.scrollTop]; });
+        body.style.maxHeight = maxHeight;
+        body.style.overflowY = overflowY;
+        saved.forEach(function (pair) { if (pair[1] > 0) pair[0].scrollTop = pair[1]; });
+    }
+
+    // The body and any scrolling table area inside it (.scroll, inside a [data-fill]).
+    function scrollers(body) {
+        return [body].concat(Array.prototype.slice.call(body.querySelectorAll('.scroll, [data-fill]')));
     }
 
     var fitQueued = false;
@@ -150,7 +164,13 @@
         fitQueued = true;
         window.requestAnimationFrame(function () { fitQueued = false; fitPanels(); });
     }
-    window.addEventListener('resize', queueFit);
+    // A window drag fires resize many times a second: fit once it settles (the fit itself skips
+    // panels whose cap did not change, and keeps every panel's scroll position).
+    var resizeTimer = null;
+    window.addEventListener('resize', function () {
+        window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(queueFit, 100);
+    });
     document.addEventListener('oconeco:panel-toggle', queueFit);
 
     function bindBody(body) {
