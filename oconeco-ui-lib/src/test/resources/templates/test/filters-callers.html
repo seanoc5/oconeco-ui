@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="desk">
+    <th:block th:replace="~{oconeco/filters :: panel('desk-filters', '/desk', ${table}, ${active}, ~{:: desk-fields})}"></th:block>
+    <th:block th:fragment="desk-fields">
+        <label>Stage <select name="stage"><option value="">All</option><option value="0">0</option></select></label>
+        <label>Name <input type="text" name="q"></label>
+    </th:block>
+</div>
+<div th:fragment="count"><th:block th:replace="~{oconeco/filters :: count('desk-filters', ${active})}"></th:block></div>
+</body>
+</html>

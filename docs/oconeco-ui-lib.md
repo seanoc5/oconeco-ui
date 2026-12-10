@@ -381,7 +381,7 @@ only when `HX-Request` is set, `HX-Boosted` is not, and `HX-History-Restore-Requ
 restore also sends `HX-Request`, and a bare fragment there has no page chrome), and send
 `Vary` on all three headers: call `TableFragmentRequest.wantsFragment(request, response)`. Limitation: a
 filter form outside the wrapper (its `sort`/`size` inputs, engine chips) is not refreshed by the
-swap; leave `inPlace` off on pages with one until that is done out-of-band.
+swap; leave `inPlace` off on pages with one until that is done out-of-band. (`oconeco/filters` below is the exception: it reads sort/cols/size from the URL, so it can sit beside an in-place table.)
 
 ## One-line rows (UI policy §5, the default)
 
@@ -519,3 +519,17 @@ cells = mapOf("vis" to Cell.visibility(forum.visibility.name))
 - **Exempt:** `<pre>` elements. **Opt out** on a real need with `data-allow-pre-children="<reason>"`; an empty reason still fails.
 - **Self-test** (CI job `templates`): `cd tests/templates && npm ci && npm test` runs the checker over `fixtures/bad.html` (must report each hit by line) and `fixtures/good.html` (must pass).
 - Wiring it into each app's CI is per-app work, not done here.
+
+## Filters panel (oconeco-ui#191, UI policy §5 "Filters")
+
+`oconeco/filters :: panel(id, action, table, activeCount, fields)` is the one filter panel: filters apply on change, no "Filter" button. It is `oconeco/panel :: panelopen` (collapsed unless `activeCount > 0`, then open; a saved open/closed state still wins) around a GET form that htmx sends to `action` and swaps into `table.swapTarget` (`outerHTML`, `hx-push-url`, `hx-indicator` = `table.loadingSelector`, `hx-sync="this:replace"`).
+
+- **Use it:** the table must be `TableModelBuilder.inPlace()` and the controller must answer an htmx request with `oconeco/table :: table` (`TableFragmentRequest.wantsFragment`). Copy the markup from the comment at the top of `templates/oconeco/filters.html`; load `oconeco/js/filters.js` after `keymap.js` and `panel.js`. `fields` is a fragment expression holding the controls, each with a `name`; use `type="text"`, not `type="search"` (Chrome clears a search field on Esc, and Esc must not clear a filter).
+- **When it applies:** `change` on any control (a text field only if its value changed since the last apply, so blur after the debounce sends nothing); `input` on a text-like control after 300 ms of quiet; Enter at once. No keydown listener, no `localStorage`.
+- **What it sends:** the form's fields, `page` dropped (page 1), and `sort`, `cols`, `size` copied from the **current URL** (change the list with `data-filters-keep="a,b"` on the form). The issue asked for `hx-include`; the DOM goes stale after an in-place sort click (the sort links change the URL, not the form), so the URL is the source. Empty fields are sent as `name=`, as a plain GET form always did: a controller that treats absent and empty differently sees what it saw before.
+- **Count and Clear:** the band title ("Filters (n)") and the Clear button follow the controls on every change. "Off" is `""` (a checkbox: unchecked); a control whose off value differs says `data-filter-off="0"`. A server that wants its own count to win adds `<th:block th:replace="~{oconeco/filters :: count('desk-filters', ${activeCount})}"/>` to the table response (an htmx out-of-band swap into the band title); it needs the response to render two fragments (Spring's `FragmentsRendering`). The first load always uses the server's `activeCount`.
+- **History:** Back/Forward restores the controls from the URL (`htmx:historyRestore`).
+- **Keyboard:** `f` (keymap id `filters.toggle`, scope `table`) folds or unfolds the first visible filters panel and focuses its first field. Apps with a server-side action catalogue (corpusminder's `KeymapActionCatalog`) add the id by hand.
+- **No script:** the form is a plain GET and a `<noscript>` Apply button submits it.
+- **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add a "Filters" section with a small in-place table and an `oconeco/filters :: panel` over it (a Stage select and a text box). `tests/js/specs/filters.spec.js` is the working demo: it serves exactly that page from a fake server and drives it.
+- **Test:** `FilterFragmentTest` pins the template's markup; `tests/js/specs/filters.spec.js` runs against the three htmx builds (select change re-renders the table, count updates, Clear resets, typing debounce, Enter, Esc, sort kept, page dropped, Back, `f`, no-script).

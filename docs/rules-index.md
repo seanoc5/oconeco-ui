@@ -122,9 +122,11 @@
 
 | Id | Rule | Where | Date | From |
 |---|---|---|---|---|
-| UI-FLT-01 | Filters sit in a panel above the table, collapsed by default; the toggle shows the active count ("Filters (2)") so a filtered view never looks unfiltered. ⚠ F1 | SK Tables 5; POL §5 Filters | 2026-10-07 | policy v0.2 |
+| UI-FLT-01 | Filters sit in an `oconeco/filters :: panel` above the table, collapsed by default unless a filter is active (then open); the band shows the active count ("Filters (2)") so a filtered view never looks unfiltered. ⚠ F1 | SK Tables 5; POL §5 Filters | 2026-10-07 | policy v0.2 |
 | UI-FLT-02 | The filter panel's open/closed state is remembered per user per table. | POL §5 Filters; SK Tables 11 | 2026-10-07 | policy v0.2 |
 | UI-FLT-03 | Text search is debounced (`delay:300ms`). | SK Tables 5 | 2026-10-07 | skill v1 |
+| UI-FLT-04 | Filters apply on change, with no "Filter" button: select, checkbox, radio and date at once, text after `delay:300ms` or on Enter; the request is an in-place htmx GET with `hx-push-url`, back to page 1, keeping sort/cols/size. A `<noscript>` Apply is the only submit button. | SK Tables 5; POL §5 Filters | 2026-12-09 | #191 |
+| UI-FLT-05 | A real "Clear filters" button (`btn-secondary`, not a text link) shows only while a filter is active; it resets every field and applies. Esc inside a field never clears it. | POL §5 Filters | 2026-12-09 | #191 |
 
 ## Panels (PNL)
 
