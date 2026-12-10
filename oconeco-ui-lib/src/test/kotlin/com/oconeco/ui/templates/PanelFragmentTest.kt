@@ -29,7 +29,7 @@ class PanelFragmentTest {
     fun `five-argument panel still renders through panelx`() {
         val html = render("five")
         assertContains(html, """<section id="p5" aria-labelledby="p5-title"""")
-        assertContains(html, """<h2 id="p5-title" class="text-sm font-semibold text-ink">Jobs</h2> <div class="ml-auto""")
+        assertContains(html, """<h2 id="p5-title" class="text-base font-bold text-ink">Jobs</h2> <div class="ml-auto""")
         assertContains(html, "right-side")
         assertContains(html, "five body")
         assertFalse(html.contains("th:"), html)
@@ -48,7 +48,7 @@ class PanelFragmentTest {
     @Test
     fun `panellevel renders the requested heading tag and keeps the aria link`() {
         val html = render("lvl-h4")
-        assertContains(html, """<h4 id="p8-title" class="text-sm font-semibold text-ink">Similar</h4>""")
+        assertContains(html, """<h4 id="p8-title" class="text-base font-bold text-ink">Similar</h4>""")
         assertContains(html, """aria-labelledby="p8-title"""")
         assertFalse(html.contains("<h2"), html)
         assertFalse(html.contains("th:"), html)

@@ -295,8 +295,8 @@ Kotlin calls: `docs/oconeco-ui-lib.md` "Attached items, add one, run status".
   `widthRem`); blank space below one row is fine, never pad or `min-h-*`.
 - **Never** a solid `btn-primary` per row.
 - **Table:** standard in-place `oconeco/table`, sortable columns, name linked, then state, last run,
-  counts, actions last. Name and state/outcome cells are **full ink** (non-primary cells default to
-  `text-ink-muted`: return `Cell.html` for those). Off = neutral state pill, sorted after the on
+  counts, actions last. Name and state/outcome cells are **full ink** (every cell is `text-ink` by
+  default since #242; no `Cell.html` wrapper needed for contrast). Off = neutral state pill, sorted after the on
   ones; never `opacity`, a literal grey or muted ink.
 - **Actions:** one primary `btn-secondary text-xs` (Run), at most one `btn-quiet` (Switch off).
   Reversible = at once + Undo; destructive = the shared `<dialog>`.
@@ -473,7 +473,8 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
   to show hierarchy, not "airy". Base colours: corpusminder Charcoal + green/blue/gold
   tri-band, fand-app green, civicstrata blue, SAMlytics teal with a dark teal menu, spring-search-tempo slate/indigo (see
   `docs/app-palettes.md`).
-- **Region borders use the region token** (`--line`, a bare `border`: ≥ 3:1 on page and panel); never lighten borders, labels or fills below the token values to look cleaner. The one quiet line is the row divider inside a table: `divide-hairline` / `border-hairline`. CI checks every theme (`tests/colour/theme-borders.test.mjs`, oconeco-ui#207).
+- **Region borders use the region token** (`--line`, a bare `border`: ≥ 3:1 on page and panel); never lighten borders, labels or fills below the token values to look cleaner. The one quiet line is the row divider inside a table: `divide-hairline` / `border-hairline`.
+- **Text and hierarchy (#242):** content (table cells, values, names, counts, anything stating a status) is `text-ink`; `text-ink-muted` is only for secondary metadata (created date, id, footnote, hint), never for content, status or "off". Panel/section titles are `text-base font-bold text-ink` (the `oconeco/panel` default); column headers stay small semibold `text-label`. A tinted fill (`--band`, `--surface-2`, `--accent-soft`, `--*-soft`) sits behind a region that keeps its own `--line` border, carries `--ink` text, and is never stacked on another pale tint or written as a literal palette colour (`bg-indigo-600`, `bg-yellow-100`). CI renders a table and a panel in every theme and fails on content text < 7:1, muted/status text < 4.5:1, panel edge < 3:1, or a title that is not bold and 1.1x the body size (`tests/js/specs/washed-out.spec.js`; thresholds in policy P3). CI checks every theme (`tests/colour/theme-borders.test.mjs`, oconeco-ui#207).
 - Dark mode and named themes are coming, so **every colour is a token**: CSS variables
   (`--surface`, `--ink`, `--line`, `--accent`, `--ok/--warn/--bad`) mapped to utilities
   with `@theme inline` in the app's entry CSS (Tailwind 4; no `tailwind.config.js`). Use `bg-surface`, `text-ink` and `bg-accent`, **never literal
