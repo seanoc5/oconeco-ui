@@ -202,9 +202,15 @@ corpusminder has. They are **off unless the input opts in**:
 ### Collapsible result groups (oconeco-ui#228)
 
 Each result group header in the palette (Content, Web, Records, Actions ...) is a toggle button with a chevron,
-`aria-expanded` and `aria-controls`. Click, Enter or Space flips it; Left collapses and Right expands it while it has
-focus. Arrow-key navigation in the list skips the rows of a collapsed group. A collapsed header shows its row count
-("Web (3)"; groups that already show a count keep theirs).
+`aria-expanded` and `aria-controls`. A collapsed header shows its row count ("Web (3)"; groups that already show a
+count keep theirs). A group with no rows (for example the "no web results" notice) has no toggle and is never hidden.
+
+**Keyboard model (every theme, not only Heuresis).** Focus stays in the input. ArrowDown/ArrowUp walk one list of
+stops: each header, then the rows of that group; rows of a collapsed group are skipped, so Up from the first row of
+a group lands on its header, and Down from a collapsed header lands on the next group's header. The active header is
+outlined and exposed through `aria-activedescendant`. While a header is the active stop: Left collapses, Right
+expands, Enter flips it (Enter on a row still opens it). Alt+Left/Right stay the Heuresis tab switch. In Heuresis,
+Tab also reaches the header buttons, where Enter, Space, Left and Right work as well. Mouse: click the header.
 
 - **Remembered** per tab + group label in `localStorage` (`oconeco.palette.collapsedGroups.v1`), so it survives new
   searches and reloads. The tab is the Heuresis tab id (`all`, `pages`, `content`, `records`, `web` ...) or, without

@@ -26,6 +26,8 @@ async function open(page, testInfo, init) {
   await expect(page.locator('#command-palette-results [role="option"]')).toHaveCount(5);
 }
 
+const active = (page) => page.locator('#command-palette-input').getAttribute('aria-activedescendant');
+const headerId = (page, label) => toggle(page, label).getAttribute('id');
 const toggle = (page, label) => page.locator('#command-palette-results .oc-group-toggle', { hasText: label });
 
 test('clicking a header collapses and expands its group; aria-expanded follows', async ({ page }, testInfo) => {
@@ -68,7 +70,11 @@ test('arrow keys skip rows of a collapsed group', async ({ page }, testInfo) => 
   await expect(input).toHaveAttribute('aria-activedescendant', 'command-palette-row-3');
   await page.keyboard.press('ArrowDown');
   await expect(input).toHaveAttribute('aria-activedescendant', 'command-palette-row-4');
-  await page.keyboard.press('ArrowDown'); // wraps past the collapsed rows 0-2
+  await page.keyboard.press('ArrowDown'); // wraps to the collapsed Content header; rows 0-2 stay skipped
+  expect(await active(page)).toBe(await headerId(page, 'Content'));
+  await page.keyboard.press('ArrowDown'); // Web's header is the next stop
+  expect(await active(page)).toBe(await headerId(page, 'Web'));
+  await page.keyboard.press('ArrowDown');
   await expect(input).toHaveAttribute('aria-activedescendant', 'command-palette-row-3');
 });
 
@@ -112,4 +118,63 @@ test('collapsedGroups from the app collapses the named group', async ({ page }, 
   await open(page, testInfo, `window.ocPaletteOptions = { collapsedGroups: [{ tab: 'search', group: 'Web' }] };`);
   await expect(toggle(page, 'Web')).toHaveAttribute('aria-expanded', 'false');
   await expect(toggle(page, 'Content')).toHaveAttribute('aria-expanded', 'true');
+});
+
+// Keyboard-only path (no Heuresis, so Tab cycles modes and never reaches a header).
+
+test('outside Heuresis: ArrowUp from a group\'s first row lands on its header; Left/Right/Enter collapse and expand', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  const input = page.locator('#command-palette-input');
+  await input.focus();
+  await expect(input).toHaveAttribute('aria-activedescendant', 'command-palette-row-0');
+  // rows 0-2 are Content, 3-4 are Web: walk down to Web's first row (past the Web header), then Up onto the header.
+  for (let i = 0; i < 4; i++) { await page.keyboard.press('ArrowDown'); }
+  await expect(input).toHaveAttribute('aria-activedescendant', 'command-palette-row-3');
+  await page.keyboard.press('ArrowUp');
+  expect(await active(page)).toBe(await headerId(page, 'Web'));
+  await page.keyboard.press('ArrowLeft');
+  await expect(toggle(page, 'Web')).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('ArrowRight');
+  await expect(toggle(page, 'Web')).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Enter');
+  await expect(toggle(page, 'Web')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page).toHaveURL(/omnibar\.html/); // Enter on a header opens nothing
+  await page.keyboard.press('Enter');
+  await expect(toggle(page, 'Web')).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('outside Heuresis: Up/Down visit every header, skipping rows of a collapsed group', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  const input = page.locator('#command-palette-input');
+  await input.focus();
+  await page.keyboard.press('ArrowUp'); // from row 0: Content's header
+  expect(await active(page)).toBe(await headerId(page, 'Content'));
+  await page.keyboard.press('ArrowLeft'); // collapse Content
+  await expect(toggle(page, 'Content')).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('ArrowDown'); // next stop is Web's header, not Content's hidden rows
+  expect(await active(page)).toBe(await headerId(page, 'Web'));
+  await page.keyboard.press('ArrowDown');
+  await expect(input).toHaveAttribute('aria-activedescendant', 'command-palette-row-3');
+});
+
+test('a group with no rows has no toggle and keeps its notice visible', async ({ page }, testInfo) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('oconeco.palette.collapsedGroups.v1', JSON.stringify({ 'search\u001fWeb': true }));
+  });
+  await page.route('**/api/**', (route) => {
+    const p = new URL(route.request().url()).pathname;
+    if (p === '/api/nav/palette') { return route.fulfill({ json: { entries: [] }, headers: { ETag: '"v1"' } }); }
+    if (p === '/api/v1/query/omnibar') {
+      return route.fulfill({ json: { verdict: 'search', groups: [GROUPS[0]], webNotice: { message: 'No web results for this query.' } } });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.goto(fixtureUrl('omnibar.html', testInfo) + '&features=search');
+  await expect(page.locator('#command-palette-mode-chip')).not.toBeEmpty();
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('#abc');
+  await expect(page.locator('#command-palette-results [role="option"]')).toHaveCount(3);
+  await expect(page.locator('#command-palette-results')).toContainText('No web results for this query.');
+  await expect(toggle(page, 'Web')).toHaveCount(0); // no toggle for an empty group, even with stale saved state
+  await expect(page.locator('#command-palette-results')).not.toContainText('Web (0)');
 });

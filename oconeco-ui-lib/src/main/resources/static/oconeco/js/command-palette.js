@@ -726,7 +726,9 @@
         if (!input) {
             return;
         }
-        if (activeIndex >= 0 && activeIndex < currentResults.length) {
+        if (currentActiveHeader()) {
+            input.setAttribute('aria-activedescendant', activeHeader.firstChild.id);
+        } else if (activeIndex >= 0 && activeIndex < currentResults.length) {
             input.setAttribute('aria-activedescendant', 'command-palette-row-' + activeIndex);
         } else {
             input.removeAttribute('aria-activedescendant');
@@ -1174,6 +1176,7 @@
         var button = document.createElement('button');
         button.type = 'button';
         button.className = 'oc-group-toggle';
+        button.id = 'command-palette-group-toggle-' + (++groupSeq);
         button.style.cssText = 'display:flex;align-items:center;gap:.35rem;width:100%;padding:0;margin:0;border:0;'
             + 'background:none;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer';
         var chevron = document.createElement('span');
@@ -1185,7 +1188,7 @@
         header.dataset.groupKey = key;
         header.dataset.groupLabel = label;
         header.dataset.groupHasCount = labelHasCount ? '1' : '';
-        // Keep the input focused on a mouse click so typing carries on. The button takes keyboard focus by Tab in Heuresis only (elsewhere Tab cycles modes).
+        // Keep the input focused on a mouse click so typing carries on. Keyboard users reach a header from the input with ArrowUp/Down (every theme; see moveActive); Tab also reaches it in Heuresis only (elsewhere Tab cycles modes).
         button.addEventListener('mousedown', function (event) { event.preventDefault(); });
         button.addEventListener('click', function () { toggleGroup(header, null); });
         button.addEventListener('keydown', function (event) {
@@ -1202,20 +1205,76 @@
         return groupUl.querySelectorAll('[role="option"]').length;
     }
 
-    /** Paints one header and its group from the stored state (no event). */
+    /** Paints one header and its group from the stored state (no event). A group with no rows is never collapsed and has no toggle, so its notice stays visible. */
     function paintGroup(header, collapsed) {
         var groupUl = header.nextSibling && header.nextSibling.querySelector('ul');
         if (!groupUl) {
             return;
         }
         var button = header.firstChild;
+        var label = header.dataset.groupLabel;
+        if (groupRowCount(groupUl) === 0) {
+            groupUl.hidden = false;
+            button.disabled = true;
+            button.classList.remove('oc-group-toggle');
+            button.classList.add('oc-group-static');
+            button.style.cursor = 'default';
+            button.removeAttribute('aria-expanded');
+            button.removeAttribute('aria-controls');
+            button.firstChild.textContent = '';
+            button.lastChild.textContent = label;
+            return;
+        }
+        button.disabled = false;
+        button.classList.add('oc-group-toggle');
+        button.classList.remove('oc-group-static');
+        button.style.cursor = 'pointer';
         button.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
         button.setAttribute('aria-controls', groupUl.id);
         button.firstChild.textContent = collapsed ? '▸' : '▾';
-        var label = header.dataset.groupLabel;
         button.lastChild.textContent = collapsed && !header.dataset.groupHasCount
             ? label + ' (' + groupRowCount(groupUl) + ')' : label;
         groupUl.hidden = collapsed;
+    }
+
+    // Keyboard stop on a group header (issue #228, every theme). Focus stays in the input; the header is
+    // exposed through aria-activedescendant like a row. Null when a row (or nothing) is the active stop.
+    var activeHeader = null;
+
+    function currentActiveHeader() {
+        if (activeHeader && !resultsList.contains(activeHeader)) {
+            activeHeader = null; // the list re-rendered under it
+        }
+        return activeHeader;
+    }
+
+    function setActiveHeader(header) {
+        var old = activeHeader;
+        activeHeader = header;
+        if (old && old !== header && old.firstChild) {
+            old.firstChild.style.outline = '';
+        }
+        if (header) {
+            header.firstChild.style.outline = '2px solid currentColor';
+            header.firstChild.style.outlineOffset = '1px';
+            input.setAttribute('aria-activedescendant', header.firstChild.id);
+            header.scrollIntoView && header.scrollIntoView({ block: 'nearest' });
+        }
+    }
+
+    /** Header (with a toggle) and visible-row stops in list order. */
+    function navStops() {
+        var stops = [];
+        Array.prototype.forEach.call(resultsList.querySelectorAll('[data-group-key], [role="option"]'), function (el) {
+            if (el.dataset.groupKey !== undefined) {
+                if (el.firstChild.classList.contains('oc-group-toggle')) {
+                    stops.push({ header: el });
+                }
+            } else if (!el.closest('ul[hidden]')) {
+                stops.push({ index: Number(el.dataset.index) });
+            }
+        });
+        return stops;
     }
 
     function isRowCollapsed(index) {
@@ -1312,6 +1371,7 @@
         var item = result && result.item;
         li.dataset.summary = (item && (item.summary || item.snippet || item.description)) || ''; // the Heuresis footer line
         li.addEventListener('mouseenter', function () {
+            setActiveHeader(null);
             activeIndex = index;
             autoActive = false;
             updateActiveHighlight();
@@ -1601,7 +1661,7 @@
     function updateActiveHighlight() {
         var items = resultsList.querySelectorAll('[role="option"]');
         for (var i = 0; i < items.length; i++) {
-            var isActive = Number(items[i].dataset.index) === activeIndex;
+            var isActive = !currentActiveHeader() && Number(items[i].dataset.index) === activeIndex;
             items[i].className = ROW_CLASS + (isActive ? ROW_ACTIVE_CLASS : ROW_IDLE_CLASS);
         }
         syncHeuresisFoot();
@@ -2284,25 +2344,29 @@
     }
 
     function moveActive(delta) {
-        var count = currentResults.length;
-        if (count === 0) {
+        var stops = navStops();
+        if (stops.length === 0) {
             return;
         }
-        // Rows inside a collapsed group are skipped; if every row is collapsed there is nowhere to go.
-        var next = activeIndex;
-        var found = false;
-        for (var step = 0; step < count; step++) {
-            next = (next + delta + count) % count;
-            if (!isRowCollapsed(next)) {
-                found = true;
+        // Stops are the visible rows plus the toggle headers; rows inside a collapsed group are skipped.
+        var here = currentActiveHeader();
+        var at = -1;
+        for (var i = 0; i < stops.length; i++) {
+            if (here ? stops[i].header === here : stops[i].index === activeIndex) {
+                at = i;
                 break;
             }
         }
-        if (!found) {
+        var stop = stops[at < 0 ? (delta > 0 ? 0 : stops.length - 1) : (at + delta + stops.length) % stops.length];
+        autoActive = false;
+        if (stop.header) {
+            setActiveHeader(stop.header);
+            updateActiveHighlight();
+            syncHeuresisFoot();
             return;
         }
-        activeIndex = next;
-        autoActive = false;
+        setActiveHeader(null);
+        activeIndex = stop.index;
         updateActiveHighlight();
         syncActiveDescendant();
         var activeEl = resultsList.querySelector('[data-index="' + activeIndex + '"]');
@@ -2337,6 +2401,11 @@
         } else if (event.key === 'Tab' && MODE_ORDER.length === 1) {
             // Command only: nothing to cycle, so Tab is an ordinary Tab (no preventDefault) and closes the list behind it.
             closeOmnibar();
+        } else if (currentActiveHeader() && !event.altKey && !event.ctrlKey && !event.metaKey
+            && (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'Enter')) {
+            // A group header is the active stop: Left collapses, Right expands, Enter flips it.
+            event.preventDefault();
+            toggleGroup(activeHeader, event.key === 'Enter' ? null : event.key === 'ArrowLeft');
         } else if (event.key === 'ArrowDown') {
             event.preventDefault();
             moveActive(1);
