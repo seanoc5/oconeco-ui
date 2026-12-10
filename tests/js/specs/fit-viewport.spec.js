@@ -229,6 +229,34 @@ for (const size of SIZES) {
       const after = await page.evaluate(() => document.querySelector('#primary [data-oc-scroll]').scrollTop);
       expect(Math.abs(after - before)).toBeLessThan(2);
     });
+
+    test('a table inside a wrapper div, body with no overflow class: last row and pager stay reachable', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      const info = await page.evaluate(() => {
+        const b = document.querySelector('#wrapped [data-panel-body]');
+        return { overflowY: getComputedStyle(b).overflowY, capped: b.style.maxHeight !== '',
+                 scrolls: b.scrollHeight > b.clientHeight };
+      });
+      expect(info.capped).toBe(true);
+      expect(info.scrolls).toBe(true);
+      expect(info.overflowY).toBe('auto');
+      // Bring the end of the content into view the way a person would (scroll the body), then both
+      // the last row and the pager must lie inside the body's visible box.
+      const reach = await page.evaluate(() => {
+        const b = document.querySelector('#wrapped [data-panel-body]');
+        b.scrollTop = b.scrollHeight;
+        const sc = document.querySelector('#wrapped [data-oc-scroll]');
+        sc.scrollTop = sc.scrollHeight;
+        const box = b.getBoundingClientRect();
+        const inside = (el) => { const r = el.getBoundingClientRect(); return r.top >= box.top - 1 && r.bottom <= box.bottom + 1 && r.height > 0; };
+        const rows = document.querySelectorAll('#wrapped tbody tr');
+        return { lastRow: inside(rows[rows.length - 1]), pager: inside(document.querySelector('#wrapped .pager')) };
+      });
+      expect(reach.lastRow).toBe(true);
+      expect(reach.pager).toBe(true);
+      await expect(page.locator('#wrapped tbody tr').last()).toBeVisible();
+      await expect(page.locator('#wrapped .pager')).toBeVisible();
+    });
   });
 }
 

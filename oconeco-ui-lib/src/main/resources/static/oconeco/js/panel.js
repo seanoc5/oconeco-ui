@@ -141,7 +141,9 @@
             if (share >= MIN_TABLE_PX) cap = Math.min(cap, share);
         }
         var maxHeight = Math.max(Math.floor(cap), 80) + 'px';
-        var overflowY = body.querySelector('[data-fill]') ? '' : 'auto';
+        // Always scroll the capped body: a table that is not a direct child of the body (wrapped in an
+        // htmx target div) does not fill it, and a bodyClass without overflow-auto would clip it.
+        var overflowY = 'auto';
         // Unchanged cap: write nothing, so a refit triggered by something elsewhere on the page
         // cannot disturb this panel (oconeco-ui#194).
         if (body.style.maxHeight === maxHeight && body.style.overflowY === overflowY) return;
