@@ -673,9 +673,39 @@
         var target = Math.min(Math.max(page, 1), pages);
         if (!template || target === current) return false;
         pagerNavigatingUntil = Date.now() + 1500;
+        pagerRemember(bar);
         pagerNavigate(bar, template.replace('__PAGE__', String(target - 1)));
         return true;
     }
+
+    // The in-place swap replaces the whole table wrap, including the focused row (its id changes on the
+    // next page), so focus drops to <body> and the [ ] keys would lose the table they were paging. Remember
+    // the table (by id, on the bar) and the focused row's index before navigating; pagerRestoreAfterSwap()
+    // puts focus back on that table's row at the same index (clamped; a short last page has fewer rows).
+    var pagerLast = null; // { tableId, index } index -1 = focus was not on a data row
+    function pagerRemember(bar) {
+        var tableId = bar.getAttribute('data-table-id');
+        var table = tableId ? document.getElementById(tableId) : null;
+        var index = -1;
+        if (table && document.activeElement) {
+            var row = document.activeElement.closest ? document.activeElement.closest('tbody > tr') : null;
+            index = row ? getDataRows(table).indexOf(row) : -1;
+        }
+        pagerLast = tableId ? { tableId: tableId, index: index } : null;
+    }
+
+    document.addEventListener('htmx:afterSettle', function () {
+        var last = pagerLast;
+        if (!last || last.index < 0) return;
+        pagerLast = { tableId: last.tableId, index: -1 }; // once per paging action, never on an unrelated swap
+        var table = document.getElementById(last.tableId);
+        if (!table) return;
+        // Only when the swap dropped focus; if the user already moved somewhere else, leave it.
+        var active = document.activeElement;
+        if (active && active !== document.body && document.contains(active)) return;
+        var rows = visibleRows(table);
+        if (rows.length) focusRow(table, rows[Math.min(last.index, rows.length - 1)]);
+    });
 
     function pagerSetSize(bar, size) {
         var template = bar.getAttribute('data-size-href');
@@ -691,7 +721,10 @@
     // box dead after Back), and it also clears when a request ends, fails, or the page is restored.
     var pagerNavigatingUntil = 0;
     function pagerClearNavigating() { pagerNavigatingUntil = 0; }
-    document.addEventListener('htmx:afterRequest', pagerClearNavigating);
+    document.addEventListener('htmx:afterRequest', function (event) {
+        pagerClearNavigating();
+        if (pagerLast && event.detail && event.detail.failed) pagerLast = { tableId: pagerLast.tableId, index: -1 };
+    });
     document.addEventListener('htmx:historyRestore', pagerClearNavigating);
     window.addEventListener('pageshow', pagerClearNavigating);
 
@@ -727,12 +760,17 @@
         if (bar) pagerSetSize(bar, parseInt(select.value, 10));
     });
 
-    // The table the [ ] keys act on: the one holding focus, else the page's data-default-table, else the
-    // only table on the page that has a pager. Null when none (the keys then do nothing).
+    // The table the [ ] keys act on: the one holding focus, else the one last paged, else the page's
+    // data-default-table, else the only table on the page that has a pager. Null when none (the keys then
+    // do nothing).
     function pagerBarForKeys() {
         var wrap = null;
         var active = document.activeElement;
         if (active && active.closest) wrap = active.closest('[data-table-wrap]');
+        if (!wrap && pagerLast) {
+            var last = document.getElementById(pagerLast.tableId);
+            wrap = last && last.closest ? last.closest('[data-table-wrap]') : null;
+        }
         if (!wrap) {
             var holder = document.querySelector('[data-default-table]');
             var wanted = holder ? holder.getAttribute('data-default-table') : null;
