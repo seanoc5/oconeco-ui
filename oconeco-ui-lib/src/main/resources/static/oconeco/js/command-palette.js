@@ -3244,6 +3244,30 @@
         // The stream and the session are kept: an answer still arriving lands in the (hidden) log.
     }
 
+    /**
+     * Undoes everything Ask sets before it navigates away: the progress cursor, a pending hand-over, the panel's busy
+     * state and working indicator, and a disabled Full page button. Called before each navigation (so a cancelled one
+     * leaves nothing stuck) and on a bfcache restore (Back from the Ask page), where the old page comes back as it was left.
+     */
+    function resetAskNavigationState() {
+        if (document.body) {
+            document.body.style.cursor = '';
+        }
+        askHandOverPending = false;
+        closeAskStream();
+        setAskBusy(false);
+        setAskStatus('');
+        if (askFullPageBtn) {
+            askFullPageBtn.disabled = askSessionId === null; // no session, nothing to hand over
+        }
+    }
+
+    window.addEventListener('pageshow', function (event) {
+        if (event.persisted) {
+            resetAskNavigationState();
+        }
+    });
+
     function showAskPanel() {
         if (!askPanel) {
             buildAskPanel();
@@ -3361,7 +3385,7 @@
             }
             return;
         }
-        closeAskStream();
+        resetAskNavigationState(); // the panel keeps no live state behind us; a cancelled navigation leaves it idle
         window.location.assign(askPageUrl(askSessionId));
     }
 
@@ -3384,6 +3408,7 @@
                 return response.json();
             })
             .then(function (created) {
+                if (body) { body.style.cursor = ''; } // cleared first, so Back (bfcache) or a cancelled navigation never shows a stuck cursor
                 window.location.assign(askPageUrl(created.sessionId));
             })
             .catch(function (e) {

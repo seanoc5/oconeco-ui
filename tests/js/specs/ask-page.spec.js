@@ -39,7 +39,7 @@ async function open(page, testInfo, opts = {}) {
       return route.fulfill({ status: 202, body: '' });
     }
     if (/\/api\/agent\/sessions\/[^/]+\/events$/.test(p)) {
-      if (opts.eventsGate && !page.url().includes('ask-page.html')) { await opts.eventsGate; }
+      if (opts.eventsGate && !new URL(page.url()).pathname.endsWith('/ask-page.html')) { await opts.eventsGate; }
       return route.fulfill({
         status: 200,
         headers: { 'Content-Type': 'text/event-stream' },
@@ -185,4 +185,53 @@ test('a saved Side panel choice is honoured on load; the setting is hidden off t
   await expect(page.locator('#heuresis-ask-in')).toBeHidden();
   await page.keyboard.press('Control+J');
   await expect(page.locator('#heuresis-ask-in')).toHaveValue('panel');
+});
+
+// Back from the Ask page: the browser may restore the old page from the bfcache exactly as it was left.
+// Playwright runs with the bfcache off, so a restore is simulated with a synthetic persisted pageshow.
+const persistedPageshow = (page) => page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+
+test('Back after Ask on a page: no progress cursor is left behind', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  await askFromKeyboard(page, 'What is a corpus?');
+  await onAskPage(page);
+  await page.goBack();
+  await expect(page).toHaveURL(/omnibar\.html/);
+  expect(await page.evaluate(() => document.body.style.cursor)).toBe('');
+});
+
+test('the cursor is cleared before navigating, so a cancelled navigation cannot leave it stuck', async ({ page }, testInfo) => {
+  let release;
+  const createGate = new Promise((r) => { release = r; });
+  await open(page, testInfo, { createGate });
+  await askFromKeyboard(page, 'What is a corpus?');
+  await expect.poll(() => page.evaluate(() => document.body.style.cursor)).toBe('progress'); // while the session is created
+  release();
+  await onAskPage(page);
+});
+
+test('a bfcache restore after Full page resets the panel: not busy, no working text, Full page enabled, no cursor', async ({ page }, testInfo) => {
+  let release;
+  const eventsGate = new Promise((r) => { release = r; });
+  await open(page, testInfo, { openin: 'panel', eventsGate }); // the answer is still streaming when Full page is pressed
+  await askFromKeyboard(page, 'What is a corpus?');
+  await expect(page.locator('#omnibar-ask-fullpage')).toBeEnabled();
+  await page.evaluate(() => { document.body.style.cursor = 'progress'; }); // the state a restored page could carry
+  await persistedPageshow(page);
+  expect(await page.evaluate(() => document.body.style.cursor)).toBe('');
+  await expect(page.locator('#omnibar-ask-panel input, #omnibar-ask-panel textarea').first()).toBeEnabled();
+  await expect(page.locator('#omnibar-ask-panel button[type="submit"], #omnibar-ask-panel button:has-text("Send")').first()).toBeEnabled();
+  await expect(page.locator('#omnibar-ask-fullpage')).toBeEnabled();
+  release();
+});
+
+test('a non-persisted pageshow (a normal load) leaves the panel alone', async ({ page }, testInfo) => {
+  let release;
+  const eventsGate = new Promise((r) => { release = r; });
+  await open(page, testInfo, { openin: 'panel', eventsGate });
+  await askFromKeyboard(page, 'What is a corpus?');
+  await expect(page.locator('#omnibar-ask-panel input, #omnibar-ask-panel textarea').first()).toBeDisabled(); // busy while streaming
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false })));
+  await expect(page.locator('#omnibar-ask-panel input, #omnibar-ask-panel textarea').first()).toBeDisabled();
+  release();
 });
