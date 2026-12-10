@@ -26,11 +26,14 @@ function bar(position, s) {
     `data-size-href="/t?page=0&amp;size=__SIZE__${s.inPlace ? '' : '&amp;inplace=0'}"`,
   ];
   if (s.inPlace) attrs.push('data-in-place="true"', 'data-swap-target="#t-wrap"', 'hx-push-url="true"');
+  const href = (n) => `/t?page=${n}&size=${s.size}${s.inPlace ? '' : '&inplace=0'}`;
+  const link = (name, n, ok) => ok ? `<a data-pager="${name}" href="${href(n)}"${s.inPlace ? ` hx-get="${href(n)}" hx-target="#t-wrap" hx-swap="outerHTML" hx-push-url="true"` : ''}>${name}</a>` : '';
+  const nav = link('prev', s.page - 1, s.page > 0) + link('next', s.page + 1, s.page < s.pages - 1);
   const select = position === 'bottom'
     ? `<label class="hidden sm:flex"><span>Rows</span><select data-pager-size>${[10, 20, 50, 100].map((o) => `<option value="${o}"${o === s.size ? ' selected' : ''}>${o}</option>`).join('')}</select></label>`
     : '';
   return `<div ${attrs.join(' ')}><div>Showing ${s.page * s.size + 1}-${Math.min(TOTAL, (s.page + 1) * s.size)} of ${TOTAL}</div>` +
-    `<div class="grp">${select}<span>Page</span><input type="text" inputmode="numeric" data-pager-input aria-label="Page number" value="${s.page + 1}"><span>of ${s.pages}</span></div></div>`;
+    `<div class="grp">${select}<span>Page</span><input type="text" inputmode="numeric" data-pager-input aria-label="Page number" value="${s.page + 1}"><span>of ${s.pages}</span>${nav}</div></div>`;
 }
 
 function wrap(s) {
@@ -70,7 +73,7 @@ test.beforeEach(async ({ page }, testInfo) => {
       return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
     }
     const s = state(u);
-    if (u.pathname === '/t' && req.headers()['hx-request']) return route.fulfill({ status: 200, contentType: 'text/html', body: wrap(s) });
+    if (u.pathname === '/t' && req.headers()['hx-request'] && !req.headers()['hx-history-restore-request']) return route.fulfill({ status: 200, contentType: 'text/html', body: wrap(s) });
     return route.fulfill({ status: 200, contentType: 'text/html', body: PAGE(s) });
   });
 });
@@ -125,6 +128,28 @@ test.describe('page number box', () => {
     await input(page).fill('7');
     await page.locator('#outside').focus();
     await expect(firstRow(page)).toHaveText('row 61');
+    expect(requests).toBe(1);
+  });
+
+  test('the box still works after Back (no stale busy state)', async ({ page }) => {
+    await go(page);
+    await input(page).fill('5');
+    await input(page).press('Enter');
+    await expect(firstRow(page)).toHaveText('row 41');
+    await page.goBack();
+    await expect(firstRow(page)).toHaveText('row 1');
+    await input(page).fill('3');
+    await input(page).press('Enter');
+    await expect(firstRow(page)).toHaveText('row 21');
+  });
+
+  test('typing a page then clicking Next goes to the next page once, not the typed one', async ({ page }) => {
+    await go(page);
+    let requests = 0;
+    page.on('request', (r) => { if (r.url().includes('/t?page=')) requests++; });
+    await input(page).fill('7');
+    await page.locator('[data-pager-position="bottom"] [data-pager="next"]').click();
+    await expect(firstRow(page)).toHaveText('row 11');
     expect(requests).toBe(1);
   });
 

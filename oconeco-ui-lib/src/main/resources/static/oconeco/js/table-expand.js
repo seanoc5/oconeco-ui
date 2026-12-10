@@ -672,6 +672,7 @@
         var template = bar.getAttribute('data-page-href');
         var target = Math.min(Math.max(page, 1), pages);
         if (!template || target === current) return false;
+        pagerNavigatingUntil = Date.now() + 1500;
         pagerNavigate(bar, template.replace('__PAGE__', String(target - 1)));
         return true;
     }
@@ -684,22 +685,39 @@
         pagerNavigate(bar, template.replace('__SIZE__', String(size)));
     }
 
-    // Typed page number: digits only; anything else puts the current number back.
+    // Typed page number: digits only; anything else puts the current number back. Enter and the blur that
+    // follows a swap must not navigate twice, so a commit within pagerNavigatingUntil is ignored. That state
+    // is a JS variable, never a DOM attribute (htmx's history snapshot would save an attribute and leave the
+    // box dead after Back), and it also clears when a request ends, fails, or the page is restored.
+    var pagerNavigatingUntil = 0;
+    function pagerClearNavigating() { pagerNavigatingUntil = 0; }
+    document.addEventListener('htmx:afterRequest', pagerClearNavigating);
+    document.addEventListener('htmx:historyRestore', pagerClearNavigating);
+    window.addEventListener('pageshow', pagerClearNavigating);
+
     function pagerCommitInput(input) {
         var bar = pagerBarOf(input);
-        if (!bar || input.getAttribute('data-pager-busy') === 'true') return;
+        if (!bar || Date.now() < pagerNavigatingUntil) return;
         var current = parseInt(bar.getAttribute('data-page'), 10) || 1;
         var raw = input.value.trim();
         if (/^\d+$/.test(raw) && pagerGo(bar, parseInt(raw, 10))) {
-            // The swap replaces the bar; the flag stops Enter + the blur that follows from navigating twice.
-            input.setAttribute('data-pager-busy', 'true');
+            pagerNavigatingUntil = Date.now() + 1500;
             return;
         }
         input.value = String(current);
     }
 
     document.addEventListener('focusout', function (event) {
-        if (event.target.matches && event.target.matches('[data-pager-input]')) pagerCommitInput(event.target);
+        var input = event.target;
+        if (!input.matches || !input.matches('[data-pager-input]')) return;
+        var bar = pagerBarOf(input);
+        // Focus moving to another control in the same pager (Previous, Next, Rows) is that control's click:
+        // drop the typed number instead of also navigating to it.
+        if (bar && event.relatedTarget && bar.contains(event.relatedTarget)) {
+            input.value = String(parseInt(bar.getAttribute('data-page'), 10) || 1);
+            return;
+        }
+        pagerCommitInput(input);
     });
 
     document.addEventListener('change', function (event) {
