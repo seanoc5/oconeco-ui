@@ -199,6 +199,26 @@ corpusminder has. They are **off unless the input opts in**:
 - Tests: `tests/js/omnibar-features.test.js` (the opt-in parsing) and
   `tests/js/specs/omnibar-features.spec.js` (modes off and modes on in a browser).
 
+### Collapsible result groups (oconeco-ui#228)
+
+Each result group header in the palette (Content, Web, Records, Actions ...) is a toggle button with a chevron,
+`aria-expanded` and `aria-controls`. Click, Enter or Space flips it; Left collapses and Right expands it while it has
+focus. Arrow-key navigation in the list skips the rows of a collapsed group. A collapsed header shows its row count
+("Web (3)"; groups that already show a count keep theirs).
+
+- **Remembered** per tab + group label in `localStorage` (`oconeco.palette.collapsedGroups.v1`), so it survives new
+  searches and reloads. The tab is the Heuresis tab id (`all`, `pages`, `content`, `records`, `web` ...) or, without
+  Heuresis, the mode (`command`, `search` ...).
+- **App options** are read from `window.ocPaletteOptions` (set it before or after the script loads):
+  - `onGroupToggle(detail)`: called once per toggle.
+  - `collapsedGroups: [{tab, group}]`: the initial state. When the array is present (even empty) it wins and
+    `localStorage` is not read, so a server-saved preference beats the browser's. Later toggles still write
+    `localStorage`; keep the app's list current from `onGroupToggle`.
+- **DOM event** `oconeco:palette-group-toggle` (bubbles, fired on the header) carries the same `detail`:
+  `{tab, group, collapsed, query, rowCount, groupOrder}`; `group` is the plain label without a count and
+  `groupOrder` is the group's 0-based position in the list. The lib only reports; it sends nothing to a server.
+- Tests: `tests/js/specs/palette-group-collapse.spec.js`.
+
 ## Text annotations (SAMlytics#807)
 
 Select text in a `[data-annotatable]` container and a popover offers Boost, Bury or Note. It was built in SAMlytics

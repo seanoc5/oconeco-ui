@@ -1108,25 +1108,200 @@
         return li;
     }
 
-    function createGroupHeader(label) {
+    // --- Collapsible result groups (issue #228) ---
+    // Each group header is a toggle button. The collapsed state is remembered per tab + group label in
+    // localStorage (GROUP_STORE_KEY) and can be seeded by the app. The lib only reports a toggle (the
+    // `onGroupToggle` option and the `oconeco:palette-group-toggle` DOM event); it sends nothing anywhere.
+    // App options are read lazily from `window.ocPaletteOptions` = { onGroupToggle(detail), collapsedGroups:
+    // [{tab, group}] }; when `collapsedGroups` is an array it is the initial state and localStorage is not read.
+    var GROUP_STORE_KEY = 'oconeco.palette.collapsedGroups.v1';
+    var GROUP_EVENT = 'oconeco:palette-group-toggle';
+    var groupState = null; // { "tab\u001fgroup": true } -- loaded on first use, mutated on toggle
+    var groupSeq = 0;
+
+    function paletteOptions() {
+        return (typeof window !== 'undefined' && window.ocPaletteOptions) || {};
+    }
+
+    function groupStateKey(tab, group) {
+        return tab + '\u001f' + group;
+    }
+
+    function groupTabId() {
+        return heuresisOn ? heuresisCurrentTab() : currentMode;
+    }
+
+    function loadGroupState() {
+        if (groupState) {
+            return groupState;
+        }
+        groupState = {};
+        var fromApp = paletteOptions().collapsedGroups;
+        if (Array.isArray(fromApp)) {
+            fromApp.forEach(function (g) {
+                if (g && typeof g.tab === 'string' && typeof g.group === 'string') {
+                    groupState[groupStateKey(g.tab, g.group)] = true;
+                }
+            });
+            return groupState;
+        }
+        try {
+            var parsed = JSON.parse(localStorage.getItem(GROUP_STORE_KEY) || '{}');
+            if (parsed && typeof parsed === 'object') {
+                groupState = parsed;
+            }
+        } catch (e) {
+            // localStorage unavailable or corrupt: groups start expanded
+        }
+        return groupState;
+    }
+
+    function saveGroupState() {
+        try {
+            localStorage.setItem(GROUP_STORE_KEY, JSON.stringify(groupState));
+        } catch (e) {
+            // not remembered across reloads; the in-memory state still holds for this page
+        }
+    }
+
+    function createGroupHeader(label, key, labelHasCount) {
         var header = document.createElement('li');
         header.setAttribute('role', 'presentation'); // not an option: never focusable or selectable
         header.className = 'px-4 pt-2 pb-1 text-[11px] uppercase tracking-wide text-gray-400 border-t border-gray-100';
-        header.textContent = label;
         if (heuresisOn) {
             header.className = 'heuresis-group';
         }
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'oc-group-toggle';
+        button.style.cssText = 'display:flex;align-items:center;gap:.35rem;width:100%;padding:0;margin:0;border:0;'
+            + 'background:none;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer';
+        var chevron = document.createElement('span');
+        chevron.setAttribute('aria-hidden', 'true');
+        var text = document.createElement('span');
+        button.appendChild(chevron);
+        button.appendChild(text);
+        header.appendChild(button);
+        header.dataset.groupKey = key;
+        header.dataset.groupLabel = label;
+        header.dataset.groupHasCount = labelHasCount ? '1' : '';
+        // Keep the input focused on a mouse click so typing carries on; keyboard users reach the button by Tab.
+        button.addEventListener('mousedown', function (event) { event.preventDefault(); });
+        button.addEventListener('click', function () { toggleGroup(header, null); });
+        button.addEventListener('keydown', function (event) {
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                event.preventDefault();
+                event.stopPropagation();
+                toggleGroup(header, event.key === 'ArrowLeft');
+            }
+        });
         return header;
     }
 
-    /** Appends a labelled header row plus a `role="group"` `<ul>` wrapper, and returns the wrapper. */
-    function appendGroup(label) {
-        resultsList.appendChild(createGroupHeader(label));
+    function groupRowCount(groupUl) {
+        return groupUl.querySelectorAll('[role="option"]').length;
+    }
+
+    /** Paints one header and its group from the stored state (no event). */
+    function paintGroup(header, collapsed) {
+        var groupUl = header.nextSibling && header.nextSibling.querySelector('ul');
+        if (!groupUl) {
+            return;
+        }
+        var button = header.firstChild;
+        button.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        button.setAttribute('aria-controls', groupUl.id);
+        button.firstChild.textContent = collapsed ? '▸' : '▾';
+        var label = header.dataset.groupLabel;
+        button.lastChild.textContent = collapsed && !header.dataset.groupHasCount
+            ? label + ' (' + groupRowCount(groupUl) + ')' : label;
+        groupUl.hidden = collapsed;
+    }
+
+    function isRowCollapsed(index) {
+        var el = index >= 0 ? document.getElementById('command-palette-row-' + index) : null;
+        return !!(el && el.closest('ul[hidden]'));
+    }
+
+    /** Called after each render: applies remembered state to every header, then keeps the highlight on a visible row. */
+    function applyCollapsedGroups() {
+        var headers = resultsList.querySelectorAll('[data-group-key]');
+        if (headers.length === 0) {
+            return;
+        }
+        var state = loadGroupState();
+        var tab = groupTabId();
+        Array.prototype.forEach.call(headers, function (header) {
+            paintGroup(header, !!state[groupStateKey(tab, header.dataset.groupKey)]);
+        });
+        if (isRowCollapsed(activeIndex)) {
+            var next = -1;
+            for (var i = 0; i < currentResults.length; i++) {
+                if (!isRowCollapsed(i)) {
+                    next = i;
+                    break;
+                }
+            }
+            activeIndex = next;
+            updateActiveHighlight();
+            syncActiveDescendant();
+        }
+    }
+
+    /** Collapses (`force` true), expands (false) or flips (null) a group, then reports it once if it changed. */
+    function toggleGroup(header, force) {
+        var state = loadGroupState();
+        var tab = groupTabId();
+        var key = header.dataset.groupKey;
+        var stateKey = groupStateKey(tab, key);
+        var was = !!state[stateKey];
+        var collapsed = force === null ? !was : force;
+        if (collapsed === was) {
+            return;
+        }
+        if (collapsed) {
+            state[stateKey] = true;
+        } else {
+            delete state[stateKey];
+        }
+        saveGroupState();
+        paintGroup(header, collapsed);
+        if (collapsed && isRowCollapsed(activeIndex)) {
+            applyCollapsedGroups();
+        }
+        var headers = resultsList.querySelectorAll('[data-group-key]');
+        var detail = {
+            tab: tab,
+            group: key,
+            collapsed: collapsed,
+            query: input ? input.value : '',
+            rowCount: groupRowCount(header.nextSibling.querySelector('ul')),
+            groupOrder: Array.prototype.indexOf.call(headers, header)
+        };
+        var callback = paletteOptions().onGroupToggle;
+        if (typeof callback === 'function') {
+            try {
+                callback(detail);
+            } catch (e) {
+                // an app callback must never break the palette
+            }
+        }
+        header.dispatchEvent(new CustomEvent(GROUP_EVENT, { bubbles: true, detail: detail }));
+    }
+
+    /**
+     * Appends a labelled header row plus a `role="group"` `<ul>` wrapper, and returns the wrapper. [key] is
+     * the stable name the state is remembered under (defaults to [label]); pass it when [label] already ends
+     * in a count ("Content (8+)") so a collapsed header does not add a second one.
+     */
+    function appendGroup(label, key) {
+        resultsList.appendChild(createGroupHeader(label, key === undefined ? label : key, key !== undefined));
         var groupWrapper = document.createElement('li');
         groupWrapper.setAttribute('role', 'presentation');
         var group = document.createElement('ul');
         group.setAttribute('role', 'group');
         group.setAttribute('aria-label', label);
+        group.id = 'command-palette-group-' + (++groupSeq);
         groupWrapper.appendChild(group);
         resultsList.appendChild(groupWrapper);
         return group;
@@ -1258,6 +1433,7 @@
             appendGlossaryDefineRow('Define: ' + query, query);
             appendSearchMessage('Enter looks the term up in the concepts you can see. If none define it, an LLM may answer, labelled as such.');
         }
+        applyCollapsedGroups();
         syncActiveDescendant();
         if (statusEl) {
             statusEl.textContent = '';
@@ -1411,6 +1587,7 @@
                 ? recordResults.length + (recordResults.length === 1 ? ' record' : ' records')
                 : '';
         }
+        applyCollapsedGroups();
         syncActiveDescendant();
     }
 
@@ -1761,7 +1938,7 @@
         } else {
             var flatIndex = 0;
             searchGroups.forEach(function (group) {
-                var wrapper = appendGroup(groupLabel(group));
+                var wrapper = appendGroup(groupLabel(group), group.label);
                 group.items.forEach(function () {
                     var result = currentResults[flatIndex];
                     var li = createSearchRow(result, flatIndex);
@@ -1793,6 +1970,7 @@
             var total = searchGroups.reduce(function (n, g) { return n + g.count; }, 0);
             statusEl.textContent = searchStatus === 'ok' ? total + (total === 1 ? ' result' : ' results') : '';
         }
+        applyCollapsedGroups();
         syncActiveDescendant();
     }
 
@@ -2106,10 +2284,24 @@
     }
 
     function moveActive(delta) {
-        if (currentResults.length === 0) {
+        var count = currentResults.length;
+        if (count === 0) {
             return;
         }
-        activeIndex = (activeIndex + delta + currentResults.length) % currentResults.length;
+        // Rows inside a collapsed group are skipped; if every row is collapsed there is nowhere to go.
+        var next = activeIndex;
+        var found = false;
+        for (var step = 0; step < count; step++) {
+            next = (next + delta + count) % count;
+            if (!isRowCollapsed(next)) {
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            return;
+        }
+        activeIndex = next;
         autoActive = false;
         updateActiveHighlight();
         syncActiveDescendant();
