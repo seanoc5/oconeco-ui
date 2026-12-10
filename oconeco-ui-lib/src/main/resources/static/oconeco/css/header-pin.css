@@ -1,0 +1,55 @@
+/*
+ * Header pinning variants (oconeco-ui#197, EXPERIMENT: no app default changes until the operator
+ * picks one). The app marks its site header `data-site-header` and renders `data-header` on <html>
+ * from the user's saved choice; header-pin.js does the hide/reveal below `lg`.
+ *
+ *   data-header="always"  (or absent)  the app's own pinned header (`sticky top-0`). No rule here.
+ *   data-header="scroll"  Scrolls away. Never pinned: static at `lg`+; below `lg` it scrolls off
+ *                         with the page and slides back as soon as the user scrolls up (peek).
+ *   data-header="large"   Pinned on large. Pinned at `lg`+; below `lg` it slides away on scroll
+ *                         down and back on scroll up.
+ *
+ * The header always keeps its slot in the page flow (it is `sticky`, never `fixed`), so hiding and
+ * showing it moves nothing else: no layout jump, anchors and `scroll-margin-top` keep working.
+ * Only the site header is touched; table headers inside panels stick to their panel as before.
+ *
+ * Load as a plain <link> (not inside a Tailwind @layer): these selectors are more specific than a
+ * `.sticky` utility, so they win without !important.
+ */
+
+/* Below lg (the drawer layout): sticky, so hiding is a transform and nothing reflows. */
+@media (max-width: 1023.98px) {
+    html[data-header="large"] [data-site-header] {
+        position: sticky;
+        top: 0;
+    }
+    /* "Scrolls away": its sticky offset is far above the viewport, so it scrolls off naturally and
+       never pins. `data-header-peek` (set by header-pin.js on a scroll up) pins it at the top. */
+    html[data-header="scroll"] [data-site-header] {
+        position: sticky;
+        top: -100vh;
+    }
+    html[data-header="scroll"] [data-site-header][data-header-peek] {
+        top: 0;
+    }
+    html:is([data-header="scroll"], [data-header="large"]) [data-site-header][data-header-hidden] {
+        transform: translateY(-100%);
+        box-shadow: none;
+    }
+}
+
+/* At lg and up. */
+@media (min-width: 1024px) {
+    /* "Scrolls away": never pinned at any size. ("Pinned on large" keeps the app's own sticky.) */
+    html[data-header="scroll"] [data-site-header] {
+        position: static;
+    }
+}
+
+/* Slide, unless the user asked for no motion (then hide and show are instant). The transition is
+   set only on the two variants that move, so "always" stays byte-for-byte what the app ships. */
+@media (max-width: 1023.98px) and (prefers-reduced-motion: no-preference) {
+    html:is([data-header="scroll"], [data-header="large"]) [data-site-header] {
+        transition: transform 0.2s ease;
+    }
+}

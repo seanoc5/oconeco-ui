@@ -31,7 +31,7 @@ test.describe('mobile baseline', () => {
           const shot = testInfo.outputPath(`${vp.name}${p.path.replace(/[^a-z0-9]+/gi, '_')}.png`);
           await page.screenshot({ path: shot, fullPage: true });
           await testInfo.attach('screenshot', { path: shot, contentType: 'image/png' });
-          const violations = await checkPage(page, { nav: cfg.nav, skip: p.skip });
+          const violations = await checkPage(page, { nav: cfg.nav, skip: p.skip, headerPin: cfg.headerPin });
           expect(violations, violations.join('\n')).toEqual([]);
         });
       }

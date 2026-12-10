@@ -14,7 +14,7 @@
 
 ## Counts
 
-221 rules in 16 areas (GEN 11, FRM 12, TBL 55, PGR 5, FLT 5, PNL 12, DET 15, FRS 16, JOB 6, KEY 23, OMN 13, NAV 8, COL 11, VIZ 4, MOB 10, TPL 14); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
+222 rules in 16 areas (GEN 11, FRM 13, TBL 55, PGR 5, FLT 5, PNL 12, DET 15, FRS 16, JOB 6, KEY 23, OMN 13, NAV 8, COL 11, VIZ 4, MOB 10, TPL 14); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
 
 ## General (GEN)
 
@@ -48,6 +48,7 @@
 | UI-FRM-10 | No right-hand menu: the right column is an optional details panel that belongs to the page, can close or collapse below the main column, and is never the only way to reach a place. | SK App chrome; POL §8 | 2026-10-31 | L3 |
 | UI-FRM-11 | Every app: coloured left menu (medium to dark), lightly tinted main area in the same colour family (never plain white), omnibar top-centre, Focused/Complete toggle; bold enough to show hierarchy, not "airy". | SK Colour and themes; `app-palettes.md` | 2026-10-15 | app colours |
 | UI-FRM-12 | The app's default menu colours: corpusminder Charcoal + green/blue/gold tri-band, fand-app green, civicstrata blue, SAMlytics teal with a dark teal menu, spring-search-tempo slate/indigo. Dark menus keep their backgrounds; the active item gets a 3–4px left-edge stripe in the app's logo colour via `--menu-active-edge`. | SK Colour and themes; POL §12 | 2026-11-08 | #52 |
+| UI-FRM-13 | *Experiment, no default change.* The header pinning variants are a per-user display preference beside the theme picker: Always pinned (the default, today's `sticky top-0`), Scrolls away (never pinned), Pinned on large (pinned at `lg`+; below `lg` it hides on scroll down and returns on scroll up). The header keeps its slot in the flow in every variant, and the drawer menu button stays reachable. | SK App chrome; POL §8 | 2026-12-09 | #197 |
 
 ## Tables (TBL)
 

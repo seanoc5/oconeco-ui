@@ -445,6 +445,10 @@ Always goes to the app's home (Q7, decided): the one control you press to escape
 
 Logo · app name · breadcrumb (which replaces the duplicate page title) · omnibar (centred, wide) · notifications · profile menu. Height 44px.
 
+### Header pinning (experiment, oconeco-ui#197, asked 2026-12-09)
+
+On a phone the always-pinned header takes space without earning it, so two alternatives ship **beside** the current one, selectable per user (a display preference next to the theme picker, stored server-side with the other view prefs, applied as `<html data-header>`): **Always pinned** (today's `sticky top-0`), **Scrolls away** (never pinned; below `lg` it slides back when the user scrolls up), **Pinned on large** (pinned at `lg` and up; below `lg` it hides as you scroll down and returns as you scroll up). This is an experiment: **no app's default changes until the operator picks one.** The header keeps its place in the page flow in every variant (no layout jump), and the drawer menu button stays reachable. Mechanics and adoption steps: `oconeco-ui-lib.md`, "Header pinning".
+
 ### The frame: left menu and header (decided 2026-10-31)
 
 The left menu and the header bar are one **frame** around the content: they do the same job (getting around the app), so they look like one thing.

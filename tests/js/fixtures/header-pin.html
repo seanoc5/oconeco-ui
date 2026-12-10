@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en" data-header="always"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>header-pin fixture</title>
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/header-pin.css">
+<script src="load.js" data-widgets="header-pin"></script>
+<style>
+  /* Plain CSS standing in for the app's Tailwind classes: .site-header is `sticky top-0 z-30 h-11`.
+     A class, not an id, because a utility class is what the lib CSS has to out-rank. */
+  body { margin: 0; font: 14px sans-serif; background: #f4f6f4; color: #111; }
+  .site-header { position: sticky; top: 0; z-index: 30; height: 44px; box-sizing: border-box;
+                 display: flex; align-items: center; gap: 8px; padding: 0 12px;
+                 background: #234; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+  #nav-toggle { min-width: 44px; min-height: 36px; }
+  #omni { flex: 1; min-width: 0; font-size: 16px; }
+  #drawer { position: fixed; inset: 0 auto 0 0; width: 220px; background: #345; color: #fff; z-index: 40; transform: translateX(-100%); }
+  #content { padding: 12px; }
+  .block { height: 700px; margin: 0 0 12px; border: 1px solid #99a; background: #fff; padding: 8px; }
+  /* A panel with its own scroller and a sticky table header: it sticks to the panel, not the page. */
+  #panel { height: 160px; overflow: auto; border: 1px solid #99a; background: #fff; margin-bottom: 12px; }
+  #panel th { position: sticky; top: 0; background: #cde; }
+  #panel td, #panel th { padding: 4px 8px; height: 28px; }
+  #sec { scroll-margin-top: 56px; }
+  #pin-form { padding: 8px; background: #fff; border: 1px solid #99a; margin-bottom: 12px; }
+</style>
+</head><body>
+<header id="site-header" class="site-header" data-site-header>
+  <button type="button" id="nav-toggle" aria-controls="drawer" aria-expanded="false">&#9776;</button>
+  <strong>App</strong>
+  <input id="omni" type="search" placeholder="Search">
+</header>
+<nav id="drawer" aria-label="Main"></nav>
+<main id="content">
+  <!-- The markup oconeco/header-pin :: picker renders (see its template header), trimmed to what
+       the script reads: input[data-header-pin]. -->
+  <form id="pin-form">
+    <fieldset><legend>Header</legend>
+      <label><input type="radio" name="headerPin" value="always" data-header-pin checked> Always pinned</label>
+      <label><input type="radio" name="headerPin" value="scroll" data-header-pin> Scrolls away</label>
+      <label><input type="radio" name="headerPin" value="large" data-header-pin> Pinned on large</label>
+    </fieldset>
+  </form>
+  <a id="to-sec" href="#sec">Jump to section</a>
+  <div id="panel"><table><thead><tr><th>Name</th><th>Count</th></tr></thead><tbody>
+    <script>for (var i = 0; i < 20; i++) document.write('<tr><td>row ' + i + '</td><td>' + i + '</td></tr>');</script>
+  </tbody></table></div>
+  <div class="block">one</div>
+  <div class="block">two</div>
+  <div class="block" id="sec">three (anchor target)</div>
+  <div class="block">four</div>
+  <div class="block">five</div>
+</main>
+</body></html>

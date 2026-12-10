@@ -23,6 +23,7 @@ seanoc5/corpusminder-spring#1339 phase 5, with its git history.
 | Empty and notice (#130) | fragment `templates/oconeco/empty.html`: `empty(...)` for a section with nothing in it, `notice(tone, message, actionLabel, actionHref, actionHxGet, actionHxTarget)` for one that is broken (`error`, role alert) or blocked (`warn`, role status); see the fragment comment | the message wording, the one action, and the region URL for Retry |
 | Job progress (#72) | `com.oconeco.ui.job.{JobProgress,JobProgressState}`, fragment `templates/oconeco/job-progress.html` (`jobProgress(id, job)`); see policy section 5 "Long-running job status" | the job record (counts, `lastProgressAt`, error text), the poll endpoint, the results link |
 | Toasts | JS `static/oconeco/js/{toast,undo-toast,job-toast}.js` | the response-header helper |
+| Header pinning (#197, experiment) | CSS `static/oconeco/css/header-pin.css`, JS `static/oconeco/js/header-pin.js`, fragment `templates/oconeco/header-pin.html` (`picker(id, options, current, persistUrl)`), `com.oconeco.ui.header.HeaderPin`; see "Header pinning" below | `data-site-header` on the header, `data-header` on `<html>`, the stored choice and its POST endpoint |
 | Click feedback (#189) | JS `static/oconeco/js/click-feedback.js`, CSS `static/oconeco/css/click-feedback.css`; see "Click feedback" below | the two tags in the layout, once; nothing per template |
 | Text annotations (Boost / Bury / Note) | fragment `templates/oconeco/text-annotate.html` (`popover`), JS `static/oconeco/js/text-annotate.js`, CSS `static/oconeco/css/text-annotate.css`, pure Kotlin `com.oconeco.ui.annotate.{AnnotatableText,TextAnchor,Reanchorer}`; see "Text annotations" below | the `text_annotation` table and service, the endpoints and roles, per-document caps, what search does with the signals |
 | Word / concept cloud (#85) | fragment `templates/oconeco/cloud-panel.html` (`cloudPanel`, built on `panel :: panelopen`), JS `static/oconeco/js/cloud.js`, vendored d3-cloud 1.2.7 under `static/oconeco/vendor/d3-cloud/` (BSD-3, lazy-loaded); see "Word cloud" below | fetching, caching and the JSON-to-rows mapping (`toRows`), what a click does |
@@ -262,6 +263,28 @@ progress bar at the top and a busy state on the clicked element. One delegated l
 - **Colour:** `--accent` and `--accent-soft` from `themes.css`, with a plain fallback.
 - **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add a "Click feedback" section with a link to a deliberately slow route (a `/admin/ui-kit/slow?ms=3000` that sleeps), a form posting to it, and an `hx-get` button to it, so the bar, the busy state and the reduced-motion strip can be looked at. `tests/js/fixtures/click-feedback.html` shows the markup and `tests/js/specs/click-feedback.spec.js` the slow endpoint.
 - **Test:** `tests/js/specs/click-feedback.spec.js` runs against the three htmx builds. On an idle machine the bar shows at about 152 ms; the spec allows 400 ms because the rest of the suite runs in parallel.
+
+## Header pinning (oconeco-ui#197, an experiment)
+
+Three ways to pin the 44px site header, selectable per user so the operator can compare them on real pages. **No app default changes until the operator picks one:** `HeaderPin.ALWAYS` (today's `sticky top-0`) stays the default everywhere.
+
+| `data-header` | Label | Behaviour |
+|---|---|---|
+| `always` (or absent) | Always pinned | Today's header, untouched. The lib adds no rule for it. |
+| `scroll` | Scrolls away | Never pinned. At `lg` (1024px) and up it is `position: static` and scrolls off with the page. Below `lg` it also scrolls off first, then slides back in (pinned at the top) as soon as the user scrolls up 8px or more, so the drawer menu button is always one small scroll up away. |
+| `large` | Pinned on large | Pinned at `lg` and up (the app's own sticky). Below `lg` it slides away on the first scroll down and slides back on a scroll up. |
+
+How it holds together: the header always keeps its slot in the page flow (it is `sticky`, never `fixed`) and is hidden with a transform, so nothing else moves: no layout jump, in-page anchors and `scroll-margin-top` keep working, and sticky table headers inside panels still stick to their panel. The slide is a 0.2s transform that is switched off under `prefers-reduced-motion` (hide and show are then instant). The script uses a passive scroll listener with `requestAnimationFrame` and an 8px same-direction threshold (a jittery finger does not flicker it), always shows the header at the top of the page, and keeps it shown while a text field in it has focus or a menu in it is open (`aria-expanded="true"` or `:popover-open`, which covers the drawer toggle). Focus arriving in a hidden header (Tab, or `/` to the omnibar) brings it back.
+
+**An app adopts it in four steps:**
+
+1. Add `data-site-header` to the site header element (keep its own `sticky top-0 z-*` classes; the lib CSS out-ranks them only in the variants that need it). Do not give the header an id-level `position` rule: it would beat the lib selectors.
+2. Load `oconeco/css/header-pin.css` as a plain `<link>` (not inside a Tailwind `@layer`) and `oconeco/js/header-pin.js`, once, in the layout.
+3. Render `<html th:attr="data-header=${headerPin.id}">` on every page, from `HeaderPin.resolve(savedRaw)` (a null, blank or foreign stored value gives `ALWAYS`, never an error). Without it the choice is lost on reload.
+4. Next to the theme picker in the profile menu: `th:replace="~{oconeco/header-pin :: picker('header-pin', ${headerPins}, ${headerPin.id}, @{/settings/header-pin})}"` with `headerPins = HeaderPin.entries`, and a POST endpoint that reads the `headerPin` field and saves it with the user's other view prefs. The fragment applies the choice at once (no round trip) and fires `oconeco:header-pin` `{mode}`.
+
+- **Tests:** `tests/js/specs/header-pin.spec.js` (fixture `tests/js/fixtures/header-pin.html`) scrolls down 600px and back up 50px for each variant at 390x844 and 1440x900 and asserts where the header is, plus no layout jump, the threshold, reduced motion, focus and open-menu locks, anchors, a sticky table header in a panel, and crossing `lg`. `tests/mobile` has an opt-in `header-pin:` check for an app's own pages; see `mobile-baseline.md`.
+- **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add a "Header" section that renders the `oconeco/header-pin :: picker` fragment (all three variants selectable, current one checked) over a page tall enough to scroll 650px, so each variant can be tried. `tests/js/fixtures/header-pin.html` is the working demo of the markup and the page.
 
 ## Panel resize, band click and help (oconeco-ui#181)
 
