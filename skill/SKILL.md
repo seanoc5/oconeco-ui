@@ -300,6 +300,12 @@ reference pages):
   anywhere on the header band folds it (controls in the band keep their own click); every
   panel title has a hover card (`help`) saying what the card is for, replacing the muted
   explanation line above it.
+- **Panel height** (2026-12-09, #194): a panel opens at its content's natural height, capped at
+  95% of the window (`100dvh`, minus a pinned header); taller content scrolls inside with the
+  sticky header and pagers. The first table/tree panel is also held to ~90% of the space below
+  its top. A dragged or saved height always wins; the automatic height is never saved. Opt-in:
+  `oconeco/panel :: panelfit(..., true)` / `data-fit-viewport`.
+- **Supported browsers** (2026-12-09, #194): recent Firefox and Chrome only; test both.
 - **Tooltips** are always `oconeco/hover-card` popovers (hover ~400ms, focus, `i`), never
   `title=`: they show on keyboard and touch and can hold a heading, a paragraph and a link.
 - **Fact grid uses the width:** 2–4 pairs per row, only the label column tinted, no coloured
@@ -414,6 +420,7 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
 
 - **Header, 44px:** logo (always goes home) · app name · breadcrumb · omnibar ·
   notifications · profile menu.
+- **Header pinning (experiment, oconeco-ui#197; the default stays "Always pinned" until the operator picks):** the header is marked `data-site-header`, and a per-user choice sets `<html data-header="always|scroll|large">`: Always pinned (today), Scrolls away (never pinned; on a phone it scrolls off and slides back on a scroll up), Pinned on large (pinned at `lg`+, hides on scroll down below `lg`). Picker: `oconeco/header-pin :: picker` beside the theme picker; each app's `/admin/ui-kit` should show it. Details: `docs/oconeco-ui-lib.md`, "Header pinning".
 - "Resume" is a link beside the logo, not the logo's behaviour.
 - The breadcrumb replaces the duplicate in-page title: one title per page.
 - **Profile menu, in order:** Signed in as (name, roles, provider) · Settings ·

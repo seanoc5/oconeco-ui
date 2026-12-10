@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- Reference for the header pinning check (oconeco-ui#197): the lib CSS and JS are loaded, so the
+     three data-header variants behave. .site-header stands in for the app's `sticky top-0` classes. -->
+<html lang="en" data-header="always"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>header good</title>
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/header-pin.css">
+<script src="../../../oconeco-ui-lib/src/main/resources/static/oconeco/js/header-pin.js"></script>
+<style>
+  body{margin:0;font:14px system-ui}
+  .site-header{position:sticky;top:0;z-index:30;height:44px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 8px;background:#234;color:#fff}
+  #nav-toggle{min-width:44px;min-height:44px}
+  main{padding:8px 16px}
+  .block{height:700px;margin-bottom:12px;border:1px solid #99a}
+  input{font-size:16px;max-width:100%}
+</style></head><body>
+<header class="site-header" data-site-header><button id="nav-toggle" type="button" aria-expanded="false">&#9776;</button> App</header>
+<main><input name="q" type="text"><div class="block"></div><div class="block"></div><div class="block"></div></main>
+</body></html>

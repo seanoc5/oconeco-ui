@@ -14,6 +14,19 @@
  * pointerdown the body's max-height is set to its natural (content) height. A saved height is not
  * re-trimmed on load: content that arrives later (a lazy cloud panel) would be measured while empty.
  *
+ * Optimal height (oconeco-ui#194, opt-in): a section[data-fit-viewport] opens at its content's natural
+ * height, capped so the panel never exceeds 95% of the window (100dvh minus a pinned header, found as
+ * the first `[data-pinned-header]` or the `--oc-header-h` custom property). Taller content scrolls
+ * inside the body. The FIRST such panel on the page that holds a data-fill table or tree is the
+ * "primary" table and is further capped at 90% of the space between its top edge and the window's
+ * bottom (skipped when under 240px of that space is left, i.e. the table starts below the fold); any
+ * later table panel gets the 95% cap only. The cap is an inline max-height, never a
+ * height, so content shorter than the cap leaves no blank space. A height the viewer dragged (or a
+ * saved one, rendered as an inline height) always wins, in either direction: the cap is dropped for
+ * that panel and the automatic size is never saved. Refit (debounced) on window resize, on htmx swaps inside the
+ * panel and on unfold; a refit never moves a panel's scroll position and writes nothing to a
+ * panel whose cap is unchanged.
+ *
  * After every toggle a bubbling `oconeco:panel-toggle` CustomEvent (detail {panelId, open}) fires on
  * the section.
  *
@@ -82,6 +95,87 @@
         return natural;
     }
 
+    // ---- optimal height (oconeco-ui#194) ----------------------------------------------------
+    var WINDOW_CAP = 0.95;   // no panel taller than this share of the window
+    var TABLE_SHARE = 0.9;   // the primary table's share of the space below its top
+    var GAP_PX = 8;          // breathing room under the primary table
+    var MIN_TABLE_PX = 240;  // below this much room the 90% rule is skipped (table is below the fold)
+
+    function pinnedHeaderPx() {
+        var el = document.querySelector('[data-pinned-header]');
+        if (el) return el.getBoundingClientRect().bottom > 0 ? el.getBoundingClientRect().height : 0;
+        var v = parseFloat(window.getComputedStyle(document.documentElement).getPropertyValue('--oc-header-h'));
+        return isNaN(v) ? 0 : v;
+    }
+
+    function fitPanels() {
+        var primaryTaken = false;
+        document.querySelectorAll('section[data-fit-viewport]').forEach(function (section) {
+            var body = section.querySelector('[data-panel-body]');
+            if (!body) return;
+            var isTable = !!body.querySelector('[data-fill]');
+            var primary = isTable && !primaryTaken && body.getClientRects().length > 0;
+            if (primary) primaryTaken = true;
+            fitOne(section, body, primary);
+        });
+    }
+
+    function fitOne(section, body, primary) {
+        // The viewer's own height wins: a drag marked it, a saved height arrived as an inline height.
+        if (body.dataset.fitUser) return;
+        if (!body.dataset.fitBound) {
+            body.dataset.fitBound = '1';
+            if (body.style.height) { body.dataset.fitUser = '1'; return; }
+        }
+        if (body.hidden || body.getClientRects().length === 0) return;
+        var vh = window.innerHeight;
+        var header = pinnedHeaderPx();
+        var chrome = section.offsetHeight - body.offsetHeight; // band, borders (independent of the cap)
+        var cap = WINDOW_CAP * (vh - header) - chrome;
+        if (primary) {
+            // The top is measured on the document, not the scrolled view, so scrolling never changes
+            // the answer. A table that starts too near or past the window's bottom has no "space
+            // below" to fill: it keeps the 95% cap only, rather than being squashed.
+            var docTop = section.getBoundingClientRect().top + window.pageYOffset;
+            var share = TABLE_SHARE * (vh - Math.max(docTop, header)) - chrome - GAP_PX;
+            if (share >= MIN_TABLE_PX) cap = Math.min(cap, share);
+        }
+        var maxHeight = Math.max(Math.floor(cap), 80) + 'px';
+        // Always scroll the capped body: a table that is not a direct child of the body (wrapped in an
+        // htmx target div) does not fill it, and a bodyClass without overflow-auto would clip it.
+        var overflowY = 'auto';
+        // Unchanged cap: write nothing, so a refit triggered by something elsewhere on the page
+        // cannot disturb this panel (oconeco-ui#194).
+        if (body.style.maxHeight === maxHeight && body.style.overflowY === overflowY) return;
+        // Changing max-height can reset or clamp the scroll position of the body and of the
+        // scrolling table inside it: put each back, clamped by the browser to the new range.
+        var saved = scrollers(body).map(function (el) { return [el, el.scrollTop]; });
+        body.style.maxHeight = maxHeight;
+        body.style.overflowY = overflowY;
+        saved.forEach(function (pair) { if (pair[1] > 0) pair[0].scrollTop = pair[1]; });
+    }
+
+    // The body and the scrolling area of any table inside it (table.html marks that element
+    // data-oc-scroll; the [data-fill] wrapper around it does not scroll itself).
+    function scrollers(body) {
+        return [body].concat(Array.prototype.slice.call(body.querySelectorAll('[data-oc-scroll]')));
+    }
+
+    var fitQueued = false;
+    function queueFit() {
+        if (fitQueued) return;
+        fitQueued = true;
+        window.requestAnimationFrame(function () { fitQueued = false; fitPanels(); });
+    }
+    // A window drag fires resize many times a second: fit once it settles (the fit itself skips
+    // panels whose cap did not change, and keeps every panel's scroll position).
+    var resizeTimer = null;
+    window.addEventListener('resize', function () {
+        window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(queueFit, 100);
+    });
+    document.addEventListener('oconeco:panel-toggle', queueFit);
+
     function bindBody(body) {
         if (body.dataset.panelBound) return;
         body.dataset.panelBound = '1';
@@ -98,14 +192,28 @@
             var priorMax = body.style.maxHeight;
             // The browser's own handle honours max-height, so growth stops where the content does.
             if (natural > 0) body.style.maxHeight = natural + 'px';
+            // A fitted body has no inline height (it is auto, held by the cap). Raising the cap alone
+            // would grow it to the content at once, so pin the current height for the duration of the
+            // drag and give it back if nothing moved (oconeco-ui#194).
+            var priorHeight = body.style.height;
+            var pinned = priorHeight === '' && body.closest('[data-fit-viewport]') !== null;
+            if (pinned) body.style.height = before + 'px';
             document.addEventListener('pointerup', function () {
+                // A dragged height beats the automatic fit (oconeco-ui#194): measure it while the drag's
+                // own max-height is still on, and if the person moved it, drop the fit's cap for good.
+                if (body.closest('[data-fit-viewport]') !== null && Math.abs(body.offsetHeight - before) > 2) {
+                    body.dataset.fitUser = '1';
+                    priorMax = '';
+                }
+                if (pinned && Math.abs(body.offsetHeight - before) <= 2) body.style.height = priorHeight;
                 body.style.maxHeight = priorMax;
                 var after = body.offsetHeight;
                 if (natural > 0 && after > natural) {
                     body.style.height = natural + 'px';
                     after = natural;
                 }
-                if (Math.abs(after - before) > 2) {
+                var changed = Math.abs(after - before) > 2;
+                if (changed) {
                     var section = body.closest('[data-panel]');
                     save({ panelId: section ? section.id : null, heightPx: Math.round(after) });
                 }
@@ -114,6 +222,7 @@
     }
 
     function bindAll(root) {
+        queueFit();
         (root.querySelectorAll ? root : document).querySelectorAll('[data-panel-body]').forEach(bindBody);
         if (root.matches && root.matches('[data-panel-body]')) bindBody(root);
     }

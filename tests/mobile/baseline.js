@@ -156,7 +156,73 @@ async function checkDrawerInner(page, nav) {
   return out;
 }
 
-/** Run the checks that apply at this viewport. `opts.nav` enables rules 3 and 5; `opts.skip` is a list of rule numbers to skip for a page. */
+/**
+ * Header pinning variants (oconeco-ui#197, an experiment; opt in with `"headerPin": true` in the
+ * config, or `opts.headerPin`). For each of `always`, `scroll`, `large`: set `<html data-header>`,
+ * scroll down 600px, then back up 50px, and check where the `[data-site-header]` element is:
+ *   below lg  always: pinned both times | scroll, large: out of view after the 600px down, back at
+ *             the top (and the nav toggle reachable) after 50px up
+ *   at lg+    always, large: pinned both times | scroll: scrolls with the page (never pinned)
+ * Needs the app to have adopted the fragment: the header marked `data-site-header` and
+ * `header-pin.css` + `header-pin.js` loaded. A page too short to scroll 650px has nothing to
+ * check and passes. Violations are prefixed `header-pin:` (these are not one of the eight P1 rules).
+ */
+async function checkHeaderPin(page, nav) {
+  const H = '[data-site-header]';
+  if (!(await page.locator(H).count())) {
+    return ['header-pin: no [data-site-header] element (mark the app header; see docs/oconeco-ui-lib.md "Header pinning")'];
+  }
+  const room = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  if (room < 650) return [];
+  const out = [];
+  const wide = await page.evaluate(() => window.innerWidth >= 1024);
+  const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const rect = () => page.locator(H).first().evaluate((el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+  // The slide takes 0.2s: wait until the header stops moving, up to 1s.
+  const settled = async () => {
+    let prev = null;
+    for (let i = 0; i < 20; i++) {
+      const r = await rect();
+      if (prev && Math.abs(r.top - prev.top) < 0.5) return r;
+      prev = r;
+      await page.waitForTimeout(50);
+    }
+    return prev;
+  };
+  const scrollTo = async (y) => { await page.evaluate((to) => window.scrollTo(0, to), y); await frames(); };
+  const was = await page.evaluate(() => document.documentElement.getAttribute('data-header'));
+  const WANT = wide
+    ? { always: ['pinned', 'pinned'], scroll: ['scrolls', 'scrolls'], large: ['pinned', 'pinned'] }
+    : { always: ['pinned', 'pinned'], scroll: ['away', 'pinned'], large: ['away', 'pinned'] };
+  const describe = (r) => (Math.abs(r.top) < 1 ? 'pinned' : r.bottom <= 0.5 ? 'out of view' : `at top ${Math.round(r.top)}px`);
+  const matches = (want, r) => (want === 'pinned' ? Math.abs(r.top) < 1 : want === 'away' || want === 'scrolls' ? r.bottom <= 0.5 : false);
+  try {
+    for (const variant of ['always', 'scroll', 'large']) {
+      await page.evaluate((v) => { document.documentElement.setAttribute('data-header', v); window.scrollTo(0, 0); }, variant);
+      await frames();
+      await page.waitForTimeout(60);
+      const [afterDown, afterUp] = WANT[variant];
+      await scrollTo(600);
+      const down = await settled();
+      if (!matches(afterDown, down)) out.push(`header-pin: data-header=${variant} at ${wide ? 'lg+' : 'phone'} width: after scrolling down 600px the header is ${describe(down)} (want ${afterDown})`);
+      await scrollTo(550);
+      const up = await settled();
+      const upOk = afterUp === 'scrolls' ? up.bottom <= 0.5 && Math.abs(up.top + 550) < 1.5 : matches(afterUp, up);
+      if (!upOk) out.push(`header-pin: data-header=${variant} at ${wide ? 'lg+' : 'phone'} width: after scrolling back up 50px the header is ${describe(up)} (want ${afterUp})`);
+      if (!wide && afterUp === 'pinned' && nav && nav.toggle) {
+        const box = await page.locator(nav.toggle).first().boundingBox().catch(() => null);
+        if (!box || box.y < -1 || box.y + box.height > (await page.viewportSize()).height) {
+          out.push(`header-pin: data-header=${variant}: nav toggle ${nav.toggle} is not on screen after scrolling up 50px`);
+        }
+      }
+    }
+  } finally {
+    await page.evaluate((v) => { if (v === null) document.documentElement.removeAttribute('data-header'); else document.documentElement.setAttribute('data-header', v); window.scrollTo(0, 0); }, was);
+  }
+  return out;
+}
+
+/** Run the checks that apply at this viewport. `opts.nav` enables rules 3 and 5; `opts.skip` is a list of rule numbers to skip for a page. `opts.headerPin` adds the header pinning check (#197). */
 async function checkPage(page, opts = {}) {
   const skip = new Set((opts.skip || []).map(String));
   const run = async (n, fn) => (skip.has(String(n)) ? [] : fn());
@@ -172,7 +238,8 @@ async function checkPage(page, opts = {}) {
     if (!skip.has('3')) await page.goto(startUrl);
     v.push(...(await run(5, () => checkTouchTargets(page, opts.nav).catch((e) => [`rule 5: touch measurement failed (${String(e.message).split('\n')[0]})`]))));
   }
+  if (opts.headerPin) v.push(...(await run('header-pin', () => checkHeaderPin(page, opts.nav).catch((e) => [`header-pin: check failed (${String(e.message).split('\n')[0]})`]))));
   return v;
 }
 
-module.exports = { VIEWPORTS, TOUCH_CONTEXT, checkPage, checkViewportMeta, checkNoHorizontalScroll, checkInputFontSize, checkTouchTargets, checkDrawer };
+module.exports = { VIEWPORTS, TOUCH_CONTEXT, checkPage, checkViewportMeta, checkNoHorizontalScroll, checkInputFontSize, checkTouchTargets, checkDrawer, checkHeaderPin };
