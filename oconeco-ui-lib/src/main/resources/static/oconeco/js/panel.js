@@ -14,6 +14,17 @@
  * pointerdown the body's max-height is set to its natural (content) height. A saved height is not
  * re-trimmed on load: content that arrives later (a lazy cloud panel) would be measured while empty.
  *
+ * Optimal height (oconeco-ui#194, opt-in): a section[data-fit-viewport] opens at its content's natural
+ * height, capped so the panel never exceeds 95% of the window (100dvh minus a pinned header, found as
+ * the first `[data-pinned-header]` or the `--oc-header-h` custom property). Taller content scrolls
+ * inside the body. The FIRST such panel on the page that holds a data-fill table or tree is the
+ * "primary" table and is further capped at 90% of the space between its top edge and the window's
+ * bottom; any later table panel gets the 95% cap only. The cap is an inline max-height, never a
+ * height, so content shorter than the cap leaves no blank space. A height the viewer dragged (or a
+ * saved one, rendered as an inline height) always wins, in either direction: the cap is dropped for
+ * that panel and the automatic size is never saved. Refit on window resize, on htmx swaps inside the
+ * panel and on unfold.
+ *
  * After every toggle a bubbling `oconeco:panel-toggle` CustomEvent (detail {panelId, open}) fires on
  * the section.
  *
@@ -82,6 +93,60 @@
         return natural;
     }
 
+    // ---- optimal height (oconeco-ui#194) ----------------------------------------------------
+    var WINDOW_CAP = 0.95;   // no panel taller than this share of the window
+    var TABLE_SHARE = 0.9;   // the primary table's share of the space below its top
+    var GAP_PX = 8;          // breathing room under the primary table
+
+    function pinnedHeaderPx() {
+        var el = document.querySelector('[data-pinned-header]');
+        if (el) return el.getBoundingClientRect().bottom > 0 ? el.getBoundingClientRect().height : 0;
+        var v = parseFloat(window.getComputedStyle(document.documentElement).getPropertyValue('--oc-header-h'));
+        return isNaN(v) ? 0 : v;
+    }
+
+    function fitPanels() {
+        var primaryTaken = false;
+        document.querySelectorAll('section[data-fit-viewport]').forEach(function (section) {
+            var body = section.querySelector('[data-panel-body]');
+            if (!body) return;
+            var isTable = !!body.querySelector('[data-fill]');
+            var primary = isTable && !primaryTaken && body.getClientRects().length > 0;
+            if (primary) primaryTaken = true;
+            fitOne(section, body, primary);
+        });
+    }
+
+    function fitOne(section, body, primary) {
+        // The viewer's own height wins: a drag marked it, a saved height arrived as an inline height.
+        if (body.dataset.fitUser) return;
+        if (!body.dataset.fitBound) {
+            body.dataset.fitBound = '1';
+            if (body.style.height) { body.dataset.fitUser = '1'; return; }
+        }
+        if (body.hidden || body.getClientRects().length === 0) return;
+        body.style.maxHeight = '';
+        var vh = window.innerHeight;
+        var header = pinnedHeaderPx();
+        var chrome = section.offsetHeight - body.offsetHeight; // band, borders
+        var cap = WINDOW_CAP * (vh - header) - chrome;
+        if (primary) {
+            var top = Math.max(section.getBoundingClientRect().top, header);
+            cap = Math.min(cap, TABLE_SHARE * (vh - top) - chrome - GAP_PX);
+        }
+        body.style.maxHeight = Math.max(Math.floor(cap), 80) + 'px';
+        body.style.overflowY = body.querySelector('[data-fill]') ? '' : 'auto';
+    }
+
+    var fitQueued = false;
+    function queueFit() {
+        if (fitQueued) return;
+        fitQueued = true;
+        window.requestAnimationFrame(function () { fitQueued = false; fitPanels(); });
+    }
+    window.addEventListener('resize', queueFit);
+    document.addEventListener('oconeco:panel-toggle', queueFit);
+
     function bindBody(body) {
         if (body.dataset.panelBound) return;
         body.dataset.panelBound = '1';
@@ -99,13 +164,20 @@
             // The browser's own handle honours max-height, so growth stops where the content does.
             if (natural > 0) body.style.maxHeight = natural + 'px';
             document.addEventListener('pointerup', function () {
+                // A dragged height beats the automatic fit (oconeco-ui#194): measure it while the drag's
+                // own max-height is still on, and if the person moved it, drop the fit's cap for good.
+                if (body.closest('[data-fit-viewport]') !== null && Math.abs(body.offsetHeight - before) > 2) {
+                    body.dataset.fitUser = '1';
+                    priorMax = '';
+                }
                 body.style.maxHeight = priorMax;
                 var after = body.offsetHeight;
                 if (natural > 0 && after > natural) {
                     body.style.height = natural + 'px';
                     after = natural;
                 }
-                if (Math.abs(after - before) > 2) {
+                var changed = Math.abs(after - before) > 2;
+                if (changed) {
                     var section = body.closest('[data-panel]');
                     save({ panelId: section ? section.id : null, heightPx: Math.round(after) });
                 }
@@ -114,6 +186,7 @@
     }
 
     function bindAll(root) {
+        queueFit();
         (root.querySelectorAll ? root : document).querySelectorAll('[data-panel-body]').forEach(bindBody);
         if (root.matches && root.matches('[data-panel-body]')) bindBody(root);
     }

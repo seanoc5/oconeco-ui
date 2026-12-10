@@ -46,6 +46,8 @@ jobs:
           cache: npm
           cache-dependency-path: tests/js/package-lock.json
       - run: npm ci
+      - name: Install Firefox for the cross-browser specs
+        run: npx playwright install --with-deps firefox
       - name: Test client JS
         run: npm test
 

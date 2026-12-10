@@ -16,10 +16,21 @@ module.exports = defineConfig({
   testDir: './specs',
   fullyParallel: true,
   reporter: [['list']],
-  use: { channel: 'chrome', headless: true },
-  projects: HTMX.map((h) => ({
-    name: h.name,
-    // Fixtures read this from the query string to pick which htmx build to load.
-    metadata: { htmxDir: h.dir },
-  })),
+  use: { headless: true },
+  projects: [
+    ...HTMX.map((h) => ({
+      name: h.name,
+      // Fixtures read this from the query string to pick which htmx build to load.
+      metadata: { htmxDir: h.dir },
+      use: { channel: 'chrome' },
+    })),
+    // Supported browsers are recent Firefox and Chrome (policy P1, oconeco-ui#194). The projects
+    // above run in Chrome; this one reruns the layout-sensitive specs in Firefox.
+    {
+      name: 'firefox',
+      metadata: { htmxDir: 'htmx-2' },
+      testMatch: /(fit-viewport|panel|table-pager)\.spec\.js/,
+      use: { browserName: 'firefox' },
+    },
+  ],
 });

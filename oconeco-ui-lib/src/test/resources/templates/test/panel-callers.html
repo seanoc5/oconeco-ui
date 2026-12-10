@@ -15,6 +15,10 @@
     <th:block th:replace="~{oconeco/panel :: panelcue('p7', 'Candidate', null, null, null, ~{:: cue-body}, 'oc-standing-exploratory oc-origin-calculated', ~{oconeco/taxonomy :: chips('exploratory', 'power', 'calculated')})}" />
     <p th:fragment="cue-body">cue body</p>
 </div>
+<div th:fragment="fit-on">
+    <th:block th:replace="~{oconeco/panel :: panelfit('p20', 'Fit', null, null, null, ~{:: fit-body}, null, null, 'h2', true, false, null, null, null, null, true)}" />
+    <p th:fragment="fit-body">fit body</p>
+</div>
 <div th:fragment="lvl-h4">
     <th:block th:replace="~{oconeco/panel :: panellevel('p8', 'Similar', null, null, null, ~{:: lvl-body}, null, null, 'h4')}" />
     <p th:fragment="lvl-body">lvl body</p>
