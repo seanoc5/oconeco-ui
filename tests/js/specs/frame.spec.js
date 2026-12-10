@@ -171,6 +171,27 @@ test('a drill click that does not navigate this page never enters focus: modifie
   await expect(page.locator('#menu')).toBeHidden();
 });
 
+test('only a full-page drill enters auto focus: an htmx drill link (hx-get, click handled in place) never does (oconeco-ui#223)', async ({ page }, testInfo) => {
+  const s = await open(page, testInfo, null, NARROW);
+  // htmx intercepts the click on the element itself and calls preventDefault, then swaps a fragment in.
+  await page.evaluate(() => {
+    const a = document.createElement('a');
+    a.id = 'hx';
+    a.href = '#detail';
+    a.setAttribute('hx-get', '/detail');
+    a.setAttribute('data-frame-focus-on', 'drill');
+    a.textContent = 'htmx drill';
+    a.addEventListener('click', (e) => e.preventDefault());
+    document.getElementById('main').appendChild(a);
+  });
+  await page.click('#hx');
+  await expect(page.locator('#menu')).toBeVisible();
+  expect(await s.cls()).toBe('');
+  expect(await s.saves()).toEqual([]);
+  await page.click('#drill'); // a full-page drill on the same page still enters
+  await expect(page.locator('#menu')).toBeHidden();
+});
+
 test('drilling in on a wide screen stays manual', async ({ page }, testInfo) => {
   await open(page, testInfo, null, WIDER);
   await page.click('#drill');
