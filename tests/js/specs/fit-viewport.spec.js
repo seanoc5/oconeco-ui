@@ -1,0 +1,269 @@
+const { test, expect } = require('@playwright/test');
+const { fixtureUrl } = require('./helpers');
+
+// oconeco-ui#194: panels open at their optimal height, capped at 95% of the window; the primary
+// table is held to ~90% of the space below its top. Runs in Chrome and Firefox (see the config).
+
+let pageErrors;
+test.beforeEach(({ page }) => {
+  pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+});
+test.afterEach(() => {
+  expect(pageErrors).toEqual([]);
+});
+
+const SIZES = [{ width: 1280, height: 800 }, { width: 1920, height: 1080 }];
+
+async function open(page, testInfo, size) {
+  await page.setViewportSize(size);
+  await page.goto(fixtureUrl('fit-viewport.html', testInfo));
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
+// Height of the whole section and of its body.
+const box = (page, id) => page.evaluate((i) => {
+  const s = document.getElementById(i);
+  const b = s.querySelector('[data-panel-body]');
+  return { section: s.offsetHeight, body: b.offsetHeight, top: s.getBoundingClientRect().top + window.scrollY,
+           scrolls: b.scrollHeight > b.clientHeight, pageScroll: document.documentElement.scrollHeight };
+}, id);
+
+for (const size of SIZES) {
+  test.describe(`${size.width}x${size.height}`, () => {
+    test('long text stops at 95% of the window and scrolls inside', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      const b = await box(page, 'text');
+      expect(b.section).toBeLessThanOrEqual(Math.floor(size.height * 0.95) + 1);
+      expect(b.section).toBeGreaterThan(size.height * 0.9); // fills up to the cap, not less
+      expect(b.scrolls).toBe(true);
+    });
+
+    test('short text keeps its natural height: no cap, no blank space', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      const b = await box(page, 'short');
+      expect(b.body).toBeLessThan(100);
+      expect(b.scrolls).toBe(false);
+    });
+
+    test('the primary table fills ~90% of the space below its top, rows scroll inside', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      const r = await page.evaluate(() => {
+        const s = document.getElementById('primary');
+        const rect = s.getBoundingClientRect();
+        const scroll = s.querySelector('[data-oc-scroll]');
+        const pager = s.querySelector('.pager').getBoundingClientRect();
+        return { top: rect.top, height: rect.height, bottom: rect.bottom, vh: window.innerHeight,
+                 inner: scroll.scrollHeight > scroll.clientHeight, pagerBottom: pager.bottom };
+      });
+      const free = r.vh - r.top;
+      expect(r.height / free).toBeGreaterThan(0.8);
+      expect(r.height / free).toBeLessThanOrEqual(0.9);
+      expect(r.inner).toBe(true);                    // the table, not the card, scrolls
+      expect(r.pagerBottom).toBeLessThanOrEqual(r.vh); // pager stays in view
+    });
+
+    test('a primary table that starts below the fold is not squashed', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      await page.evaluate(() => {
+        const spacer = document.createElement('div');
+        spacer.style.height = (window.innerHeight + 200) + 'px';
+        document.querySelector('main').prepend(spacer);
+        window.dispatchEvent(new Event('resize'));
+      });
+      await expect.poll(async () => (await box(page, 'primary')).section).toBeGreaterThan(size.height * 0.5);
+      const b = await box(page, 'primary');
+      expect(b.section).toBeLessThanOrEqual(Math.floor(size.height * 0.95) + 1);
+    });
+
+    test('a later table gets the 95% cap only', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      const b = await box(page, 'second');
+      expect(b.section).toBeLessThanOrEqual(Math.floor(size.height * 0.95) + 1);
+    });
+
+    test('a saved height beats the automatic one, even past the cap', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      expect((await box(page, 'saved')).body).toBeGreaterThan(1400);
+    });
+
+    test('a dragged height beats the cap and is saved, the automatic one is not', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      await page.evaluate(() => {
+        window.__saves = [];
+        window.fetch = (u, o) => { window.__saves.push(JSON.parse(o.body)); return Promise.resolve({}); };
+        const m = document.createElement('meta'); m.name = 'oconeco-panel-prefs-url'; m.content = '/p'; document.head.appendChild(m);
+      });
+      const saves = await page.evaluate(() => {
+        const b = document.getElementById('text-body');
+        const r = b.getBoundingClientRect();
+        b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.right - 4, clientY: r.bottom - 4 }));
+        b.style.height = (window.innerHeight * 1.5) + 'px'; // what the browser's handle would do
+        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+        window.dispatchEvent(new Event('resize'));
+        return window.__saves;
+      });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      expect(saves.length).toBe(1);
+      expect(saves[0].panelId).toBe('text');
+      const b = await box(page, 'text');
+      expect(b.body).toBeGreaterThan(size.height * 1.2); // the cap no longer applies
+    });
+
+    test('a click on the resize corner of a fitted panel changes and saves nothing', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      const r = await page.evaluate(() => {
+        window.__saves = [];
+        window.fetch = (u, o) => { window.__saves.push(JSON.parse(o.body)); return Promise.resolve({}); };
+        const m = document.createElement('meta'); m.name = 'oconeco-panel-prefs-url'; m.content = '/p'; document.head.appendChild(m);
+        const b = document.getElementById('text-body');
+        const before = b.offsetHeight, rect = b.getBoundingClientRect();
+        b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: rect.right - 4, clientY: rect.bottom - 4 }));
+        const during = b.offsetHeight;
+        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+        return { before, during, after: b.offsetHeight, inline: b.style.height, saves: window.__saves };
+      });
+      expect(Math.abs(r.during - r.before)).toBeLessThanOrEqual(2); // rounding only, not a jump to the content height
+      expect(r.after).toBe(r.before);
+      expect(r.inline).toBe('');
+      expect(r.saves).toEqual([]);
+    });
+
+    test('resizing the window refits an automatic panel', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      await page.setViewportSize({ width: size.width, height: 600 });
+      // The refit is debounced, so wait for it rather than for a fixed number of frames.
+      await expect.poll(async () => (await box(page, 'text')).section).toBeLessThanOrEqual(570 + 1);
+    });
+
+    // A refit (window resize, fold, htmx swap) must not move a panel the viewer has scrolled. Two
+    // kinds of scroller: a text panel's body, and the real table scroller ([data-oc-scroll], the
+    // element table.html renders; the fixture uses that markup, not a stand-in).
+    const settle = (page) => page.evaluate(() => new Promise((r) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(r)), 250)));
+    const SCROLLERS = [
+      { name: 'a long text panel', sel: '#text-body', panel: 'text', foldSiblings: ['short', 'primary'] },
+      { name: 'a tall table', sel: '#primary [data-oc-scroll]', panel: 'primary', foldSiblings: ['short', 'text'] },
+    ];
+
+    for (const sc of SCROLLERS) {
+      const scrolledHalf = (page) => page.evaluate((sel) => {
+        const b = document.querySelector(sel);
+        b.scrollTop = Math.floor((b.scrollHeight - b.clientHeight) / 2);
+        return b.scrollTop;
+      }, sc.sel);
+      const top = (page) => page.evaluate((sel) => document.querySelector(sel).scrollTop, sc.sel);
+      const expectAt = async (page, before) => {
+        await expect.poll(() => top(page)).toBeGreaterThan(before - 2);
+        await expect.poll(() => top(page)).toBeLessThan(before + 2);
+      };
+
+      test(`resizing the window keeps ${sc.name} scrolled where it was`, async ({ page }, testInfo) => {
+        await open(page, testInfo, size);
+        const before = await scrolledHalf(page);
+        expect(before).toBeGreaterThan(100);
+        const h = (await box(page, sc.panel)).section;
+        await page.setViewportSize({ width: size.width, height: size.height - 150 });
+        await expect.poll(async () => (await box(page, sc.panel)).section).toBeLessThan(h); // the refit ran
+        await settle(page);
+        await expectAt(page, before);
+      });
+
+      test(`folding and unfolding a sibling panel keeps ${sc.name} scrolled where it was`, async ({ page }, testInfo) => {
+        await open(page, testInfo, size);
+        const before = await scrolledHalf(page);
+        expect(before).toBeGreaterThan(100);
+        for (const id of sc.foldSiblings) {
+          await page.locator(`#${id} [data-panel-toggle]`).click();
+          await expect(page.locator(`#${id} [data-panel-body]`)).toBeHidden();
+          await settle(page);
+          await expectAt(page, before);
+          await page.locator(`#${id} [data-panel-toggle]`).click();
+          await expect(page.locator(`#${id} [data-panel-body]`)).toBeVisible();
+          await settle(page);
+          await expectAt(page, before);
+        }
+      });
+
+      test(`an htmx swap of a sibling fragment keeps ${sc.name} scrolled where it was`, async ({ page }, testInfo) => {
+        await open(page, testInfo, size);
+        const before = await scrolledHalf(page);
+        expect(before).toBeGreaterThan(100);
+        // file:// has no server to answer a request, so do what htmx does after a swap: replace the
+        // sibling's content, then fire htmx:load on it (the event htmx.onLoad listens to).
+        await page.evaluate(() => {
+          const target = document.getElementById('short-body');
+          target.innerHTML = '<p>Swapped in.</p><p>' + 'More swapped text. '.repeat(400) + '</p>';
+          window.htmx.trigger(target, 'htmx:load');
+        });
+        await expect(page.locator('#short-body')).toContainText('Swapped in.');
+        await settle(page);
+        await expectAt(page, before);
+      });
+    }
+
+    // The three specs above pass even with the restore code deleted: neither Chrome nor Firefox
+    // snaps a flex-sized scroller when its panel's max-height changes. So this one forces the snap
+    // (the panel body's max-height setter zeroes the real table scroller, as an engine that reset
+    // scroll on a cap change would) and requires the refit to put it back. It is what proves the
+    // restore finds the scroller table.html really renders ([data-oc-scroll]).
+    test('a refit puts back a table scroller the engine reset on a cap change', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      const before = await page.evaluate(() => {
+        const sc = document.querySelector('#primary [data-oc-scroll]');
+        sc.scrollTop = Math.floor((sc.scrollHeight - sc.clientHeight) / 2);
+        const body = document.querySelector('#primary-body');
+        const real = body.style;
+        // A proxy over the body's style: writing max-height zeroes the table scroller afterwards.
+        const proxy = new Proxy(real, {
+          get(t, k) { const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; },
+          set(t, k, v) { t[k] = v; if (k === 'maxHeight') sc.scrollTop = 0; return true; },
+        });
+        Object.defineProperty(body, 'style', { configurable: true, get() { return proxy; } });
+        return sc.scrollTop;
+      });
+      expect(before).toBeGreaterThan(100);
+      const h = (await box(page, 'primary')).section;
+      await page.setViewportSize({ width: size.width, height: size.height - 150 });
+      await expect.poll(async () => (await box(page, 'primary')).section).toBeLessThan(h); // the cap changed
+      await settle(page);
+      const after = await page.evaluate(() => document.querySelector('#primary [data-oc-scroll]').scrollTop);
+      expect(Math.abs(after - before)).toBeLessThan(2);
+    });
+
+    test('a table inside a wrapper div, body with no overflow class: last row and pager stay reachable', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      const info = await page.evaluate(() => {
+        const b = document.querySelector('#wrapped [data-panel-body]');
+        return { overflowY: getComputedStyle(b).overflowY, capped: b.style.maxHeight !== '',
+                 scrolls: b.scrollHeight > b.clientHeight };
+      });
+      expect(info.capped).toBe(true);
+      expect(info.scrolls).toBe(true);
+      expect(info.overflowY).toBe('auto');
+      // Bring the end of the content into view the way a person would (scroll the body), then both
+      // the last row and the pager must lie inside the body's visible box.
+      const reach = await page.evaluate(() => {
+        const b = document.querySelector('#wrapped [data-panel-body]');
+        b.scrollTop = b.scrollHeight;
+        const sc = document.querySelector('#wrapped [data-oc-scroll]');
+        sc.scrollTop = sc.scrollHeight;
+        const box = b.getBoundingClientRect();
+        const inside = (el) => { const r = el.getBoundingClientRect(); return r.top >= box.top - 1 && r.bottom <= box.bottom + 1 && r.height > 0; };
+        const rows = document.querySelectorAll('#wrapped tbody tr');
+        return { lastRow: inside(rows[rows.length - 1]), pager: inside(document.querySelector('#wrapped .pager')) };
+      });
+      expect(reach.lastRow).toBe(true);
+      expect(reach.pager).toBe(true);
+      await expect(page.locator('#wrapped tbody tr').last()).toBeVisible();
+      await expect(page.locator('#wrapped .pager')).toBeVisible();
+    });
+  });
+}
+
+test('screenshots', async ({ page }, testInfo) => {
+  test.skip(!process.env.FIT_SHOTS, 'only when capturing evidence');
+  for (const size of SIZES) {
+    await open(page, testInfo, size);
+    await page.screenshot({ path: `${process.env.FIT_SHOTS}/fit-${testInfo.project.name}-${size.width}x${size.height}.png` });
+  }
+});

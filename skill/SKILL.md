@@ -285,6 +285,12 @@ reference pages):
   anywhere on the header band folds it (controls in the band keep their own click); every
   panel title has a hover card (`help`) saying what the card is for, replacing the muted
   explanation line above it.
+- **Panel height** (2026-12-09, #194): a panel opens at its content's natural height, capped at
+  95% of the window (`100dvh`, minus a pinned header); taller content scrolls inside with the
+  sticky header and pagers. The first table/tree panel is also held to ~90% of the space below
+  its top. A dragged or saved height always wins; the automatic height is never saved. Opt-in:
+  `oconeco/panel :: panelfit(..., true)` / `data-fit-viewport`.
+- **Supported browsers** (2026-12-09, #194): recent Firefox and Chrome only; test both.
 - **Tooltips** are always `oconeco/hover-card` popovers (hover ~400ms, focus, `i`), never
   `title=`: they show on keyboard and touch and can hold a heading, a paragraph and a link.
 - **Fact grid uses the width:** 2–4 pairs per row, only the label column tinted, no coloured

@@ -89,6 +89,11 @@
  itself data-fill (ui/table does, as a direct child of the body or of one data-fill wrapper) takes the
  height left, scrolling inside with its header row sticky and its pager in view. Dragging the handle
  shows more or fewer rows and cannot grow past the content (panel.js clamps it).
+ panelfit (oconeco-ui#194) adds a trailing [fit]: true marks the section data-fit-viewport, and
+ panel.js then opens it at its content's natural height, capped at 95% of the window (the first
+ table or tree panel so marked also stops at ~90% of the space below its top); content taller than
+ the cap scrolls inside the body. A dragged or saved height always wins and the automatic height is
+ never saved. panelhelp is panelfit with false, so every existing caller is unchanged.
  After each toggle panel.js fires a bubbling `oconeco:panel-toggle` CustomEvent on the section
  (detail {panelId, open}) so a panel's content can load on first open.
 -->
@@ -113,14 +118,17 @@
 <th:block th:fragment="panelnoun(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen, advanced, advancedCount, itemSingular, itemPlural)"
           th:replace="~{oconeco/panel :: panelhelp(${id}, ${title}, ${titleAside}, ${headerRight}, ${bodyClass}, ${body}, ${cueClass}, ${cues}, ${level}, ${defaultOpen}, ${advanced}, ${advancedCount}, ${itemSingular}, ${itemPlural}, null)}"></th:block>
 
-<section th:fragment="panelhelp(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen, advanced, advancedCount, itemSingular, itemPlural, help)"
+<th:block th:fragment="panelhelp(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen, advanced, advancedCount, itemSingular, itemPlural, help)"
+          th:replace="~{oconeco/panel :: panelfit(${id}, ${title}, ${titleAside}, ${headerRight}, ${bodyClass}, ${body}, ${cueClass}, ${cues}, ${level}, ${defaultOpen}, ${advanced}, ${advancedCount}, ${itemSingular}, ${itemPlural}, ${help}, false)}"></th:block>
+
+<section th:fragment="panelfit(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen, advanced, advancedCount, itemSingular, itemPlural, help, fit)"
           th:id="${id}"
           th:aria-labelledby="${id + '-title'}"
           th:with="ps=${panelStates != null ? panelStates.get(id) : null},
                    open=${ps != null and ps.open != null ? ps.open : defaultOpen != false},
                    h=${ps != null ? ps.heightPx : null}"
           data-panel
-          th:attr="data-oconeco-advanced=${advanced == true ? 'true' : null},data-oconeco-advanced-count=${advanced == true ? advancedCount : null},data-oconeco-advanced-singular=${advanced == true ? itemSingular : null},data-oconeco-advanced-plural=${advanced == true ? itemPlural : null}"
+          th:attr="data-fit-viewport=${fit == true ? 'true' : null},data-oconeco-advanced=${advanced == true ? 'true' : null},data-oconeco-advanced-count=${advanced == true ? advancedCount : null},data-oconeco-advanced-singular=${advanced == true ? itemSingular : null},data-oconeco-advanced-plural=${advanced == true ? itemPlural : null}"
           th:classappend="${cueClass}"
           class="rounded-lg border border-line-strong bg-surface overflow-hidden">
     <div data-panel-band class="flex flex-wrap items-center gap-2 px-3 py-1.5 bg-band cursor-pointer hover:bg-surface-2">

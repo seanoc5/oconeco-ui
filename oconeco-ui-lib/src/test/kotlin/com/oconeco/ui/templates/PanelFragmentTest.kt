@@ -55,6 +55,15 @@ class PanelFragmentTest {
     }
 
     @Test
+    fun `panelfit marks the section data-fit-viewport and panelx does not`() {
+        val on = render("fit-on")
+        assertContains(on, """<section id="p20"""")
+        assertContains(on, """data-fit-viewport="true"""")
+        assertFalse(on.contains("th:"), on)
+        assertFalse(render("five").contains("data-fit-viewport"))
+    }
+
+    @Test
     fun `panellevel falls back to h2 for an unknown level`() {
         assertContains(render("lvl-bad"), """<h2 id="p9-title"""")
     }

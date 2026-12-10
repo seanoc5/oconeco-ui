@@ -75,7 +75,7 @@
          panel's size leaves (the root above is data-fill, the body a flex column) and scrolls within
          it; the header row below stays sticky and the pagers (shrink-0) stay in view. Outside a panel
          the root is a plain block and flex-1 / min-h-0 do nothing. -->
-    <div class="bg-surface border border-line-strong rounded-lg shadow overflow-x-auto overflow-y-auto flex-1 min-h-0"
+    <div class="bg-surface border border-line-strong rounded-lg shadow overflow-x-auto overflow-y-auto flex-1 min-h-0" data-oc-scroll
          th:style="${table.boundedHeightRem == null} ? null : |max-height:${table.boundedHeightRem}rem;|">
         <div th:if="${table.error == null and not #lists.isEmpty(table.rows)}">
             <table class="min-w-full divide-y divide-hairline" th:id="${table.tableId}"
