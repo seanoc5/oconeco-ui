@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/popout (issue #195, UI policy §5 "Row click"): the pop-out icon that opens a row's detail page.
+ A real <a href> (Ctrl/middle-click opens a new tab as normal), ~14px, muted until the row is hovered or
+ the link focused. Its click never toggles the row: table-expand.js leaves any click on an <a> alone.
+ The label link stays; label and pop-out icon both open the detail page, and key `o` opens it too
+ (the label link comes first in the row, so openRowLink finds it, not this one).
+
+ `link(href, label, cardId)` is the row control; the hover card says "Open detail page (o)" (never title=)
+ and the aria-label names the row. The card id must be unique on the page; table.html derives it from
+ the table id and row id. The icon is `popout` in oconeco/entity-icons, an alias of the shipped default
+ (Box arrow); `popout-panel` and `popout-corners` are the alternates `variants()` shows on /admin/ui-kit.
+-->
+<span th:fragment="link(href, label, cardId)" class="inline-flex align-middle">
+    <a th:href="${href}" data-row-popout
+       class="inline-flex items-center rounded p-0.5 text-ink-muted opacity-60 hover:text-accent hover:opacity-100 focus-visible:text-accent focus-visible:opacity-100 [tr:hover_&]:opacity-100 [tr[data-selected=true]_&]:opacity-100 [&>svg]:w-3.5 [&>svg]:h-3.5"
+       th:attr="aria-label=${'Open detail page: ' + label},data-hover-card-trigger=${cardId}">
+        <th:block th:insert="~{oconeco/entity-icons :: icon('popout')}"></th:block>
+    </a>
+    <div th:id="${cardId}" class="hidden fixed z-50 rounded-md border border-line-strong bg-surface px-2 py-1 text-xs shadow-lg"
+         popover="auto" role="tooltip">Open detail page (o)</div>
+</span>
+
+<!--
+ `variants()` for each app's /admin/ui-kit page: the three named candidates side by side, each rendered
+ the way a row draws it (muted, then the hover colour). "Box arrow" is the shipped default.
+-->
+<section th:fragment="variants()" data-popout-variants aria-label="Row pop-out icon variants">
+    <h3 class="text-sm font-semibold text-ink">Row pop-out icon</h3>
+    <p class="text-xs text-ink-muted">Opens the row's detail page; a click on the rest of the row expands it. Box arrow is the default.</p>
+    <ul class="mt-2 flex flex-wrap gap-6">
+        <li th:each="v : ${ {{'Box arrow','popout-box','square-arrow-out-up-right'}, {'Side panel','popout-panel','panel-right-open'}, {'Corners','popout-corners','maximize-2'}} }"
+            class="flex items-center gap-2 text-sm text-ink" th:attr="data-popout-variant=${v[1]}">
+            <span class="inline-flex items-center gap-2 rounded border border-line px-2 py-1">
+                <span class="inline-flex text-ink-muted [&>svg]:w-3.5 [&>svg]:h-3.5"><th:block th:insert="~{oconeco/entity-icons :: icon(${v[1]})}"></th:block></span>
+                <span class="inline-flex text-accent [&>svg]:w-3.5 [&>svg]:h-3.5"><th:block th:insert="~{oconeco/entity-icons :: icon(${v[1]})}"></th:block></span>
+            </span>
+            <span><span class="font-medium" th:text="${v[0]}">Box arrow</span>
+                <span class="text-xs text-ink-muted" th:text="|lucide ${v[2]}|"></span>
+                <span th:if="${v[1] == 'popout-box'}" class="text-xs text-accent">(default)</span></span>
+        </li>
+    </ul>
+</section>
+</body>
+</html>

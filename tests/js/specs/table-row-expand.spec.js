@@ -156,3 +156,24 @@ test('the glyph button in a details-panel table loads the panel', async ({ page 
   await expect(page.locator('#p-row-1')).toHaveAttribute('aria-current', 'true');
   await expect(page.locator('#p-row-1')).toHaveAttribute('data-expanded', 'false');
 });
+
+// Issue #195: the pop-out icon is a real link to the detail page and never toggles the row; a plain cell
+// still expands; `o` still opens the detail link (the label's, which comes first in the row).
+test('clicking the pop-out icon navigates and does not expand the row', async ({ page }) => {
+  await page.locator('#popout-1').click();
+  await expect(page).toHaveURL(/#popout-1-went$/);
+  await expect(row(page, 1)).toHaveAttribute('data-expanded', 'false');
+});
+
+test('a row without a detail URL has no pop-out link; a plain cell still expands the row', async ({ page }) => {
+  await expect(row(page, 3).locator('[data-row-popout]')).toHaveCount(0);
+  await page.locator('#linked-1').click();
+  await expect(row(page, 1)).toHaveAttribute('data-expanded', 'true');
+  await expect(page).not.toHaveURL(/went/);
+});
+
+test('o still opens the label link, not the pop-out icon', async ({ page }) => {
+  await row(page, 1).focus();
+  await page.keyboard.press('o');
+  await expect(page).toHaveURL(/#post-1$/);
+});

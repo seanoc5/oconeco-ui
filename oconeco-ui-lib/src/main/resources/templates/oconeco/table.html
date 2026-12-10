@@ -21,7 +21,7 @@
  `table-tree.js` collapses/expands subtrees client side. Sorting and paging are off (the pager is
  not rendered, the builder drops the sort links) and a note says why.
  Row click (UI policy §5): data-table-expand="${table.expandMode}" -- inline / kit / panel, see
- TableModel.expandMode and table-expand.js; the leading glyph is the expand button, the label the row's only link.
+ TableModel.expandMode and table-expand.js; the leading glyph is the expand button, the label and the pop-out icon (oconeco/popout, #195) the row's links.
  Inline row expansion (table.expandable, issue #1133) and the bulk-select checkbox column plus
  bulk-action bar (table.selectable, issue #1282) ARE built here: expansion adds `data-table-expand="kit"` (the toggle is the
  leading glyph, not a column), acted on by the global `table-expand.js`; selection adds
@@ -126,6 +126,9 @@
                     </th>
                     <th th:if="${table.actionsFragment != null}" class="px-3 py-1 text-xs font-semibold text-label uppercase" th:text="${table.actionsColumnLabel}"
                         th:style="${table.actionsColumnWidthRem == null} ? null : |width:${table.actionsColumnWidthRem}rem;min-width:${table.actionsColumnWidthRem}rem;|"></th>
+                    <th th:if="${table.hasPopout}" class="px-1 py-1 text-xs font-semibold text-label uppercase" style="width:2rem;min-width:2rem;">
+                        <span class="sr-only">Open detail page</span>
+                    </th>
                 </tr>
                 </thead>
                 <tbody class="bg-surface divide-y divide-hairline">
@@ -214,7 +217,7 @@
              rest shows in the hover card). th:remove="tag" drops the wrapper in the default
              rendering, keeping its children. An expanded row (data-expanded="true", table-expand.js)
              lifts the clip to five lines (the [tr[data-expanded=true]_&]: classes). -->
-        <!-- Leading glyph = the expand button, label = the only link (UI policy §5, issue #107): the
+        <!-- Leading glyph = the expand button, label = a link (the pop-out icon, last column, is the other; UI policy §5, issues #107, #195): the
              glyph toggles the row open (table-expand.js; in a details-panel table it loads the panel),
              the label is a real <a> to the detail page (Ctrl/middle-click opens a new tab). A table the
              lib does not expand (expandMode null) shows the glyph as plain decoration. Outside the clip
@@ -297,6 +300,12 @@
     <th:block th:if="${table.actionsFragment != null}">
         <td class="px-3 py-1 text-sm" th:replace="~{__${table.actionsFragment}__(row=${row.raw})}"></td>
     </th:block>
+    <td th:if="${table.hasPopout}" class="px-1 py-1 text-sm text-center" style="width:2rem;">
+        <!--/* th:if and th:replace on one tag don't compose (see the hover-card note above): split. */-->
+        <th:block th:if="${row.primaryHref != null}">
+            <span th:replace="~{oconeco/popout :: link(${row.primaryHref}, ${row.primaryLabel}, ${table.tableId + '-popout-' + row.id})}"></span>
+        </th:block>
+    </td>
 </tr>
 
 <!--

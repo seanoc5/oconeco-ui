@@ -909,8 +909,15 @@ data class TableModel(
             null -> if (contentColumnCount >= TOP_COUNT_MIN_CONTENT_COLUMNS) "xl" else "off"
         }
 
-    /** Total `<td>`s in a row, for a detail row's `colspan`: primary + columns + an actions column + a bulk-select column (the expand toggle is the leading glyph in the primary cell, not a column of its own), each if present. */
-    val columnCount: Int get() = 1 + columns.size + (if (actionsFragment != null) 1 else 0) + (if (selectable) 1 else 0)
+    /** Total `<td>`s in a row, for a detail row's `colspan`: primary + columns + an actions column + a bulk-select column (the expand toggle is the leading glyph in the primary cell, not a column of its own) + the pop-out column ([hasPopout]), each if present. */
+    val columnCount: Int get() = 1 + columns.size + (if (actionsFragment != null) 1 else 0) + (if (selectable) 1 else 0) + (if (hasPopout) 1 else 0)
+
+    /**
+     * Whether the table draws the narrow last "open detail page" pop-out column (issue #195, UI
+     * policy §5): true when at least one row has a detail URL ([TableRow.primaryHref]). A row without
+     * one gets an empty cell, so the columns stay aligned.
+     */
+    val hasPopout: Boolean get() = rows.any { it.primaryHref != null }
 
     /**
      * One-line rows (UI policy §5 "Full by default; rows are one line"), on unless [wrapRowsReason]

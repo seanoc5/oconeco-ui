@@ -225,7 +225,8 @@ class TableTreeTest {
         assertFalse(html.contains("<button type=\"button\" data-table-show-all"), html)
         assertFalse(html.contains("data-table-show-all-dialog"), html)
         assertFalse(html.contains(">Show all"), html)
-        assertFalse(html.contains("<svg"), "no fake expand glyph: $html")
+        // the only icons are the pop-out links' (#195), one per linked row; no expand glyph
+        assertEquals(Regex("data-row-popout").findAll(html).count(), Regex("<svg").findAll(html).count(), "no fake expand glyph: $html")
     }
 
     @Test

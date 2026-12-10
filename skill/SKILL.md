@@ -104,7 +104,7 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
    cursor row or last clicked/expanded row = heavy tint (`--row-selected`) plus a 3px accent
    left bar, kept when the pointer leaves, and unchanged by hovering it (`data-selected`, set by
    `table-expand.js`). The expand cue is a muted chevron `▸` (60% opacity until row hover, turns
-   when open), never `↗`; the lib draws both.
+   when open), never `↗`. The pop-out icon (below, 2026-12-09) is the one "open detail page" glyph; the lib draws it and the chevron.
    **Glyph cells** (decided 2026-12-08): a categorical column with about 10 or fewer
    values (content type, status, kind) uses `Cell.glyph(key, label, colorToken, icon)`, or
    `Cell.contentType(type)` for the shared type map (`--type-*` tokens): a ~14px coloured
@@ -166,7 +166,13 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
   `oconeco/table` does this by default; opt out with `wrapRows(reason)`.
 - A collapsed row is **one line**: every text cell `truncate` (+ `min-w-0` on flex
   children), never wrapped or `line-clamp`; fuller text in the hover card.
-- The label is the only link (replaces the trailing ↗); the leading type glyph is the expand
+- The label and the pop-out icon both open the detail page (2026-12-09; the pop-out replaces the
+  old trailing ↗, which is retired everywhere): the icon is a real `<a href>` in the narrow last
+  column, ~14px, muted until row hover, with a hover card "Open detail page (o)" and an
+  `aria-label`; Ctrl/middle-click opens a new tab and a click on it never toggles the row. Rows
+  without a detail URL get none. Default glyph: Box arrow (lucide `square-arrow-out-up-right`);
+  `/admin/ui-kit` also shows Side panel (`panel-right-open`) and Corners (`maximize-2`) via
+  `oconeco/popout :: variants()`. The leading type glyph is the expand
   button (no chevron column; an open row has `aria-expanded` and a left accent border). A click anywhere else
   also expands the row to 3–5 lines, one row open at a time; a click ending a text selection
   does nothing. `x` toggles, Enter opens, `e`/F2 edits. In `oconeco/table` this is built in
