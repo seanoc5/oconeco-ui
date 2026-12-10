@@ -267,7 +267,7 @@ progress bar at the top and a busy state on the clicked element. One delegated l
 
 `oconeco/frame` (fragment), `static/oconeco/js/frame.js` and `static/oconeco/css/frame.css`. The fragment comment in `templates/oconeco/frame.html` is the contract; this is the adoption checklist.
 
-- **Load** `frame.css` and `frame.js` (after `keymap.js`) in the layout; keep `<meta name="oconeco-panel-prefs-url">`. The app's prefs endpoint must accept the ids `frame.sidebar`, `frame.focus`, `frame.autofocus` (each uses only `PanelState.open`; `FrameState` documents the meaning).
+- **Load** `frame.css` and `frame.js` (after `keymap.js`) in the layout; keep `<meta name="oconeco-panel-prefs-url">`. The app's prefs endpoint must accept the ids `frame.sidebar`, `frame.focus`, `frame.autofocus`, `frame.autoentered` (the last says the focus mode now on was entered by a drill click, so the page that click loads still knows; each uses only `PanelState.open`; `FrameState` documents the meaning).
 - **Mark up** the menu `data-frame="sidebar"`, the right panel `data-frame="details"` (optionally the main column `data-frame="main"`), each menu entry `data-frame-item` with its text in `data-frame-label`, group headings `data-frame-group-title`, group lists `data-frame-children`. Put `oconeco/frame :: collapseButton('<sidebar id>')` at the bottom of the menu and `oconeco/frame :: focusControls` in the header.
 - **First paint:** add the `th:classappend` from the fragment comment to `<html>` (or `FrameState.htmlClass(panelStates)` from Kotlin). No flash, no `localStorage`.
 - **Keys:** `Ctrl+\` and `Ctrl+Shift+\`, registered as `frame.sidebar` and `frame.focus`. An app with a keymap catalog (corpusminder's `KeymapActionCatalog`) lists both.

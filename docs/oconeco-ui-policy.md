@@ -461,7 +461,7 @@ Two shared frame controls, in `oconeco-ui-lib` (`oconeco/frame` fragment, `frame
 - **Focus mode** is one action (`Ctrl`+`Shift`+`\`, or the header's Focus button) that hides the left menu **and** the details panel (and any right-hand rail), so the main content gets the full width. A second press restores exactly what was open before, including a menu that was already collapsed (focus is an overlay; it never rewrites the menu's own collapsed choice). A header **Exit focus** control shows while it is on, so it is never a trap; **Esc does not exit it** (Esc closes layers only).
 - **Drilling in can enter focus** (auto focus). A page marks the element that opens a detail with `data-frame-focus-on="drill"`; a click there enters focus only when auto focus is on (default on), the main area is narrower than about 1100 px (wide screens stay manual) and the person has not just left auto focus on this page this session. An **Auto focus** switch sits next to Exit focus. Rules only, no learning; the numbers live in `frame.js`.
 - **Desktop only (`lg`+).** Below `lg` the menu stays the drawer (mobile baseline rule 3) and none of this applies.
-- **State is per user on the server** (the panel-prefs store, ids `frame.sidebar`, `frame.focus`, `frame.autofocus`), rendered as classes on `<html>` before first paint. Never `localStorage` (corpusminder's local copy is retired by its adoption issue).
+- **State is per user on the server** (the panel-prefs store, ids `frame.sidebar`, `frame.focus`, `frame.autofocus`, `frame.autoentered`), rendered as classes on `<html>` before first paint. Never `localStorage` (corpusminder's local copy is retired by its adoption issue).
 
 ### Sidebar command button, above the Focused/Complete toggle
 

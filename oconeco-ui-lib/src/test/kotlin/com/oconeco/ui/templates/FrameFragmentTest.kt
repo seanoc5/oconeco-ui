@@ -48,6 +48,15 @@ class FrameFragmentTest {
     }
 
     @Test
+    fun `an auto entry renders oc-frame-auto only while focus is on`() {
+        val on = render(mapOf(FrameState.FOCUS_ID to PanelState(open = true), FrameState.AUTOENTERED_ID to PanelState(open = true)))
+        assertContains(on, "oc-frame-focus oc-frame-auto")
+        val stale = render(mapOf(FrameState.FOCUS_ID to PanelState(open = false), FrameState.AUTOENTERED_ID to PanelState(open = true)))
+        assertFalse(stale.contains("oc-frame-auto"), stale)
+        assertFalse(FrameState.isAutoEntered(mapOf(FrameState.AUTOENTERED_ID to PanelState(open = true))))
+    }
+
+    @Test
     fun `auto focus saved off renders the switch unchecked`() {
         val html = render(mapOf(FrameState.AUTOFOCUS_ID to PanelState(open = false)))
         assertFalse(html.contains("checked"), html)
@@ -62,6 +71,10 @@ class FrameFragmentTest {
             mapOf(FrameState.FOCUS_ID to PanelState(open = true)),
             mapOf(FrameState.FOCUS_ID to PanelState(open = false), FrameState.SIDEBAR_ID to PanelState(open = false)),
             mapOf(FrameState.SIDEBAR_ID to PanelState(open = false), FrameState.FOCUS_ID to PanelState(open = true)),
+            mapOf(FrameState.FOCUS_ID to PanelState(open = true), FrameState.AUTOENTERED_ID to PanelState(open = true)),
+            mapOf(FrameState.SIDEBAR_ID to PanelState(open = false), FrameState.FOCUS_ID to PanelState(open = true), FrameState.AUTOENTERED_ID to PanelState(open = true)),
+            mapOf(FrameState.FOCUS_ID to PanelState(open = false), FrameState.AUTOENTERED_ID to PanelState(open = true)),
+            mapOf(FrameState.AUTOENTERED_ID to PanelState(open = true)),
         )
         for (states in cases) {
             val classes = Regex("""<div class="([^"]*)"""").find(render(states))?.groupValues?.get(1)?.trim() ?: ""

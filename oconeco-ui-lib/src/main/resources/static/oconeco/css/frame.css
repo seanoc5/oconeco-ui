@@ -4,6 +4,7 @@
  * static/oconeco/js/frame.js. Two classes on <html>, rendered by the server before first paint:
  *   oc-frame-collapsed  the left menu is an icon rail (the viewer's own saved choice, frame.sidebar)
  *   oc-frame-focus      focus mode: menu and details panel are hidden (frame.focus)
+ *   oc-frame-auto       with oc-frame-focus: it was entered by a drill click (frame.autoentered); no styling
  * Focus mode is an overlay: it never rewrites the menu's own collapsed choice or the details panel's
  * own state, so leaving it restores exactly what was there before.
  *

@@ -15,12 +15,17 @@
  STATE, rendered by the server on <html> so there is no flash (written without SpEL's ?. so it also
  works under plain OGNL; panelStates is the same map the panel fragments read):
    <html th:classappend="${(panelStates != null and panelStates.get('frame.sidebar') != null and panelStates.get('frame.sidebar').open == false ? 'oc-frame-collapsed ' : '')
-                         + (panelStates != null and panelStates.get('frame.focus') != null and panelStates.get('frame.focus').open == true ? 'oc-frame-focus' : '')}">
- Kotlin callers can use com.oconeco.ui.frame.FrameState.htmlClass(panelStates) instead. The three ids
+                         + (panelStates != null and panelStates.get('frame.focus') != null and panelStates.get('frame.focus').open == true ? 'oc-frame-focus' : '')
+                         + (panelStates != null and panelStates.get('frame.focus') != null and panelStates.get('frame.focus').open == true and panelStates.get('frame.autoentered') != null and panelStates.get('frame.autoentered').open == true ? ' oc-frame-auto' : '')}">
+ Kotlin callers can use com.oconeco.ui.frame.FrameState.htmlClass(panelStates) instead. The four ids
  live in the existing panel-prefs store, each using only PanelState.open:
    frame.sidebar   open=false -> menu collapsed          (nothing saved = expanded)
    frame.focus     open=true  -> focus mode on           (nothing saved = off)
    frame.autofocus open=false -> auto focus off          (nothing saved = on)
+   frame.autoentered open=true -> the focus mode now on was entered by a drill click (nothing saved
+                                  = by hand); renders oc-frame-auto so the NEXT page, loaded by that
+                                  click, still knows. An app without the oc-frame-auto part of the
+                                  expression still works; it just forgets after a page load.
  The app's panel-prefs save endpoint must accept these ids as it does any panel id.
 
  MARKUP CONTRACT (attributes only; the lib owns the behaviour):

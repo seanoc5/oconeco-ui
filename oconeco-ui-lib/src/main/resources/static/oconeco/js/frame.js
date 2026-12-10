@@ -6,6 +6,8 @@
  *   oc-frame-collapsed  the viewer's own menu choice        pref  frame.sidebar  (open=false -> collapsed)
  *   oc-frame-focus      focus mode (menu + details hidden)  pref  frame.focus    (open=true  -> on)
  * plus the auto-focus switch                                pref  frame.autofocus (open=false -> off)
+ * plus oc-frame-auto (only with oc-frame-focus)               pref  frame.autoentered (open=true -> the focus
+ *   now on was entered by a drill click; it has to survive the page load that click causes)
  * Each change is PUT to <meta name="oconeco-panel-prefs-url"> as {panelId, open}, the same store as
  * panel fold state. Nothing goes to localStorage (policy rule 11).
  *
@@ -38,7 +40,10 @@
     var CLS_COLLAPSED = 'oc-frame-collapsed';
     var CLS_FOCUS = 'oc-frame-focus';
     var DEFAULT_AUTO_MAX = 1100;
-    var autoEntered = false; // the current focus mode was entered by a drill click
+    var CLS_AUTO = 'oc-frame-auto';
+    // The current focus mode was entered by a drill click. A drill click usually loads a NEW page, so
+    // this cannot live only in page memory: the server renders oc-frame-auto from frame.autoentered.
+    var autoEntered = ROOT.classList.contains(CLS_FOCUS) && ROOT.classList.contains(CLS_AUTO);
 
     function isLarge() { return window.matchMedia(LG).matches; }
     function isCollapsed() { return ROOT.classList.contains(CLS_COLLAPSED); }
@@ -55,8 +60,10 @@
     function save(panelId, open) {
         var meta = document.querySelector('meta[name="oconeco-panel-prefs-url"]');
         if (!meta || !meta.content) return;
+        // keepalive: a drill click saves and navigates in the same breath; without it the browser may
+        // cancel the PUT with the old page and the next page renders the old state.
         fetch(meta.content, {
-            method: 'PUT', credentials: 'same-origin', headers: csrfHeaders(),
+            method: 'PUT', keepalive: true, credentials: 'same-origin', headers: csrfHeaders(),
             body: JSON.stringify({ panelId: panelId, open: open })
         }).catch(function () { /* a lost save only costs the remembered state */ });
     }
@@ -91,6 +98,7 @@
 
     function setFocus(on, auto) {
         if (!isLarge() || on === isFocus()) return;
+        var wasAuto = autoEntered;
         if (on) {
             autoEntered = !!auto;
         } else {
@@ -98,7 +106,9 @@
             autoEntered = false;
         }
         ROOT.classList.toggle(CLS_FOCUS, on);
+        ROOT.classList.toggle(CLS_AUTO, on && autoEntered);
         save('frame.focus', on);
+        if (autoEntered !== wasAuto) save('frame.autoentered', autoEntered);
         sync();
         fire('focus', on);
     }
