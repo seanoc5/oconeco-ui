@@ -1,0 +1,95 @@
+/* frame.css -- left-menu collapse and focus mode (oconeco-ui#196, UI policy section 8 "The frame").
+ *
+ * Markup contract and rules: see templates/oconeco/frame.html (fragment comment) and
+ * static/oconeco/js/frame.js. Two classes on <html>, rendered by the server before first paint:
+ *   oc-frame-collapsed  the left menu is an icon rail (the viewer's own saved choice, frame.sidebar)
+ *   oc-frame-focus      focus mode: menu and details panel are hidden (frame.focus)
+ *   oc-frame-auto       with oc-frame-focus: it was entered by a drill click (frame.autoentered); no styling
+ * Focus mode is an overlay: it never rewrites the menu's own collapsed choice or the details panel's
+ * own state, so leaving it restores exactly what was there before.
+ *
+ * Everything that changes layout sits inside the lg media query (64rem, Tailwind's lg). Below lg the
+ * menu is the drawer (UI policy, mobile baseline rule 3) and neither collapse nor focus applies.
+ */
+
+/* The three controls only make sense on a screen wide enough for a fixed menu. */
+/* `html` in front raises specificity above an app's own `[data-frame-item] { display: flex }`. */
+html [data-frame="toggle"], html [data-frame="focus-toggle"], html [data-frame="focus-exit"], html [data-frame="autofocus-wrap"] {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  html [data-frame="toggle"], html [data-frame="focus-toggle"] { display: inline-flex; }
+
+  /* ---- icon rail ------------------------------------------------------------------------ */
+  html.oc-frame-collapsed [data-frame="sidebar"] {
+    width: var(--oc-frame-rail, 4rem);
+    min-width: var(--oc-frame-rail, 4rem);
+    max-width: var(--oc-frame-rail, 4rem);
+    flex-basis: var(--oc-frame-rail, 4rem);
+    overflow-x: hidden;
+  }
+
+  /* Labels leave the layout but stay readable to screen readers (an accessible name is not lost). */
+  html.oc-frame-collapsed [data-frame="sidebar"] [data-frame-label] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* Group headings have no icon of their own: drop them, and keep every group's children visible
+     as icons (a closed <details> group would otherwise hide its entries). */
+  html.oc-frame-collapsed [data-frame="sidebar"] [data-frame-group-title] { display: none; }
+  html.oc-frame-collapsed [data-frame="sidebar"] [data-frame-children] { display: block; padding-inline: 0; margin-inline: 0; }
+  /* A closed <details> hides its content in the browser's own slot, which styling the child cannot
+     override; ::details-content (recent Firefox and Chrome) can. */
+  html.oc-frame-collapsed [data-frame="sidebar"] details::details-content { content-visibility: visible; display: block; }
+
+  /* Icons centred, no indentation, the command button shrinks to its icon. */
+  html.oc-frame-collapsed [data-frame="sidebar"] [data-frame-item],
+  html.oc-frame-collapsed [data-frame="toggle"] {
+    justify-content: center;
+    gap: 0;
+    padding-inline: 0;
+    margin-inline: 0;
+    width: 100%;
+  }
+  html.oc-frame-collapsed [data-frame="sidebar"] [data-frame-item] > svg,
+  html.oc-frame-collapsed [data-frame="sidebar"] [data-frame-item] > [data-frame-icon] { margin: 0; }
+
+  /* The collapse button's chevron points the way the menu will move. */
+  [data-frame="toggle"] svg { transition: transform 120ms ease-out; }
+  html.oc-frame-collapsed [data-frame="toggle"] svg { transform: rotate(180deg); }
+  @media (prefers-reduced-motion: reduce) { [data-frame="toggle"] svg { transition: none; } }
+
+  /* ---- focus mode ----------------------------------------------------------------------- */
+  html.oc-frame-focus [data-frame="sidebar"],
+  html.oc-frame-focus [data-frame="details"] { display: none !important; }
+
+  html.oc-frame-focus [data-frame="focus-toggle"] { display: none; }
+  html.oc-frame-focus [data-frame="focus-exit"] { display: inline-flex; }
+  html.oc-frame-focus [data-frame="autofocus-wrap"] { display: inline-flex; }
+}
+
+/* ---- the hover card frame.js shows beside a collapsed item (never a title= tooltip) ------- */
+#oc-frame-tip {
+  position: fixed;
+  z-index: 60;
+  max-width: 18rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line-strong, #888);
+  border-radius: 0.375rem;
+  background: var(--surface, #fff);
+  color: var(--ink, #111);
+  font-size: 0.75rem;
+  line-height: 1.25;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.18);
+  pointer-events: none;
+}
+#oc-frame-tip[hidden] { display: none; }

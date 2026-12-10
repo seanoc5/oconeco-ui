@@ -1,0 +1,86 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>frame fixture</title>
+<meta name="oconeco-panel-prefs-url" content="/me/panel-prefs">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/frame.css">
+<script>
+document.addEventListener('DOMContentLoaded',function(){var p=document.getElementById('pre');if(p)p.addEventListener('click',function(e){e.preventDefault();});});
+
+  // Stands in for the server rendering the <html> classes before first paint (frame.html's
+  // th:classappend): ?saved=<JSON list of the PUT bodies a previous page sent> is replayed through the
+  // same rule (frame.sidebar open=false -> collapsed, frame.focus open=true -> focus).
+  (function () {
+    var saved = JSON.parse(new URLSearchParams(location.search).get('saved') || '[]');
+    // Stands in for the server's panel-prefs store across REAL page loads: every PUT the stubbed fetch
+    // below receives is kept in sessionStorage and replayed by the next page (after ?saved=).
+    try { saved = saved.concat(JSON.parse(sessionStorage.getItem('__fixture_saves') || '[]')); } catch (e) { /* none */ }
+    var last = {};
+    saved.forEach(function (b) { last[b.panelId] = b.open; });
+    var cls = document.documentElement.classList;
+    if (last['frame.sidebar'] === false) cls.add('oc-frame-collapsed');
+    if (last['frame.focus'] === true) cls.add('oc-frame-focus');
+    if (last['frame.focus'] === true && last['frame.autoentered'] === true) cls.add('oc-frame-auto');
+    window.__autoOff = last['frame.autofocus'] === false;
+  })();
+</script>
+<script src="load.js" data-widgets="frame"></script>
+<style>
+  body{margin:0;font:14px sans-serif}
+  .shell{display:flex;min-height:100vh}
+  [data-frame="sidebar"]{width:16rem;flex:0 0 16rem;background:#223;color:#fff;position:relative;display:flex;flex-direction:column}
+  .col{flex:1;min-width:0}
+  header{display:flex;gap:8px;padding:6px;border-bottom:1px solid #999}
+  .work{display:flex}
+  [data-frame="main"]{flex:1;min-width:0;padding:8px}
+  [data-frame="details"]{width:20rem;flex:0 0 20rem;border-left:1px solid #999;padding:8px}
+  [data-frame-item]{display:flex;align-items:center;gap:8px;padding:8px 12px;color:#fff;text-decoration:none;background:none;border:0}
+  svg{fill:#fff;stroke:#fff}
+  [hidden]{display:none!important}
+</style>
+</head><body>
+<div class="shell">
+  <nav id="menu" data-frame="sidebar" aria-label="Menu">
+    <div data-frame-group-title id="gt">Library</div>
+    <details open><summary data-frame-group-title>Group</summary>
+      <div data-frame-children>
+        <a id="i1" href="#a" data-frame-item><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6"/></svg><span data-frame-label>Alpha page</span></a>
+        <a id="i2" href="#b" data-frame-item><svg width="16" height="16" aria-hidden="true"><rect width="12" height="12"/></svg><span data-frame-label>Beta page</span></a>
+      </div>
+    </details>
+    <details id="closed-group"><summary data-frame-group-title>Closed group</summary>
+      <div data-frame-children><a id="i3" href="#c" data-frame-item><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6"/></svg><span data-frame-label>Gamma page</span></a></div>
+    </details>
+    <button type="button" id="cmd" data-frame-item><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="3"/></svg><span data-frame-label>Go to page or action&hellip;</span><span data-frame-label>Ctrl K</span></button>
+    <button type="button" data-frame="toggle" data-frame-item id="collapse" aria-controls="menu" aria-expanded="true" aria-label="Collapse menu"><svg width="16" height="16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg><span data-frame-label>Collapse</span></button>
+  </nav>
+  <div class="col">
+    <header>
+      <span>Header</span>
+      <button type="button" data-frame="focus-toggle" id="focus" aria-pressed="false"><span>Focus</span></button>
+      <button type="button" data-frame="focus-exit" id="exit"><span>Exit focus</span></button>
+      <label data-frame="autofocus-wrap" id="autowrap"><input type="checkbox" id="auto" data-frame="autofocus" checked> Auto focus</label>
+    </header>
+    <div class="work">
+      <main data-frame="main" id="main" style="width:900px"><a href="#drill" id="drill" data-frame-focus-on="drill">drill into a result</a><a href="#" id="next" data-frame-focus-on="drill">open a detail page</a><a href="#blank" id="blank" target="_blank" data-frame-focus-on="drill">new tab</a><a href="#dl" id="dl" download data-frame-focus-on="drill">download</a><a href="https://example.invalid/x" id="far" data-frame-focus-on="drill">other origin</a><a href="#pre" id="pre" data-frame-focus-on="drill">prevented</a><input id="field" type="text"></main>
+      <aside data-frame="details" id="details"><p>Details</p><button type="button" id="detail-btn">act</button></aside>
+    </div>
+  </div>
+</div>
+<script>
+  window.__saves = [];
+  window.__keepalive = [];
+  window.fetch = function (url, opts) {
+    var body = JSON.parse(opts.body);
+    window.__saves.push(body);
+    window.__keepalive.push(opts.keepalive === true);
+    try {
+      var all = JSON.parse(sessionStorage.getItem('__fixture_saves') || '[]');
+      all.push(body);
+      sessionStorage.setItem('__fixture_saves', JSON.stringify(all));
+    } catch (e) { /* the server stand-in is unavailable: single-page specs still work */ }
+    return Promise.resolve({});
+  };
+  // A link that really loads another page: this same fixture, one more query parameter.
+  document.getElementById('next').href = location.search + '&page=2';
+  if (window.__autoOff) document.getElementById('auto').checked = false;
+</script>
+</body></html>

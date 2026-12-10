@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/*
+ oconeco/table-search (oconeco-ui#192, UI policy section 5 "Table search"): the table's own "smart search"
+ box. Search as you type over each row's title and description: the table filters in place AND a short list
+ of suggestions (up to 8) drops under the box.
+
+ USAGE A -- on its own, above the table (the table must be built with .inPlace(), and its controller must
+ answer an htmx request with `oconeco/table :: table`, see TableFragmentRequest):
+
+   <th:block th:replace="~{oconeco/table-search :: box('desk-search', '/desk', ${table}, ${q}, '/desk/suggest', 'Search title and description')}"></th:block>
+   <script src="/oconeco/js/filters.js" defer></script>         (applies the search to the table; after keymap.js)
+   <script src="/oconeco/js/table-search.js" defer></script>    (suggestions and keys; after keymap.js)
+
+ USAGE B -- inside the filters panel, as one of its fields (filters.js applies it like any text box):
+
+   <th:block th:replace="~{oconeco/table-search :: field('desk-search', 'q', ${q}, '/desk/suggest', 'Search title and description')}"></th:block>
+
+ Parameters: id = the input's id (the list is `<id>-list`; for `box` the form is `<id>-form`); action = the
+ table's own URL; table = the TableModel (its swapTarget and loadingSelector are the htmx target and
+ indicator); name = the request parameter (box uses "q"); value = the current search text (null = empty);
+ suggestUrl = the app's suggest endpoint, or null for a box with no suggestions; placeholder = the hint text
+ (null = "Search"). The input also needs an accessible name; it gets aria-label = the placeholder.
+
+ THE SUGGEST ENDPOINT CONTRACT (what the app writes; the lib does not care how it matches: substring, Solr,
+ pgvector). `GET <suggestUrl>?q=<text>` (an existing "?" in suggestUrl is respected) returns an HTML fragment
+ and only that, status 200, no layout. In it, every suggestion is one element with role="option" and a
+ data-href, and holds the title and (optionally) the description:
+
+   <li role="option" data-href="/desk/12">
+       <span data-suggest-title>Quarterly report</span>
+       <span data-suggest-snippet>Totals by region, with the notes from the March review</span>
+   </li>
+
+   - data-href is where Enter or a click goes: a path or URL on THIS site (anything else is ignored).
+   - Plain text only inside data-suggest-title / data-suggest-snippet: the lib wraps every typed word it finds
+     there in <mark>, so the server does not highlight. The snippet is cut to one line by CSS.
+   - Only the first 8 options are used; send fewer when you can. No option (or an empty body) closes the list.
+   - `oconeco/table-search :: suggestions(items)` renders exactly this from a list of
+     com.oconeco.ui.table.TableSearchSuggestion (href, title, snippet); a Map with those keys works too.
+   - Respond to an empty or one-letter q with an empty body if you do not want suggestions that early; the
+     table still filters.
+
+ What it does (all of it in oconeco/js/table-search.js; keys go through keymap.js, there is no keydown listener):
+   - the list is a combobox: role="combobox", aria-expanded, aria-controls, aria-activedescendant; the list is
+     role="listbox", each suggestion role="option" with aria-selected.
+   - typing asks the endpoint 300 ms after the last keystroke and shows up to 8 suggestions. The table's own
+     filtering is the form's (filters.js: 300 ms, page 1, sort kept, push-url).
+   - Down/Up move through the suggestions (Down on a closed list with text reopens it); Enter on a selected
+     suggestion opens its detail page; Enter with none selected only applies the search; Esc closes the list,
+     a second Esc leaves the box; a click on a suggestion opens it. Single letters never fire in the box.
+   - Ctrl+/ (keymap id table-search.focus) focuses the page's search box: the first visible one.
+   - No script: the form is a plain GET, the <noscript> Search button submits it, no suggestions.
+*/-->
+
+<!-- The input, its suggestion list and a screen-reader status line. Goes inside any form (see USAGE B). -->
+<div th:fragment="field(id, name, value, suggestUrl, placeholder)" class="relative min-w-48 flex-1" data-table-search
+     th:attr="data-table-search-url=${suggestUrl}">
+    <input type="text" th:id="${id}" th:name="${name}" th:value="${value}" data-table-search-input
+           th:placeholder="${placeholder != null ? placeholder : 'Search'}"
+           th:attr="aria-label=${placeholder != null ? placeholder : 'Search'},aria-controls=${id + '-list'}"
+           role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" spellcheck="false"
+           class="ui-input w-full">
+    <ul th:id="${id + '-list'}" role="listbox" hidden data-table-search-list
+        class="absolute left-0 right-0 top-full z-40 mt-1 max-h-80 overflow-y-auto rounded-lg border border-line-strong bg-surface py-1 shadow-lg [&[hidden]]:hidden"></ul>
+    <div role="status" aria-live="polite" class="sr-only" data-table-search-status></div>
+</div>
+
+<!-- The search box on its own: a GET form htmx sends to `action` and swaps into the table (same wiring as oconeco/filters). -->
+<form th:fragment="box(id, action, table, value, suggestUrl, placeholder)"
+      th:id="${id + '-form'}" method="get" th:action="${action}" role="search"
+      data-filters-form th:attr="data-filters-panel=${id},hx-get=${action},hx-target=${table.swapTarget},hx-indicator=${table.loadingSelector}"
+      hx-swap="outerHTML" hx-push-url="true" hx-trigger="filters:apply" hx-sync="this:replace"
+      class="flex items-end gap-x-4 gap-y-2 py-2">
+    <th:block th:replace="~{oconeco/table-search :: field(${id}, 'q', ${value}, ${suggestUrl}, ${placeholder})}"></th:block>
+    <noscript><button type="submit" class="btn-primary text-xs">Search</button></noscript>
+</form>
+
+<!-- What the suggest endpoint can return: one option per item (href, title, snippet). -->
+<th:block th:fragment="suggestions(items)">
+    <li th:each="s : ${items}" role="option" th:attr="data-href=${s.href}"
+        class="cursor-pointer px-3 py-1.5 text-sm hover:bg-surface-2 [&[aria-selected=true]]:bg-surface-2">
+        <span data-suggest-title class="block truncate font-medium" th:text="${s.title}">Title</span>
+        <span th:if="${s.snippet != null and !#strings.isEmpty(s.snippet)}" data-suggest-snippet
+              class="block truncate text-xs text-ink-muted" th:text="${s.snippet}">Snippet</span>
+    </li>
+</th:block>
+</body>
+</html>
