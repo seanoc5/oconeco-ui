@@ -149,6 +149,28 @@ test('drilling in on a narrow main area enters focus; exiting restores; leaving 
   await expect(page.locator('#menu')).toBeVisible(); // not entered again on this page
 });
 
+test('a drill click that does not navigate this page never enters focus: modifier or middle click, new tab, download, other origin, already handled', async ({ page }, testInfo) => {
+  const s = await open(page, testInfo, null, NARROW);
+  for (const modifier of ['Control', 'Meta', 'Shift', 'Alt']) {
+    await page.click('#drill', { modifiers: [modifier] });
+  }
+  await page.click('#drill', { button: 'middle' });
+  // Links that would leave this page: dispatch the click, then cancel the navigation AFTER frame.js
+  // has seen it (this listener is added later, so it runs later and event.defaultPrevented is still false for frame.js).
+  await page.evaluate(() => {
+    document.addEventListener('click', (e) => e.preventDefault());
+    for (const id of ['blank', 'dl', 'far']) {
+      document.getElementById(id).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+    }
+  });
+  await page.click('#pre');
+  await expect(page.locator('#menu')).toBeVisible();
+  expect(await s.cls()).toBe('');
+  expect(await s.saves()).toEqual([]);
+  await page.click('#drill'); // a plain click still enters
+  await expect(page.locator('#menu')).toBeHidden();
+});
+
 test('drilling in on a wide screen stays manual', async ({ page }, testInfo) => {
   await open(page, testInfo, null, WIDER);
   await page.click('#drill');

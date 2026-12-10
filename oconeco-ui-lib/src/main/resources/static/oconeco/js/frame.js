@@ -254,6 +254,21 @@
     document.addEventListener('focusin', function (e) { var t = tipTarget(e); if (t) showTip(t); });
     document.addEventListener('focusout', function (e) { if (tipTarget(e)) hideTip(); });
 
+    // Does this click carry THIS page away (or deeper into it)? Only then may it enter auto focus.
+    // Not when the click opens elsewhere (new tab/window, download, another origin, mailto:/tel:),
+    // or something already handled it (event.defaultPrevented: htmx-intercepted links, widgets).
+    function navigatesThisPage(event, drill) {
+        if (event.defaultPrevented || event.button !== 0) return false;
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
+        var link = drill.closest('a[href], area[href]') || event.target.closest('a[href], area[href]');
+        if (!link) return true; // a button or row that is not a link: nothing to check
+        var base = document.querySelector('base[target]');
+        var tgt = (link.getAttribute('target') || (base && base.getAttribute('target')) || '').toLowerCase();
+        if (tgt && tgt !== '_self') return false;
+        if (link.hasAttribute('download')) return false;
+        return link.origin === location.origin;
+    }
+
     // ---- controls (one delegated listener, so htmx-swapped headers work) --------------------
     document.addEventListener('click', function (event) {
         var target = event.target;
@@ -261,7 +276,8 @@
         if (target.closest('[data-frame="toggle"]')) { setCollapsed(!isCollapsed()); return; }
         if (target.closest('[data-frame="focus-toggle"]')) { setFocus(true, false); return; }
         if (target.closest('[data-frame="focus-exit"]')) { setFocus(false); return; }
-        if (target.closest('[data-frame-focus-on="drill"]')) maybeAutoFocus();
+        var drill = target.closest('[data-frame-focus-on="drill"]');
+        if (drill && navigatesThisPage(event, drill)) maybeAutoFocus();
     });
 
     document.addEventListener('change', function (event) {

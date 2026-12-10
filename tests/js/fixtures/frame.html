@@ -3,6 +3,8 @@
 <meta name="oconeco-panel-prefs-url" content="/me/panel-prefs">
 <link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/frame.css">
 <script>
+document.addEventListener('DOMContentLoaded',function(){var p=document.getElementById('pre');if(p)p.addEventListener('click',function(e){e.preventDefault();});});
+
   // Stands in for the server rendering the <html> classes before first paint (frame.html's
   // th:classappend): ?saved=<JSON list of the PUT bodies a previous page sent> is replayed through the
   // same rule (frame.sidebar open=false -> collapsed, frame.focus open=true -> focus).
@@ -58,7 +60,7 @@
       <label data-frame="autofocus-wrap" id="autowrap"><input type="checkbox" id="auto" data-frame="autofocus" checked> Auto focus</label>
     </header>
     <div class="work">
-      <main data-frame="main" id="main" style="width:900px"><a href="#drill" id="drill" data-frame-focus-on="drill">drill into a result</a><a href="#" id="next" data-frame-focus-on="drill">open a detail page</a><input id="field" type="text"></main>
+      <main data-frame="main" id="main" style="width:900px"><a href="#drill" id="drill" data-frame-focus-on="drill">drill into a result</a><a href="#" id="next" data-frame-focus-on="drill">open a detail page</a><a href="#blank" id="blank" target="_blank" data-frame-focus-on="drill">new tab</a><a href="#dl" id="dl" download data-frame-focus-on="drill">download</a><a href="https://example.invalid/x" id="far" data-frame-focus-on="drill">other origin</a><a href="#pre" id="pre" data-frame-focus-on="drill">prevented</a><input id="field" type="text"></main>
       <aside data-frame="details" id="details"><p>Details</p><button type="button" id="detail-btn">act</button></aside>
     </div>
   </div>
