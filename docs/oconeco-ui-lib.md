@@ -640,22 +640,27 @@ Table on the left (2/3), "Add a …" picker and Runs stacked on the right (1/3);
 <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
   <div class="min-w-0 xl:col-span-2">
     <th:block th:replace="~{oconeco/panel :: panelx('lenses-panel', 'Lenses switched on', null, ~{:: lenses-count}, null, ~{:: lenses-table})}" />
-    <span th:fragment="lenses-count" class="text-xs text-ink-muted tabular-nums" th:text="${lenses.size()}">1</span>
-    <div th:fragment="lenses-table"><th:block th:replace="~{oconeco/table :: table(${lensTable})}" /></div>
   </div>
   <div class="min-w-0 xl:col-span-1 flex flex-col gap-4">
     <th:block th:replace="~{oconeco/panel :: panel('lenses-add', 'Add a lens', null, null, ~{:: lenses-add-body})}" />
-    <div th:fragment="lenses-add-body" class="px-3 py-2">
-      <th:block th:replace="~{oconeco/table-search :: field('add-lens', 'q', null, '/admin/corpus-lenses/42/candidates', 'Search hierarchies to switch on')}" />
-    </div>
     <th:block th:replace="~{oconeco/panel :: panel('lenses-runs', 'Runs', null, null, ~{:: lenses-runs-body})}" />
-    <div th:fragment="lenses-runs-body" class="px-3 py-2">
-      <th:block th:replace="~{oconeco/job-progress :: jobProgress('run-7', ${runningJob})}" />
-    </div>
   </div>
 </div>
+
+<!-- Fragment definitions: panels first, then ONE th:if="false" block (never rendered in place). -->
+<th:block th:if="${false}">
+  <span th:fragment="lenses-count" class="text-xs text-ink-muted tabular-nums" th:text="${lenses.size()}">1</span>
+  <div th:fragment="lenses-table"><th:block th:replace="~{oconeco/table :: table(${lensTable})}" /></div>
+  <div th:fragment="lenses-add-body" class="px-3 py-2">
+    <th:block th:replace="~{oconeco/table-search :: field('add-lens', 'q', null, '/admin/corpus-lenses/42/candidates', 'Search hierarchies to switch on')}" />
+  </div>
+  <div th:fragment="lenses-runs-body" class="px-3 py-2">
+    <th:block th:replace="~{oconeco/job-progress :: jobProgress('run-7', ${runningJob})}" />
+  </div>
+</th:block>
 ```
 
+- **Define the fragments inside one `<th:block th:if="${false}">`, after the panels.** Thymeleaf renders a `th:fragment` in place as well as where it is inserted, so a fragment declared as a live sibling of its panel puts every panel's content on the page twice, with duplicate ids. The `th:if="${false}"` block is never rendered, but its fragments are still selectable by `~{:: name}` (corpusminder-spring `templates/fragments/attachments.html` does the same).
 - `items-start` is what keeps a short table from being stretched: without it each grid cell stretches to the tallest column and the table panel grows empty space below its one row. Both columns carry `min-w-0` so a long name truncates inside its cell (the table is `table-layout: fixed`) instead of widening the grid.
 - Names in the example are the page's own (`lensTable`, `lenses`, `runningJob`, the ids); the classes and fragments (`oconeco/panel :: panel`/`panelx`, `oconeco/table :: table`, `oconeco/table-search :: field`, `oconeco/job-progress :: jobProgress`) are the lib's. The Runs "Recent" mini-table and the Run button's `hx-target="#lenses-runs"` go inside the Runs body as in section 3.
 - **A short table does not stretch one row across the screen.** The table fills its column (about 1100px at 1920px, never `max-w-*`, UI-GEN-02) but its columns are fixed: every non-primary column has a `widthRem` and the actions column `actionsColumnWidth`, so the slack goes to the name column only (section 1 table). Status, Last run, Hits and the buttons stay together at their normal width at the right edge of a 2/3-wide column instead of drifting apart. The blank below a one-row table is fine and expected (the panel is `items-start`); do not pad rows, add `min-h-*` or move the picker under it to fill it. Not stretching also means no `w-full` cards in the right column: the picker and Runs panels take the column's width and their natural height.
