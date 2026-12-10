@@ -14,7 +14,7 @@
 
 ## Counts
 
-237 rules in 16 areas (GEN 11, FRM 14, TBL 60, PGR 5, FLT 8, PNL 12, DET 15, FRS 16, JOB 12, KEY 24, OMN 13, NAV 8, COL 11, VIZ 4, MOB 10, TPL 14); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
+240 rules in 16 areas (GEN 11, FRM 14, TBL 63, PGR 5, FLT 8, PNL 12, DET 15, FRS 16, JOB 12, KEY 24, OMN 13, NAV 8, COL 11, VIZ 4, MOB 10, TPL 14); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
 
 ## General (GEN)
 
@@ -115,6 +115,9 @@
 | UI-TBL-58 | On those tables the name and the state/outcome cells are full ink (non-primary cells default to `text-ink-muted`, so those columns return an HTML cell); an off item is a neutral state pill sorted after the on ones, never dimmed with `opacity`, a literal grey or muted ink. | SK Attached-items pages; POL §5 Attached-items admin pages | 2026-12-10 | #230 |
 | UI-TBL-59 | One primary action per row (`btn-secondary text-xs`, e.g. Run) and at most one `btn-quiet` beside it (Switch off); two same-weight buttons are not allowed; on/off is the state pill; reversible actions run at once with Undo, only a destructive one opens the shared `<dialog>`. | SK Attached-items pages; POL §5 Attached-items admin pages | 2026-12-10 | #230 |
 | UI-TBL-60 | Adding one item from a long list is one search-as-you-type picker, never a column of per-row Activate buttons: it offers only items not yet attached and visible to the caller (hidden ones never listed), shows the first 8 before typing, and picking POSTs, swaps the attached table and keeps focus in the box; never a GET that changes state. | SK Attached-items pages; POL §5 Attached-items admin pages | 2026-12-10 | #230 |
+| UI-TBL-61 | An attached-items admin page is one column (table, picker, runs) below `xl`; from `xl` (80rem) up it is two columns: the attached table on the left (2/3), the add picker and runs panel stacked on the right (1/3), in a plain `grid xl:grid-cols-3 items-start`, not `oconeco/split` (its handle starts at `lg`). | SK Attached-items pages; POL §5 Attached-items admin pages; LIB Attached items, "Wide-screen layout" | 2026-12-10 | #238 |
+| UI-TBL-62 | A short attached-items table fills its column but never stretches one row across the screen: every non-primary column has a fixed `widthRem`, so only the name column takes the slack; blank space below it is accepted (`items-start`), never filled with padding, a min height or the picker. | SK Attached-items pages; POL §5 Attached-items admin pages | 2026-12-10 | #238 |
+| UI-TBL-63 | A solid `btn-primary` is never repeated per table row (any table): row actions are `btn-secondary text-xs` plus at most one `btn-quiet`; `btn-primary` is a page's one main action. | SK Attached-items pages; POL §5 Attached-items admin pages | 2026-12-10 | #238 |
 
 ## Pager and paging (PGR)
 
