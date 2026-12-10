@@ -31,7 +31,7 @@ Severity: 🔴 broken, 🟡 friction, 🟢 polish. Each is detailed below.
 
 ## Page inventory
 
-Method: routes read from the controllers (GET mappings), mapped to the Thymeleaf template they return, then each template scanned for `oconeco/*` fragment use. Files: `routes-raw.tsv` (692 GET mappings, 176 under /admin), `inventory.tsv` (271 page templates, one row each), scripts `routes.pl` and `inventory.pl`. Route extraction is regex-based and approximate.
+Method: routes read from the controllers (GET mappings), mapped to the Thymeleaf template they return, then each template scanned for `oconeco/*` fragment use. Files: `routes-raw.tsv` (692 GET mappings, 176 under /admin), `inventory.tsv` (271 page templates, one row each), helper scripts `routes.pl` and `inventory.pl` (reference only: they were run from a scratch directory and the committed `inventory.tsv` is a trimmed 11-column copy of their output, so they do not reproduce it byte for byte). Route extraction is regex-based and approximate.
 
 | Measure | Count |
 |---|---|
