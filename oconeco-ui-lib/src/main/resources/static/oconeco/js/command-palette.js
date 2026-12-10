@@ -1185,11 +1185,11 @@
         header.dataset.groupKey = key;
         header.dataset.groupLabel = label;
         header.dataset.groupHasCount = labelHasCount ? '1' : '';
-        // Keep the input focused on a mouse click so typing carries on; keyboard users reach the button by Tab.
+        // Keep the input focused on a mouse click so typing carries on. The button takes keyboard focus by Tab in Heuresis only (elsewhere Tab cycles modes).
         button.addEventListener('mousedown', function (event) { event.preventDefault(); });
         button.addEventListener('click', function () { toggleGroup(header, null); });
         button.addEventListener('keydown', function (event) {
-            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+            if (!event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) { // Alt+Left/Right stay the Heuresis tab switch
                 event.preventDefault();
                 event.stopPropagation();
                 toggleGroup(header, event.key === 'ArrowLeft');
