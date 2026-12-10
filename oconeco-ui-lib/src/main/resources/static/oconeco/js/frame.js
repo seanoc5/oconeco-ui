@@ -26,9 +26,9 @@
  * lg or wider, and the main area (the [data-frame="main"] element, else <main>) is narrower than
  * 1100 px (override with data-frame-auto-max="<px>" on <html>) -- measured BEFORE the menu hides, so a
  * wide screen stays manual. If the viewer leaves focus while it is still the auto entry, auto
- * entry is switched off for that page for the rest of the browser session (sessionStorage, keyed by
- * path; a convenience only, never the saved pref). The same exit control and the same restore as a
- * manual entry.
+ * entry stops for the whole frame (saved as frame.autoleft, rendered as oc-frame-noauto), whichever
+ * list the next drill starts from, until the viewer turns focus on by hand or re-enables auto
+ * focus. The same exit control and the same restore as a manual entry.
  */
 (function () {
     'use strict';
@@ -41,6 +41,7 @@
     var CLS_FOCUS = 'oc-frame-focus';
     var DEFAULT_AUTO_MAX = 1100;
     var CLS_AUTO = 'oc-frame-auto';
+    var CLS_NOAUTO = 'oc-frame-noauto';
     // The current focus mode was entered by a drill click. A drill click usually loads a NEW page, so
     // this cannot live only in page memory: the server renders oc-frame-auto from frame.autoentered.
     var autoEntered = ROOT.classList.contains(CLS_FOCUS) && ROOT.classList.contains(CLS_AUTO);
@@ -101,6 +102,7 @@
         var wasAuto = autoEntered;
         if (on) {
             autoEntered = !!auto;
+            if (!auto) setNoAuto(false); // turning focus on by hand re-arms auto entry
         } else {
             if (autoEntered) suppressAuto();
             autoEntered = false;
@@ -122,12 +124,15 @@
         var box = document.querySelector('[data-frame="autofocus"]');
         return box ? box.checked : ROOT.getAttribute('data-frame-autofocus') !== 'off';
     }
-    function suppressKey() { return 'oconeco.frame.noauto:' + location.pathname; }
-    function suppressAuto() {
-        try { sessionStorage.setItem(suppressKey(), '1'); } catch (e) { /* private window: this page may auto-enter again */ }
-    }
-    function autoSuppressed() {
-        try { return sessionStorage.getItem(suppressKey()) === '1'; } catch (e) { return false; }
+    // "The viewer left an auto entry": frame-wide, not per page, so drills from any list stop entering
+    // focus until the viewer turns focus on by hand (or re-enables auto focus). Saved as frame.autoleft;
+    // the server renders it as oc-frame-noauto on <html>, so the page a drill click loads still knows.
+    function suppressAuto() { setNoAuto(true); }
+    function autoSuppressed() { return ROOT.classList.contains(CLS_NOAUTO); }
+    function setNoAuto(on) {
+        if (on === autoSuppressed()) return;
+        ROOT.classList.toggle(CLS_NOAUTO, on);
+        save('frame.autoleft', on);
     }
     function mainWidth() {
         var main = document.querySelector('[data-frame="main"]') || document.querySelector('main');
@@ -196,6 +201,7 @@
         var box = event.target;
         if (!box || !box.matches || !box.matches('[data-frame="autofocus"]')) return;
         save('frame.autofocus', box.checked);
+        if (box.checked) setNoAuto(false);
     });
 
     if (window.keymap) {

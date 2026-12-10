@@ -75,6 +75,10 @@ class FrameFragmentTest {
             mapOf(FrameState.SIDEBAR_ID to PanelState(open = false), FrameState.FOCUS_ID to PanelState(open = true), FrameState.AUTOENTERED_ID to PanelState(open = true)),
             mapOf(FrameState.FOCUS_ID to PanelState(open = false), FrameState.AUTOENTERED_ID to PanelState(open = true)),
             mapOf(FrameState.AUTOENTERED_ID to PanelState(open = true)),
+            mapOf(FrameState.AUTOLEFT_ID to PanelState(open = true)),
+            mapOf(FrameState.SIDEBAR_ID to PanelState(open = false), FrameState.AUTOLEFT_ID to PanelState(open = true)),
+            mapOf(FrameState.FOCUS_ID to PanelState(open = true), FrameState.AUTOENTERED_ID to PanelState(open = true), FrameState.AUTOLEFT_ID to PanelState(open = true)),
+            mapOf(FrameState.AUTOLEFT_ID to PanelState(open = false)),
         )
         for (states in cases) {
             val classes = Regex("""<div class="([^"]*)"""").find(render(states))?.groupValues?.get(1)?.trim() ?: ""
