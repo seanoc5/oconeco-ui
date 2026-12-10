@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/header-pin :: picker (oconeco-ui#197, EXPERIMENT): how the site header is pinned. Sits
+ beside the theme picker in the profile menu (or in the Display settings popover). Three radios,
+ one per com.oconeco.ui.header.HeaderPin: Always pinned | Scrolls away | Pinned on large.
+
+   id         : unique id prefix (several can sit on one page)
+   options    : HeaderPin.entries
+   current    : the id in effect (HeaderPin.resolve(saved).id); that radio is checked
+   persistUrl : optional. When set, a change POSTs the form (field headerPin) with htmx and no
+                swap; the app stores the value with its other view prefs and reads it back with
+                HeaderPin.resolve(raw). The app's CSRF header setup applies as for any hx-post.
+
+ Call:  th:replace="~{oconeco/header-pin :: picker('header-pin', ${headerPins}, ${headerPin.id}, @{/settings/header-pin})}"
+
+ The app also (1) renders <html th:attr="data-header=${headerPin.id}"> on every page so the choice
+ holds on load, (2) adds the data-site-header attribute to its site header element, and (3) loads
+ css/header-pin.css and js/header-pin.js. header-pin.js applies a change at once (no round trip)
+ and fires a bubbling 'oconeco:header-pin' {mode} event on document. Do not put this inside another
+ <form> (nested forms are invalid); the Display popover's own form is the wrong place, the profile
+ menu is the right one.
+-->
+<th:block th:fragment="picker(id, options, current, persistUrl)">
+    <form class="oc-header-pin rounded-md bg-surface py-1" th:id="${id}" aria-label="Header"
+          th:attr="hx-post=${persistUrl},
+                   hx-trigger=${persistUrl != null ? 'change' : null},
+                   hx-swap=${persistUrl != null ? 'none' : null}">
+        <fieldset class="m-0 min-w-0 border-0 p-0">
+            <legend class="px-3 py-1 text-xs font-semibold text-label">Header</legend>
+            <label th:each="o : ${options}"
+                   class="flex w-full cursor-pointer items-start gap-2 px-3 py-1.5 text-sm text-ink hover:bg-band">
+                <input type="radio" name="headerPin" data-header-pin class="mt-0.5"
+                       th:value="${o.id}" th:checked="${o.id == current}">
+                <span>
+                    <span class="block" th:text="${o.label}">Always pinned</span>
+                    <span class="block text-xs text-ink-muted" th:text="${o.description}">Stays at the top.</span>
+                </span>
+            </label>
+        </fieldset>
+    </form>
+</th:block>
+</body>
+</html>

@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="withUrl"><th:block th:replace="~{oconeco/header-pin :: picker('hp', ${options}, ${current}, '/settings/header-pin')}"></th:block></div>
+<div th:fragment="noUrl"><th:block th:replace="~{oconeco/header-pin :: picker('hp', ${options}, ${current}, null)}"></th:block></div>
+</body>
+</html>

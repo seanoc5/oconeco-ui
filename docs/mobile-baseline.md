@@ -56,6 +56,8 @@ in the PR. `npx playwright test selftest.spec.js` runs the checker against `fixt
 (must pass) and `fixtures/bad.html` (must be reported for rules 1, 2, 3, 5, 6); this repo's CI
 runs it so the check cannot quietly stop catching things.
 
+**Header pinning check (oconeco-ui#197, opt-in).** An app that has adopted the header pinning variants (`oconeco-ui-lib.md`, "Header pinning") sets `"headerPin": true` in `mobile.config.json`. For each page that can scroll 650px it then sets `<html data-header>` to `always`, `scroll` and `large` in turn, scrolls down 600px and back up 50px, and checks where the `[data-site-header]` element is (violations start `header-pin:`, not `rule N:`; it is not one of the eight rules). Below `lg`: `always` stays pinned; `scroll` and `large` are out of view after 600px down and back at the top, with the nav toggle on screen, after 50px up. Waive it for one page with `"skip": ["header-pin"]`. `selftest.spec.js` runs it against `fixtures/header-good.html` (passes) and `fixtures/header-bad.html` (reported).
+
 ## Drawer pattern (rule 3)
 
 Below `lg` (1024px) the left sidebar is off-canvas. The same four parts in both CSS families:

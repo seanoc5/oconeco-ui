@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- The header is marked but the lib CSS and JS are not loaded, so "Scrolls away" and "Pinned on
+     large" do nothing: the header stays pinned. The header pinning check must report it. -->
+<html lang="en" data-header="always"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>header bad</title>
+<style>
+  body{margin:0;font:14px system-ui}
+  .site-header{position:sticky;top:0;z-index:30;height:44px;box-sizing:border-box;display:flex;align-items:center;padding:0 8px;background:#234;color:#fff}
+  #nav-toggle{min-width:44px;min-height:44px}
+  .block{height:700px;margin-bottom:12px;border:1px solid #99a}
+</style></head><body>
+<header class="site-header" data-site-header><button id="nav-toggle" type="button">&#9776;</button> App</header>
+<main><div class="block"></div><div class="block"></div><div class="block"></div></main>
+</body></html>
