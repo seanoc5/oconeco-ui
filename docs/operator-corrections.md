@@ -11,7 +11,6 @@ These were requested on 2026-12-09 and are open issues; they are **not** rules y
 | Date | What was asked | Issue |
 |---|---|---|
 | 2026-12-09 | Filters should apply on change, with no "Filter" button, in their own collapsible card. Seen on fand-app `/desk`: changing Stage from All to 0 "did nothing until Filter was clicked", and the button did not look clickable. | #191 |
-| 2026-12-09 | A smart search box: search-as-you-type over title and description with suggestions. | #192 |
 | 2026-12-09 | Panels open at their optimal height, capped at 95% of the window; supported browsers are recent Firefox and Chrome only. | #194 |
 | 2026-12-09 | A clear pop-out icon on every row that opens the detail page; row click expands; retire `↗`. | #195 |
 | 2026-12-09 | Collapse the left menu to icons, and a focus mode that hides menu and right panel. | #196 |
@@ -24,6 +23,7 @@ These were requested on 2026-12-09 and are open issues; they are **not** rules y
 
 | Date | Correction or request | Rule ids | From |
 |---|---|---|---|
+| 2026-12-09 | A smart search box: search-as-you-type over title and description with suggestions. | UI-FLT-06, UI-FLT-07, UI-FLT-08 | #192 |
 | 2026-12-09 | Pager: an editable page number, a page-size selector in the pager, `[` / `]` wired in the lib. Reverses "never a separate page-size select". | UI-PGR-05, UI-KEY-19 | #193 |
 | 2026-12-08 | Click feedback. On kdeyoga clicks often take several seconds, and "I can't tell if the app 'saw' it and is processing, or if I mis-clicked." Became a global progress bar and busy state. | UI-TPL-10 | #189 |
 | 2026-12-08 | Row states. "One style for hover, and a more heavy style for clicked/selected." Became `--row-hover` vs `--row-selected` plus the muted chevron cue. | UI-TBL-13, UI-TBL-14 | #178 |

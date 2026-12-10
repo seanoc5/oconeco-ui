@@ -139,11 +139,17 @@ test('a select change re-renders the table with no click, updates count and URL,
 
 test('typing applies 300 ms after the last keystroke, Enter applies at once, Esc keeps the text', async ({ page }, testInfo) => {
   await setup(page, testInfo);
+  // A fake clock, so a slow runner cannot stretch the typing past the 300 ms window (#221).
+  await page.clock.install({ time: 0 });
   await page.goto(`${ORIGIN}/desk?stage=1`); // starts open
+  await page.clock.pauseAt(60_000);
   const before = requests.length;
-  await page.locator('input[name=q]').pressSequentially('de', { delay: 20 });
-  expect(requests.length).toBe(before); // still inside the debounce window
+  await page.locator('input[name=q]').pressSequentially('de'); // no real delay; page time stands still
+  await page.clock.runFor(299);
+  expect(requests.length).toBe(before); // 299 ms after the last keystroke: nothing sent yet
   await expect(title(page)).toHaveText('Filters (2)'); // the count follows the keystroke at once
+  await page.clock.runFor(1);
+  await page.clock.resume(); // let htmx settle in real time
   await expect.poll(() => rowNames(page)).toEqual(['delta']);
   expect(requests.length).toBe(before + 1);
 
