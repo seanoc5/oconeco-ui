@@ -5,11 +5,16 @@
 <body>
   <section id="ask" data-ask-page aria-label="Ask">
     <a data-ask-context href="/topics/7"><span>Asked from</span> <span>Topic 7</span></a>
+    <div id="ask-page-working" class="oc-working" data-working data-state="idle" hidden>
+      <span class="oc-working__glyph" data-working-glyph aria-hidden="true">✻</span>
+      <span class="oc-working__line"><span class="oc-working__step" data-working-step role="status" aria-live="polite" aria-atomic="true"><span data-working-text></span><span class="oc-working__n" data-working-n></span></span><span class="oc-working__quiet" data-working-quiet aria-hidden="true"></span></span>
+      <span class="oc-working__elapsed" data-working-elapsed aria-hidden="true"></span>
+      <button type="button" class="oc-working__stop" data-working-stop hidden>Stop</button>
+    </div>
     <div data-ask-log role="log">
       <div data-ask-question>What is a corpus?</div>
       <div data-ask-answer></div>
     </div>
-    <div data-ask-status></div>
     <form data-ask-form><input type="text" aria-label="Follow-up question"><button type="submit">Send</button></form>
   </section>
   <script>
@@ -21,5 +26,6 @@
       if (q.get('running') === '1') { root.querySelector('[data-ask-answer]').setAttribute('data-ask-live', 'true'); }
     })();
   </script>
+  <script src="../../../oconeco-ui-lib/src/main/resources/static/oconeco/js/working.js"></script>
   <script src="../../../oconeco-ui-lib/src/main/resources/static/oconeco/js/ask-page.js"></script>
 </body>

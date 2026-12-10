@@ -241,9 +241,10 @@ button moves the same agent session to the page (no new question). The page cont
   inside its layout, with `static/oconeco/js/ask-page.js`. `turns` carry `.question` and `.answer`; `running` is true while the last answer is
   still being written. The script re-attaches to `GET /api/agent/sessions/{id}/events` when running and posts follow-ups to
   `POST /api/agent/sessions/{id}/messages`, the same endpoints the panel uses.
+- **Working indicator:** the page waits with the same `oconeco/working` line as the panel (#204), above the conversation: same step wording, n of N, seconds, stall notice and Stop. The host layout loads `css/working.css` and `js/working.js` next to `ask-page.js`; without them the answer still streams, just with no progress line.
 - **Replay requirement:** attaching to a running session must replay the current answer from its first token; the page starts the live answer
   empty and appends what arrives.
-- **Tests:** `tests/js/specs/ask-page.spec.js` (fixture `tests/js/fixtures/ask-page.html`), `AskPageFragmentTest`, `PanelStateAskInUpdateTest`.
+- **Tests:** `tests/js/specs/ask-page.spec.js` and `ask-page-working.spec.js` (fixture `tests/js/fixtures/ask-page.html`), `AskPageFragmentTest`, `PanelStateAskInUpdateTest`.
 
 ## Text annotations (SAMlytics#807)
 

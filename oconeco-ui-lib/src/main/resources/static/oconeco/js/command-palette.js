@@ -3256,7 +3256,7 @@
         askHandOverPending = false;
         closeAskStream();
         setAskBusy(false);
-        setAskStatus('');
+        askWorkEnd();
         if (askFullPageBtn) {
             askFullPageBtn.disabled = askSessionId === null; // no session, nothing to hand over
         }

@@ -12,6 +12,8 @@
  - turns: finished turns, each with `.question` and `.answer` (plain text; the running turn has a null answer).
    When `running` is true the last turn's question is shown and its answer streams in.
  - running: true while the last answer is still being written (hand-over mid-answer); the script re-attaches.
+ - The working line (oconeco/working, #204) sits above the conversation; the host layout loads css/working.css and
+   js/working.js next to ask-page.js (without them the page still works, with no progress line).
  - contextPath / contextLabel: the page Ask was opened from (a site-relative path, anything else is not linked)
    and its name; null for neither. The chip links back to it.
 -->
@@ -29,6 +31,7 @@
             <span class="truncate" th:text="${contextLabel != null ? contextLabel : contextPath}">Topics</span>
         </a>
     </header>
+    <th:block th:replace="~{oconeco/working :: indicator('ask-page-working')}"></th:block>
     <div data-ask-log role="log" aria-live="polite" class="flex flex-col gap-3 text-sm text-ink">
         <th:block th:each="turn, it : ${turns}">
             <div data-ask-question class="rounded-sm bg-surface-2 px-3 py-2 text-ink whitespace-pre-wrap break-words" th:text="${turn.question}">Question</div>
@@ -36,7 +39,6 @@
                  class="text-ink whitespace-pre-wrap break-words" th:text="${turn.answer}">Answer</div>
         </th:block>
     </div>
-    <div data-ask-status class="text-xs text-ink-muted"></div>
     <form data-ask-form class="flex items-end gap-2 border-t border-line-strong pt-3">
         <input type="text" autocomplete="off" placeholder="Follow-up question…" aria-label="Follow-up question"
                class="min-w-0 flex-1 rounded-sm border border-line-strong bg-surface px-2 py-1 text-sm text-ink">

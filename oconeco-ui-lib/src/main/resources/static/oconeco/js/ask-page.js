@@ -12,6 +12,10 @@
  * Attaching to a running session must REPLAY the current answer from its first token: the page starts the live
  * answer empty and appends whatever arrives, so a stream that only sent new tokens would drop the start.
  *
+ * Waiting is shown with the shared working indicator (oconeco/working, js/working.js, oconeco-ui#204), the same line the
+ * side panel uses: same step wording, n of N when the server sends it, seconds, the stall notice, and Stop. Without
+ * working.js on the page the answer still streams; there is just no progress line.
+ *
  * Plain script, no framework; a markup-only page without htmx still works. Styling classes are the lib's tokens.
  */
 (function () {
@@ -47,13 +51,16 @@
         var sessionId = root.getAttribute('data-ask-session');
         var endpoint = root.getAttribute('data-ask-endpoint') || DEFAULT_ENDPOINT;
         var log = root.querySelector('[data-ask-log]');
-        var statusEl = root.querySelector('[data-ask-status]');
         var form = root.querySelector('[data-ask-form]');
         var field = form ? form.querySelector('input[type="text"], textarea') : null;
         var sendBtn = form ? form.querySelector('button[type="submit"]') : null;
         var live = root.querySelector('[data-ask-live]');
         var source = null;
         var busy = false;
+        var run = 0;        // bumped by every follow-up; a late POST response for an older one opens no stream
+        var stoppedRun = 0; // the run Stop was pressed on
+        var workEl = root.querySelector('[data-working]');
+        var work = workEl && window.OconecoWorking ? window.OconecoWorking.mount(workEl, { onStop: stopAnswer }) : null;
         if (!sessionId || !log) {
             return;
         }
@@ -65,8 +72,34 @@
             if (sendBtn) { sendBtn.disabled = on; }
         }
 
-        function setStatus(text) {
-            if (statusEl) { statusEl.textContent = text || ''; }
+        function workStart(text) {
+            if (work) { work.start(text); }
+        }
+
+        /** A new step, or the same step again (any event is a sign of life). `d.step` / `d.maxSteps` give n of N when sent. */
+        function workStep(text, d) {
+            if (!work) { return; }
+            var count = d && typeof d.step === 'number' ? { n: d.step, of: typeof d.maxSteps === 'number' ? d.maxSteps : 0 } : null;
+            if (work.state !== 'running') {
+                work.start(text);
+            } else {
+                work.step(text, count);
+            }
+        }
+
+        function workEnd() {
+            if (work) { work.hide(); }
+        }
+
+        /** Stop (button or Esc): drops the stream and frees the page. The server is not told, so it may still finish the answer. */
+        function stopAnswer() {
+            stoppedRun = run;
+            closeStream();
+            workEnd();
+            setBusy(false);
+            if (live) { live.removeAttribute('data-ask-live'); }
+            addNote('Stopped. Send a follow-up when you are ready.');
+            if (field) { field.focus(); }
         }
 
         function addNote(text) {
@@ -116,11 +149,15 @@
             // Every (re)connect replays the current answer from its first token, so start the live answer over:
             // an automatic reconnect after a network blip would otherwise append the replay to the text already shown.
             es.addEventListener('open', function () { if (live) { live.textContent = ''; } });
-            es.addEventListener('status', onJson(function (d) { setStatus(d.message === 'connected' ? 'Thinking…' : d.message); }));
-            es.addEventListener('tool_call', onJson(function (d) { setStatus('Looking things up (' + d.toolName + ')…'); }));
+            es.addEventListener('status', onJson(function (d) { workStep(d.message === 'connected' ? 'Thinking' : d.message, d); }));
+            es.addEventListener('tool_call', onJson(function (d) { workStep('Looking things up (' + d.toolName + ')', d); }));
             es.addEventListener('token', onJson(function (d) {
+                if (!answered) {
+                    workStep('Writing the answer', null);
+                } else if (work) {
+                    work.beat();
+                }
                 answered = true;
-                setStatus('');
                 if (live) { live.textContent += d.content; }
             }));
             es.addEventListener('error', onJson(function (d) {
@@ -128,7 +165,7 @@
             }));
             es.addEventListener('done', onJson(function (d) {
                 closeStream();
-                setStatus('');
+                workEnd();
                 setBusy(false);
                 if (d && d.answeredAtCap) { addNote('Stopped searching at the step limit and answered from what was found.'); }
                 if (!answered && d && d.status !== 'ERROR' && live && live.textContent === '') { addNote('No answer came back.'); }
@@ -139,7 +176,7 @@
             es.onerror = function () {
                 if (source === es && es.readyState === 2) {
                     closeStream();
-                    setStatus('');
+                    workEnd();
                     setBusy(false);
                     addNote('The connection dropped. Send a follow-up to try again.');
                 }
@@ -156,7 +193,8 @@
                 field.value = '';
                 addTurn(text);
                 setBusy(true);
-                setStatus('Thinking…');
+                var thisRun = ++run;
+                workStart('Thinking');
                 fetch(endpoint + '/' + encodeURIComponent(sessionId) + '/messages', {
                     method: 'POST',
                     headers: Object.assign({ 'Content-Type': 'application/json', 'Accept': 'application/json' }, csrfHeaders()),
@@ -164,10 +202,13 @@
                     body: JSON.stringify({ message: text })
                 }).then(function (response) {
                     if (!response.ok) { throw new Error(failureText(response.status)); }
+                    if (thisRun !== run || stoppedRun === thisRun) { return; } // Stop was pressed during the POST: no stream
                     stream();
                 }).catch(function (e) {
-                    setStatus('');
-                    setBusy(false);
+                    if (stoppedRun !== thisRun) {
+                        workEnd();
+                        setBusy(false);
+                    }
                     addNote(e && e.message ? e.message : 'Ask is unavailable right now.');
                 });
             });
@@ -176,7 +217,7 @@
         if (root.getAttribute('data-ask-running') === 'true' && live) {
             live.textContent = ''; // the stream replays this answer from its first token
             setBusy(true);
-            setStatus('Thinking…');
+            workStart('Thinking');
             stream();
         } else if (field) {
             field.focus();

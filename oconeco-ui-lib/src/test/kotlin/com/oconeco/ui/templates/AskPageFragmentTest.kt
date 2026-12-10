@@ -7,6 +7,7 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** oconeco/ask-page :: askPage (oconeco-ui#203): the Ask conversation as a full page. */
 class AskPageFragmentTest {
@@ -41,6 +42,16 @@ class AskPageFragmentTest {
         assertContains(html, "A body of texts.")
         assertContains(html, """aria-label="Follow-up question"""")
         assertFalse(html.contains("th:"), html)
+    }
+
+    @Test
+    fun `waiting is shown with the shared working indicator, above the conversation`() {
+        val html = render()
+        assertContains(html, "id=\"ask-page-working\"")
+        assertContains(html, "data-working-step")
+        assertContains(html, "data-working-stop")
+        assertFalse(html.contains("data-ask-status"), html)
+        assertTrue(html.indexOf("ask-page-working") < html.indexOf("data-ask-log"), html)
     }
 
     @Test

@@ -221,8 +221,12 @@ test('a bfcache restore after Full page resets the panel: not busy, no working t
   let release;
   const eventsGate = new Promise((r) => { release = r; });
   await open(page, testInfo, { openin: 'panel', eventsGate }); // the answer is still streaming when Full page is pressed
+  // Full page is enabled the moment the question is asked, before the session exists, so "enabled" is not a ready
+  // signal. The events request is: the panel opens the stream only after it has stored the session id, and the reset
+  // on a restore disables Full page while that id is still null. Wait for it before simulating the restore.
+  const streamOpened = page.waitForRequest((req) => /\/api\/agent\/sessions\/[^/]+\/events$/.test(new URL(req.url()).pathname));
   await askFromKeyboard(page, 'What is a corpus?');
-  await expect(page.locator('#omnibar-ask-fullpage')).toBeEnabled();
+  await streamOpened;
   await page.evaluate(() => { document.body.style.cursor = 'progress'; }); // the state a restored page could carry
   await persistedPageshow(page);
   expect(await page.evaluate(() => document.body.style.cursor)).toBe('');
