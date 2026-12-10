@@ -396,6 +396,7 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
   to show hierarchy, not "airy". Base colours: corpusminder Charcoal + green/blue/gold
   tri-band, fand-app green, civicstrata blue, SAMlytics teal with a dark teal menu, spring-search-tempo slate/indigo (see
   `docs/app-palettes.md`).
+- **Region borders use the region token** (`--line`, a bare `border`: ≥ 3:1 on page and panel); never lighten borders, labels or fills below the token values to look cleaner. The one quiet line is the row divider inside a table: `divide-hairline` / `border-hairline`. CI checks every theme (`tests/colour/theme-borders.test.mjs`, oconeco-ui#207).
 - Dark mode and named themes are coming, so **every colour is a token**: CSS variables
   (`--surface`, `--ink`, `--line`, `--accent`, `--ok/--warn/--bad`) mapped to utilities
   with `@theme inline` in the app's entry CSS (Tailwind 4; no `tailwind.config.js`). Use `bg-surface`, `text-ink` and `bg-accent`, **never literal
