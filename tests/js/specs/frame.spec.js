@@ -254,3 +254,42 @@ test('leaving auto focus is per browser session: nothing is saved, the switch st
     await fresh.close();
   }
 });
+
+test('Back to a list restored from the back/forward cache re-syncs: leaving focus on the detail page is not undone by the stale list', async ({ page }, testInfo) => {
+  await open(page, testInfo, null, NARROW);
+  await page.click('#next'); // list -> detail: auto focus enters
+  await page.waitForURL(/page=2/);
+  await page.click('#exit'); // leave focus on the detail page
+  await page.goBack();
+  await page.waitForURL((u) => !/page=2/.test(u.href));
+  expect(await page.evaluate(() => document.documentElement.className)).toBe('');
+  await expect(page.locator('#menu')).toBeVisible();
+  // Playwright keeps bfcache off, so play the cache's part: the page as it was left (auto focus on),
+  // then the pageshow the browser fires on a restore.
+  const restore = (persisted) => page.evaluate((p) => {
+    document.documentElement.className = 'oc-frame-focus oc-frame-auto';
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: p }));
+    return document.documentElement.className;
+  }, persisted);
+  expect(await restore(false)).toBe('oc-frame-focus oc-frame-auto'); // an ordinary load changes nothing
+  expect(await restore(true)).toBe('');
+  await expect(page.locator('#menu')).toBeVisible();
+  await expect(page.locator('#exit')).toBeHidden();
+  await page.click('#drill'); // suppression still holds for this list
+  await expect(page.locator('#menu')).toBeVisible();
+});
+
+test('a persisted pageshow restores a collapsed menu and focus that a later page saved, and drops a stale auto flag', async ({ page }, testInfo) => {
+  await open(page, testInfo, null, NARROW);
+  await page.click('#collapse');
+  await page.click('#focus'); // manual focus, menu collapsed: mirror {sidebar:false, focus:true}
+  const cls = await page.evaluate(() => {
+    document.documentElement.className = 'oc-frame-focus oc-frame-auto'; // stale: left as an auto entry
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    return document.documentElement.className;
+  });
+  expect(cls.split(' ').sort()).toEqual(['oc-frame-collapsed', 'oc-frame-focus']);
+  await page.click('#exit');
+  await page.click('#drill');
+  await expect(page.locator('#menu')).toBeHidden(); // not an auto entry: leaving it never suppressed
+});

@@ -32,6 +32,10 @@
  * hand or re-enables auto focus. It is never saved: the saved auto-focus switch is untouched, and a
  * new session or another device enters auto focus again. The same exit control and the same
  * restore as a manual entry.
+ *
+ * Back/forward cache: a page restored by Back keeps the classes it was left with, so a list left in
+ * auto focus would come back still in focus mode after the viewer left focus on the detail page.
+ * Every frame save is also mirrored in sessionStorage, and a persisted pageshow re-applies it.
  */
 (function () {
     'use strict';
@@ -46,6 +50,7 @@
     var CLS_AUTO = 'oc-frame-auto';
     var KEY_ORIGIN = 'oconeco.frame.autoorigin';
     var KEY_NOAUTO = 'oconeco.frame.noauto:';
+    var KEY_STATE = 'oconeco.frame.state';
     // The current focus mode was entered by a drill click. A drill click usually loads a NEW page, so
     // this cannot live only in page memory: the server renders oc-frame-auto from frame.autoentered.
     var autoEntered = ROOT.classList.contains(CLS_FOCUS) && ROOT.classList.contains(CLS_AUTO);
@@ -62,7 +67,25 @@
         return headers;
     }
 
+    // Mirror of this browser session's own frame saves (panelId -> open), so a page restored from the
+    // back/forward cache can re-learn what a LATER page did. The server render cannot help there: a
+    // bfcache page is not re-rendered. sessionStorage, like the suppression: transient, never a pref.
+    function readMirror() {
+        var st = store();
+        try { return (st && JSON.parse(st.getItem(KEY_STATE) || 'null')) || {}; } catch (e) { return {}; }
+    }
+    function mirror(panelId, open) {
+        var st = store();
+        if (!st) return;
+        try {
+            var m = readMirror();
+            m[panelId] = open;
+            st.setItem(KEY_STATE, JSON.stringify(m));
+        } catch (e) { /* private window: a restored page keeps its own classes */ }
+    }
+
     function save(panelId, open) {
+        mirror(panelId, open);
         var meta = document.querySelector('meta[name="oconeco-panel-prefs-url"]');
         if (!meta || !meta.content) return;
         // keepalive: a drill click saves and navigates in the same breath; without it the browser may
@@ -119,6 +142,26 @@
         sync();
         fire('focus', on);
     }
+
+    // pageshow with persisted=true: the page came back from the back/forward cache with the classes it
+    // had when the viewer left it (e.g. focus mode entered by the drill click), though a later page may
+    // have left focus since. Re-apply the frame state those later pages saved. Suppression needs no
+    // replay: autoSuppressed() reads sessionStorage live, at the next drill click.
+    function resync() {
+        var m = readMirror();
+        if ('frame.sidebar' in m) ROOT.classList.toggle(CLS_COLLAPSED, m['frame.sidebar'] === false);
+        if ('frame.focus' in m) ROOT.classList.toggle(CLS_FOCUS, m['frame.focus'] === true);
+        if ('frame.autoentered' in m || 'frame.focus' in m) {
+            var auto = isFocus() && m['frame.autoentered'] === true;
+            ROOT.classList.toggle(CLS_AUTO, auto);
+        }
+        autoEntered = isFocus() && ROOT.classList.contains(CLS_AUTO);
+        if ('frame.autofocus' in m) {
+            document.querySelectorAll('[data-frame="autofocus"]').forEach(function (b) { b.checked = m['frame.autofocus'] !== false; });
+        }
+        sync();
+    }
+    window.addEventListener('pageshow', function (event) { if (event.persisted) resync(); });
 
     function fire(what, value) {
         document.dispatchEvent(new CustomEvent('oconeco:frame-change', { detail: { what: what, value: value } }));
