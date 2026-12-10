@@ -226,6 +226,26 @@ Tab also reaches the header buttons, where Enter, Space, Left and Right work as 
   `groupOrder` is the group's 0-based position in the list. The lib only reports; it sends nothing to a server.
 - Tests: `tests/js/specs/palette-group-collapse.spec.js`.
 
+## Ask on a full page (oconeco-ui#203)
+
+Ask answers on a full page by default, or in the side panel when the viewer's setting says so. The side panel's **Full page**
+button moves the same agent session to the page (no new question). The page contract:
+
+- **Metas the app renders** (both optional; without the first, Ask is the side panel only, as before):
+  `<meta name="oconeco-ask-page-url" content="/ask/{sessionId}">` (a site-relative URL template containing `{sessionId}`) and
+  `<meta name="oconeco-ask-open-in" content="page|panel">` (the viewer's saved choice; absent or anything else means `page`).
+- **The setting** is `PanelState.askIn` (`page` or `panel`) on panel id `heuresis`, saved through the existing `oconeco-panel-prefs-url`
+  PUT (`PanelStateUpdate.askIn`; `!isValid` for any other value). With `heuresis` on, the Ask tab shows an "Ask opens in" select
+  (Full page / Side panel) that saves it; the app renders the saved value into the open-in meta (and `data-heuresis-state`).
+- **The page**: the app serves the route (it hosts the agent) and renders `oconeco/ask-page :: askPage(sessionId, turns, running, contextPath, contextLabel)`
+  inside its layout, with `static/oconeco/js/ask-page.js`. `turns` carry `.question` and `.answer`; `running` is true while the last answer is
+  still being written. The script re-attaches to `GET /api/agent/sessions/{id}/events` when running and posts follow-ups to
+  `POST /api/agent/sessions/{id}/messages`, the same endpoints the panel uses.
+- **Working indicator:** the page waits with the same `oconeco/working` line as the panel (#204), above the conversation: same step wording, n of N, seconds, stall notice and Stop. The host layout loads `css/working.css` and `js/working.js` next to `ask-page.js`; without them the answer still streams, just with no progress line.
+- **Replay requirement:** attaching to a running session must replay the current answer from its first token; the page starts the live answer
+  empty and appends what arrives.
+- **Tests:** `tests/js/specs/ask-page.spec.js` and `ask-page-working.spec.js` (fixture `tests/js/fixtures/ask-page.html`), `AskPageFragmentTest`, `PanelStateAskInUpdateTest`.
+
 ## Text annotations (SAMlytics#807)
 
 Select text in a `[data-annotatable]` container and a popover offers Boost, Bury or Note. It was built in SAMlytics

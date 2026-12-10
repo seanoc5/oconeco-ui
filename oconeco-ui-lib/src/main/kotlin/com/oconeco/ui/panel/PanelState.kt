@@ -24,11 +24,13 @@ data class PanelState(
     val view: String? = null,
     /** Heuresis' "Meaning, not just words" Method checkbox (panel id `heuresis`): ask the search endpoint for semantic matching on Enter. */
     val semantic: Boolean? = null,
+    /** Where Ask shows its answer (panel id `heuresis`): `page` (default when null) or `panel` (the side panel). */
+    val askIn: String? = null,
 )
 
 /**
  * The body the scripts send: [panelId] plus exactly one of [open], [heightPx], [widthPct], [leftPx],
- * [topPx], [widthPx], [tab], [view] or [semantic].
+ * [topPx], [widthPx], [tab], [view], [semantic] or [askIn].
  */
 data class PanelStateUpdate(
     val panelId: String,
@@ -41,17 +43,18 @@ data class PanelStateUpdate(
     val tab: String? = null,
     val view: String? = null,
     val semantic: Boolean? = null,
+    val askIn: String? = null,
 ) {
     /** True when exactly one state field is set -- what an app's save endpoint should require. */
     val isSingleField: Boolean
-        get() = listOfNotNull(open, heightPx, widthPct, leftPx, topPx, widthPx, tab, view, semantic).size == 1
+        get() = listOfNotNull(open, heightPx, widthPct, leftPx, topPx, widthPx, tab, view, semantic, askIn).size == 1
 
     /**
      * False for a [tab] that is not a short lowercase id (`all`, `pages`, `ask`, ...) or a [view] other
-     * than `basic`/`advanced`: reject it with a 400.
+     * than `basic`/`advanced` or an [askIn] other than `page`/`panel`: reject it with a 400.
      */
     val isValid: Boolean
-        get() = (tab == null || TAB_ID.matches(tab)) && (view == null || view in VIEW_MODES)
+        get() = (tab == null || TAB_ID.matches(tab)) && (view == null || view in VIEW_MODES) && (askIn == null || askIn in ASK_IN)
 
     /** Applies this update over [current] (null = nothing saved yet), clamping silly sizes and positions. */
     fun applyTo(current: PanelState?): PanelState {
@@ -66,6 +69,7 @@ data class PanelStateUpdate(
             tab = tab?.takeIf { TAB_ID.matches(it) } ?: base.tab,
             view = view?.takeIf { it in VIEW_MODES } ?: base.view,
             semantic = semantic ?: base.semantic,
+            askIn = askIn?.takeIf { it in ASK_IN } ?: base.askIn,
         )
     }
 
@@ -85,6 +89,8 @@ data class PanelStateUpdate(
 
         /** The two detail-page view modes (`oconeco/view-mode`); Basic is the default when nothing is saved. */
         val VIEW_MODES = setOf("basic", "advanced")
+        /** Ask's two places to show an answer; a full page is the default when nothing is saved (decided 2026-12-09). */
+        val ASK_IN = setOf("page", "panel")
         private val TAB_ID = Regex("^[a-z][a-z-]{0,${MAX_TAB_LENGTH - 1}}$")
     }
 }

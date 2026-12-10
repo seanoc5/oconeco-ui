@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/ask-page (oconeco-ui#203): the Ask conversation as a full page, the target of
+ <meta name="oconeco-ask-page-url" content="/ask/{sessionId}">. The app serves the route (it hosts the agent),
+ renders this fragment inside its layout and loads static/oconeco/js/ask-page.js.
+
+   th:replace="~{oconeco/ask-page :: askPage(${sessionId}, ${turns}, ${running}, ${contextPath}, ${contextLabel})}"
+
+ - sessionId: the agent session id (the same one the side panel uses; the URL is stable and shareable).
+ - turns: finished turns, each with `.question` and `.answer` (plain text; the running turn has a null answer).
+   When `running` is true the last turn's question is shown and its answer streams in.
+ - running: true while the last answer is still being written (hand-over mid-answer); the script re-attaches.
+ - The working line (oconeco/working, #204) sits above the conversation; the host layout loads css/working.css and
+   js/working.js next to ask-page.js (without them the page still works, with no progress line).
+ - contextPath / contextLabel: the page Ask was opened from (a site-relative path, anything else is not linked)
+   and its name; null for neither. The chip links back to it.
+-->
+<section th:fragment="askPage(sessionId, turns, running, contextPath, contextLabel)"
+         data-ask-page
+         th:attr="data-ask-session=${sessionId},data-ask-running=${running ? 'true' : 'false'}"
+         class="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 py-4"
+         aria-label="Ask">
+    <header class="flex items-center gap-2">
+        <h1 class="text-base font-semibold text-ink">✦ Ask</h1>
+        <a th:if="${contextPath != null and #strings.startsWith(contextPath, '/') and !#strings.startsWith(contextPath, '//') and !#strings.startsWith(contextPath, '/\\')}"
+           th:href="${contextPath}" data-ask-context
+           class="ml-auto inline-flex max-w-[60%] items-center gap-1 truncate rounded-sm border border-line-strong px-2 py-0.5 text-xs text-accent hover:bg-surface-2">
+            <span class="text-ink-muted">Asked from</span>
+            <span class="truncate" th:text="${contextLabel != null ? contextLabel : contextPath}">Topics</span>
+        </a>
+    </header>
+    <th:block th:replace="~{oconeco/working :: indicator('ask-page-working')}"></th:block>
+    <div data-ask-log role="log" aria-live="polite" class="flex flex-col gap-3 text-sm text-ink">
+        <th:block th:each="turn, it : ${turns}">
+            <div data-ask-question class="rounded-sm bg-surface-2 px-3 py-2 text-ink whitespace-pre-wrap break-words" th:text="${turn.question}">Question</div>
+            <div data-ask-answer th:attr="data-ask-live=${running and it.last ? 'true' : null}"
+                 class="text-ink whitespace-pre-wrap break-words" th:text="${turn.answer}">Answer</div>
+        </th:block>
+    </div>
+    <form data-ask-form class="flex items-end gap-2 border-t border-line-strong pt-3">
+        <input type="text" autocomplete="off" placeholder="Follow-up question…" aria-label="Follow-up question"
+               class="min-w-0 flex-1 rounded-sm border border-line-strong bg-surface px-2 py-1 text-sm text-ink">
+        <button type="submit"
+                class="shrink-0 rounded-sm border border-line-strong px-2 py-1 text-xs font-medium text-ink hover:bg-surface-2">Send</button>
+    </form>
+</section>
+</body>
+</html>
