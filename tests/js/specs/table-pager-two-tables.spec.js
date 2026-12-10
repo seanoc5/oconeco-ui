@@ -17,7 +17,8 @@ function wrap(id, p) {
   const attrs = `data-pager-bar data-table-id="${id}" data-page="${p + 1}" data-pages="${PAGES}" data-page-href="${q('__PAGE__')}" data-in-place="true" data-swap-target="#${id}-wrap"`;
   const rows = [];
   for (let i = p * SIZE; i < (p + 1) * SIZE; i++) rows.push(`<tr id="${id}-row-${i}" tabindex="-1"><td>${id} row ${i + 1}</td></tr>`);
-  return `<div id="${id}-wrap" data-table-wrap><div ${attrs}>Page ${p + 1}</div><table id="${id}" data-table-expand="inline"><tbody>${rows.join('')}</tbody></table></div>`;
+  const link = (n, label) => `<a data-pager="${label}" href="${q(n)}" hx-get="${q(n)}" hx-target="#${id}-wrap" hx-swap="outerHTML">${label}</a>`;
+  return `<div id="${id}-wrap" data-table-wrap><div ${attrs}>Page ${p + 1} ${link(Math.min(p + 1, PAGES - 1), 'next')}</div><table id="${id}" data-table-expand="inline"><tbody>${rows.join('')}</tbody></table></div>`;
 }
 
 const PAGE = (a, b) => `<!doctype html><html><head><meta charset="utf-8"><title>two</title>
@@ -69,4 +70,15 @@ test('with focus lost after a swap, ] still pages the table that was last paged'
   await page.keyboard.press(']');
   await expect(shown(page, 'b')).toHaveText('b row 21');
   await expect(page.locator('#a-wrap [data-pager-bar]')).toHaveAttribute('data-page', '1');
+});
+
+test('after clicking Next in the second table with the mouse, ] pages that table, not the default', async ({ page }) => {
+  await page.goto(`${ORIGIN}/`);
+  await page.locator('#b-wrap a[data-pager="next"]').click();
+  await expect(shown(page, 'b')).toHaveText('b row 11');
+  await page.keyboard.press(']');
+  await expect(shown(page, 'b')).toHaveText('b row 21');
+  await expect(page.locator('#b-wrap [data-pager-bar]')).toHaveAttribute('data-page', '3');
+  await expect(page.locator('#a-wrap [data-pager-bar]')).toHaveAttribute('data-page', '1');
+  await expect(shown(page, 'a')).toHaveText('a row 1');
 });

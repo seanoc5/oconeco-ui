@@ -707,9 +707,18 @@
         if (rows.length) focusRow(table, rows[Math.min(last.index, rows.length - 1)]);
     });
 
+    // Previous/Next are plain links htmx handles itself, so they never pass through pagerGo(): record the
+    // table here too, or a mouse click in table b followed by ] pages the default table instead.
+    document.addEventListener('click', function (event) {
+        var link = event.target && event.target.closest ? event.target.closest('a[data-pager]') : null;
+        var bar = link ? pagerBarOf(link) : null;
+        if (bar) pagerRemember(bar);
+    }, true);
+
     function pagerSetSize(bar, size) {
         var template = bar.getAttribute('data-size-href');
         if (!template || !(size > 0)) return;
+        pagerRemember(bar);
         // view-prefs-toolbar.js listens: it saves the page-size view pref (and syncs the form's size field).
         document.dispatchEvent(new CustomEvent('oconeco:page-size-change', { detail: { size: size, source: bar } }));
         pagerNavigate(bar, template.replace('__SIZE__', String(size)));
