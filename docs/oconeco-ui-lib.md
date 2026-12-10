@@ -630,7 +630,41 @@ cells = mapOf("vis" to Cell.visibility(forum.visibility.name))
 
 First user: corpusminder's per-corpus lens page (`/admin/corpus-lenses/{corpusId}`, corpusminder-spring#4196). The same shape fits any "things switched on for this owner" page: forum lenses, corpus sources, API-client scopes, saved searches per workspace. **No new fragment or JS ships with this section**: it names the existing pieces to use, the classes, and two gaps (below). Rules and ids: policy §5; `UI-TBL-57`..`UI-TBL-60`, `UI-JOB-10`, `UI-JOB-11` in `docs/rules-index.md`.
 
-Page order, top to bottom: **(1) attached-items table** in a panel · **(2) "Add a …" picker** in the panel directly under it · **(3) "Runs" status panel**. One `<h1>` (the breadcrumb), one `oconeco/panel` per region, nothing else.
+Page order (narrow screens, below `xl` 80rem): **(1) attached-items table** in a panel · **(2) "Add a …" picker** in the panel directly under it · **(3) "Runs" status panel**, one column. One `<h1>` (the breadcrumb), one `oconeco/panel` per region, nothing else. From `xl` up the page is two columns, see "Wide-screen layout" below. Added 2026-12-10, oconeco-ui#238: at 1920px the one-column order left a one-row table stretched across the page above a 450px picker, about 60% of the screen blank.
+
+### 0. Wide-screen layout (`xl` and up)
+
+Table on the left (2/3), "Add a …" picker and Runs stacked on the right (1/3); below `xl` the three panels stack in the order above (DOM order is table, picker, runs, so no `order-*` classes). Plain Tailwind grid, **not** `oconeco/split`: that fragment's handle and column rule switch on at `lg` (64rem) and its start column is held to 30-80% as a resizable pair, while this page wants a fixed 2/3 : 1/3 that appears at `xl`. Two columns at `lg` would leave the table about 600px wide, too tight for five columns. (If an app wants a draggable boundary it may use `split` and accept `lg`; it must not mix the two.)
+
+```html
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
+  <div class="min-w-0 xl:col-span-2">
+    <th:block th:replace="~{oconeco/panel :: panelx('lenses-panel', 'Lenses switched on', null, ~{:: lenses-count}, null, ~{:: lenses-table})}" />
+  </div>
+  <div class="min-w-0 xl:col-span-1 flex flex-col gap-4">
+    <th:block th:replace="~{oconeco/panel :: panel('lenses-add', 'Add a lens', null, null, ~{:: lenses-add-body})}" />
+    <th:block th:replace="~{oconeco/panel :: panel('lenses-runs', 'Runs', null, null, ~{:: lenses-runs-body})}" />
+  </div>
+</div>
+
+<!-- Fragment definitions: panels first, then ONE th:if="false" block (never rendered in place). -->
+<th:block th:if="${false}">
+  <span th:fragment="lenses-count" class="text-xs text-ink-muted tabular-nums" th:text="${lenses.size()}">1</span>
+  <div th:fragment="lenses-table"><th:block th:replace="~{oconeco/table :: table(${lensTable})}" /></div>
+  <div th:fragment="lenses-add-body" class="px-3 py-2">
+    <th:block th:replace="~{oconeco/table-search :: field('add-lens', 'q', null, '/admin/corpus-lenses/42/candidates', 'Search hierarchies to switch on')}" />
+  </div>
+  <div th:fragment="lenses-runs-body" class="px-3 py-2">
+    <th:block th:replace="~{oconeco/job-progress :: jobProgress('run-7', ${runningJob})}" />
+  </div>
+</th:block>
+```
+
+- **Define the fragments inside one `<th:block th:if="${false}">`, after the panels.** Thymeleaf renders a `th:fragment` in place as well as where it is inserted, so a fragment declared as a live sibling of its panel puts every panel's content on the page twice, with duplicate ids. The `th:if="${false}"` block is never rendered, but its fragments are still selectable by `~{:: name}` (corpusminder-spring `templates/fragments/attachments.html` does the same).
+- `items-start` is what keeps a short table from being stretched: without it each grid cell stretches to the tallest column and the table panel grows empty space below its one row. Both columns carry `min-w-0` so a long name truncates inside its cell (the table is `table-layout: fixed`) instead of widening the grid.
+- Names in the example are the page's own (`lensTable`, `lenses`, `runningJob`, the ids); the classes and fragments (`oconeco/panel :: panel`/`panelx`, `oconeco/table :: table`, `oconeco/table-search :: field`, `oconeco/job-progress :: jobProgress`) are the lib's. The Runs "Recent" mini-table and the Run button's `hx-target="#lenses-runs"` go inside the Runs body as in section 3.
+- **A short table does not stretch one row across the screen.** The table fills its column (about 1100px at 1920px, never `max-w-*`, UI-GEN-02) but its columns are fixed: every non-primary column has a `widthRem` and the actions column `actionsColumnWidth`, so the slack goes to the name column only (section 1 table). Status, Last run, Hits and the buttons stay together at their normal width at the right edge of a 2/3-wide column instead of drifting apart. The blank below a one-row table is fine and expected (the panel is `items-start`); do not pad rows, add `min-h-*` or move the picker under it to fill it. Not stretching also means no `w-full` cards in the right column: the picker and Runs panels take the column's width and their natural height.
+- **Never repeat a solid `btn-primary` per row.** Rows carry `btn-secondary text-xs` (Run) and at most one `btn-quiet`. A solid `btn-primary` is the page's one main action, and this page has none in the table; on a wide screen the repeated solid buttons are what make a short table look louder than the page around it.
 
 ### 1. Attached-items table
 

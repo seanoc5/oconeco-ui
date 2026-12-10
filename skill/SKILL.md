@@ -287,6 +287,13 @@ CSS `working.css`), never a small muted status line and never `job-progress`. Pu
 A page of "what is switched on for this owner" + add one + what is running (corpusminder's per-corpus
 lens page). Order: attached table, add picker, runs panel; one `oconeco/panel` each. Markup and
 Kotlin calls: `docs/oconeco-ui-lib.md` "Attached items, add one, run status".
+- **Layout:** one column (table, picker, runs) below `xl`; from `xl` up two columns, table 2/3 left,
+  picker + runs stacked 1/3 right: `grid grid-cols-1 xl:grid-cols-3 gap-4 items-start`, left
+  `min-w-0 xl:col-span-2`, right `min-w-0 xl:col-span-1 flex flex-col gap-4`. Not `oconeco/split`
+  (its handle starts at `lg`). Exact markup in the lib doc "Wide-screen layout".
+- **Short table:** fills its column; only the name column takes slack (every other column has a
+  `widthRem`); blank space below one row is fine, never pad or `min-h-*`.
+- **Never** a solid `btn-primary` per row.
 - **Table:** standard in-place `oconeco/table`, sortable columns, name linked, then state, last run,
   counts, actions last. Name and state/outcome cells are **full ink** (non-primary cells default to
   `text-ink-muted`: return `Cell.html` for those). Off = neutral state pill, sorted after the on
