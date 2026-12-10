@@ -51,7 +51,8 @@ test('] twice in the second table pages the second table to page 3 and leaves th
   await page.keyboard.press(']');
   await expect(shown(page, 'b')).toHaveText('b row 11');
   // Focus came back to the same row index of the new page, so the next ] stays in table b.
-  expect(await page.evaluate(() => document.activeElement.id)).toBe('b-row-11');
+  // Focus is restored on htmx:afterSettle, after the swapped text is already visible: wait, don't sample once.
+  await expect(page.locator('#b-row-11')).toBeFocused();
   await page.keyboard.press(']');
   await expect(shown(page, 'b')).toHaveText('b row 21');
   await expect(page.locator('#b-wrap [data-pager-bar]')).toHaveAttribute('data-page', '3');
