@@ -940,6 +940,21 @@ data class TableModel(
     val hasPopout: Boolean get() = popoutColumn ?: rows.any { it.primaryHref != null }
 
     /**
+     * The URL a polling row fetches (issue #217): [TableRow.pollHref] plus `popout=1` or `popout=0`
+     * ([POPOUT_PARAM]) saying whether this table has the pop-out column. The poll endpoint reads it with
+     * [TableModelBuilder.popoutColumnParam], so its one-row model keeps the same cell count as the header
+     * without the app hard-coding the table's setting. Null when the row does not poll.
+     */
+    fun pollUrl(row: TableRow): String? {
+        val href = row.pollHref ?: return null
+        val hash = href.indexOf('#')
+        val base = if (hash >= 0) href.substring(0, hash) else href
+        val frag = if (hash >= 0) href.substring(hash) else ""
+        if (Regex("[?&]$POPOUT_PARAM=").containsMatchIn(base)) return href
+        return base + (if ('?' in base) "&" else "?") + "$POPOUT_PARAM=" + (if (hasPopout) "1" else "0") + frag
+    }
+
+    /**
      * One-line rows (UI policy §5 "Full by default; rows are one line"), on unless [wrapRowsReason]
      * is set. The table renders with `table-layout:fixed; width:100%`, and every cell's content sits in
      * a one-line clip box (`truncate`, `min-width:0` on its children): never wrapped, never
@@ -984,6 +999,9 @@ data class TableModel(
         get() = primaryColumnWidthPercent ?: (100 - columns.sumOf { it.widthPercent ?: 0 }).coerceAtLeast(10)
 
     companion object {
+        /** Query parameter the lib adds to every polling row's URL ([pollUrl]), issue #217. */
+        const val POPOUT_PARAM = "popout"
+
         /** Body-content columns at which the top count shows by default (on `xl`+), issue #102. */
         const val TOP_COUNT_MIN_CONTENT_COLUMNS = 6
     }
@@ -1170,6 +1188,18 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
      * table has the column) so the polled `<tr>` always has the cell, empty if the row has no detail URL.
      */
     fun popoutColumn(present: Boolean) = apply { this.popoutColumn = present }
+
+    /**
+     * For a row-poll endpoint: pass the request's `popout` query parameter ([TableModel.POPOUT_PARAM],
+     * which the lib adds to every `row.pollHref` it renders, issue #217). `"1"` or `"0"` pins the column
+     * as [popoutColumn] does; null or anything else leaves it inferred. Call it on every poll endpoint's builder.
+     */
+    fun popoutColumnParam(value: String?) = apply {
+        when (value) {
+            "1" -> popoutColumn(true)
+            "0" -> popoutColumn(false)
+        }
+    }
 
     /** The leading glyph for every row; see [TableModel.entityIcon]. */
     fun entityIcon(name: String) = apply { this.entityIcon = name }
