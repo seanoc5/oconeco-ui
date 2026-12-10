@@ -231,6 +231,9 @@ async function openLateRefresh(page, testInfo) {
     return route.fulfill({ status: 404, body: '' });
   });
   await page.goto(fixtureUrl('omnibar.html', testInfo) + '&features=' + encodeURIComponent('jump heuresis'));
+  // Readiness wait, like open()'s mode-chip wait (the chip stays empty without the search feature, so wait on Heuresis's
+  // own init mark): the palette script must have initialised before Ctrl+K, or the key is lost on a slow host.
+  await expect(page.locator('#command-palette-input')).toHaveAttribute('aria-haspopup', 'dialog');
   await page.keyboard.press('Control+K');
   await page.keyboard.type('alpha');
   await expect(page.locator('#command-palette-results [role="option"]')).toHaveCount(2);
