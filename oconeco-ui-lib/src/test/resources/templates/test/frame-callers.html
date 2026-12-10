@@ -4,8 +4,7 @@
 <div th:fragment="root"
      th:classappend="${(panelStates != null and panelStates.get('frame.sidebar') != null and panelStates.get('frame.sidebar').open == false ? ' oc-frame-collapsed' : '')
                      + (panelStates != null and panelStates.get('frame.focus') != null and panelStates.get('frame.focus').open == true ? ' oc-frame-focus' : '')
-                     + (panelStates != null and panelStates.get('frame.focus') != null and panelStates.get('frame.focus').open == true and panelStates.get('frame.autoentered') != null and panelStates.get('frame.autoentered').open == true ? ' oc-frame-auto' : '')
-                         + (panelStates != null and panelStates.get('frame.autoleft') != null and panelStates.get('frame.autoleft').open == true ? ' oc-frame-noauto' : '')}">
+                     + (panelStates != null and panelStates.get('frame.focus') != null and panelStates.get('frame.focus').open == true and panelStates.get('frame.autoentered') != null and panelStates.get('frame.autoentered').open == true ? ' oc-frame-auto' : '')}">
     <nav id="menu" data-frame="sidebar"></nav>
     <th:block th:replace="~{oconeco/frame :: collapseButton('menu')}"></th:block>
     <th:block th:replace="~{oconeco/frame :: focusControls}"></th:block>

@@ -131,7 +131,7 @@ test('below lg nothing collapses or hides: the drawer rule is unchanged', async 
 
 // ---- auto focus (drilling in) ---------------------------------------------------------------
 
-test('drilling in on a narrow main area enters focus; exiting restores; leaving an auto entry stops auto entry for the frame', async ({ page }, testInfo) => {
+test('drilling in on a narrow main area enters focus; exiting restores; leaving an auto entry stops auto entry from that list for the session', async ({ page }, testInfo) => {
   const s = await open(page, testInfo, null, NARROW);
   await page.click('#drill');
   await expect(page.locator('#menu')).toBeHidden();
@@ -142,7 +142,6 @@ test('drilling in on a narrow main area enters focus; exiting restores; leaving 
   await page.click('#exit');
   await expect(page.locator('#menu')).toBeVisible();
   expect((await s.saves()).slice(2)).toEqual([
-    { panelId: 'frame.autoleft', open: true },
     { panelId: 'frame.focus', open: false },
     { panelId: 'frame.autoentered', open: false },
   ]);
@@ -188,12 +187,12 @@ test('a drill click that loads a new page: focus is still on there, and leaving 
   await expect(page.locator('#exit')).toBeVisible();
   await page.click('#exit'); // the auto exit, on the page the click loaded
   await expect(page.locator('#menu')).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.className)).toBe('oc-frame-noauto');
+  expect(await page.evaluate(() => document.documentElement.className)).toBe('');
   await page.click('#drill');
   await expect(page.locator('#menu')).toBeVisible(); // auto entry is off after leaving an auto entry
   // and the clear was saved: a third page load does not resurrect the auto flag
   await page.goto(page.url());
-  expect(await page.evaluate(() => document.documentElement.className)).toBe('oc-frame-noauto');
+  expect(await page.evaluate(() => document.documentElement.className)).toBe('');
 });
 
 test('a manual focus entry is not an auto entry, also after a page load', async ({ page }, testInfo) => {
@@ -206,7 +205,7 @@ test('a manual focus entry is not an auto entry, also after a page load', async 
   await expect(page.locator('#menu')).toBeHidden(); // leaving a manual entry never suppressed auto focus
 });
 
-test('leaving auto focus on the detail page stops auto entry for drills from the list, until focus is turned on by hand', async ({ page }, testInfo) => {
+test('leaving auto focus on the detail page stops auto entry for drills from the list in this session, until focus is turned on by hand', async ({ page }, testInfo) => {
   await open(page, testInfo, null, NARROW);
   const listUrl = page.url();
   await page.click('#next'); // list -> detail: auto focus enters
@@ -215,7 +214,7 @@ test('leaving auto focus on the detail page stops auto entry for drills from the
   await page.click('#exit'); // leave focus on the detail page
   await expect(page.locator('#menu')).toBeVisible();
   await page.goto(listUrl); // back to the list (a real load: the server stand-in replays the saves)
-  expect(await page.evaluate(() => document.documentElement.className)).toBe('oc-frame-noauto');
+  expect(await page.evaluate(() => document.documentElement.className)).toBe('');
   await page.click('#drill'); // a drill into a different row
   await expect(page.locator('#menu')).toBeVisible(); // focus stays off
   await page.click('#next');
@@ -227,4 +226,31 @@ test('leaving auto focus on the detail page stops auto entry for drills from the
   expect(await page.evaluate(() => document.documentElement.className)).toBe('');
   await page.click('#drill');
   await expect(page.locator('#menu')).toBeHidden();
+});
+
+test('leaving auto focus is per browser session: nothing is saved, the switch stays On, and a fresh session drilling from the same list enters auto focus again', async ({ page, browser }, testInfo) => {
+  const s = await open(page, testInfo, null, NARROW);
+  const listUrl = page.url();
+  await page.click('#drill'); // auto entry
+  await expect(page.locator('#menu')).toBeHidden();
+  await expect(page.locator('#auto')).toBeChecked(); // the switch is shown only in focus mode
+  await page.click('#exit'); // leave the auto entry: suppress this list for this session
+  await page.click('#drill');
+  await expect(page.locator('#menu')).toBeVisible(); // suppressed in this session
+  // Only frame.focus and frame.autoentered were ever saved: the suppression is not a saved pref, so it
+  // cannot turn auto focus off across sessions or devices, and the saved switch was never touched.
+  const ids = new Set((await s.saves()).map((b) => b.panelId));
+  expect([...ids].sort()).toEqual(['frame.autoentered', 'frame.focus']);
+  await page.click('#focus');
+  await expect(page.locator('#auto')).toBeChecked(); // still On
+  // A fresh browser context is a new session (empty sessionStorage): the same list enters again.
+  const fresh = await browser.newContext({ viewport: NARROW });
+  try {
+    const p2 = await fresh.newPage();
+    await p2.goto(listUrl);
+    await p2.click('#drill');
+    await expect(p2.locator('#menu')).toBeHidden();
+  } finally {
+    await fresh.close();
+  }
 });

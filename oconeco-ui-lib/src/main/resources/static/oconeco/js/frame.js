@@ -26,9 +26,12 @@
  * lg or wider, and the main area (the [data-frame="main"] element, else <main>) is narrower than
  * 1100 px (override with data-frame-auto-max="<px>" on <html>) -- measured BEFORE the menu hides, so a
  * wide screen stays manual. If the viewer leaves focus while it is still the auto entry, auto
- * entry stops for the whole frame (saved as frame.autoleft, rendered as oc-frame-noauto), whichever
- * list the next drill starts from, until the viewer turns focus on by hand or re-enables auto
- * focus. The same exit control and the same restore as a manual entry.
+ * entry stops for the list the drill started from, for the rest of this browser session
+ * (sessionStorage keyed by that list's path; the list is remembered at auto entry because the
+ * exit usually happens on the detail page the click loaded), until the viewer turns focus on by
+ * hand or re-enables auto focus. It is never saved: the saved auto-focus switch is untouched, and a
+ * new session or another device enters auto focus again. The same exit control and the same
+ * restore as a manual entry.
  */
 (function () {
     'use strict';
@@ -41,7 +44,8 @@
     var CLS_FOCUS = 'oc-frame-focus';
     var DEFAULT_AUTO_MAX = 1100;
     var CLS_AUTO = 'oc-frame-auto';
-    var CLS_NOAUTO = 'oc-frame-noauto';
+    var KEY_ORIGIN = 'oconeco.frame.autoorigin';
+    var KEY_NOAUTO = 'oconeco.frame.noauto:';
     // The current focus mode was entered by a drill click. A drill click usually loads a NEW page, so
     // this cannot live only in page memory: the server renders oc-frame-auto from frame.autoentered.
     var autoEntered = ROOT.classList.contains(CLS_FOCUS) && ROOT.classList.contains(CLS_AUTO);
@@ -102,7 +106,8 @@
         var wasAuto = autoEntered;
         if (on) {
             autoEntered = !!auto;
-            if (!auto) setNoAuto(false); // turning focus on by hand re-arms auto entry
+            if (auto) rememberOrigin();
+            else clearSuppression(); // turning focus on by hand re-arms auto entry
         } else {
             if (autoEntered) suppressAuto();
             autoEntered = false;
@@ -124,15 +129,34 @@
         var box = document.querySelector('[data-frame="autofocus"]');
         return box ? box.checked : ROOT.getAttribute('data-frame-autofocus') !== 'off';
     }
-    // "The viewer left an auto entry": frame-wide, not per page, so drills from any list stop entering
-    // focus until the viewer turns focus on by hand (or re-enables auto focus). Saved as frame.autoleft;
-    // the server renders it as oc-frame-noauto on <html>, so the page a drill click loads still knows.
-    function suppressAuto() { setNoAuto(true); }
-    function autoSuppressed() { return ROOT.classList.contains(CLS_NOAUTO); }
-    function setNoAuto(on) {
-        if (on === autoSuppressed()) return;
-        ROOT.classList.toggle(CLS_NOAUTO, on);
-        save('frame.autoleft', on);
+    // "The viewer left an auto entry": stop auto entry from THAT list for this browser session.
+    // sessionStorage on purpose (transient UI state, not a layout preference, so the allowed exception
+    // to the panel-prefs rule): saving it would turn auto focus off across sessions and devices while
+    // the Auto focus switch still read On.
+    function store() { try { return window.sessionStorage; } catch (e) { return null; } }
+    function rememberOrigin() {
+        var st = store();
+        try { if (st) st.setItem(KEY_ORIGIN, location.pathname); } catch (e) { /* private window */ }
+    }
+    function originPath() {
+        var st = store();
+        try { return (st && st.getItem(KEY_ORIGIN)) || location.pathname; } catch (e) { return location.pathname; }
+    }
+    function suppressAuto() {
+        var st = store();
+        try { if (st) st.setItem(KEY_NOAUTO + originPath(), '1'); } catch (e) { /* private window: this list may auto-enter again */ }
+    }
+    function autoSuppressed() {
+        var st = store();
+        try { return !!st && st.getItem(KEY_NOAUTO + location.pathname) === '1'; } catch (e) { return false; }
+    }
+    function clearSuppression() {
+        var st = store();
+        try {
+            if (!st) return;
+            Object.keys(st).filter(function (k) { return k.indexOf(KEY_NOAUTO) === 0; })
+                .forEach(function (k) { st.removeItem(k); });
+        } catch (e) { /* nothing to clear */ }
     }
     function mainWidth() {
         var main = document.querySelector('[data-frame="main"]') || document.querySelector('main');
@@ -201,7 +225,7 @@
         var box = event.target;
         if (!box || !box.matches || !box.matches('[data-frame="autofocus"]')) return;
         save('frame.autofocus', box.checked);
-        if (box.checked) setNoAuto(false);
+        if (box.checked) clearSuppression();
     });
 
     if (window.keymap) {
