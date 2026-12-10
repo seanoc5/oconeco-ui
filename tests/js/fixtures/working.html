@@ -1,0 +1,46 @@
+<!doctype html>
+<html data-theme="charcoal"><head><meta charset="utf-8"><title>working fixture</title>
+<!-- The lib has no ui-kit page (each app hosts /admin/ui-kit); this is the demo: running, slow-warning, done, cancelled.
+     ?demo=1 freezes the four states for a screenshot. Colours come from themes.css tokens only. -->
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/working.css">
+<script>var t = new URLSearchParams(location.search).get("theme"); if (t) { document.documentElement.setAttribute("data-theme", t); }</script>
+<script src="load.js" data-widgets="working"></script>
+<style>
+  body { font-family: system-ui, sans-serif; background: var(--surface, #fff); color: var(--ink, #111); margin: 1rem; max-width: 40rem; }
+  h2 { font-size: .8rem; color: var(--ink-muted, #555); margin: 1rem 0 .25rem; }
+  .box { border: 1px solid var(--line-strong, #888); border-radius: 4px; }
+</style>
+</head><body>
+<!-- The markup oconeco/working :: indicator('w1') renders (see WorkingFragmentTest). -->
+<div id="w1" class="oc-working" data-working data-state="idle" hidden>
+    <span class="oc-working__glyph" data-working-glyph aria-hidden="true">✻</span>
+    <span class="oc-working__line"><span class="oc-working__step" data-working-step role="status" aria-live="polite" aria-atomic="true"><span data-working-text></span><span class="oc-working__n" data-working-n></span></span><span class="oc-working__quiet" data-working-quiet aria-hidden="true"></span></span>
+    <span class="oc-working__elapsed" data-working-elapsed aria-hidden="true"></span>
+    <button type="button" class="oc-working__stop" data-working-stop hidden>Stop</button>
+</div>
+
+<!-- Built by JS, no server markup. -->
+<div id="w2"></div>
+
+<h2>Demo states (ui-kit)</h2>
+<div class="box"><div id="d-running"></div></div>
+<div class="box"><div id="d-slow"></div></div>
+<div class="box"><div id="d-done"></div></div>
+<div class="box"><div id="d-cancelled"></div></div>
+<script>
+  (function () {
+    if (new URLSearchParams(location.search).get('demo') !== '1') { return; }
+    // Each row has its own fake clock, so one row can be "46 s in" while another has just started. The line repaints on its next 1 s tick.
+    function demo(id, opts, fn) {
+      var t = 0;
+      var w = OconecoWorking.mount(document.getElementById(id), Object.assign({ now: function () { return t; } }, opts));
+      fn(w, function (ms) { t = ms; });
+    }
+    demo('d-running', { onStop: function () {} }, function (w, at) { w.start('Reading 6 documents', { n: 2, of: 5 }); at(7000); });
+    demo('d-slow', { onStop: function () {} }, function (w, at) { w.start('Writing the answer'); at(12000); w.step('Writing the answer'); at(46000); });
+    demo('d-done', {}, function (w) { w.start('Searching your corpora'); w.done('Done'); });
+    demo('d-cancelled', {}, function (w) { w.start('Searching your corpora'); w.cancel('Stopped'); });
+  })();
+</script>
+</body></html>

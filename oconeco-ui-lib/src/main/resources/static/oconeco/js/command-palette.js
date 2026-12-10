@@ -314,11 +314,15 @@
     var askSessionId = null; // the panel keeps one agent session; follow-ups continue it
     var askBusy = false; // an answer is streaming: the follow-up form waits
     var askSource = null; // EventSource of the answer in flight
+    var askRun = 0; // bumped by every question and follow-up; a late response for an older one is dropped
+    var askStarting = false; // the first question's session POST is in flight; cleared on every exit (success, failure, abort)
+    var askStoppedRun = 0; // the run Stop was pressed on, so its late POST response opens no stream
     var askPanel = null;
     var askLog = null;
     var askInput = null;
     var askSendBtn = null;
-    var askStatusEl = null;
+    var askWorkEl = null; // the working indicator's root (oconeco/working, js/working.js), above the log
+    var askWork = null; // its controller; null when working.js is not loaded
     var askDiscoverLink = null;
     var askAnswerEl = null; // the answer node tokens are appended to
     var askLastQuery = '';
@@ -2759,8 +2763,12 @@
         askLog.setAttribute('aria-live', 'polite');
         askLog.className = 'flex-1 overflow-y-auto px-3 py-2 space-y-3 text-sm text-ink';
 
-        askStatusEl = document.createElement('div');
-        askStatusEl.className = 'px-3 py-1 text-xs text-ink-muted';
+        // The working indicator sits at the top of the answer area (oconeco-ui#204), not under it.
+        askWorkEl = document.createElement('div');
+        askWorkEl.id = 'ask-working';
+        if (window.OconecoWorking) {
+            askWork = window.OconecoWorking.mount(askWorkEl, { onStop: stopAskAnswer });
+        }
 
         var form = document.createElement('form');
         form.className = 'border-t border-line-strong p-2 flex items-end gap-2';
@@ -2783,8 +2791,8 @@
         });
 
         panel.appendChild(head);
+        panel.appendChild(askWorkEl);
         panel.appendChild(askLog);
-        panel.appendChild(askStatusEl);
         panel.appendChild(form);
         document.body.appendChild(panel);
         askPanel = panel;
@@ -2804,10 +2812,55 @@
         }
     }
 
-    function setAskStatus(text) {
-        if (askStatusEl) {
-            askStatusEl.textContent = text || '';
+    /** Starts the working line for a new wait (a question or a follow-up). */
+    function askWorkStart(text) {
+        if (askWork) {
+            askWork.start(text);
         }
+    }
+
+    /** A new step (or the same step again: any event counts as a sign of life). `d.step` / `d.maxSteps` give n of N when sent. */
+    function askWorkStep(text, d) {
+        if (!askWork) {
+            return;
+        }
+        var count = d && typeof d.step === 'number' ? { n: d.step, of: typeof d.maxSteps === 'number' ? d.maxSteps : 0 } : null;
+        if (askWork.state !== 'running') {
+            askWork.start(text);
+        } else {
+            askWork.step(text, count);
+        }
+    }
+
+    function askWorkEnd() {
+        if (askWork) {
+            askWork.hide();
+        }
+    }
+
+    /** Stop (button or Esc): drops the stream and frees the panel. The server is not told, so it may still finish the answer. */
+    function stopAskAnswer() {
+        askStoppedRun = askRun; // also covers a Stop during the POST, before any stream exists
+        closeAskStream();
+        askWorkEnd();
+        setAskBusy(false);
+        addAskNote('Stopped. Send a follow-up when you are ready.');
+        if (isAskPanelOpen() && askInput) {
+            askInput.focus();
+        }
+    }
+
+    /** Esc in the Ask panel: stops a running answer first, closes the panel when nothing is running. */
+    function onAskEscape() {
+        if (askWork && askWork.canStop()) {
+            askWork.stop();
+            // keymap.js pops the layer before calling us; the panel is still open, so it keeps its Esc
+            if (window.keymap) {
+                window.keymap.pushLayer('omnibar-ask-panel', onAskEscape);
+            }
+            return;
+        }
+        closeAskPanel();
     }
 
     function addAskTurn(userText) {
@@ -2857,7 +2910,7 @@
         }
         askPanel.classList.remove('hidden');
         if (window.keymap) {
-            window.keymap.pushLayer('omnibar-ask-panel', closeAskPanel);
+            window.keymap.pushLayer('omnibar-ask-panel', onAskEscape);
         }
     }
 
@@ -2881,11 +2934,15 @@
                 }
             };
         }
-        source.addEventListener('status', onJson(function (d) { setAskStatus(d.message === 'connected' ? 'Thinking…' : d.message); }));
-        source.addEventListener('tool_call', onJson(function (d) { setAskStatus('Looking things up (' + d.toolName + ')…'); }));
+        source.addEventListener('status', onJson(function (d) { askWorkStep(d.message === 'connected' ? 'Thinking' : d.message, d); }));
+        source.addEventListener('tool_call', onJson(function (d) { askWorkStep('Looking things up (' + d.toolName + ')', d); }));
         source.addEventListener('token', onJson(function (d) {
+            if (!answered && askWork) {
+                askWorkStep('Writing the answer', null);
+            } else if (askWork) {
+                askWork.beat();
+            }
             answered = true;
-            setAskStatus('');
             if (askAnswerEl) {
                 askAnswerEl.textContent += d.content;
                 askLog.scrollTop = askLog.scrollHeight;
@@ -2898,7 +2955,7 @@
         }));
         source.addEventListener('done', onJson(function (d) {
             closeAskStream();
-            setAskStatus('');
+            askWorkEnd();
             setAskBusy(false);
             if (d && d.answeredAtCap) {
                 addAskNote('Stopped searching at the step limit and answered from what was found.');
@@ -2914,7 +2971,7 @@
         source.onerror = function () {
             if (askSource === source && source.readyState === 2) {
                 closeAskStream();
-                setAskStatus('');
+                askWorkEnd();
                 setAskBusy(false);
                 addAskNote('The connection dropped. Send a follow-up to try again.');
             }
@@ -2960,12 +3017,14 @@
         closeAskStream();
         showAskPanel();
         askSessionId = null;
+        askStarting = true;
+        var run = ++askRun;
         askLastQuery = query;
         askLog.innerHTML = '';
         askDiscoverLink.href = discoverAskUrl(query, searchScope(document.body ? document.body.dataset : null));
         addAskTurn(query);
         setAskBusy(true);
-        setAskStatus('Starting…');
+        askWorkStart('Starting');
         var payload = { task: query, pageContext: askContext(document.body ? document.body.dataset : null, window.location.pathname) };
         postJson(AGENT_ENDPOINT, payload)
             .then(function (response) {
@@ -2975,13 +3034,31 @@
                 return response.json();
             })
             .then(function (created) {
-                askSessionId = created.sessionId;
+                if (run !== askRun) {
+                    return; // a newer question owns the panel now
+                }
+                askSessionId = created.sessionId; // kept even after Stop, so a follow-up continues this session
+                if (askStoppedRun === run) {
+                    return;
+                }
                 streamAnswer(askSessionId);
             })
             .catch(function (e) {
-                setAskStatus('');
-                setAskBusy(false);
+                if (run !== askRun) {
+                    return; // replaced by a newer question: it owns the panel
+                }
+                var stopped = askStoppedRun === run;
+                if (!stopped) {
+                    askWorkEnd();
+                    setAskBusy(false);
+                }
+                // A start that failed after Stop still says why; the panel is already free.
                 addAskNote(e && e.message ? e.message : 'Ask is unavailable right now.');
+            })
+            .finally(function () {
+                if (run === askRun) {
+                    askStarting = false; // a failed or stopped start must not block the next question
+                }
             });
         if (askInput) {
             askInput.value = '';
@@ -2991,22 +3068,39 @@
     /** A follow-up typed in the panel: continues the same agent session. */
     function sendAskFollowUp() {
         var text = askInput ? askInput.value.trim() : '';
-        if (text === '' || askBusy || askSessionId === null) {
+        if (text === '' || askBusy) {
+            return;
+        }
+        if (askSessionId === null) {
+            if (askStarting) {
+                // Stop was pressed while the first question was still being sent: the session id has not come back yet.
+                addAskNote('Still starting the last question. Try again in a moment.');
+                return;
+            }
+            // The start failed: there is no session to continue, so this question starts fresh.
+            openAskPanel(text);
             return;
         }
         askInput.value = '';
         addAskTurn(text);
         setAskBusy(true);
-        setAskStatus('Thinking…');
+        var run = ++askRun;
+        askWorkStart('Thinking');
         postJson(AGENT_ENDPOINT + '/' + askSessionId + '/messages', { message: text })
             .then(function (response) {
                 if (!response.ok) {
                     throw new Error(askFailureText(response));
                 }
+                if (run !== askRun || askStoppedRun === run) {
+                    return; // stopped before the server answered: no stream
+                }
                 streamAnswer(askSessionId);
             })
             .catch(function (e) {
-                setAskStatus('');
+                if (run !== askRun || askStoppedRun === run) {
+                    return;
+                }
+                askWorkEnd();
                 setAskBusy(false);
                 addAskNote(e && e.message ? e.message : 'Ask is unavailable right now.');
             });

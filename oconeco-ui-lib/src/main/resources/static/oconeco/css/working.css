@@ -1,0 +1,70 @@
+/* oconeco/working (oconeco-ui#204): styles for js/working.js and templates/oconeco/working.html.
+ * Load once in the layout. Theme tokens only (themes.css), so light, dark and every app palette work:
+ * glyph --accent, step text --ink, stall --warn, Stop button --line-strong / --surface-2.
+ *
+ * States on the root (data-state): idle | running | done | cancelled | failed; [data-stalled] while a
+ * running call has had no event for the stall interval.
+ * prefers-reduced-motion: the script stops cycling the glyph; the pulse below is switched off too.
+ */
+.oc-working {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  min-width: 0;
+  padding: .25rem .75rem;
+  font-size: .875rem;
+  line-height: 1.25rem;
+  color: var(--ink, #111);
+}
+.oc-working[hidden] { display: none; }
+
+.oc-working__glyph {
+  flex: none;
+  width: 1rem;
+  font-size: 1rem; /* ~16px */
+  line-height: 1;
+  text-align: center;
+  color: var(--accent, #2563eb);
+}
+.oc-working[data-state="running"] .oc-working__glyph { animation: oc-working-pulse 1.4s ease-in-out infinite; }
+.oc-working[data-state="done"] .oc-working__glyph { color: var(--ok, #166534); }
+.oc-working[data-state="cancelled"] .oc-working__glyph { color: var(--ink-muted, #52585f); }
+.oc-working[data-state="failed"] .oc-working__glyph { color: var(--bad, #a61b1b); }
+
+.oc-working__line { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.oc-working__step { color: var(--ink, #111); }
+.oc-working__n,
+.oc-working__quiet { font-variant-numeric: tabular-nums; }
+
+.oc-working__elapsed {
+  flex: none;
+  color: var(--ink-muted, #52585f);
+  font-variant-numeric: tabular-nums;
+}
+.oc-working:not([data-state="running"]) .oc-working__elapsed { display: none; }
+
+.oc-working[data-stalled] .oc-working__glyph,
+.oc-working[data-stalled] .oc-working__step,
+.oc-working[data-stalled] .oc-working__quiet { color: var(--warn, #8a4a00); }
+.oc-working[data-stalled] .oc-working__step { font-weight: 600; }
+
+.oc-working__stop {
+  flex: none;
+  padding: .125rem .5rem;
+  font-size: .75rem;
+  font-weight: 500;
+  color: var(--ink, #111);
+  background: transparent;
+  border: 1px solid var(--line-strong, #8b929a);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.oc-working__stop[hidden] { display: none; }
+.oc-working__stop:hover { background: var(--surface-2, #f1f3f5); }
+.oc-working__stop:focus-visible { outline: 2px solid var(--accent, #2563eb); outline-offset: 1px; }
+
+@keyframes oc-working-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .oc-working[data-state="running"] .oc-working__glyph { animation: none; }
+}

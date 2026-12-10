@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/working :: indicator(id) (oconeco-ui#204): the "working" line for anything that waits on an
+ agent or an LLM (Ask, Discover RAG/Chat, agent sessions): animated accent glyph, current step in ink,
+ `n of N`, elapsed seconds, Stop button. Put it at the TOP of the answer area, not the bottom.
+
+ This renders the empty, hidden shell. static/oconeco/js/working.js (+ css/working.css) drive it:
+   var w = OconecoWorking.mount(document.getElementById(id), { onStop: cancelTheCall });
+   w.start('Searching your corpora'); w.step('Reading 6 documents', {n: 2, of: 5}); w.done();
+ No onStop means no Stop button. A stalled call (no event for 20 s) says so in the --warn tone.
+
+ When to use which: oconeco/job-progress is for POLLED, server-side jobs that have item counts, a rate
+ and an ETA (JobProgress view model, htmx poll). oconeco/working is for ONE in-flight call whose
+ progress arrives as browser-side events and whose total is unknown. Never both for the same wait.
+
+ Accessible: only [data-working-step] is the role="status" aria-live="polite" region (step changes and
+ the one-time stall notice); the seconds are aria-hidden so they are not read every second.
+ The markup must stay identical to OconecoWorking.build() in working.js (WorkingFragmentTest).
+-->
+<div th:fragment="indicator(id)" th:id="${id}" class="oc-working" data-working data-state="idle" hidden>
+    <span class="oc-working__glyph" data-working-glyph aria-hidden="true">✻</span>
+    <span class="oc-working__line"><span class="oc-working__step" data-working-step role="status" aria-live="polite" aria-atomic="true"><span data-working-text></span><span class="oc-working__n" data-working-n></span></span><span class="oc-working__quiet" data-working-quiet aria-hidden="true"></span></span>
+    <span class="oc-working__elapsed" data-working-elapsed aria-hidden="true"></span>
+    <button type="button" class="oc-working__stop" data-working-stop hidden>Stop</button>
+</div>
+</body>
+</html>
