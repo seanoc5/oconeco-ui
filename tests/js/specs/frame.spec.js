@@ -1,0 +1,157 @@
+const { test, expect } = require('@playwright/test');
+const { fixtureUrl } = require('./helpers');
+
+let pageErrors;
+test.beforeEach(({ page }) => {
+  pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+});
+test.afterEach(() => {
+  expect(pageErrors).toEqual([]);
+});
+
+const WIDE = { width: 1400, height: 800 };
+const WIDER = { width: 1900, height: 800 }; // main is ~1300px wide: over the cut
+const NARROW = { width: 1100, height: 800 }; // main is ~520px wide: under the 1100 auto-focus cut
+
+async function open(page, testInfo, saved, viewport = WIDE) {
+  await page.setViewportSize(viewport);
+  const q = saved ? '&saved=' + encodeURIComponent(JSON.stringify(saved)) : '';
+  await page.goto(fixtureUrl('frame.html', testInfo) + q);
+  return {
+    saves: () => page.evaluate(() => window.__saves),
+    cls: () => page.evaluate(() => document.documentElement.className),
+  };
+}
+
+const width = (page, sel) => page.locator(sel).evaluate((e) => Math.round(e.getBoundingClientRect().width));
+
+test('the button collapses the menu to a 4rem icon rail and expands it again, saving each change', async ({ page }, testInfo) => {
+  const s = await open(page, testInfo);
+  expect(await width(page, '#menu')).toBe(256);
+  await page.click('#collapse');
+  expect(await width(page, '#menu')).toBe(64);
+  await expect(page.locator('#collapse')).toHaveAttribute('aria-expanded', 'false');
+  await page.click('#collapse');
+  expect(await width(page, '#menu')).toBe(256);
+  await expect(page.locator('#collapse')).toHaveAttribute('aria-expanded', 'true');
+  expect(await s.saves()).toEqual([
+    { panelId: 'frame.sidebar', open: false },
+    { panelId: 'frame.sidebar', open: true },
+  ]);
+});
+
+test('Ctrl+\\ collapses and expands the menu, also from inside a text field', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  await page.focus('#field');
+  await page.keyboard.press('Control+Backslash');
+  expect(await width(page, '#menu')).toBe(64);
+  await page.keyboard.press('Control+Backslash');
+  expect(await width(page, '#menu')).toBe(256);
+});
+
+test('collapsed rail: labels leave the layout but stay readable, group children stay, a hover card names the item', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  await page.click('#collapse');
+  await expect(page.locator('#i1')).toBeVisible();
+  await expect(page.locator('#i2')).toBeVisible();
+  await expect(page.locator('#gt')).toBeHidden();
+  const label = page.locator('#i1 [data-frame-label]');
+  expect(await label.evaluate((e) => Math.round(e.getBoundingClientRect().width))).toBeLessThanOrEqual(1);
+  await expect(page.locator('#i1')).toHaveAccessibleName('Alpha page');
+  await page.hover('#i1');
+  await expect(page.locator('#oc-frame-tip')).toBeVisible();
+  await expect(page.locator('#oc-frame-tip')).toHaveText('Alpha page');
+  expect(await page.locator('#i1').getAttribute('title')).toBeNull();
+  await page.hover('#field');
+  await expect(page.locator('#oc-frame-tip')).toBeHidden();
+});
+
+test('focus mode hides the menu and the details panel; a second press restores them', async ({ page }, testInfo) => {
+  const s = await open(page, testInfo);
+  await page.keyboard.press('Control+Shift+Backslash');
+  await expect(page.locator('#menu')).toBeHidden();
+  await expect(page.locator('#details')).toBeHidden();
+  await expect(page.locator('#exit')).toBeVisible();
+  await expect(page.locator('#focus')).toBeHidden();
+  await page.keyboard.press('Control+Shift+Backslash');
+  await expect(page.locator('#menu')).toBeVisible();
+  await expect(page.locator('#details')).toBeVisible();
+  expect(await width(page, '#menu')).toBe(256);
+  await expect(page.locator('#exit')).toBeHidden();
+  expect(await s.saves()).toEqual([
+    { panelId: 'frame.focus', open: true },
+    { panelId: 'frame.focus', open: false },
+  ]);
+});
+
+test('focus mode restores a menu that was already collapsed, and the menu key is quiet meanwhile', async ({ page }, testInfo) => {
+  const s = await open(page, testInfo);
+  await page.click('#collapse');
+  await page.click('#focus');
+  await expect(page.locator('#menu')).toBeHidden();
+  await page.keyboard.press('Control+Backslash'); // nothing: the menu is not on screen
+  await page.click('#exit');
+  await expect(page.locator('#menu')).toBeVisible();
+  expect(await width(page, '#menu')).toBe(64);
+  expect((await s.saves()).filter((b) => b.panelId === 'frame.sidebar')).toEqual([{ panelId: 'frame.sidebar', open: false }]);
+});
+
+test('Esc does not leave focus mode', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  await page.click('#focus');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#menu')).toBeHidden();
+});
+
+test('state survives a reload: the saved prefs, replayed by the server render, give the same frame', async ({ page }, testInfo) => {
+  const s = await open(page, testInfo);
+  await page.click('#collapse');
+  await page.click('#focus');
+  const saved = await s.saves();
+  const again = await open(page, testInfo, saved);
+  expect(await again.cls()).toContain('oc-frame-collapsed');
+  expect(await again.cls()).toContain('oc-frame-focus');
+  await expect(page.locator('#menu')).toBeHidden();
+  await page.click('#exit');
+  expect(await width(page, '#menu')).toBe(64); // still collapsed after leaving focus
+});
+
+test('below lg nothing collapses or hides: the drawer rule is unchanged', async ({ page }, testInfo) => {
+  const s = await open(page, testInfo, null, { width: 800, height: 800 });
+  await expect(page.locator('#collapse')).toBeHidden();
+  await expect(page.locator('#focus')).toBeHidden();
+  await page.keyboard.press('Control+Backslash');
+  await page.keyboard.press('Control+Shift+Backslash');
+  expect(await s.cls()).toBe('');
+  expect(await s.saves()).toEqual([]);
+});
+
+// ---- auto focus (drilling in) ---------------------------------------------------------------
+
+test('drilling in on a narrow main area enters focus; exiting restores; exiting right away stops auto entry for the session', async ({ page }, testInfo) => {
+  const s = await open(page, testInfo, null, NARROW);
+  await page.click('#drill');
+  await expect(page.locator('#menu')).toBeHidden();
+  expect(await s.saves()).toEqual([{ panelId: 'frame.focus', open: true }]);
+  await page.click('#exit');
+  await expect(page.locator('#menu')).toBeVisible();
+  await page.click('#drill');
+  await expect(page.locator('#menu')).toBeVisible(); // not entered again on this page
+});
+
+test('drilling in on a wide screen stays manual', async ({ page }, testInfo) => {
+  await open(page, testInfo, null, WIDER);
+  await page.click('#drill');
+  await expect(page.locator('#menu')).toBeVisible();
+});
+
+test('auto focus switched off: drilling in never changes the frame, and the switch is saved', async ({ page }, testInfo) => {
+  const s = await open(page, testInfo, null, NARROW);
+  await page.click('#focus');
+  await page.uncheck('#auto');
+  await page.click('#exit');
+  await page.click('#drill');
+  await expect(page.locator('#menu')).toBeVisible();
+  expect((await s.saves()).filter((b) => b.panelId === 'frame.autofocus')).toEqual([{ panelId: 'frame.autofocus', open: false }]);
+});

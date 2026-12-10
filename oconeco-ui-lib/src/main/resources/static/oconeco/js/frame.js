@@ -1,0 +1,213 @@
+/**
+ * frame.js -- collapse the left menu to an icon rail, and focus mode (oconeco-ui#196). Markup
+ * contract and the full rules: templates/oconeco/frame.html (fragment comment). Styling: css/frame.css.
+ *
+ * State is two classes on <html>, rendered by the server before first paint (no flash):
+ *   oc-frame-collapsed  the viewer's own menu choice        pref  frame.sidebar  (open=false -> collapsed)
+ *   oc-frame-focus      focus mode (menu + details hidden)  pref  frame.focus    (open=true  -> on)
+ * plus the auto-focus switch                                pref  frame.autofocus (open=false -> off)
+ * Each change is PUT to <meta name="oconeco-panel-prefs-url"> as {panelId, open}, the same store as
+ * panel fold state. Nothing goes to localStorage (policy rule 11).
+ *
+ * Focus mode is a CSS overlay. It never rewrites frame.sidebar or the details panel's own state, so
+ * leaving focus restores exactly what was there, including a menu that was already collapsed.
+ *
+ * Collapse and focus are desktop only (lg, 64rem): below that the menu is the drawer and every
+ * control here is a no-op.
+ *
+ * Keys (registered with keymap.js): Ctrl+\ collapses or expands the menu, Ctrl+Shift+\ enters or
+ * leaves focus mode. While focus mode is on, Ctrl+\ does nothing (the menu is not on screen).
+ * Esc never leaves focus mode: Esc closes layers only.
+ *
+ * Auto focus (drilling in), rules only, no learning. A click on [data-frame-focus-on="drill"]
+ * enters focus mode when ALL hold: auto focus is on (default on), focus mode is off, the screen is
+ * lg or wider, and the main area (the [data-frame="main"] element, else <main>) is narrower than
+ * 1100 px (override with data-frame-auto-max="<px>" on <html>) -- measured BEFORE the menu hides, so a
+ * wide screen stays manual. If the viewer leaves focus while it is still the auto entry, auto
+ * entry is switched off for that page for the rest of the browser session (sessionStorage, keyed by
+ * path; a convenience only, never the saved pref). The same exit control and the same restore as a
+ * manual entry.
+ */
+(function () {
+    'use strict';
+    if (window.oconecoFrameLoaded) return; // fand-app re-runs scripts inside a swapped <main>
+    window.oconecoFrameLoaded = true;
+
+    var LG = '(min-width: 64rem)';
+    var ROOT = document.documentElement;
+    var CLS_COLLAPSED = 'oc-frame-collapsed';
+    var CLS_FOCUS = 'oc-frame-focus';
+    var DEFAULT_AUTO_MAX = 1100;
+    var autoEntered = false; // the current focus mode was entered by a drill click
+
+    function isLarge() { return window.matchMedia(LG).matches; }
+    function isCollapsed() { return ROOT.classList.contains(CLS_COLLAPSED); }
+    function isFocus() { return ROOT.classList.contains(CLS_FOCUS); }
+
+    function csrfHeaders() {
+        var tokenEl = document.querySelector('meta[name="_csrf"]');
+        var headerEl = document.querySelector('meta[name="_csrf_header"]');
+        var headers = { 'Content-Type': 'application/json' };
+        if (tokenEl && headerEl) headers[headerEl.getAttribute('content')] = tokenEl.getAttribute('content');
+        return headers;
+    }
+
+    function save(panelId, open) {
+        var meta = document.querySelector('meta[name="oconeco-panel-prefs-url"]');
+        if (!meta || !meta.content) return;
+        fetch(meta.content, {
+            method: 'PUT', credentials: 'same-origin', headers: csrfHeaders(),
+            body: JSON.stringify({ panelId: panelId, open: open })
+        }).catch(function () { /* a lost save only costs the remembered state */ });
+    }
+
+    // Keeps every control's own state attribute in step with the classes.
+    function sync() {
+        var collapsed = isCollapsed();
+        var focus = isFocus();
+        document.querySelectorAll('[data-frame="toggle"]').forEach(function (b) {
+            b.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            b.setAttribute('data-frame-tip', collapsed ? 'Expand menu' + keyHint('frame.sidebar') : 'Collapse menu' + keyHint('frame.sidebar'));
+        });
+        document.querySelectorAll('[data-frame="focus-toggle"]').forEach(function (b) {
+            b.setAttribute('aria-pressed', focus ? 'true' : 'false');
+        });
+        hideTip();
+    }
+
+    function keyHint(which) {
+        var seq = which === 'frame.sidebar' ? '$mod+Backslash' : '$mod+Shift+Backslash';
+        var shown = window.keymap && window.keymap.formatKeySeq ? window.keymap.formatKeySeq(seq) : seq;
+        return ' (' + shown.replace('Backslash', '\\') + ')';
+    }
+
+    function setCollapsed(collapsed) {
+        if (!isLarge() || isFocus() || collapsed === isCollapsed()) return;
+        ROOT.classList.toggle(CLS_COLLAPSED, collapsed);
+        save('frame.sidebar', !collapsed);
+        sync();
+        fire('sidebar', collapsed);
+    }
+
+    function setFocus(on, auto) {
+        if (!isLarge() || on === isFocus()) return;
+        if (on) {
+            autoEntered = !!auto;
+        } else {
+            if (autoEntered) suppressAuto();
+            autoEntered = false;
+        }
+        ROOT.classList.toggle(CLS_FOCUS, on);
+        save('frame.focus', on);
+        sync();
+        fire('focus', on);
+    }
+
+    function fire(what, value) {
+        document.dispatchEvent(new CustomEvent('oconeco:frame-change', { detail: { what: what, value: value } }));
+    }
+
+    // ---- auto focus -------------------------------------------------------------------------
+    function autoOn() {
+        var box = document.querySelector('[data-frame="autofocus"]');
+        return box ? box.checked : ROOT.getAttribute('data-frame-autofocus') !== 'off';
+    }
+    function suppressKey() { return 'oconeco.frame.noauto:' + location.pathname; }
+    function suppressAuto() {
+        try { sessionStorage.setItem(suppressKey(), '1'); } catch (e) { /* private window: this page may auto-enter again */ }
+    }
+    function autoSuppressed() {
+        try { return sessionStorage.getItem(suppressKey()) === '1'; } catch (e) { return false; }
+    }
+    function mainWidth() {
+        var main = document.querySelector('[data-frame="main"]') || document.querySelector('main');
+        return main ? main.getBoundingClientRect().width : Infinity;
+    }
+    function autoMax() {
+        var n = parseFloat(ROOT.getAttribute('data-frame-auto-max'));
+        return isNaN(n) ? DEFAULT_AUTO_MAX : n;
+    }
+    function maybeAutoFocus() {
+        if (!autoOn() || isFocus() || !isLarge() || autoSuppressed()) return;
+        if (mainWidth() >= autoMax()) return;
+        setFocus(true, true);
+    }
+
+    // ---- the hover card beside a collapsed item (never title=) ------------------------------
+    var tip = null;
+    function ensureTip() {
+        if (tip) return tip;
+        tip = document.createElement('div');
+        tip.id = 'oc-frame-tip';
+        tip.setAttribute('role', 'tooltip');
+        tip.hidden = true;
+        document.body.appendChild(tip);
+        return tip;
+    }
+    function hideTip() { if (tip) tip.hidden = true; }
+    function tipTextFor(el) {
+        if (el.matches('[data-frame="toggle"]')) return el.getAttribute('data-frame-tip');
+        if (!isCollapsed() || !isLarge()) return null;
+        var own = el.getAttribute('data-frame-tip');
+        if (own) return own;
+        var label = el.querySelector('[data-frame-label]');
+        return label ? label.textContent.trim() : null;
+    }
+    function showTip(el) {
+        var text = tipTextFor(el);
+        if (!text) return;
+        var t = ensureTip();
+        t.textContent = text;
+        t.hidden = false;
+        var r = el.getBoundingClientRect();
+        t.style.left = Math.round(r.right + 8) + 'px';
+        t.style.top = Math.round(r.top + r.height / 2 - t.offsetHeight / 2) + 'px';
+    }
+    var TIP_TARGET = '[data-frame="sidebar"] [data-frame-item], [data-frame="toggle"]';
+    function tipTarget(event) {
+        return event.target && event.target.closest ? event.target.closest(TIP_TARGET) : null;
+    }
+    document.addEventListener('pointerover', function (e) { var t = tipTarget(e); if (t) showTip(t); });
+    document.addEventListener('pointerout', function (e) { if (tipTarget(e)) hideTip(); });
+    document.addEventListener('focusin', function (e) { var t = tipTarget(e); if (t) showTip(t); });
+    document.addEventListener('focusout', function (e) { if (tipTarget(e)) hideTip(); });
+
+    // ---- controls (one delegated listener, so htmx-swapped headers work) --------------------
+    document.addEventListener('click', function (event) {
+        var target = event.target;
+        if (!target || !target.closest) return;
+        if (target.closest('[data-frame="toggle"]')) { setCollapsed(!isCollapsed()); return; }
+        if (target.closest('[data-frame="focus-toggle"]')) { setFocus(true, false); return; }
+        if (target.closest('[data-frame="focus-exit"]')) { setFocus(false); return; }
+        if (target.closest('[data-frame-focus-on="drill"]')) maybeAutoFocus();
+    });
+
+    document.addEventListener('change', function (event) {
+        var box = event.target;
+        if (!box || !box.matches || !box.matches('[data-frame="autofocus"]')) return;
+        save('frame.autofocus', box.checked);
+    });
+
+    if (window.keymap) {
+        window.keymap.register({
+            id: 'frame.sidebar', scope: 'global', keys: ['$mod+Backslash'], label: 'Collapse or expand the left menu',
+            handler: function (event) {
+                if (!isLarge() || isFocus()) return;
+                event.preventDefault();
+                setCollapsed(!isCollapsed());
+            }
+        });
+        window.keymap.register({
+            id: 'frame.focus', scope: 'global', keys: ['$mod+Shift+Backslash'], label: 'Focus mode: hide the menu and the details panel',
+            handler: function (event) {
+                if (!isLarge()) return;
+                event.preventDefault();
+                setFocus(!isFocus(), false);
+            }
+        });
+    }
+
+    // A window resized below lg shows the drawer; back at lg the classes still apply, as rendered.
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sync);
+    else sync();
+})();

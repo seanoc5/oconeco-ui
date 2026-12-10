@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="root"
+     th:classappend="${(panelStates != null and panelStates.get('frame.sidebar') != null and panelStates.get('frame.sidebar').open == false ? 'oc-frame-collapsed ' : '')
+                     + (panelStates != null and panelStates.get('frame.focus') != null and panelStates.get('frame.focus').open == true ? 'oc-frame-focus' : '')}">
+    <nav id="menu" data-frame="sidebar"></nav>
+    <th:block th:replace="~{oconeco/frame :: collapseButton('menu')}"></th:block>
+    <th:block th:replace="~{oconeco/frame :: focusControls}"></th:block>
+</div>
+</body>
+</html>

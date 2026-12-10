@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/frame (oconeco-ui#196, UI policy section 8 "The frame"): collapse the left menu to an icon
+ rail, and focus mode (menu and details panel hidden, main content full width). Every app opts in
+ with data attributes; no app copies CSS logic. Desktop only (lg, 64rem and up): below that the menu
+ stays the drawer and these controls are not shown.
+
+ LOAD (once, in the layout, after keymap.js):
+   <link rel="stylesheet" href="/oconeco/css/frame.css">
+   <script src="/oconeco/js/frame.js" defer></script>
+   <meta name="oconeco-panel-prefs-url" content="/me/panel-prefs">   (as for panels; the saves go there)
+
+ STATE, rendered by the server on <html> so there is no flash (written without SpEL's ?. so it also
+ works under plain OGNL; panelStates is the same map the panel fragments read):
+   <html th:classappend="${(panelStates != null and panelStates.get('frame.sidebar') != null and panelStates.get('frame.sidebar').open == false ? 'oc-frame-collapsed ' : '')
+                         + (panelStates != null and panelStates.get('frame.focus') != null and panelStates.get('frame.focus').open == true ? 'oc-frame-focus' : '')}">
+ Kotlin callers can use com.oconeco.ui.frame.FrameState.htmlClass(panelStates) instead. The three ids
+ live in the existing panel-prefs store, each using only PanelState.open:
+   frame.sidebar   open=false -> menu collapsed          (nothing saved = expanded)
+   frame.focus     open=true  -> focus mode on           (nothing saved = off)
+   frame.autofocus open=false -> auto focus off          (nothing saved = on)
+ The app's panel-prefs save endpoint must accept these ids as it does any panel id.
+
+ MARKUP CONTRACT (attributes only; the lib owns the behaviour):
+   data-frame="sidebar"   the left menu element. Collapsed width 4rem (override --oc-frame-rail).
+   data-frame="details"   the right details panel / any right rail. Hidden in focus mode; its own
+                          open state is never touched, so leaving focus restores it.
+   data-frame="main"      optional: the main column, measured for auto focus (default: <main>).
+   data-frame-item        on each menu link/button. Collapsed: icon centred, hover card with the label.
+   data-frame-label       on the visible text inside an item (and on the command button's text and
+                          Ctrl K hint). Collapsed: removed from layout but kept for screen readers.
+   data-frame-group-title on a group heading (hidden when collapsed).
+   data-frame-children    on a group's list of items (always shown as icons when collapsed, even
+                          if the group is a closed <details>).
+   data-frame-tip="..."   optional: hover card text when it should differ from the label.
+   data-frame-focus-on="drill"  on an element whose click may enter focus mode (see AUTO FOCUS).
+ Controls: call collapseButton(sidebarId) as the last item at the bottom of the menu (above or below
+ the command button), and focusControls() in the header bar.
+
+ KEYS (registered in keymap.js by frame.js):
+   Ctrl+\   collapse or expand the menu (Notion and Slack precedent). Ignored in focus mode.
+   Ctrl+Shift+\   focus mode on/off.
+ Checked against the keymap registry (no clash; Ctrl+K is the palette, Ctrl+B is left alone because
+ Firefox binds it to the bookmarks sidebar). Neither combination is bound by Chrome or Firefox on
+ Linux or Windows. On a layout where \ needs AltGr (German, Nordic) Ctrl+\ is not typeable; the
+ buttons still work, and the app can rebind both ids (frame.sidebar, frame.focus) in its keymap catalog.
+ Esc never leaves focus mode (Esc closes layers only): use Exit focus or the key.
+
+ FOCUS MODE: one action hides the menu and the details panel; the second restores exactly what was
+ there, because it is an overlay and never rewrites the menu's own collapsed choice. The header shows
+ Exit focus (and the Auto focus switch) only while it is on, so it is never a trap.
+
+ AUTO FOCUS (rules only, no learning; tune the numbers in frame.js): a click on an element marked
+ data-frame-focus-on="drill" enters focus mode when auto focus is on (default on), focus mode is off,
+ the screen is lg+, the main area is narrower than 1100 px (data-frame-auto-max on <html> overrides),
+ and the person has not just left auto focus on this page this session. Wide screens stay manual.
+ Leaving focus while it is still the auto entry stops auto entry on that page for the browser session.
+ Exiting restores exactly the prior frame, same as manual.
+-->
+
+<!-- The collapse button. sidebarId: the id of the data-frame="sidebar" element (for aria-controls). -->
+<button th:fragment="collapseButton(sidebarId)" type="button" data-frame="toggle" data-frame-item
+        th:with="collapsed=${panelStates != null and panelStates.get('frame.sidebar') != null and panelStates.get('frame.sidebar').open == false}"
+        th:attr="aria-controls=${sidebarId},aria-expanded=${collapsed ? 'false' : 'true'}"
+        aria-label="Collapse menu"
+        class="items-center gap-2 w-full px-3 py-2 text-sm text-left rounded-md hover:bg-band focus-visible:outline-2 focus-visible:outline-accent">
+    <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>
+    <span data-frame-label>Collapse</span>
+</button>
+
+<!-- Header controls: Focus (shown when off), Exit focus + Auto focus switch (shown only while on). -->
+<th:block th:fragment="focusControls">
+    <button type="button" data-frame="focus-toggle" aria-pressed="false"
+            data-frame-tip="Focus mode: hide the menu and details (Ctrl+Shift+\)"
+            class="items-center gap-1.5 px-2 py-1 text-sm rounded-md border border-line-strong hover:bg-band focus-visible:outline-2 focus-visible:outline-accent">
+        <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg>
+        <span>Focus</span>
+    </button>
+    <button type="button" data-frame="focus-exit"
+            class="items-center gap-1.5 px-2 py-1 text-sm rounded-md border border-line-strong bg-band hover:bg-band focus-visible:outline-2 focus-visible:outline-accent">
+        <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v4H3M17 7h-4V3M13 17v-4h4M3 13h4v4"/></svg>
+        <span>Exit focus</span>
+    </button>
+    <label data-frame="autofocus-wrap" class="items-center gap-1.5 text-sm">
+        <input type="checkbox" data-frame="autofocus"
+               th:checked="${panelStates == null or panelStates.get('frame.autofocus') == null or panelStates.get('frame.autofocus').open != false}">
+        <span>Auto focus</span>
+    </label>
+</th:block>
+</body>
+</html>
