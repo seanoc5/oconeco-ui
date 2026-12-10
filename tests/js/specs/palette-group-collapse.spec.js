@@ -178,3 +178,102 @@ test('a group with no rows has no toggle and keeps its notice visible', async ({
   await expect(toggle(page, 'Web')).toHaveCount(0); // no toggle for an empty group, even with stale saved state
   await expect(page.locator('#command-palette-results')).not.toContainText('Web (0)');
 });
+
+// Issue #233: Enter (and its modifier forms) on a highlighted header never opens a row.
+
+async function highlightHeader(page, testInfo, label) {
+  await open(page, testInfo);
+  const input = page.locator('#command-palette-input');
+  await input.focus();
+  await page.keyboard.press('ArrowUp'); // from row 0: Content's header
+  expect(await active(page)).toBe(await headerId(page, label));
+  return input;
+}
+
+for (const combo of ['Control+Enter', 'Meta+Enter', 'Shift+Enter']) {
+  test('outside Heuresis: ' + combo + ' on a highlighted header opens nothing and leaves the group alone (#233)', async ({ page }, testInfo) => {
+    const opened = [];
+    page.context().on('page', (p) => opened.push(p)); // Ctrl/Cmd+Enter opens a row in a new tab
+    await highlightHeader(page, testInfo, 'Content');
+    await page.keyboard.press(combo);
+    await page.waitForTimeout(300);
+    expect(opened).toHaveLength(0);
+    await expect(page).toHaveURL(/omnibar\.html/);
+    await expect(toggle(page, 'Content')).toHaveAttribute('aria-expanded', 'true');
+    expect(await active(page)).toBe(await headerId(page, 'Content'));
+  });
+}
+
+test('outside Heuresis: plain Enter on a highlighted header only toggles it (#233)', async ({ page }, testInfo) => {
+  await highlightHeader(page, testInfo, 'Content');
+  await page.keyboard.press('Enter');
+  await expect(toggle(page, 'Content')).toHaveAttribute('aria-expanded', 'false');
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(/omnibar\.html/);
+});
+
+// A late refresh (the "Search in" answer landing and re-rendering the list) replaces every header
+// element. The highlight must stay on the same group's header, so Enter still means "toggle".
+const activeH = (page) => page.locator('#heuresis-input').getAttribute('aria-activedescendant');
+async function openLateRefresh(page, testInfo) {
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route('**/api/**', async (route) => {
+    const p = new URL(route.request().url()).pathname;
+    if (p === '/api/nav/palette') { return route.fulfill({ json: { entries: [], entityJump: true }, headers: { ETag: '"v1"' } }); }
+    if (p === '/api/nav/palette/entities') {
+      return route.fulfill({ json: { status: 'ok', results: [{ type: 'FORUM', id: 1, title: 'Alpha forum', route: '/forums/1' }, { type: 'FORUM', id: 2, title: 'Alpha two', route: '/forums/2' }] } });
+    }
+    if (p === '/api/v1/me/palette-types') {
+      await held; // the "Search in" answer is late: it lands after the highlight has been placed
+      return route.fulfill({ json: { types: [{ key: 'Forum', label: 'Forums', defaultOn: true, on: true }, { key: 'Web', label: 'Web search', defaultOn: true, on: true }] } });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.goto(fixtureUrl('omnibar.html', testInfo) + '&features=' + encodeURIComponent('jump heuresis'));
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('alpha');
+  await expect(page.locator('#command-palette-results [role="option"]')).toHaveCount(2);
+  return release;
+}
+
+test('a late refresh keeps the header highlight, so Enter and Ctrl+Enter still open nothing (#233)', async ({ page }, testInfo) => {
+  const release = await openLateRefresh(page, testInfo);
+  await page.keyboard.press('ArrowUp'); // from row 0: the Records header
+  const before = await toggle(page, 'Records').getAttribute('id');
+  expect(await activeH(page)).toBe(before);
+  release(); // the late answer re-renders the list (adds the Web row) under the highlighted header
+  await expect(page.locator('[data-web-handoff]')).toHaveCount(1);
+  const after = await toggle(page, 'Records').getAttribute('id');
+  expect(after).not.toBe(before); // a brand-new header element...
+  expect(await activeH(page)).toBe(after); // ...and the highlight followed it
+  const opened = [];
+  page.context().on('page', (p) => opened.push(p));
+  await page.keyboard.press('Control+Enter');
+  await page.waitForTimeout(300);
+  expect(opened).toHaveLength(0);
+  await expect(page).toHaveURL(/omnibar\.html/);
+  await page.keyboard.press('Enter');
+  await expect(toggle(page, 'Records')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page).toHaveURL(/omnibar\.html/);
+});
+
+// With the highlighted header's group collapsed no row is selected; the refresh must not auto-pick one.
+test('a late refresh keeps the highlight on a collapsed group\'s header; Enter expands it, opens nothing (#233)', async ({ page }, testInfo) => {
+  const release = await openLateRefresh(page, testInfo);
+  await toggle(page, 'Records').click(); // collapse: the only group, so no visible row is selected
+  await page.locator('#heuresis-input').focus();
+  await page.keyboard.press('ArrowDown'); // first stop is the (collapsed) header
+  expect(await activeH(page)).toBe(await toggle(page, 'Records').getAttribute('id'));
+  release(); // the late answer adds the Web row after the collapsed group
+  await expect(page.locator('[data-web-handoff]')).toHaveCount(1);
+  expect(await activeH(page)).toBe(await toggle(page, 'Records').getAttribute('id'));
+  const opened = [];
+  page.context().on('page', (p) => opened.push(p));
+  await page.keyboard.press('Control+Enter');
+  await page.waitForTimeout(300);
+  expect(opened).toHaveLength(0);
+  await page.keyboard.press('Enter');
+  await expect(toggle(page, 'Records')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page).toHaveURL(/omnibar\.html/);
+});
