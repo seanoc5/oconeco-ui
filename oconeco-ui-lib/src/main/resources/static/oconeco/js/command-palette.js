@@ -1244,6 +1244,9 @@
     // Keyboard stop on a group header (issue #228, every theme). Focus stays in the input; the header is
     // exposed through aria-activedescendant like a row. Null when a row (or nothing) is the active stop.
     var activeHeader = null;
+    // The highlighted header's group key. The element is replaced on every re-render, so identity is
+    // kept by key and restored after the render (issue #233); a header that is gone clears the highlight.
+    var activeHeaderKey = null;
 
     function currentActiveHeader() {
         if (activeHeader && !resultsList.contains(activeHeader)) {
@@ -1255,6 +1258,7 @@
     function setActiveHeader(header) {
         var old = activeHeader;
         activeHeader = header;
+        activeHeaderKey = header ? header.dataset.groupKey : null;
         if (old && old !== header && old.firstChild) {
             old.firstChild.style.outline = '';
         }
@@ -1290,6 +1294,7 @@
     function applyCollapsedGroups() {
         var headers = resultsList.querySelectorAll('[data-group-key]');
         if (headers.length === 0) {
+            restoreActiveHeader(headers);
             return;
         }
         var state = loadGroupState();
@@ -1297,7 +1302,8 @@
         Array.prototype.forEach.call(headers, function (header) {
             paintGroup(header, !!state[groupStateKey(tab, header.dataset.groupKey)]);
         });
-        if (isRowCollapsed(activeIndex)) {
+        restoreActiveHeader(headers);
+        if (!currentActiveHeader() && isRowCollapsed(activeIndex)) {
             var next = -1;
             for (var i = 0; i < currentResults.length; i++) {
                 if (!isRowCollapsed(i)) {
@@ -1309,6 +1315,36 @@
             updateActiveHighlight();
             syncActiveDescendant();
         }
+    }
+
+    /**
+     * After a render: puts the header highlight back on the same group's new header (by key, not index).
+     * If that header is gone (or the user never moved the highlight) the header highlight is dropped, and
+     * a manually placed highlight is cleared rather than left to fall onto whatever row index is current,
+     * so Enter can never open a row the user did not highlight.
+     */
+    function restoreActiveHeader(headers) {
+        if (activeHeaderKey === null) {
+            return;
+        }
+        var found = null;
+        if (!autoActive) {
+            Array.prototype.forEach.call(headers, function (header) {
+                if (header.dataset.groupKey === activeHeaderKey && header.firstChild.classList.contains('oc-group-toggle')) {
+                    found = header;
+                }
+            });
+        }
+        if (found) {
+            setActiveHeader(found);
+        } else {
+            activeHeader = null;
+            activeHeaderKey = null;
+            if (!autoActive) {
+                activeIndex = -1;
+            }
+        }
+        updateActiveHighlight();
     }
 
     /** Collapses (`force` true), expands (false) or flips (null) a group, then reports it once if it changed. */
@@ -2405,10 +2441,14 @@
         } else if (event.key === 'Tab' && MODE_ORDER.length === 1) {
             // Command only: nothing to cycle, so Tab is an ordinary Tab (no preventDefault) and closes the list behind it.
             closeOmnibar();
-        } else if (currentActiveHeader() && !event.altKey && !event.ctrlKey && !event.metaKey
-            && (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'Enter')) {
-            // A group header is the active stop: Left collapses, Right expands, Enter flips it.
+        } else if (currentActiveHeader() && (event.key === 'Enter'
+            || (!event.altKey && !event.ctrlKey && !event.metaKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')))) {
+            // A group header is the active stop: Left collapses, Right expands, a plain Enter flips it.
+            // Enter with any modifier (Ctrl/Cmd, Shift, Alt) opens nothing: a header is not a result (issue #233).
             event.preventDefault();
+            if (event.key === 'Enter' && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) {
+                return;
+            }
             toggleGroup(activeHeader, event.key === 'Enter' ? null : event.key === 'ArrowLeft');
         } else if (event.key === 'ArrowDown') {
             event.preventDefault();
@@ -2570,7 +2610,7 @@
         if (!heuresisFoot) {
             return;
         }
-        var active = resultsList.querySelector('[data-index="' + activeIndex + '"]');
+        var active = currentActiveHeader() ? null : resultsList.querySelector('[data-index="' + activeIndex + '"]');
         heuresisFoot.firstChild.textContent = active ? (active.dataset.summary || '') : '';
     }
 
