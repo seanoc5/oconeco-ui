@@ -87,7 +87,14 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
    change: no "Filter" button.** Selects, checkboxes, radios and dates apply at once;
    text applies after `delay:300ms` or on Enter. Collapsed by default unless a filter
    is active; the band shows the count ("Filters (2)"); a real "Clear filters" button
-   shows while one is active.
+   shows while one is active. **The table's search box is `oconeco/table-search`**
+   (`box(...)` on its own, `field(...)` inside the filters panel): search as you type
+   over title and description, the table filters in place, and up to 8 suggestions
+   (title with the match highlighted, a muted snippet) drop under the box from the app's
+   suggest endpoint (`GET <suggestUrl>?q=` returning `role="option"` + `data-href`
+   items; contract in the fragment comment). ↓/↑ move, Enter opens the selected row,
+   Enter with none selected just applies, Esc closes the list, a second Esc leaves the
+   box; Ctrl+/ focuses it. Never hand-write a search input with its own listeners.
 6. **State lives in the URL** (`hx-push-url`, `hx-include` across controls).
    Reloading a filtered, sorted view shows the same rows.
 7. **Inline row expansion** (`e`/F2) for editing. A separate edit page is optional.
@@ -340,7 +347,7 @@ reference pages):
   bar), Ctrl+Q (quits Firefox on Linux), and Ctrl+W/T/N/Tab.
 - Single-letter keys never fire while focus is in an input.
 - **Global keys:** `/` opens the omnibar (always), Ctrl+/ focuses the page's own search
-  box, `?` shows the shortcut list, Ctrl+K opens the omnibar in Command mode (in a Heuresis app:
+  box (`table-search.focus`), `?` shows the shortcut list, Ctrl+K opens the omnibar in Command mode (in a Heuresis app:
   on the last-used tab, see "Omnibar"), Ctrl+J
   opens it in Ask mode, `g` + letter goes to a place, Ctrl+Z / Ctrl+Shift+Z undo/redo
   (outside text fields), and Esc closes the top layer (never navigates).
@@ -423,6 +430,7 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
 - **Favicon:** each app has its own (shape + palette colour: corpusminder square with tri-band, fand-app circle, SAMlytics hexagon, civicstrata shield), SVG + ICO + apple-touch, linked from every layout and the login page (oconeco-ui#117).
 - No footer on working pages; a quiet version number at the menu bottom is fine. Never colour or emphasise a footer.
 - **No right-hand menu.** The right column is an optional details panel that belongs to the page and can close; it is never the only way to reach a place.
+- **Collapse and focus (oconeco-ui#196, `oconeco/frame`):** the left menu collapses to a ~4rem icon rail (button at the menu bottom, `Ctrl+\`); each item shows its label in a hover card, never `title=`. Focus mode (`Ctrl+Shift+\`, header Focus button) hides the menu **and** the details panel; a second press restores exactly the prior frame; the header shows **Exit focus** while on; **Esc never exits it**. Mark the element that opens a detail `data-frame-focus-on="drill"` to let auto focus enter focus on a narrow main area (under ~1100 px; the **Auto focus** switch saves per user). The menu is `data-frame="sidebar"`, the right panel `data-frame="details"`, items `data-frame-item` with `data-frame-label` text; load `frame.css` and `frame.js`, render the `<html>` classes from `panelStates` (fragment comment has the expression). `lg`+ only; below it the drawer is unchanged. State is per user in the panel-prefs store (`frame.sidebar`, `frame.focus`, `frame.autofocus`), never `localStorage`.
 
 ## Colour and themes
 

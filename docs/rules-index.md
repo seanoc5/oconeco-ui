@@ -14,7 +14,7 @@
 
 ## Counts
 
-221 rules in 16 areas (GEN 11, FRM 12, TBL 55, PGR 5, FLT 5, PNL 12, DET 15, FRS 16, JOB 6, KEY 23, OMN 13, NAV 8, COL 11, VIZ 4, MOB 10, TPL 14); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
+222 rules in 16 areas (GEN 11, FRM 13, TBL 55, PGR 5, FLT 5, PNL 12, DET 15, FRS 16, JOB 6, KEY 24, OMN 13, NAV 8, COL 11, VIZ 4, MOB 10, TPL 14); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
 
 ## General (GEN)
 
@@ -48,6 +48,7 @@
 | UI-FRM-10 | No right-hand menu: the right column is an optional details panel that belongs to the page, can close or collapse below the main column, and is never the only way to reach a place. | SK App chrome; POL §8 | 2026-10-31 | L3 |
 | UI-FRM-11 | Every app: coloured left menu (medium to dark), lightly tinted main area in the same colour family (never plain white), omnibar top-centre, Focused/Complete toggle; bold enough to show hierarchy, not "airy". | SK Colour and themes; `app-palettes.md` | 2026-10-15 | app colours |
 | UI-FRM-12 | The app's default menu colours: corpusminder Charcoal + green/blue/gold tri-band, fand-app green, civicstrata blue, SAMlytics teal with a dark teal menu, spring-search-tempo slate/indigo. Dark menus keep their backgrounds; the active item gets a 3–4px left-edge stripe in the app's logo colour via `--menu-active-edge`. | SK Colour and themes; POL §12 | 2026-11-08 | #52 |
+| UI-FRM-13 | The left menu collapses to a ~4rem icon rail (button at the menu bottom, `Ctrl`+`\`; hover card per item, never `title=`) and focus mode (`Ctrl`+`Shift`+`\`) hides the menu and the details panel, restoring exactly the prior frame on the second press; Exit focus is always in the header, Esc never exits it; `lg`+ only; state per user on the server (`frame.sidebar`, `frame.focus`, `frame.autofocus`), never `localStorage`. | SK App chrome; POL §8 | 2026-12-09 | #196 |
 
 ## Tables (TBL)
 
@@ -129,6 +130,9 @@
 | UI-FLT-03 | Text search is debounced (`delay:300ms`). | SK Tables 5 | 2026-10-07 | skill v1 |
 | UI-FLT-04 | Filters apply on change, with no "Filter" button: select, checkbox, radio and date at once, text after `delay:300ms` or on Enter; the request is an in-place htmx GET with `hx-push-url`, back to page 1, keeping sort/cols/size. A `<noscript>` Apply is the only submit button. | SK Tables 5; POL §5 Filters | 2026-12-09 | #191 |
 | UI-FLT-05 | A real "Clear filters" button (`btn-secondary`, not a text link) shows only while a filter is active; it resets every field and applies. Esc inside a field never clears it. | POL §5 Filters | 2026-12-09 | #191 |
+| UI-FLT-06 | The table's search box is `oconeco/table-search` (`box(...)` alone, or `field(...)` inside the filters panel), never a hand-written input: search as you type over title and description, the table filters in place and up to 8 suggestions (highlighted title, muted snippet) drop under the box from an app suggest endpoint (`GET <suggestUrl>?q=`, `role="option"` + `data-href` items). | SK Tables 5; POL §5 Table search | 2026-12-09 | #192 |
+| UI-FLT-07 | The search box is an accessible combobox (`role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`, listbox and option roles) and is `type="text"`, never `type="search"`. | POL §5 Table search | 2026-12-09 | #192 |
+| UI-FLT-08 | Search-box keys: Ctrl+/ focuses it; ↓/↑ move through the suggestions; Enter opens the selected row, with none selected it only applies; Esc closes the list, a second Esc leaves the box. All through `keymap.js`, no raw keydown listener, single letters never fire in the box. | SK Tables 5; POL §5 Table search | 2026-12-09 | #192 |
 
 ## Panels (PNL)
 
@@ -231,6 +235,7 @@
 | UI-KEY-21 | Several tables on one page: `j`/`k` work with nothing focused (first row of the first visible table, or the table whose id is in `data-default-table` on `<main>`); `j` at a last row continues on the next visible table and `k` at a first row goes back; a table opts out with `data-cursor-wrap="stop"`; tables in a folded panel are skipped; Enter, `e` and `o` still need a row focused. | SK Keyboard; POL §4 | 2026-12-06 | #162 |
 | UI-KEY-22 | Panel keys (scope `panel`): Shift+J / Shift+K jump to the next / previous panel header, `z` folds or unfolds the panel holding focus; `j` on a header enters that panel's first visible table, and on a **folded** panel's header does nothing; no key sequence starts with the pager's `]`/`[`. | SK Keyboard; POL §4 | 2026-12-06 | #162, #164 |
 | UI-KEY-23 | Editing keys: `Tab` / `Shift`+`Tab` save the field you leave and move on, `Ctrl`+`S` saves now (and stops the browser's "save page"), `Ctrl`+`Enter` submits (create page, comment box). | SK Keyboard; POL §4 | 2026-10-07 | policy v0.2 |
+| UI-KEY-24 | `Ctrl`+`\` collapses or expands the left menu and `Ctrl`+`Shift`+`\` toggles focus mode (ids `frame.sidebar`, `frame.focus`); not `Ctrl`+`B` (Firefox bookmarks sidebar). | SK App chrome; POL §8 | 2026-12-09 | #196 |
 
 ## Omnibar (OMN)
 

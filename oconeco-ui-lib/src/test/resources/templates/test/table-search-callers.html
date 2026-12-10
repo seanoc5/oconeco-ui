@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Issue #192: the documented usages of oconeco/table-search, as an app's own template calls them. -->
+<div th:fragment="box"><th:block th:replace="~{oconeco/table-search :: box('desk-search', '/desk', ${table}, ${q}, ${suggestUrl}, 'Search title and description')}"></th:block></div>
+<form th:fragment="infilters" id="f"><th:block th:replace="~{oconeco/table-search :: field('desk-search', 'q', ${q}, ${suggestUrl}, null)}"></th:block></form>
+<ul th:fragment="suggest"><th:block th:replace="~{oconeco/table-search :: suggestions(${items})}"></th:block></ul>
+</body>
+</html>
