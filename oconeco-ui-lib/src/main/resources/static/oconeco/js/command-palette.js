@@ -1703,7 +1703,7 @@
         if (result.item.domain) {
             var site = document.createElement('div');
             site.className = 'text-xs text-accent truncate';
-            site.textContent = result.item.domain + ' ↗';
+            site.textContent = result.item.domain;
             left.appendChild(site);
         }
         if (result.item.snippet) {

@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** UI policy §5: the label is the only link, the leading glyph expands the row, click anywhere else expands, no "Show all" (retired, #181), details-panel target. */
+/** UI policy §5: the label and the pop-out icon are the links, the leading glyph expands the row, click anywhere else expands, no "Show all" (retired, #181), details-panel target. */
 class TableRowExpandTest {
     private val engine = TemplateEngine().apply {
         setTemplateResolver(ClassLoaderTemplateResolver().apply {
@@ -39,7 +39,7 @@ class TableRowExpandTest {
         engine.process("oconeco/table", setOf("table(table)"), Context().apply { setVariable("table", b.build()) })
 
     @Test
-    fun `the label is the row's only link and the leading glyph is the expand button`() {
+    fun `the label is the row's one in-cell link and the leading glyph is the expand button`() {
         val html = render(builder().entityIcon("topic"))
         // one label link per row with an href
         assertEquals(2, Regex("data-row-link").findAll(html).count(), html)
@@ -51,7 +51,7 @@ class TableRowExpandTest {
         assertEquals(3, Regex("<button[^>]*data-table-expand-toggle").findAll(html).count(), html)
         assertContains(html, "aria-label=\"Details: First post\"")
         assertContains(html, "aria-expanded=\"false\"")
-        assertFalse(Regex("<a[^>]*aria-label=\"Open ").containsMatchIn(html), html)
+        assertFalse(Regex("<a[^>]*aria-label=\"Open (?!detail page)").containsMatchIn(html), html)
         // the glyph comes from entity-icons: table default 'topic' (hash lines) and the row override 'question'
         assertContains(html, "x1=\"4\" x2=\"20\" y1=\"9\" y2=\"9\"")
         assertContains(html, "M9.09 9a3 3 0 1 1 5.83 1c0 2-3 3-3 3")
@@ -63,7 +63,8 @@ class TableRowExpandTest {
         assertFalse(html.contains("table-expand-chevron"), html)
         assertFalse(html.contains("sr-only\">Expand"), html)
         // header: primary + one column; the detail row spans exactly that
-        assertEquals(2, Regex("<th ").findAll(html.substringBefore("</thead>")).count(), html)
+        // (+ the narrow pop-out column, since the rows have detail URLs; #195)
+        assertEquals(3, Regex("<th ").findAll(html.substringBefore("</thead>")).count(), html)
         // open-but-not-selected row: lighter raised background only, never the accent bar
         assertContains(html, "[&[data-expanded=true]:not([data-selected=true])]:bg-row-hover")
         assertFalse(html.contains("[&[data-expanded=true]]:shadow-"), html)
@@ -73,7 +74,7 @@ class TableRowExpandTest {
         assertContains(html, "[&:not([data-selected=true]):hover]:bg-row-hover")
         // the glyph button points at the row's detail row
         assertContains(html, "aria-controls=\"posts-detail-row-1\"")
-        assertContains(html, "colspan=\"2\"")
+        assertContains(html, "colspan=\"3\"") // primary + 1 column + the pop-out column (#195)
     }
 
     @Test
@@ -129,5 +130,59 @@ class TableRowExpandTest {
         assertFalse(html.contains("data-table-expand"), html)
         assertFalse(html.contains("show-all"), html)
         assertEquals(2, Regex("data-row-link").findAll(html).count(), html)
+    }
+
+    @Test
+    fun `a row with a detail URL gets a pop-out link in a narrow last column, a row without gets none`() {
+        val html = render(builder().entityIcon("topic"))
+        // two rows have an href: two real links, labelled, each with its own "Open detail page (o)" card
+        assertEquals(2, Regex("<a[^>]*data-row-popout").findAll(html).count(), html)
+        assertContains(html, "aria-label=\"Open detail page: First post\"")
+        assertContains(html, "href=\"/posts/1\"")
+        assertEquals(2, Regex("Open detail page \\(o\\)").findAll(html).count(), html)
+        assertContains(html, "id=\"posts-popout-1\"")
+        // the header cell exists once (sr-only text) and every row has a cell, so columns stay aligned
+        assertEquals(1, Regex("<th[^>]*>\\s*<span class=\"sr-only\">Open detail page</span>").findAll(html).count(), html)
+        assertEquals(1, Regex("<td[^>]*text-center[^>]*>\\s*</td>").findAll(html).count(), html)
+        // default variant is the Box arrow (lucide square-arrow-out-up-right)
+        assertContains(html, "M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6")
+        // the lib draws no diagonal arrow
+        assertFalse(html.contains("\u2197") || html.contains("&#8599;"), html)
+    }
+
+    @Test
+    fun `a polled row without a detail URL keeps the pop-out cell so it matches the header`() {
+        fun cells(html: String) = Regex("<td\\b").findAll(html).count()
+        fun poll(b: TableModelBuilder) = engine.process("oconeco/table", setOf("dataRow"),
+            Context().apply { val t = b.build(); setVariable("table", t); setVariable("row", t.rows.single()) })
+        fun one(row: TableRow) = TableModelBuilder("posts", "/posts").primaryColumn("Title")
+            .column("created", "Created", widthRem = 7).rows(listOf(row)).page(0, 20, 1, 1, 1)
+        val withUrl = TableRow(id = 1, primaryHref = "/posts/1", primaryLabel = "First", pollHref = "/posts/1/row")
+        val noUrl = TableRow(id = 3, primaryHref = null, primaryLabel = "No link", pollHref = "/posts/3/row")
+        // the header of a table with the pop-out column has primary + created + pop-out = 3 cells, and a row with a URL renders all 3
+        val headerCells = cells(poll(one(withUrl)))
+        assertEquals(3, headerCells)
+        // inferred from this one row alone, the cell is lost (the bug)
+        assertEquals(headerCells - 1, cells(poll(one(noUrl))))
+        // pinned to the table's setting: same cell count as the header, the pop-out cell empty
+        val pinned = poll(one(noUrl).popoutColumn(true))
+        assertEquals(headerCells, cells(pinned))
+        assertFalse(pinned.contains("data-row-popout"), pinned)
+    }
+
+    @Test
+    fun `a table with no detail URLs draws no pop-out column`() {
+        val b = TableModelBuilder("posts", "/posts").primaryColumn("Title")
+            .rows(listOf(TableRow(id = 1, primaryHref = null, primaryLabel = "No link"))).page(0, 20, 1, 1, 1)
+        assertFalse(render(b).contains("data-row-popout"))
+    }
+
+    @Test
+    fun `the ui-kit variants fragment shows Box arrow, Side panel and Corners with Box arrow as default`() {
+        val html = engine.process("oconeco/popout", setOf("variants()"), Context())
+        for (name in listOf("Box arrow", "Side panel", "Corners")) assertContains(html, name)
+        assertContains(html, "data-popout-variant=\"popout-box\"")
+        assertContains(html, "(default)")
+        assertEquals(1, Regex("\\(default\\)").findAll(html).count(), html)
     }
 }

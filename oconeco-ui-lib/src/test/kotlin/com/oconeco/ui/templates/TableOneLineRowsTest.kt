@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** One-line rows (UI policy §5 "Full by default; rows are one line"): the default markup and the wrapRows opt-out. */
 class TableOneLineRowsTest {
@@ -69,5 +70,35 @@ class TableOneLineRowsTest {
         assertFalse(html.contains("clip-card"), html)
         assertFalse(html.contains("table-layout"), html)
         assertContains(html, "max-width:20rem;overflow-wrap:anywhere;")
+    }
+
+    @Test
+    fun `with row actions and a pop-out column the actions cell and the pop-out cell both stay nowrap`() {
+        val table = TableModelBuilder("posts", "/posts")
+            .primaryColumn("Title")
+            .column("created", "Created", widthRem = 7)
+            .actionsColumn("Actions", "test/row-actions :: actions")
+            .rows(listOf(TableRow(id = 1, primaryHref = "/posts/1", primaryLabel = "A title",
+                cells = mapOf("created" to Cell.text("2026-11-16"))) ))
+            .page(0, 20, 1, 1, 1)
+            .build()
+        val html = engine.process("oconeco/table", setOf("table(table)"), Context().apply { setVariable("table", table) })
+        // the table-level rule reaches the second-to-last cell (the actions cell, now before the pop-out cell)
+        assertContains(html, "[&amp;&gt;tbody&gt;tr&gt;td:nth-last-child(2)]:whitespace-nowrap")
+        // the actions cell is directly followed by the pop-out cell, which is itself nowrap
+        assertTrue(Regex("data-cell=\"actions\"[^>]*>.*?</td>\\s*<td[^>]*whitespace-nowrap[^>]*data-cell=\"popout\"", RegexOption.DOT_MATCHES_ALL).containsMatchIn(html), html)
+    }
+
+    @Test
+    fun `without a pop-out column the last cell is the actions cell and stays nowrap`() {
+        val table = TableModelBuilder("posts", "/posts")
+            .primaryColumn("Title")
+            .actionsColumn("Actions", "test/row-actions :: actions")
+            .rows(listOf(TableRow(id = 1, primaryHref = null, primaryLabel = "A title")))
+            .page(0, 20, 1, 1, 1)
+            .build()
+        val html = engine.process("oconeco/table", setOf("table(table)"), Context().apply { setVariable("table", table) })
+        assertContains(html, "[&amp;&gt;tbody&gt;tr&gt;td:last-child]:whitespace-nowrap")
+        assertFalse(html.contains("nth-last-child"), html)
     }
 }

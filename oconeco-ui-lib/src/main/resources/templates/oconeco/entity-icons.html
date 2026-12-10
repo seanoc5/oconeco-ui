@@ -218,6 +218,33 @@
         <circle cx="12" cy="12" r="4" fill="currentColor"/>
     </g>
 
+    <!-- Row pop-out icon (issue #195, UI policy §5): "open the detail page". Three named variants; `popout`
+         is the shipped default and a copy of the Box arrow paths; to change the default, give it another variant's paths. -->
+    <!-- popout / popout-box "Box arrow": lucide square-arrow-out-up-right -->
+    <g th:case="'popout'">
+        <path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/>
+        <path d="m21 3-9 9"/>
+        <path d="M15 3h6v6"/>
+    </g>
+    <g th:case="'popout-box'">
+        <path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/>
+        <path d="m21 3-9 9"/>
+        <path d="M15 3h6v6"/>
+    </g>
+    <!-- popout-panel "Side panel": lucide panel-right-open -->
+    <g th:case="'popout-panel'">
+        <rect width="18" height="18" x="3" y="3" rx="2"/>
+        <path d="M15 3v18"/>
+        <path d="m10 15-3-3 3-3"/>
+    </g>
+    <!-- popout-corners "Corners": lucide maximize-2 -->
+    <g th:case="'popout-corners'">
+        <polyline points="15 3 21 3 21 9"/>
+        <polyline points="9 21 3 21 3 15"/>
+        <line x1="21" x2="14" y1="3" y2="10"/>
+        <line x1="3" x2="10" y1="21" y2="14"/>
+    </g>
+
     <g th:case="*"></g>
 </svg>
 
