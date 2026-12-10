@@ -40,6 +40,10 @@ async function open(page, testInfo, opts = {}) {
     }
     if (/\/api\/agent\/sessions\/[^/]+\/events$/.test(p)) {
       if (opts.eventsGate && !new URL(page.url()).pathname.endsWith('/ask-page.html')) { await opts.eventsGate; }
+      if (opts.partialStream && !new URL(page.url()).pathname.endsWith('/ask-page.html')) {
+        // part of an answer and no `done`: the panel is still mid-answer
+        return route.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream' }, body: sse([['token', { content: 'A body ' }]]) });
+      }
       return route.fulfill({
         status: 200,
         headers: { 'Content-Type': 'text/event-stream' },
@@ -234,6 +238,29 @@ test('a bfcache restore after Full page resets the panel: not busy, no working t
   await expect(page.locator('#omnibar-ask-panel button[type="submit"], #omnibar-ask-panel button:has-text("Send")').first()).toBeEnabled();
   await expect(page.locator('#omnibar-ask-fullpage')).toBeEnabled();
   release();
+});
+
+test('Full page mid-answer, then a bfcache restore: the cut-off answer is marked interrupted, with a link to the page', async ({ page }, testInfo) => {
+  await open(page, testInfo, { openin: 'panel', partialStream: true });
+  await askFromKeyboard(page, 'What is a corpus?');
+  const log = page.locator('#omnibar-ask-panel [role="log"]');
+  await expect(log).toContainText('A body '); // part of the answer has streamed
+  // Stay on this page: the navigation Full page starts is not followed, as with a bfcache page that was left.
+  await page.evaluate(() => window.navigation.addEventListener('navigate', (e) => { if (e.cancelable) { e.preventDefault(); } }));
+  await page.locator('#omnibar-ask-fullpage').click();
+  await expect(page.locator('#omnibar-ask-fullpage')).toBeEnabled();
+  await persistedPageshow(page);
+  const note = log.locator('[data-ask-interrupted]');
+  await expect(note).toContainText('Answer interrupted');
+  await expect(note.locator('a')).toHaveAttribute('href', /ask-page\.html\?running=1&s=s1/);
+});
+
+test('a bfcache restore after a finished answer adds no interrupted note', async ({ page }, testInfo) => {
+  await open(page, testInfo, { openin: 'panel' });
+  await askFromKeyboard(page, 'What is a corpus?');
+  await expect(page.locator('#omnibar-ask-panel [role="log"]')).toContainText('A body of texts.');
+  await persistedPageshow(page);
+  await expect(page.locator('[data-ask-interrupted]')).toHaveCount(0);
 });
 
 test('a non-persisted pageshow (a normal load) leaves the panel alone', async ({ page }, testInfo) => {

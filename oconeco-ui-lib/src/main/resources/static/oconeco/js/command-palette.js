@@ -316,6 +316,7 @@
     // before) and <meta name="oconeco-ask-open-in" content="page|panel"> (the viewer's saved choice; absent or
     // anything else = page, the default). The Heuresis dialog's own saved `askIn` wins once the viewer changes it.
     var askOpenInChoice = null; // 'page' | 'panel' once the viewer picked one in this page load
+    var askMovedMidAnswer = false; // Full page was pressed while an answer was still streaming
     var askHandOverPending = false; // "Full page" was pressed before the session id arrived
     function metaContent(name) {
         var el = document.querySelector('meta[name="' + name + '"]');
@@ -3262,9 +3263,32 @@
         }
     }
 
+    /** A restored panel must not show a cut-off answer as if it were complete: say where the rest went. */
+    function noteAnswerMovedToPage() {
+        var url = askSessionId !== null ? askPageUrl(askSessionId) : null;
+        var note = document.createElement('div');
+        note.className = 'text-xs text-ink-muted';
+        note.setAttribute('data-ask-interrupted', '');
+        note.appendChild(document.createTextNode('Answer interrupted: it moved to the full page. '));
+        if (url) {
+            var link = document.createElement('a');
+            link.href = url;
+            link.className = 'underline';
+            link.textContent = 'Open it';
+            note.appendChild(link);
+        }
+        askLog.appendChild(note);
+        askLog.scrollTop = askLog.scrollHeight;
+    }
+
     window.addEventListener('pageshow', function (event) {
         if (event.persisted) {
+            var interrupted = askMovedMidAnswer;
+            askMovedMidAnswer = false;
             resetAskNavigationState();
+            if (interrupted && askLog) {
+                noteAnswerMovedToPage();
+            }
         }
     });
 
@@ -3385,6 +3409,7 @@
             }
             return;
         }
+        askMovedMidAnswer = askBusy; // still streaming: a restore must say the answer was cut off
         resetAskNavigationState(); // the panel keeps no live state behind us; a cancelled navigation leaves it idle
         window.location.assign(askPageUrl(askSessionId));
     }
