@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
-<!--
+<!--/*
  oconeco/filters (oconeco-ui#191, UI policy section 5 "Filters"): the one filter panel for every
  table. Every change applies at once, so there is no "Filter" button.
 
@@ -9,7 +9,7 @@
  controller must answer an htmx request with `oconeco/table :: table`, see TableFragmentRequest):
 
    <th:block th:replace="~{oconeco/filters :: panel('desk-filters', '/desk', ${table}, ${activeFilterCount}, ~{:: desk-fields})}"></th:block>
-   <th:block th:if="false">   <!-- defines the fields without rendering them a second time, outside the form -->
+   <th:block th:if="false">   (this wrapper defines the fields without rendering them a second time, outside the form)
    <th:block th:fragment="desk-fields">
        <label class="flex flex-col gap-1 text-xs text-ink-muted">Stage
            <select name="stage" class="ui-select">
@@ -22,7 +22,7 @@
        </label>
    </th:block>
    </th:block>
-   <script src="/oconeco/js/filters.js" defer></script>      <!-- after panel.js and keymap.js -->
+   <script src="/oconeco/js/filters.js" defer></script>      (load it after panel.js and keymap.js)
 
  A th:fragment written in the page renders where it sits as well as inside the form, so wrap it in
  th:if="false" (above) or keep it in its own fragments file: `~{desk/filters :: fields}`.
@@ -47,7 +47,7 @@
    - the panel is collapsed unless a filter is active; a saved open/closed state still wins (panel.js).
    - `f` toggles the panel (keymap id filters.toggle).
    - No script: the form is a plain GET and the <noscript> Apply button submits it.
--->
+*/-->
 <th:block th:fragment="panel(id, action, table, activeCount, fields)"
           th:replace="~{oconeco/panel :: panelopen(${id}, ${activeCount != null and activeCount > 0 ? 'Filters (' + activeCount + ')' : 'Filters'}, null, null, null, ~{oconeco/filters :: form(${id}, ${action}, ${table}, ${activeCount}, ${fields})}, null, null, 'h2', ${activeCount != null and activeCount > 0})}"></th:block>
 

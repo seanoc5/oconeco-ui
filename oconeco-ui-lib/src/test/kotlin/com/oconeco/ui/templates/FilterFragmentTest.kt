@@ -86,4 +86,21 @@ class FilterFragmentTest {
         assertContains(form, """name="stage"""")
         assertContains(form, """name="q"""")
     }
+    @Test
+    fun `the usage comment in the template file stays a comment and leaks no markup`() {
+        val html = engine.process("oconeco/filters", Context().apply {
+            setVariable("id", "x-filters")
+            setVariable("action", "/x")
+            setVariable("fields", "test/filters-fields")
+            setVariable("table", TableModelBuilder("desk", "/desk").primaryColumn("Name", sortKey = "name").inPlace().build())
+            setVariable("activeCount", 0)
+        })
+        val outsideForm = html.replace(Regex("(?s)<form.*?</form>"), "")
+        assertFalse(outsideForm.contains("name=\"stage\""), html)
+        assertFalse(outsideForm.contains("name=\"q\""), html)
+        assertFalse(outsideForm.contains("<script"), html)
+        assertFalse(html.contains("-->".let { "*/$it" }), html)
+        assertFalse(outsideForm.replace(Regex("(?s)<!--.*?-->"), "").contains("-->"), html)
+        assertFalse(html.contains("USAGE"), html)
+    }
 }
