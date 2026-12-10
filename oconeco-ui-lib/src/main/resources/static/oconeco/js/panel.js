@@ -19,7 +19,8 @@
  * the first `[data-pinned-header]` or the `--oc-header-h` custom property). Taller content scrolls
  * inside the body. The FIRST such panel on the page that holds a data-fill table or tree is the
  * "primary" table and is further capped at 90% of the space between its top edge and the window's
- * bottom; any later table panel gets the 95% cap only. The cap is an inline max-height, never a
+ * bottom (skipped when under 240px of that space is left, i.e. the table starts below the fold); any
+ * later table panel gets the 95% cap only. The cap is an inline max-height, never a
  * height, so content shorter than the cap leaves no blank space. A height the viewer dragged (or a
  * saved one, rendered as an inline height) always wins, in either direction: the cap is dropped for
  * that panel and the automatic size is never saved. Refit on window resize, on htmx swaps inside the
@@ -97,6 +98,7 @@
     var WINDOW_CAP = 0.95;   // no panel taller than this share of the window
     var TABLE_SHARE = 0.9;   // the primary table's share of the space below its top
     var GAP_PX = 8;          // breathing room under the primary table
+    var MIN_TABLE_PX = 240;  // below this much room the 90% rule is skipped (table is below the fold)
 
     function pinnedHeaderPx() {
         var el = document.querySelector('[data-pinned-header]');
@@ -131,8 +133,12 @@
         var chrome = section.offsetHeight - body.offsetHeight; // band, borders
         var cap = WINDOW_CAP * (vh - header) - chrome;
         if (primary) {
-            var top = Math.max(section.getBoundingClientRect().top, header);
-            cap = Math.min(cap, TABLE_SHARE * (vh - top) - chrome - GAP_PX);
+            // The top is measured on the document, not the scrolled view, so scrolling never changes
+            // the answer. A table that starts too near or past the window's bottom has no "space
+            // below" to fill: it keeps the 95% cap only, rather than being squashed.
+            var docTop = section.getBoundingClientRect().top + window.pageYOffset;
+            var share = TABLE_SHARE * (vh - Math.max(docTop, header)) - chrome - GAP_PX;
+            if (share >= MIN_TABLE_PX) cap = Math.min(cap, share);
         }
         body.style.maxHeight = Math.max(Math.floor(cap), 80) + 'px';
         body.style.overflowY = body.querySelector('[data-fill]') ? '' : 'auto';

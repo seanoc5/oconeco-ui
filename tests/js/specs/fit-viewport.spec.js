@@ -48,9 +48,6 @@ for (const size of SIZES) {
 
     test('the primary table fills ~90% of the space below its top, rows scroll inside', async ({ page }, testInfo) => {
       await open(page, testInfo, size);
-      await page.evaluate(() => document.getElementById('primary').scrollIntoView({ block: 'start' }));
-      await page.evaluate(() => window.dispatchEvent(new Event('resize')));
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       const r = await page.evaluate(() => {
         const s = document.getElementById('primary');
         const rect = s.getBoundingClientRect();
@@ -64,6 +61,20 @@ for (const size of SIZES) {
       expect(r.height / free).toBeLessThanOrEqual(0.9);
       expect(r.inner).toBe(true);                    // the table, not the card, scrolls
       expect(r.pagerBottom).toBeLessThanOrEqual(r.vh); // pager stays in view
+    });
+
+    test('a primary table that starts below the fold is not squashed', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      await page.evaluate(() => {
+        const spacer = document.createElement('div');
+        spacer.style.height = (window.innerHeight + 200) + 'px';
+        document.querySelector('main').prepend(spacer);
+        window.dispatchEvent(new Event('resize'));
+      });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const b = await box(page, 'primary');
+      expect(b.section).toBeGreaterThan(size.height * 0.5);
+      expect(b.section).toBeLessThanOrEqual(Math.floor(size.height * 0.95) + 1);
     });
 
     test('a later table gets the 95% cap only', async ({ page }, testInfo) => {
