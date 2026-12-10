@@ -31,6 +31,7 @@ async function open(page, testInfo, opts = {}) {
     if (p === '/api/agent/sessions' && req.method() === 'POST') {
       log.creates.push(JSON.parse(req.postData()));
       if (opts.createGate) { await opts.createGate; }
+      if (opts.failCreate) { return route.fulfill({ status: 500, body: '' }); }
       return route.fulfill({ json: { sessionId: 's1' } });
     }
     if (/\/api\/agent\/sessions\/[^/]+\/messages$/.test(p)) {
@@ -148,6 +149,13 @@ test('closing the panel cancels a Full page still waiting for its session id', a
   release();
   await page.waitForTimeout(300);
   expect(page.url()).toContain('omnibar.html'); // no navigation after the panel was dismissed
+});
+
+test('a failed create leaves Full page disabled, since there is no session to hand over', async ({ page }, testInfo) => {
+  await open(page, testInfo, { openin: 'panel', failCreate: true });
+  await askFromKeyboard(page, 'What is a corpus?');
+  await expect(page.locator('#omnibar-ask-panel [role="log"]')).toContainText('Ask failed (500).');
+  await expect(page.locator('#omnibar-ask-fullpage')).toBeDisabled();
 });
 
 test('an app without an Ask page keeps today\'s behaviour: the panel, and no Full page button', async ({ page }, testInfo) => {

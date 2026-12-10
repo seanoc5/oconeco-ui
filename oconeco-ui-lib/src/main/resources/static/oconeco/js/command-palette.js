@@ -3393,6 +3393,9 @@
                 showAskPanel();
                 askSessionId = null;
                 askLog.innerHTML = '';
+                if (askFullPageBtn) {
+                    askFullPageBtn.disabled = true; // nothing to hand over: the session was never created
+                }
                 addAskTurn(query);
                 setAskBusy(false);
                 addAskNote(e && e.message ? e.message : 'Ask is unavailable right now.');
@@ -3451,6 +3454,9 @@
                     return; // replaced by a newer question: it owns the panel
                 }
                 askHandOverPending = false; // the button stays disabled: there is no session to hand over until the next question
+                if (askFullPageBtn) {
+                    askFullPageBtn.disabled = true;
+                }
                 var stopped = askStoppedRun === run;
                 if (!stopped) {
                     askWorkEnd();
