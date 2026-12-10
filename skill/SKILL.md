@@ -117,7 +117,12 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
     `oconeco/column-chooser :: chooser(table)`, corpusminder #1283/#1329; formerly the
     "Columns" chooser): a Rows per
     page section, then Columns (pick **and order**: `cols=` order is the column order; move up/down or Alt+↑/↓, Reset to default), and any future setting (density, …) as another section. Never
-    a separate page-size `<select>` or another settings button.
+    another settings button.
+    **The pager also has a `Rows` select** (decided 2026-12-09, oconeco-ui#193; reverses the old
+    "never a separate page-size select"): at the right of the bottom pager from `sm` up, hidden below.
+    It applies at once, goes back to page 1 and saves the same view pref as the menu's section, which
+    stays. The pager's page number is an editable box (Enter or blur goes there; out of range clamps to
+    1..last; a non-number puts the current page back); `oconeco/table` renders both, never hand-roll them.
 11. View preferences (columns, density, page size, engines, filter panel open) go
     server-side, in `user_view_prefs(user_id, view_key, prefs jsonb)` once it exists.
     Never `localStorage`, except for throwaway UI state. Each save replaces the whole
@@ -310,7 +315,7 @@ reference pages):
   opens it in Ask mode, `g` + letter goes to a place, Ctrl+Z / Ctrl+Shift+Z undo/redo
   (outside text fields), and Esc closes the top layer (never navigates).
 - **Table keys:** ↑↓ or `j`/`k` move the cursor, Enter opens (Ctrl+Enter in a new
-  tab), `e`/F2 edits inline, Space selects (Shift+↑↓ extends), `[` `]` page, `f` toggles
+  tab), `e`/F2 edits inline, Space selects (Shift+↑↓ extends), `[` `]` page (the lib's `table-expand.js` wires them for the focused table, else `data-default-table`, else the page's only paged table), `f` toggles
   filters, `i` shows the hover card.
 - **Several tables on one page:** `j`/`k` work with nothing focused (the first row of the first
   visible table, or the table whose id is in `data-default-table` on `<main>`; arrows keep

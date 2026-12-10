@@ -646,6 +646,98 @@
         document.addEventListener('DOMContentLoaded', bindAllTables);
     }
 
+    // ---- Pager (issue #193) -------------------------------------------------------------------
+    // oconeco/table :: pager renders each bar with data-pager-bar plus data-page / data-pages (1-based
+    // current, last), data-page-href (the pager link with __PAGE__ = the 0-based page), data-size-href
+    // (page 0 with __SIZE__) and, for an in-place table, data-in-place + data-swap-target (+ hx-push-url
+    // and hx-indicator, which htmx reads off the bar when it is the request's source element).
+    // The page box, the Rows select and the [ ] keys all go through pagerGo()/pagerSetSize() below.
+    function pagerBarOf(el) {
+        return el && el.closest ? el.closest('[data-pager-bar]') : null;
+    }
+
+    function pagerNavigate(bar, href) {
+        if (bar.getAttribute('data-in-place') === 'true' && window.htmx) {
+            window.htmx.ajax('GET', href, { source: bar, target: bar.getAttribute('data-swap-target'), swap: 'outerHTML' });
+        } else {
+            window.location.assign(href);
+        }
+    }
+
+    // Goes to 1-based [page], clamped to 1..last. Returns true when it navigated (false: already there,
+    // or the bar has no link template).
+    function pagerGo(bar, page) {
+        var pages = parseInt(bar.getAttribute('data-pages'), 10) || 1;
+        var current = parseInt(bar.getAttribute('data-page'), 10) || 1;
+        var template = bar.getAttribute('data-page-href');
+        var target = Math.min(Math.max(page, 1), pages);
+        if (!template || target === current) return false;
+        pagerNavigate(bar, template.replace('__PAGE__', String(target - 1)));
+        return true;
+    }
+
+    function pagerSetSize(bar, size) {
+        var template = bar.getAttribute('data-size-href');
+        if (!template || !(size > 0)) return;
+        // view-prefs-toolbar.js listens: it saves the page-size view pref (and syncs the form's size field).
+        document.dispatchEvent(new CustomEvent('oconeco:page-size-change', { detail: { size: size, source: bar } }));
+        pagerNavigate(bar, template.replace('__SIZE__', String(size)));
+    }
+
+    // Typed page number: digits only; anything else puts the current number back.
+    function pagerCommitInput(input) {
+        var bar = pagerBarOf(input);
+        if (!bar || input.getAttribute('data-pager-busy') === 'true') return;
+        var current = parseInt(bar.getAttribute('data-page'), 10) || 1;
+        var raw = input.value.trim();
+        if (/^\d+$/.test(raw) && pagerGo(bar, parseInt(raw, 10))) {
+            // The swap replaces the bar; the flag stops Enter + the blur that follows from navigating twice.
+            input.setAttribute('data-pager-busy', 'true');
+            return;
+        }
+        input.value = String(current);
+    }
+
+    document.addEventListener('focusout', function (event) {
+        if (event.target.matches && event.target.matches('[data-pager-input]')) pagerCommitInput(event.target);
+    });
+
+    document.addEventListener('change', function (event) {
+        var select = event.target;
+        if (!select.matches || !select.matches('[data-pager-size]')) return;
+        var bar = pagerBarOf(select);
+        if (bar) pagerSetSize(bar, parseInt(select.value, 10));
+    });
+
+    // The table the [ ] keys act on: the one holding focus, else the page's data-default-table, else the
+    // only table on the page that has a pager. Null when none (the keys then do nothing).
+    function pagerBarForKeys() {
+        var wrap = null;
+        var active = document.activeElement;
+        if (active && active.closest) wrap = active.closest('[data-table-wrap]');
+        if (!wrap) {
+            var holder = document.querySelector('[data-default-table]');
+            var wanted = holder ? holder.getAttribute('data-default-table') : null;
+            var table = wanted ? document.getElementById(wanted) : null;
+            wrap = table && table.closest ? table.closest('[data-table-wrap]') : (wanted ? document.getElementById(wanted + '-wrap') : null);
+        }
+        if (!wrap) {
+            var wraps = Array.from(document.querySelectorAll('[data-table-wrap]')).filter(function (w) { return w.querySelector('[data-pager-bar]'); });
+            if (wraps.length === 1) wrap = wraps[0];
+        }
+        return wrap ? wrap.querySelector('[data-pager-bar]') : null;
+    }
+
+    function pagerKey(delta) {
+        return function (event) {
+            var bar = pagerBarForKeys();
+            if (!bar) return;
+            var current = parseInt(bar.getAttribute('data-page'), 10) || 1;
+            var pages = parseInt(bar.getAttribute('data-pages'), 10) || 1;
+            if (pagerGo(bar, current + delta)) event.preventDefault();
+        };
+    }
+
     // Minimal public hook (issue #1477): lets a page-specific script (e.g. forum-review.js) drive
     // expand/collapse programmatically -- for cursor-follow, where j/k should expand the newly
     // focused row without going through the click/toggle path this file already owns.
@@ -754,6 +846,25 @@
             var st = getState(table);
             var row = st.expandedRowId !== null ? getDataRow(table, st.expandedRowId) : focusedDataRow(table);
             if (row && openRowLink(row)) event.preventDefault();
+        }
+    });
+    // Pager keys (issue #193). `[` / `]` collide with no browser shortcut; the single-character rule in
+    // keymap.js keeps them quiet while typing. No `g [` / `g ]` (first/last page): tinykeys fires every
+    // binding a keydown matches, so the `]` ending `g ]` would also fire plain `]` and two navigations race.
+    window.keymap.register({ id: 'table-pager.prev', scope: 'table', keys: ['['], label: 'Previous page', handler: pagerKey(-1) });
+    window.keymap.register({ id: 'table-pager.next', scope: 'table', keys: [']'], label: 'Next page', handler: pagerKey(1) });
+    // Enter in the page box goes to that page. Not a single-character key, so it needs allowWhileTyping.
+    window.keymap.register({
+        id: 'table-pager.go',
+        scope: 'table',
+        keys: ['Enter'],
+        label: 'Go to the typed page number',
+        allowWhileTyping: true,
+        handler: function (event) {
+            if (event.target && event.target.matches && event.target.matches('[data-pager-input]')) {
+                event.preventDefault();
+                pagerCommitInput(event.target);
+            }
         }
     });
 })();

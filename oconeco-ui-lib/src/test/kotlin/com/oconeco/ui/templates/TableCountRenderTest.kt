@@ -32,7 +32,7 @@ class TableCountRenderTest {
     }
 
     private fun countBlock(html: String, position: String): String? =
-        Regex("<div[^>]*data-table-count=\"$position\".*?(?=<div class=\"flex items-center gap-2\"|</div>\\s*</div>|$)", RegexOption.DOT_MATCHES_ALL)
+        Regex("<div[^>]*data-table-count=\"$position\".*?(?=<div class=\"flex items-center gap-3\"|<div class=\"flex items-center gap-2\"|</div>\\s*</div>|$)", RegexOption.DOT_MATCHES_ALL)
             .find(html)?.value
 
     @Test

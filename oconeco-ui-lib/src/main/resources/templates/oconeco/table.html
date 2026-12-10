@@ -32,7 +32,7 @@
  `document.body` where `undo-toast.js` already listens, so no bespoke JS is needed for the request
  or the toast.
 -->
-<div th:fragment="table(table)" th:id="${table.tableId + '-wrap'}" data-fill
+<div th:fragment="table(table)" th:id="${table.tableId + '-wrap'}" data-fill data-table-wrap
      th:attr="data-number-mode=${table.numberToggle} ? 'compact' : null">
 
     <div th:replace="~{:: pager(${table}, 'top')}"></div>
@@ -329,9 +329,12 @@
 <div th:fragment="pager(table, position)"
      th:with="countCls=${position != 'top' or table.topCountMode == 'always'} ? '' : (${table.topCountMode == 'xl'} ? 'hidden xl:inline' : 'hidden'),
                 pageCls=${position != 'top' or table.page.totalPages > 1} ? '' : ${countCls},
-                barCls=${position == 'top' and table.page.totalPages <= 1 and table.topCountMode == 'xl'} ? 'hidden xl:flex' : 'flex'"
+                barCls=${position == 'top' and table.page.totalPages <= 1 and table.topCountMode == 'xl'} ? 'hidden xl:flex' : 'flex',
+                pagerId=${table.tableId + '-pager-' + position}"
      th:if="${table.error == null and !table.tree and (position != 'top' or (table.page.totalElements > 0 and (table.topCountMode != 'off' or table.page.totalPages > 1)))}"
-     th:class="${barCls} + ' items-center justify-between px-4 py-2 text-sm bg-surface-2 ' + (${position == 'top'} ? 'border-b rounded-t-lg' : 'border-t rounded-b-lg') + ' shrink-0'">
+     th:class="${barCls} + ' items-center justify-between px-4 py-2 text-sm bg-surface-2 ' + (${position == 'top'} ? 'border-b rounded-t-lg' : 'border-t rounded-b-lg') + ' shrink-0'"
+     data-pager-bar
+     th:attr="data-table-id=${table.tableId},data-pager-position=${position},data-page=${table.page.number + 1},data-pages=${table.page.totalPages},data-size=${table.page.size},data-page-href=${table.page.pageHrefTemplate},data-size-href=${table.page.sizeHrefTemplate},data-in-place=${table.inPlace} ? 'true' : null,data-swap-target=${table.inPlace} ? ${table.swapTarget} : null,hx-push-url=${table.inPlace} ? 'true' : null,hx-indicator=${table.inPlace} ? ${table.loadingSelector} : null">
     <div class="text-ink-muted" th:attr="data-table-count=${position}">
         <th:block th:if="${table.page.totalElements == 0}"><span class="font-medium" data-count-empty>0 items</span></th:block>
         <th:block th:if="${table.page.totalElements > 0}">
@@ -343,22 +346,52 @@
                 <span> of </span>
                 <span class="font-medium" th:text="${table.page.totalElements}">100</span>
             </span>
-            <span th:class="'mx-2 text-ink-muted ' + ${countCls}">|</span>
-            <span th:class="${pageCls}">
-                <span>Page </span>
-                <span class="font-medium" th:text="${table.page.number + 1}">1</span>
-                <span> of </span>
-                <span class="font-medium" th:text="${table.page.totalPages}">1</span>
-            </span>
+            <!-- One page: no controls, so the plain "Page 1 of 1" stays here. More pages: the page number
+                 lives in the editable box beside Previous/Next (issue #193), not repeated here. -->
+            <th:block th:if="${table.page.totalPages <= 1}">
+                <span th:class="'mx-2 text-ink-muted ' + ${countCls}">|</span>
+                <span th:class="${pageCls}">
+                    <span>Page </span>
+                    <span class="font-medium" th:text="${table.page.number + 1}">1</span>
+                    <span> of </span>
+                    <span class="font-medium" th:text="${table.page.totalPages}">1</span>
+                </span>
+            </th:block>
         </th:block>
     </div>
-    <div th:if="${table.page.totalPages > 1}" class="flex items-center gap-2">
-        <a th:if="${table.page.prevHref != null}" th:href="${table.page.prevHref}" th:attr="hx-get=${table.inPlace} ? ${table.page.prevHref} : null,hx-target=${table.inPlace} ? ${table.swapTarget} : null,hx-swap=${table.inPlace} ? 'outerHTML' : null,hx-push-url=${table.inPlace} ? 'true' : null,hx-indicator=${table.inPlace} ? ${table.loadingSelector} : null" data-pager="prev"
-           class="px-3 py-1.5 text-sm border border-line-strong rounded-md bg-surface text-ink hover:bg-surface-2">Previous</a>
-        <span th:if="${table.page.prevHref == null}" class="px-3 py-1.5 text-sm border border-line-strong rounded-md bg-surface-2 text-ink-muted">Previous</span>
-        <a th:if="${table.page.nextHref != null}" th:href="${table.page.nextHref}" th:attr="hx-get=${table.inPlace} ? ${table.page.nextHref} : null,hx-target=${table.inPlace} ? ${table.swapTarget} : null,hx-swap=${table.inPlace} ? 'outerHTML' : null,hx-push-url=${table.inPlace} ? 'true' : null,hx-indicator=${table.inPlace} ? ${table.loadingSelector} : null" data-pager="next"
-           class="px-3 py-1.5 text-sm border border-line-strong rounded-md bg-surface text-ink hover:bg-surface-2">Next</a>
-        <span th:if="${table.page.nextHref == null}" class="px-3 py-1.5 text-sm border border-line-strong rounded-md bg-surface-2 text-ink-muted">Next</span>
+    <div class="flex items-center gap-3">
+        <!-- Rows per page (issue #193): bottom bar only, from `sm` up, and only when there is more than the
+             smallest size to show. Saves the same view pref as the Save button (view-prefs-toolbar.js);
+             the Table settings menu keeps its own Rows per page section. -->
+        <label th:if="${position == 'bottom' and table.page.totalElements > 0 and not #lists.isEmpty(table.pageSizeOptions) and table.page.totalElements > table.pageSizeOptions[0]}"
+               class="hidden sm:flex items-center gap-1.5 text-ink-muted">
+            <span>Rows</span>
+            <select data-pager-size aria-label="Rows per page"
+                    class="rounded-md border border-line-strong bg-surface text-ink text-sm py-1 pl-2 pr-6">
+                <option th:each="opt : ${table.pageSizeOptions}" th:value="${opt}" th:text="${opt}" th:selected="${opt == table.page.size}">20</option>
+                <option th:unless="${table.pageSizeOptions.contains(table.page.size)}" th:value="${table.page.size}" th:text="${table.page.size}" selected>20</option>
+            </select>
+        </label>
+        <div th:if="${table.page.totalPages > 1}" class="flex items-center gap-2">
+            <a th:if="${table.page.prevHref != null}" th:href="${table.page.prevHref}" th:attr="hx-get=${table.inPlace} ? ${table.page.prevHref} : null,hx-target=${table.inPlace} ? ${table.swapTarget} : null,hx-swap=${table.inPlace} ? 'outerHTML' : null,hx-push-url=${table.inPlace} ? 'true' : null,hx-indicator=${table.inPlace} ? ${table.loadingSelector} : null,data-hover-card-trigger=${pagerId + '-prev-card'}" data-pager="prev"
+               class="px-3 py-1.5 text-sm border border-line-strong rounded-md bg-surface text-ink hover:bg-surface-2">Previous</a>
+            <span th:if="${table.page.prevHref == null}" class="px-3 py-1.5 text-sm border border-line-strong rounded-md bg-surface-2 text-ink-muted">Previous</span>
+            <span class="flex items-center gap-1.5 whitespace-nowrap">
+                <span>Page</span>
+                <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-pager-input
+                       aria-label="Page number" th:value="${table.page.number + 1}"
+                       class="w-[5ch] px-1 py-1 text-center text-sm font-medium border border-line-strong rounded-md bg-surface text-ink"/>
+                <span>of <span class="font-medium" th:text="${table.page.totalPages}">1</span></span>
+            </span>
+            <a th:if="${table.page.nextHref != null}" th:href="${table.page.nextHref}" th:attr="hx-get=${table.inPlace} ? ${table.page.nextHref} : null,hx-target=${table.inPlace} ? ${table.swapTarget} : null,hx-swap=${table.inPlace} ? 'outerHTML' : null,hx-push-url=${table.inPlace} ? 'true' : null,hx-indicator=${table.inPlace} ? ${table.loadingSelector} : null,data-hover-card-trigger=${pagerId + '-next-card'}" data-pager="next"
+               class="px-3 py-1.5 text-sm border border-line-strong rounded-md bg-surface text-ink hover:bg-surface-2">Next</a>
+            <span th:if="${table.page.nextHref == null}" class="px-3 py-1.5 text-sm border border-line-strong rounded-md bg-surface-2 text-ink-muted">Next</span>
+            <!-- Hover cards (never title=) carrying the live key hint; keymap.js fills the <kbd>. -->
+            <div th:if="${table.page.prevHref != null}" th:id="${pagerId + '-prev-card'}" popover="auto" role="tooltip"
+                 class="hidden fixed z-50 rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs text-ink shadow-lg">Previous page <kbd class="btn-kbd-hint" data-keymap-hint="table-pager.prev">[</kbd></div>
+            <div th:if="${table.page.nextHref != null}" th:id="${pagerId + '-next-card'}" popover="auto" role="tooltip"
+                 class="hidden fixed z-50 rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs text-ink shadow-lg">Next page <kbd class="btn-kbd-hint" data-keymap-hint="table-pager.next">]</kbd></div>
+        </div>
     </div>
 </div>
 </body>

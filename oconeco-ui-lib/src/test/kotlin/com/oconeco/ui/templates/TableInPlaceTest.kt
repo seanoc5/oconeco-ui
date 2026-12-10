@@ -42,7 +42,8 @@ class TableInPlaceTest {
         assertContains(html, "hx-push-url=\"true\"")
         assertContains(html, "hx-indicator=\"#widgets-loading\"")
         assertContains(html, "id=\"widgets-loading\"")
-        assertEquals(6, Regex("hx-indicator=").findAll(html).count(), html)
+        // 6 links plus the two pager bars themselves (the source element of a typed-page or Rows request, issue #193)
+        assertEquals(8, Regex("hx-indicator=").findAll(html).count(), html)
         assertContains(html, "hx-get=\"/widgets?")
         // primary sort, one column sort, prev, next on top and bottom pagers: 2 + 2*2 = 6 links
         assertEquals(6, Regex("hx-get=").findAll(html).count(), html)

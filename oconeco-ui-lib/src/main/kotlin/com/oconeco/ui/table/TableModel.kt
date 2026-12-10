@@ -673,7 +673,20 @@ data class TablePage(
     val numberOfElements: Int,
     val prevHref: String? = null,
     val nextHref: String? = null,
+    /**
+     * The same link as [prevHref]/[nextHref] but for any page: its page param holds [PAGE_TOKEN]
+     * (the 0-based page number goes there). The pager's page-number box and the `[` `]` keys (issue
+     * #193) fill it in client side, so every filter/sort/cols param still rides along. Null in a tree.
+     */
+    val pageHrefTemplate: String? = null,
+    /** Like [pageHrefTemplate] for the page-size select: page 0 and [SIZE_TOKEN] as the size. Null in a tree. */
+    val sizeHrefTemplate: String? = null,
 ) {
+    companion object {
+        const val PAGE_TOKEN = "__PAGE__"
+        const val SIZE_TOKEN = "__SIZE__"
+    }
+
     fun hasPrevious(): Boolean = number > 0
     fun hasNext(): Boolean = number < totalPages - 1
     val firstIndex: Long get() = if (numberOfElements == 0) 0 else number.toLong() * size + 1
@@ -1335,6 +1348,8 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         val builtPage = page.copy(
             prevHref = if (!tree && page.hasPrevious()) pageHrefFor(page.number - 1) else null,
             nextHref = if (!tree && page.hasNext()) pageHrefFor(page.number + 1) else null,
+            pageHrefTemplate = if (!tree) buildHref(sort.field, sort.direction, 0, pageToken = TablePage.PAGE_TOKEN) else null,
+            sizeHrefTemplate = if (!tree) buildHref(sort.field, sort.direction, 0, sizeToken = TablePage.SIZE_TOKEN) else null,
         )
         val builtTreeStates = if (tree) TreeRows.states(rows, treeExpandToDepth, treeExpandAncestorsOf) else emptyMap()
         val builtBulkActions = bulkActions.map { pending ->
@@ -1433,6 +1448,8 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         pageNumber: Int,
         path: String = baseUrl,
         extraParams: Map<String, Any?> = emptyMap(),
+        pageToken: String? = null,
+        sizeToken: String? = null,
     ): String {
         val builder = UriComponentsBuilder.fromPath(path)
         (baseParams + extraParams).forEach { (key, value) ->
@@ -1445,8 +1462,8 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
             }
         }
         if (sortField != null) builder.queryParam(sortParamName, encodeQueryValue("$sortField,$direction"))
-        builder.queryParam(pageParamName, pageNumber)
-        builder.queryParam(sizeParamName, page.size)
+        builder.queryParam(pageParamName, pageToken ?: pageNumber)
+        builder.queryParam(sizeParamName, sizeToken ?: page.size)
         // Issue #1283: only when the viewer explicitly set `cols` -- an untouched table (every
         // column at its default visibility) keeps clean sort/page/bulk-action links, same as
         // every other "default means omitted" param here (e.g. ownerMode above).
