@@ -646,6 +646,163 @@
         document.addEventListener('DOMContentLoaded', bindAllTables);
     }
 
+    // ---- Pager (issue #193) -------------------------------------------------------------------
+    // oconeco/table :: pager renders each bar with data-pager-bar plus data-page / data-pages (1-based
+    // current, last), data-page-href (the pager link with __PAGE__ = the 0-based page), data-size-href
+    // (page 0 with __SIZE__) and, for an in-place table, data-in-place + data-swap-target (+ hx-push-url
+    // and hx-indicator, which htmx reads off the bar when it is the request's source element).
+    // The page box, the Rows select and the [ ] keys all go through pagerGo()/pagerSetSize() below.
+    function pagerBarOf(el) {
+        return el && el.closest ? el.closest('[data-pager-bar]') : null;
+    }
+
+    function pagerNavigate(bar, href) {
+        if (bar.getAttribute('data-in-place') === 'true' && window.htmx) {
+            window.htmx.ajax('GET', href, { source: bar, target: bar.getAttribute('data-swap-target'), swap: 'outerHTML' });
+        } else {
+            window.location.assign(href);
+        }
+    }
+
+    // Goes to 1-based [page], clamped to 1..last. Returns true when it navigated (false: already there,
+    // or the bar has no link template).
+    function pagerGo(bar, page) {
+        var pages = parseInt(bar.getAttribute('data-pages'), 10) || 1;
+        var current = parseInt(bar.getAttribute('data-page'), 10) || 1;
+        var template = bar.getAttribute('data-page-href');
+        var target = Math.min(Math.max(page, 1), pages);
+        if (!template || target === current) return false;
+        pagerNavigatingUntil = Date.now() + 1500;
+        pagerRemember(bar);
+        pagerNavigate(bar, template.replace('__PAGE__', String(target - 1)));
+        return true;
+    }
+
+    // The in-place swap replaces the whole table wrap, including the focused row (its id changes on the
+    // next page), so focus drops to <body> and the [ ] keys would lose the table they were paging. Remember
+    // the table (by id, on the bar) and the focused row's index before navigating; pagerRestoreAfterSwap()
+    // puts focus back on that table's row at the same index (clamped; a short last page has fewer rows).
+    var pagerLast = null; // { tableId, index } index -1 = focus was not on a data row
+    function pagerRemember(bar) {
+        var tableId = bar.getAttribute('data-table-id');
+        var table = tableId ? document.getElementById(tableId) : null;
+        var index = -1;
+        if (table && document.activeElement) {
+            var row = document.activeElement.closest ? document.activeElement.closest('tbody > tr') : null;
+            index = row ? getDataRows(table).indexOf(row) : -1;
+        }
+        pagerLast = tableId ? { tableId: tableId, index: index } : null;
+    }
+
+    document.addEventListener('htmx:afterSettle', function () {
+        var last = pagerLast;
+        if (!last || last.index < 0) return;
+        pagerLast = { tableId: last.tableId, index: -1 }; // once per paging action, never on an unrelated swap
+        var table = document.getElementById(last.tableId);
+        if (!table) return;
+        // Only when the swap dropped focus; if the user already moved somewhere else, leave it.
+        var active = document.activeElement;
+        if (active && active !== document.body && document.contains(active)) return;
+        var rows = visibleRows(table);
+        if (rows.length) focusRow(table, rows[Math.min(last.index, rows.length - 1)]);
+    });
+
+    // Previous/Next are plain links htmx handles itself, so they never pass through pagerGo(): record the
+    // table here too, or a mouse click in table b followed by ] pages the default table instead.
+    document.addEventListener('click', function (event) {
+        var link = event.target && event.target.closest ? event.target.closest('a[data-pager]') : null;
+        var bar = link ? pagerBarOf(link) : null;
+        if (bar) pagerRemember(bar);
+    }, true);
+
+    function pagerSetSize(bar, size) {
+        var template = bar.getAttribute('data-size-href');
+        if (!template || !(size > 0)) return;
+        pagerRemember(bar);
+        // view-prefs-toolbar.js listens: it saves the page-size view pref (and syncs the form's size field).
+        document.dispatchEvent(new CustomEvent('oconeco:page-size-change', { detail: { size: size, source: bar } }));
+        pagerNavigate(bar, template.replace('__SIZE__', String(size)));
+    }
+
+    // Typed page number: digits only; anything else puts the current number back. Enter and the blur that
+    // follows a swap must not navigate twice, so a commit within pagerNavigatingUntil is ignored. That state
+    // is a JS variable, never a DOM attribute (htmx's history snapshot would save an attribute and leave the
+    // box dead after Back), and it also clears when a request ends, fails, or the page is restored.
+    var pagerNavigatingUntil = 0;
+    function pagerClearNavigating() { pagerNavigatingUntil = 0; }
+    document.addEventListener('htmx:afterRequest', function (event) {
+        pagerClearNavigating();
+        if (pagerLast && event.detail && event.detail.failed) pagerLast = { tableId: pagerLast.tableId, index: -1 };
+    });
+    document.addEventListener('htmx:historyRestore', pagerClearNavigating);
+    window.addEventListener('pageshow', pagerClearNavigating);
+
+    function pagerCommitInput(input) {
+        var bar = pagerBarOf(input);
+        if (!bar || Date.now() < pagerNavigatingUntil) return;
+        var current = parseInt(bar.getAttribute('data-page'), 10) || 1;
+        var raw = input.value.trim();
+        if (/^\d+$/.test(raw) && pagerGo(bar, parseInt(raw, 10))) {
+            pagerNavigatingUntil = Date.now() + 1500;
+            return;
+        }
+        input.value = String(current);
+    }
+
+    document.addEventListener('focusout', function (event) {
+        var input = event.target;
+        if (!input.matches || !input.matches('[data-pager-input]')) return;
+        var bar = pagerBarOf(input);
+        // Focus moving to another control in the same pager (Previous, Next, Rows) is that control's click:
+        // drop the typed number instead of also navigating to it.
+        if (bar && event.relatedTarget && bar.contains(event.relatedTarget)) {
+            input.value = String(parseInt(bar.getAttribute('data-page'), 10) || 1);
+            return;
+        }
+        pagerCommitInput(input);
+    });
+
+    document.addEventListener('change', function (event) {
+        var select = event.target;
+        if (!select.matches || !select.matches('[data-pager-size]')) return;
+        var bar = pagerBarOf(select);
+        if (bar) pagerSetSize(bar, parseInt(select.value, 10));
+    });
+
+    // The table the [ ] keys act on: the one holding focus, else the one last paged, else the page's
+    // data-default-table, else the only table on the page that has a pager. Null when none (the keys then
+    // do nothing).
+    function pagerBarForKeys() {
+        var wrap = null;
+        var active = document.activeElement;
+        if (active && active.closest) wrap = active.closest('[data-table-wrap]');
+        if (!wrap && pagerLast) {
+            var last = document.getElementById(pagerLast.tableId);
+            wrap = last && last.closest ? last.closest('[data-table-wrap]') : null;
+        }
+        if (!wrap) {
+            var holder = document.querySelector('[data-default-table]');
+            var wanted = holder ? holder.getAttribute('data-default-table') : null;
+            var table = wanted ? document.getElementById(wanted) : null;
+            wrap = table && table.closest ? table.closest('[data-table-wrap]') : (wanted ? document.getElementById(wanted + '-wrap') : null);
+        }
+        if (!wrap) {
+            var wraps = Array.from(document.querySelectorAll('[data-table-wrap]')).filter(function (w) { return w.querySelector('[data-pager-bar]'); });
+            if (wraps.length === 1) wrap = wraps[0];
+        }
+        return wrap ? wrap.querySelector('[data-pager-bar]') : null;
+    }
+
+    function pagerKey(delta) {
+        return function (event) {
+            var bar = pagerBarForKeys();
+            if (!bar) return;
+            var current = parseInt(bar.getAttribute('data-page'), 10) || 1;
+            var pages = parseInt(bar.getAttribute('data-pages'), 10) || 1;
+            if (pagerGo(bar, current + delta)) event.preventDefault();
+        };
+    }
+
     // Minimal public hook (issue #1477): lets a page-specific script (e.g. forum-review.js) drive
     // expand/collapse programmatically -- for cursor-follow, where j/k should expand the newly
     // focused row without going through the click/toggle path this file already owns.
@@ -754,6 +911,25 @@
             var st = getState(table);
             var row = st.expandedRowId !== null ? getDataRow(table, st.expandedRowId) : focusedDataRow(table);
             if (row && openRowLink(row)) event.preventDefault();
+        }
+    });
+    // Pager keys (issue #193). `[` / `]` collide with no browser shortcut; the single-character rule in
+    // keymap.js keeps them quiet while typing. No `g [` / `g ]` (first/last page): tinykeys fires every
+    // binding a keydown matches, so the `]` ending `g ]` would also fire plain `]` and two navigations race.
+    window.keymap.register({ id: 'table-pager.prev', scope: 'table', keys: ['['], label: 'Previous page', handler: pagerKey(-1) });
+    window.keymap.register({ id: 'table-pager.next', scope: 'table', keys: [']'], label: 'Next page', handler: pagerKey(1) });
+    // Enter in the page box goes to that page. Not a single-character key, so it needs allowWhileTyping.
+    window.keymap.register({
+        id: 'table-pager.go',
+        scope: 'table',
+        keys: ['Enter'],
+        label: 'Go to the typed page number',
+        allowWhileTyping: true,
+        handler: function (event) {
+            if (event.target && event.target.matches && event.target.matches('[data-pager-input]')) {
+                event.preventDefault();
+                pagerCommitInput(event.target);
+            }
         }
     });
 })();

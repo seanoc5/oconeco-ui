@@ -80,6 +80,7 @@
         fetch('/view-prefs/' + encodeURIComponent(viewKey), {
             method: 'POST',
             headers: csrfHeaders(),
+            keepalive: true, // a page-size change from the pager saves, then navigates away at once
             body: JSON.stringify(body)
         }).then(function (response) {
             if (response.ok) {
@@ -109,6 +110,33 @@
         } else if (action === 'reset') {
             save(toolbar, { pageSize: null, sortBy: null, sortDir: null, filterPanelOpen: null, columns: null, searchEngines: null });
         }
+    });
+
+    // Page-size select in the pager (issue #193, table-expand.js): saves the same view pref the Save button
+    // does (the whole view as currently shown, with the new size), and syncs the form's size field so a
+    // later Save agrees. The toolbar is the one sharing a form with the pager's table, else the page's only one when it has a single table (never another table's toolbar).
+    document.addEventListener('oconeco:page-size-change', function (event) {
+        var size = parseInt(event.detail && event.detail.size, 10);
+        var source = event.detail && event.detail.source;
+        if (!(size > 0)) {
+            return;
+        }
+        var toolbars = Array.from(document.querySelectorAll('[data-view-prefs-toolbar]'));
+        var toolbar = toolbars.filter(function (candidate) {
+            var form = candidate.closest('[data-view-prefs-source]') || candidate.closest('form');
+            return form && source && form.contains(source);
+        })[0] || (toolbars.length === 1 && document.querySelectorAll('[data-table-wrap]').length <= 1 ? toolbars[0] : null);
+        if (!toolbar) {
+            return;
+        }
+        var form = toolbar.closest('[data-view-prefs-source]') || toolbar.closest('form');
+        var sizeEl = form && form.querySelector('[name="size"]');
+        if (sizeEl) {
+            sizeEl.value = String(size);
+        }
+        var view = currentView(toolbar);
+        view.pageSize = size;
+        save(toolbar, view);
     });
 
     document.querySelectorAll('[data-view-prefs-filter-panel]').forEach(function (panel) {
