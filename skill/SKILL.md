@@ -95,7 +95,7 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
    more later. The selection is remembered per user per table. With 2+ engines, the
    search bar offers a **side-by-side narrow compare**: one column per engine showing
    rank, primary field and snippet, with items only one engine found highlighted.
-9. **Dense:** table text 12.5px, cells about `px-3 py-1.5`, no cards on index pages,
+9. **Dense:** table text 12.5px, cells about `px-3 py-1.5` (6px is a padding step; steps are 4/6/8/12/16), an index table sits on the page directly with no panel wrapper (it is not a card),
    no `p-6` slabs. Numbers `tabular-nums` and right-aligned. Dates are compact (decided
    2026-12-07): `3 h`, `2 d`, `3 wk`, `2 mo`, `1 y` (`Cell.agoCompact`), or an absolute
    `MM-dd` this year / `yyyy-MM-dd` earlier (`Cell.dateCompact`); the full form ("2 months
@@ -123,6 +123,9 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
     a separate page-size `<select>` or another settings button.
 11. View preferences (columns, density, page size, engines, filter panel open) go
     server-side, in `user_view_prefs(user_id, view_key, prefs jsonb)` once it exists.
+    Boundary (decided 2026-12-09): table view state (columns, sort, page size) goes in
+    `user_view_prefs`; layout state (panel fold/height, splits, omnibar/Heuresis box, frame) goes in
+    `PanelState`.
     Never `localStorage`, except for throwaway UI state. Each save replaces the whole
     view (blank = app default, last save wins). Saved prefs apply only on a fresh load:
     a request with *any* table parameter uses only its own parameters plus app
@@ -152,6 +155,9 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
 - Keyboard: Tab to it, Space or Enter flips it; no registry entry unless the row already
   has one.
 - Three or more states are not a pill toggle: use a menu or a select.
+- **Settings pages** (decided 2026-12-09): one `oconeco/panel` per settings group, label/control rows,
+  autosave per setting. Booleans are toggles or state pills, never a select plus Save. A Save button
+  only for dependent multi-field settings (values valid only together), once per group.
 - Markup (the `/admin/ui-kit` page renders it in each state, with and without confirm):
 
 ```html
@@ -178,11 +184,11 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
   `oconeco/popout :: variants()`. The leading type glyph is the expand
   button (no chevron column; an open row has `aria-expanded` and a left accent border). A click anywhere else
   also expands the row to 3–5 lines, one row open at a time; a click ending a text selection
-  does nothing. `x` toggles, Enter opens, `e`/F2 edits. In `oconeco/table` this is built in
+  does nothing. `e`/F2 expands the row for editing, `x` selects it, Enter opens; Space is unbound. In `oconeco/table` this is built in
   (glyph from `entityIcon(...)`, `detailsPanel(target)` for workspaces); `o` opens the detail
   page. **No "Show all" button or overlay** (retired 2026-12-07): the expanded row shows the
   full content and the fields the row has no column for; nothing more to show = no expand;
-  until the keymap is settled, `x` stays bulk-select and `e`/F2 toggles.
+  (keys decided 2026-12-09: `x` selects, `e`/F2 expands, Space unbound).
 - A hierarchy is a **tree table**, not a separate tree widget: `TableModelBuilder.tree(expandToDepth,
   expandAncestorsOf)` plus `TableRow.depth` on pre-order rows (policy §5 "Tree tables"). Same
   columns; indent + ▸/▾ toggle on the first cell; ←/→ collapse/expand; sorting and paging are off
@@ -191,16 +197,16 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
 - Row actions are glyphs in a narrow last column, each with a hover card (name + key) and
   `aria-label`; more than three go in a ⋯ menu. Badges never wrap: short label or glyph +
   word, full wording in the hover card.
-- Columns: pick, drag to reorder, drag the edge to resize (double-click resets), saved as
-  view prefs. Built last.
-- Build order: one-line rows › expand › dates › glyph actions › column reorder/resize.
+- Columns: pick, and reorder with the move up/down buttons (or Alt+↑/↓), saved as view
+  prefs. **No drag reorder, no edge resize** (decided 2026-12-09).
+- Build order: one-line rows › expand › dates › glyph actions.
   Every option ships with a `tests/js/specs` browser test.
 - Long text: cut off; hover card up to ~a paragraph; full content in the expanded row
   (scrolls inside the panel past ~half its height). Density yields to importance only for named exceptions;
   today one: search/match tables may add **one** full-width snippet line (highlighted).
 - Header hover cards for any non-obvious or glyph column (what, values, why blank). A
   near-constant column (Active = Yes) is hidden and becomes a filter defaulting to it.
-- Future dates "in 3 days", absolute beyond a month either way. Deadlines: future green
+- Future dates are compact like past ones: `in 3 d`, `in 2 wk`; absolute beyond a month either way. Deadlines: future green
   (`--due-open`), past brown + "closed" (`--due-closed`); never blue or red.
 - Per-row notes/verdicts/tags are edited on the row, never in a form above the list.
   Boost · Bury · Note works on hand-selected text and on search highlights (one signal).
@@ -208,7 +214,7 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
 - **Visibility** (private/public) in a table is the shared glyph `Cell.visibility(state)`
   (`oconeco/visibility :: glyph`), not a word: private = lock in `--vis-private` (purple), public =
   globe in plain ink; narrow "Vis" column; the word stays in `aria-label` and sr-only text; display
-  only (decided 2026-12-07, #166).
+  only (decided 2026-12-07, #166). The label is in a hover card, never `title=` (changed 2026-12-09).
 - **Word clouds** (chip view): three sizes by rank, 12/15/19 px (`tiers`), and inside each tier muted /
   regular / semibold by rank; muted means `--ink-muted`, never 50% opacity; tooltip `text (count)`;
   the full `view: 'cloud'` keeps the continuous scale (decided 2026-12-07, #168).
@@ -319,7 +325,7 @@ reference pages):
   opens it in Ask mode, `g` + letter goes to a place, Ctrl+Z / Ctrl+Shift+Z undo/redo
   (outside text fields), and Esc closes the top layer (never navigates).
 - **Table keys:** ↑↓ or `j`/`k` move the cursor, Enter opens (Ctrl+Enter in a new
-  tab), `e`/F2 edits inline, Space selects (Shift+↑↓ extends), `[` `]` page, `f` toggles
+  tab), `e`/F2 expands for editing, `x` selects (Shift+↑↓ extends; Space is unbound), `[` `]` page, `f` toggles
   filters, `i` shows the hover card.
 - **Several tables on one page:** `j`/`k` work with nothing focused (the first row of the first
   visible table, or the table whose id is in `data-default-table` on `<main>`; arrows keep
@@ -339,10 +345,10 @@ reference pages):
 - **Heuresis (decided 2026-12-01, policy §7; opt-in with the `heuresis` feature word):** the omnibar
   is a floating, non-modal, draggable, resizable `<dialog>` with tabs (All, Pages & Actions, Content,
   Records, Web, Ask, Glossary; an app shows the tabs whose feature word it has). The header input is a
-  launcher only. All never switches to Ask by itself. Ctrl+K reopens the last tab; Alt+←/→ switch tabs;
+  launcher only. All never switches to Ask by itself. Ctrl+K reopens the last tab; Alt+←/→ switch tabs (shadows browser Back/Forward only while the dialog is open; accepted 2026-12-09);
   Tab moves focus; `=` starts a Glossary lookup. Box and last tab saved as `PanelState` fields. The
   "Search in" row (per-person record kinds, `Alt+Down`) and the Web hand-off row are in policy §7.
-  The bullets below describe apps not yet opted in.
+  The bullets below describe apps not yet opted in. Retire them once corpusminder and fand-app both use Heuresis (decided 2026-12-09).
 - **One input, three modes:** Command, Search, Ask. A chip shows the current mode.
 - `/` opens it in auto mode. Ctrl+K and Ctrl+J freeze the mode until it's dismissed.
 - Typing `>`, `?` or `#` as the first character freezes Command, Ask or Search.
