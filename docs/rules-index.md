@@ -14,7 +14,7 @@
 
 ## Counts
 
-227 rules in 16 areas (GEN 11, FRM 14, TBL 56, PGR 5, FLT 8, PNL 12, DET 15, FRS 16, JOB 6, KEY 24, OMN 13, NAV 8, COL 11, VIZ 4, MOB 10, TPL 14); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
+237 rules in 16 areas (GEN 11, FRM 14, TBL 60, PGR 5, FLT 8, PNL 12, DET 15, FRS 16, JOB 12, KEY 24, OMN 13, NAV 8, COL 11, VIZ 4, MOB 10, TPL 14); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
 
 ## General (GEN)
 
@@ -111,6 +111,10 @@
 | UI-TBL-54 | In a sub-table a row click or the leading glyph expands (more fields and a preview); the label link or Enter opens the detail page. | SK Sub-tables; POL §5 Sub-tables | 2026-11-19 | #80 |
 | UI-TBL-55 | Pipeline-status glyphs: one compact glyph per stage, empty when the stage has not run, last-run date in the hover card; sizes show the most useful number in text size, the other in the hover card. | SK Sub-tables; POL §5 Sub-tables | 2026-10-21 | sub-tables |
 | UI-TBL-56 | Every row with a detail URL has a pop-out icon: a real `<a href>` in the narrow last column (~14px, muted until row hover, hover card "Open detail page (o)", `aria-label`); a click on it never toggles the row; rows without a URL get none. Default glyph Box arrow; `/admin/ui-kit` shows Box arrow, Side panel, Corners. | SK Full by default; POL §5 | 2026-12-09 | #195 |
+| UI-TBL-57 | An attached-items admin page (what is switched on for an owner) lists the attached items first, in a standard in-place `oconeco/table` (name linked, then state, last run, counts, actions last), then the add picker, then the runs panel, one `oconeco/panel` each; never a hand-written list or `mini-table`. | SK Attached-items pages; POL §5 Attached-items admin pages | 2026-12-10 | #230 |
+| UI-TBL-58 | On those tables the name and the state/outcome cells are full ink (non-primary cells default to `text-ink-muted`, so those columns return an HTML cell); an off item is a neutral state pill sorted after the on ones, never dimmed with `opacity`, a literal grey or muted ink. | SK Attached-items pages; POL §5 Attached-items admin pages | 2026-12-10 | #230 |
+| UI-TBL-59 | One primary action per row (`btn-secondary text-xs`, e.g. Run) and at most one `btn-quiet` beside it (Switch off); two same-weight buttons are not allowed; on/off is the state pill; reversible actions run at once with Undo, only a destructive one opens the shared `<dialog>`. | SK Attached-items pages; POL §5 Attached-items admin pages | 2026-12-10 | #230 |
+| UI-TBL-60 | Adding one item from a long list is one search-as-you-type picker, never a column of per-row Activate buttons: it offers only items not yet attached and visible to the caller (hidden ones never listed), shows the first 8 before typing, and picking POSTs, swaps the attached table and keeps focus in the box; never a GET that changes state. | SK Attached-items pages; POL §5 Attached-items admin pages | 2026-12-10 | #230 |
 
 ## Pager and paging (PGR)
 
@@ -207,6 +211,8 @@
 | UI-JOB-07 | A wait on an agent or an LLM (Ask, Discover RAG/Chat, agent sessions) shows `oconeco/working :: indicator(id)` at the top of the answer area (never a small muted line under it): accent glyph, current step in ink, `n of N` when known, elapsed seconds, and a Stop button (Esc too) when the call can be cancelled. | SK Waiting on an agent or an LLM; POL §5 | 2026-12-09 | #204 |
 | UI-JOB-08 | `oconeco/job-progress` is for polled server-side jobs with counts, rate and ETA; `oconeco/working` is for one in-flight call with browser-side events and an unknown total. Never both for the same wait. | SK Waiting on an agent or an LLM; POL §5 | 2026-12-09 | #204 |
 | UI-JOB-09 | No event for 20 s: the working line says "still waiting on the model, N s" (seconds since the last event) in the `--warn` tone, so stuck is distinguishable from slow; the next event clears it. | SK Waiting on an agent or an LLM; POL §5 | 2026-12-09 | #204 |
+| UI-JOB-10 | A runs panel lists running runs first, each an `oconeco/job-progress` block built from a `JobProgress`, then the last 5 finished runs in a small table (when, item, took, outcome, status word); "Nothing running." when idle; not `oconeco/working`. | SK Attached-items pages; POL §5 Attached-items admin pages | 2026-12-10 | #230 |
+| UI-JOB-11 | The runs panel polls only while a run is running: each block polls itself and stops at its terminal state, a run's end sends one `HX-Trigger` that refreshes the recent table, and a run started on the page is returned by the Run button's own response; an idle panel carries no `hx-trigger`. | SK Attached-items pages; POL §5 Attached-items admin pages | 2026-12-10 | #230 |
 | UI-JOB-10 | The working line honours `prefers-reduced-motion` (still glyph, seconds keep counting) and only its step text is the `role="status"` `aria-live="polite"` region (step changes announced, ticking seconds not); colours are theme tokens only. | SK Waiting on an agent or an LLM; POL §5 | 2026-12-09 | #204 |
 
 ## Keyboard (KEY)

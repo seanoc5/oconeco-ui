@@ -625,3 +625,53 @@ cells = mapOf("vis" to Cell.visibility(forum.visibility.name))
 - **No script:** the form is a plain GET and a `<noscript>` Search button submits it; no suggestions.
 - **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add a "Table search" section with a small in-place table, `oconeco/table-search :: box(...)` over it, and a stub suggest endpoint (a controller returning `oconeco/table-search :: suggestions` over an in-memory list). `tests/js/specs/table-search.spec.js` is the working demo: it serves exactly that page from a fake server and drives it.
 - **Test:** `TableSearchFragmentTest` pins the template's markup and the suggestions fragment; `tests/js/specs/table-search.spec.js` runs against the three htmx builds (typing filters and suggests with the match highlighted, the 8 cap, debounce, ↓ + Enter navigates, ↑ returns to the typed text, Enter with none selected applies only, Esc then Esc, Ctrl+/, no shortcut fires on letters typed in the box, click and off-site href, stale answers).
+
+## Attached items, add one, run status: the admin-page pattern (oconeco-ui#230, UI policy §5 "Attached-items admin pages")
+
+First user: corpusminder's per-corpus lens page (`/admin/corpus-lenses/{corpusId}`, corpusminder-spring#4196). The same shape fits any "things switched on for this owner" page: forum lenses, corpus sources, API-client scopes, saved searches per workspace. **No new fragment or JS ships with this section**: it names the existing pieces to use, the classes, and two gaps (below). Rules and ids: policy §5; `UI-TBL-57`..`UI-TBL-60`, `UI-JOB-10`, `UI-JOB-11` in `docs/rules-index.md`.
+
+Page order, top to bottom: **(1) attached-items table** in a panel · **(2) "Add a …" picker** in the panel directly under it · **(3) "Runs" status panel**. One `<h1>` (the breadcrumb), one `oconeco/panel` per region, nothing else.
+
+### 1. Attached-items table
+
+`oconeco/table` (not a hand-written `<table>`, not `mini-table`: it has no action buttons) built with `TableModelBuilder("lenses", "/admin/corpus-lenses/42").inPlace()`, inside `oconeco/panel :: panelx(...)` whose band title is the plain noun ("Lenses switched on") and whose `headerRight` is the count.
+
+| Column | Builder | Markup/class |
+|---|---|---|
+| Name (primary, links to the item's detail page) | `.primaryColumn("Hierarchy")` | default label link; item type glyph via `.entityIcon("hierarchy")` |
+| Status | `.column("status", "Status", sortable = true, widthRem = 7)` | state pill (skill "State pill"): `<button class="badge badge-ok badge-toggle" aria-pressed="true" aria-label="Status" hx-post=".../toggle" hx-target="this" hx-swap="outerHTML">On</button>`; off = neutral pill, never `badge-bad` |
+| Last run | `.column("lastRun", "Last run", sortable = true, widthRem = 6)` | `Cell.agoCompact(instant)`; hover card has the full date |
+| Hits (any count) | `.column("hits", "Hits", sortable = true, align = ColumnAlign.RIGHT, widthRem = 5)` | `Cell.number(hits)`; right-aligned, `tabular-nums` comes from the table |
+| Actions (last, before the pop-out cell) | `.actionsColumnWidth(12)` | from the app's `actionsFragment`, below |
+
+Actions cell (`text-right whitespace-nowrap`): **one** primary action as `<button type="button" class="btn-secondary text-xs" hx-post=".../run" hx-target="#lenses-runs" hx-swap="outerHTML">Run</button>`, then at most one quiet one `<button type="button" class="btn-quiet text-xs" hx-post=".../off" ...>Switch off</button>`. A row with two modes (Full / Update only) gets a `btn-secondary` plus a small menu, never two same-weight buttons. Reversible actions run at once with the Undo toast (P6); only a destructive one opens the shared `<dialog>` confirm. Keys: the table's own (`j`/`k`, Enter, `o`, `e`); the Run button needs no key of its own unless the page already has one.
+
+Contrast, the part the lens page got wrong ("horribly washed out"): the item's name and its **state/outcome cells (Status, Hits, Last run)** are full-ink. The primary link already is; `oconeco/table` renders every other cell `text-sm text-ink-muted` (`table.html`, the column `<td>`), so those three columns return an HTML cell: `Cell.html("<span class=\"text-ink font-medium\">412</span>")` (the status pill is already a badge). Headers are `text-label` on the `bg-surface-2` band (the table does this), the panel border is the `--line` region border (>= 3:1 since #207), rows are divided by `divide-hairline`, hover `bg-row-hover`, cursor row `bg-row-selected` plus the 3px accent bar. **Never** dim a row with `opacity-*`, a literal grey or `text-ink-muted` on its primary value to say "off": an off item shows the neutral pill and sorts **after** the on ones (default sort: on first, then name), at the same ink. `text-ink-muted` is for secondary facts only (created date, ids, a zero count).
+
+Empty: `oconeco/empty :: empty('No lenses switched on for this corpus yet.', null, null, null, null, null)`; the picker right below it is the call to action.
+
+### 2. Add one from a long list: the SAYT picker
+
+Replaces a column of per-row "Activate" buttons. One search box in its own panel under the table ("Add a lens"):
+
+- **Look and behaviour:** the combobox of `oconeco/table-search :: field('add-lens', 'q', null, '/admin/corpus-lenses/42/candidates', 'Search hierarchies to switch on')` (same ARIA, keys and 300 ms debounce as the table search; the page's `Ctrl+/` focuses it only if it is the page's only search box, otherwise leave the table without a search box: an attached list is short).
+- **Candidates endpoint:** `GET .../candidates?q=` returns only items **not yet attached** and **visible to the caller** (a hidden item is never offered, not greyed out). Empty `q` returns the first 8 by name, so the list is browsable before typing. Up to 8 shown, "n more, keep typing" as a last non-option line when truncated.
+- **Picking is an action, not navigation:** each candidate is a row that POSTs to the add endpoint. Until the lib has a pick mode (gap A below), render each candidate exactly like `mini-table.html`'s search-as-add row: `<form hx-post=".../add" hx-target="#lenses-panel" hx-swap="outerHTML"><input type="hidden" name="hierarchyId" value="7"><button type="submit" class="text-xs text-accent hover:underline">+ Add lens 'Skills taxonomy'</button></form>`, in a list under the box that the search endpoint refreshes (`hx-get` on the box, `hx-trigger="input changed delay:300ms"`, `hx-target` = the list). Never a GET that changes state, never `data-href` to an "add" URL.
+- **After picking:** the response swaps the attached-items panel (new row present, row focused, `aria-live` status "Added Skills taxonomy") and the box clears and keeps focus.
+- **No candidates left:** the box is replaced by one muted line, "All 14 hierarchies are already on."
+
+### 3. Runs status panel
+
+`oconeco/panel` titled "Runs" (`id="lenses-runs"`), two parts, running first:
+
+- **Running now:** one `oconeco/job-progress :: jobProgress('run-<jobId>', ${job})` per running run, stacked, each built from a `com.oconeco.ui.job.JobProgress` (stage = the hierarchy and mode, e.g. "Skills taxonomy, Full"; `done`/`total` = items; `startedAt`, `lastProgressAt`). Each block polls its own single-run endpoint (every 5 s) and stops itself at its terminal state: that is the lib's stop rule, nothing to hand-write. Nothing running: one muted line "Nothing running."
+- **Recent:** a small table of the last 5 finished runs (`oconeco/mini-table`, columns When · Hierarchy · Took · Hits written · Status; Status is a plain `badge-ok` / `badge-bad` word, not a pill). It re-fetches when a run ends: the terminal response of a run's poll endpoint sends `HX-Trigger: lens-run-finished`, and the recent table carries `hx-get=".../recent" hx-trigger="lens-run-finished from:body" hx-swap="outerHTML"`.
+- **Polling only while something runs** falls out of the above: no running run, no `hx-trigger` anywhere in the panel. A run **started from this page** appears at once because the Run button's `hx-post` returns the "Running now" part (target `#lenses-runs-running`). A run started by someone else shows after a reload; the panel says so in its hover-card help, it does not poll for strangers.
+- Do not use `oconeco/working` here (that is for one in-flight browser-side call).
+
+### Gaps (not built; each is a follow-up, see the PR)
+
+- **A. Pick mode for `table-search`.** A candidate that POSTs (`data-post` + `data-pick-target`, Enter and click both pick, box clears) so the picker is one fragment (`oconeco/add-picker :: picker(...)`) instead of the interim list above.
+- **B. Compact job row.** `jobProgress` is a 4-5 line block; three concurrent runs are tall. A `jobProgress :: row` variant (one line: stage, bar, `n of N`, elapsed, stall mark) for panels.
+
+- **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add an "Attached items" section there: the table panel with one on row, one off row and one stalled-run row, the picker with three candidates, the Runs panel with one running and two finished runs. Corpusminder's `/admin/corpus-lenses/{corpusId}` is the first live copy.
