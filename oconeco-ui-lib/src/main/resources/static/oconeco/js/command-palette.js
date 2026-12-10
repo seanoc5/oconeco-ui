@@ -3277,7 +3277,7 @@
         source.addEventListener('status', onJson(function (d) { askWorkStep(d.message === 'connected' ? 'Thinking' : d.message, d); }));
         source.addEventListener('tool_call', onJson(function (d) { askWorkStep('Looking things up (' + d.toolName + ')', d); }));
         // A (re)connect replays the answer from its first token (the Ask page contract): start the answer node over.
-        source.addEventListener('open', function () { if (askAnswerEl) { askAnswerEl.textContent = ''; } });
+        source.addEventListener('open', function () { if (askAnswerEl && askPageTemplate()) { askAnswerEl.textContent = ''; } }); // only apps with an Ask page have the replay contract
         source.addEventListener('token', onJson(function (d) {
             if (!answered && askWork) {
                 askWorkStep('Writing the answer', null);
@@ -3450,10 +3450,7 @@
                 if (run !== askRun) {
                     return; // replaced by a newer question: it owns the panel
                 }
-                askHandOverPending = false;
-                if (askFullPageBtn) {
-                    askFullPageBtn.disabled = false;
-                }
+                askHandOverPending = false; // the button stays disabled: there is no session to hand over until the next question
                 var stopped = askStoppedRun === run;
                 if (!stopped) {
                     askWorkEnd();

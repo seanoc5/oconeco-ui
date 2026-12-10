@@ -137,6 +137,19 @@ test('Full page pressed before the session exists waits for the id, then goes', 
   expect(log.creates).toHaveLength(1);
 });
 
+test('closing the panel cancels a Full page still waiting for its session id', async ({ page }, testInfo) => {
+  let release;
+  const createGate = new Promise((r) => { release = r; });
+  await open(page, testInfo, { openin: 'panel', createGate });
+  await askFromKeyboard(page, 'What is a corpus?');
+  await page.locator('#omnibar-ask-fullpage').click();
+  await page.getByLabel('Close the Ask panel (Esc)').click();
+  await expect(page.locator('#omnibar-ask-panel')).toHaveClass(/hidden/); // the fixture has no Tailwind, so check the class
+  release();
+  await page.waitForTimeout(300);
+  expect(page.url()).toContain('omnibar.html'); // no navigation after the panel was dismissed
+});
+
 test('an app without an Ask page keeps today\'s behaviour: the panel, and no Full page button', async ({ page }, testInfo) => {
   await open(page, testInfo, { template: null });
   await askFromKeyboard(page, 'What is a corpus?');
