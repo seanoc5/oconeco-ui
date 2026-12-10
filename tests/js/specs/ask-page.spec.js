@@ -57,13 +57,20 @@ async function open(page, testInfo, opts = {}) {
   if (opts.openin) { q += '&openin=' + opts.openin; }
   if (opts.state) { q += '&state=' + encodeURIComponent(JSON.stringify(opts.state)); }
   await page.goto(fixtureUrl('omnibar.html', testInfo) + q);
+  // goto resolves on `load`, but the omnibar (and its Ctrl+J binding) initializes in htmx's own
+  // setTimeout(0) after DOMContentLoaded (htmx:load on body). Under CPU load a keystroke sent right
+  // after goto can land before that and is lost. A timer queued now runs after htmx's, so once it
+  // fires the omnibar is wired.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
   return log;
 }
 
 async function askFromKeyboard(page, text) {
   await page.keyboard.press('Control+J');
   await page.keyboard.type(text);
-  await page.keyboard.press('Enter'); // first Enter: the Ask row is selected, second Enter opens it
+  // Enter acts on the selected row, so wait until the Ask row for this text has rendered.
+  await expect(page.locator('#command-palette-results [role="option"]')).toContainText('Ask: ' + text);
+  await page.keyboard.press('Enter');
 }
 
 const onAskPage = (page) => expect(page).toHaveURL(/ask-page\.html\?running=1&s=s1/);
