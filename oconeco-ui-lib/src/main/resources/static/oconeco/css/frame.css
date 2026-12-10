@@ -46,7 +46,9 @@ html [data-frame="toggle"], html [data-frame="focus-toggle"], html [data-frame="
      as icons (a closed <details> group would otherwise hide its entries). */
   html.oc-frame-collapsed [data-frame="sidebar"] [data-frame-group-title] { display: none; }
   html.oc-frame-collapsed [data-frame="sidebar"] [data-frame-children] { display: block; padding-inline: 0; margin-inline: 0; }
-  html.oc-frame-collapsed [data-frame="sidebar"] details:not([open]) > [data-frame-children] { display: block; }
+  /* A closed <details> hides its content in the browser's own slot, which styling the child cannot
+     override; ::details-content (recent Firefox and Chrome) can. */
+  html.oc-frame-collapsed [data-frame="sidebar"] details::details-content { content-visibility: visible; display: block; }
 
   /* Icons centred, no indentation, the command button shrinks to its icon. */
   html.oc-frame-collapsed [data-frame="sidebar"] [data-frame-item],

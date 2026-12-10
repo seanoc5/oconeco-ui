@@ -52,7 +52,9 @@ test('Ctrl+\\ collapses and expands the menu, also from inside a text field', as
 
 test('collapsed rail: labels leave the layout but stay readable, group children stay, a hover card names the item', async ({ page }, testInfo) => {
   await open(page, testInfo);
+  await expect(page.locator('#i3')).toBeHidden(); // expanded: a closed group stays closed
   await page.click('#collapse');
+  await expect(page.locator('#i3')).toBeVisible(); // collapsed: its children show as icons
   await expect(page.locator('#i1')).toBeVisible();
   await expect(page.locator('#i2')).toBeVisible();
   await expect(page.locator('#gt')).toBeHidden();
