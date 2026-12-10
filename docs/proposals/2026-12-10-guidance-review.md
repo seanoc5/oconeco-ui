@@ -13,7 +13,7 @@ Read-only on the apps. The SAMlytics claim in G1 comes from the issue text; the 
 | Gaps found | 7 (G1–G7; G1 and G2 need a decision) |
 | Do fixes applied in this PR | 14 (D1–D14 below) |
 | Do fixes found, not applied | 1 (D15, duplicate wording; reflowing it risks changing meaning) |
-| Decide items | 10 (C2, C3, C4, C5, C6, C8, G1, G2, X1, X2) |
+| Decide items | 10 (C2, C3, C4, C5, C6, C8, G1, G2, X1, X2); **all 10 resolved 2026-12-09, recommendations accepted (oconeco-ui#213)** |
 | In-flight items, noted only | 15 (F1–F15) |
 
 ## Do: mechanical fixes (applied in this PR)
@@ -42,52 +42,54 @@ Premise checks that came out clean (no fix): `showTopCount` / `topCount` naming 
 
 Each shows two choices, a recommendation, and what changes in the apps. Default if silent: the recommendation is applied only when the operator says so; nothing changes in the meantime.
 
-**C2. Can viewers drag columns to reorder and resize?** The 2026-11-09 log row says "no drag-and-drop, no width resize" (move buttons only); the section 5 text still describes drag reorder and edge resize (Q5, open). Q6 (developer-only table opt-out) and Q7 (glyph-only destructive row actions) are also "open, recommended answer applied".
+> **Resolved 2026-12-09 (oconeco-ui#213):** the operator accepted all 10 recommendations (Needs-you A13). Each item below is marked ✅ RESOLVED with what was applied; the rule docs and rules index are updated, and the visibility glyph code change (C3) shipped in the same PR.
+
+**C2. Can viewers drag columns to reorder and resize?** ✅ RESOLVED 2026-12-09: A. Drag text removed from policy §5 and UI-TBL-22 (retired); Q5–Q7 closed. The 2026-11-09 log row says "no drag-and-drop, no width resize" (move buttons only); the section 5 text still describes drag reorder and edge resize (Q5, open). Q6 (developer-only table opt-out) and Q7 (glyph-only destructive row actions) are also "open, recommended answer applied".
 - A: confirm the recommended answers; close Q5–Q7; delete the drag text from section 5 and index rule UI-TBL-22.
 - B: build drag reorder/resize, and amend the 2026-11-09 row.
 - ✅ Recommend A: it matches what shipped (#66) and avoids a new interaction on dense tables. Apps: none change.
 
-**C3. May an icon-only glyph use a native tooltip?** The rule says never `title=`, yet the shared visibility glyph (`oconeco/visibility.html`, `th:title`) and the policy text for it use `title`.
+**C3. May an icon-only glyph use a native tooltip?** ✅ RESOLVED 2026-12-09: A. `oconeco/visibility` now uses the hover card; policy text fixed; test added. The rule says never `title=`, yet the shared visibility glyph (`oconeco/visibility.html`, `th:title`) and the policy text for it use `title`.
 - A: switch the glyph to the hover card.
 - B: allow `title=` for icon-only glyphs.
 - ✅ Recommend A: one tooltip behaviour, keyboard reachable. Apps: the lib template changes once; every app picks it up.
 
-**C4. Which key expands a row and which selects it?** The skill says `x` will expand "until settled `x` stays bulk-select and `e`/F2 toggles" (self-contradictory); the policy key table says Space selects; the code binds `x` to select and `e`/F2 to expand.
+**C4. Which key expands a row and which selects it?** ✅ RESOLVED 2026-12-09: A. Skill and policy now say `x` selects, `e`/F2 expands, Space unbound. The skill says `x` will expand "until settled `x` stays bulk-select and `e`/F2 toggles" (self-contradictory); the policy key table says Space selects; the code binds `x` to select and `e`/F2 to expand.
 - A: docs match the code: `x` selects, `e`/F2 expands, Space unbound.
 - B: change the code: `x` expands, Space selects.
 - ✅ Recommend A: no code change, no retraining. Apps: none change.
 
-**C5. Future dates.** The text allows "in 3 days" while tables use the compact scheme (`2 mo`, `10-01`).
+**C5. Future dates.** ✅ RESOLVED 2026-12-09: A. Docs say `in 3 d`. Note: `RelativeTime.agoCompact` clamps future instants to "now", so the code does not print this yet (follow-up). The text allows "in 3 days" while tables use the compact scheme (`2 mo`, `10-01`).
 - A: compact form ("in 3 d").
 - B: keep the long form for future dates.
 - ✅ Recommend A. Apps: only pages showing deadlines.
 
-**C6. Density numbers disagree.** P2 says body 13–14px and padding steps 4/8/12/16px; the type scale says body 14 and table 12.5; the skill sets table cells at `px-3 py-1.5` (6px, not a listed step).
+**C6. Density numbers disagree.** ✅ RESOLVED 2026-12-09: A. Padding steps now 4/6/8/12/16; P2 points at the type scale. P2 says body 13–14px and padding steps 4/8/12/16px; the type scale says body 14 and table 12.5; the skill sets table cells at `px-3 py-1.5` (6px, not a listed step).
 - A: add 6px to the steps and point P2 at the type scale.
 - B: change table cells to a listed step.
 - ✅ Recommend A: it documents what ships. Apps: none change.
 
-**C8. Index pages versus "every card is a panel".** Policy says no cards on index pages, and also that any bordered titled box is a panel.
+**C8. Index pages versus "every card is a panel".** ✅ RESOLVED 2026-12-09: A. An index table is not a card; no panel wrapper. Policy says no cards on index pages, and also that any bordered titled box is a panel.
 - A: an index table is not a card and sits on the page directly.
 - B: wrap index tables in a panel.
 - ✅ Recommend A. Apps: none change.
 
-**G1. Operator-settings pages have no rule** (the issue's example: SAMlytics `/admin/settings`, a full-width select plus Save per boolean; not re-verified).
+**G1. Operator-settings pages have no rule** ✅ RESOLVED 2026-12-09: B. New policy §6 "Settings pages" and rule UI-FRS-16. SAMlytics `/admin/settings` still to be rebuilt in that repo. (the issue's example: SAMlytics `/admin/settings`, a full-width select plus Save per boolean; not re-verified).
 - A: each boolean is an autosave toggle or state pill, no Save button.
 - B: define a settings-page pattern: one panel per group, label/control rows, autosave per setting, Save only for dependent multi-field settings.
 - ✅ Recommend B (A is its core). Apps: SAMlytics `/admin/settings` is rebuilt; other apps' settings pages need an audit (issues #199–#202 cover app audits).
 
-**G2. Two preference stores.** Tables save to `user_view_prefs`, panels/omnibar/splits/frame to `PanelState`.
+**G2. Two preference stores.** ✅ RESOLVED 2026-12-09: A. Boundary written in policy §5 "Saved preferences", skill Tables 11, UI-TBL-23 and UI-PNL-05. Tables save to `user_view_prefs`, panels/omnibar/splits/frame to `PanelState`.
 - A: bless both and write the boundary (table view = view prefs; layout = panel state).
 - B: merge into one store.
 - ✅ Recommend A. Apps: none change.
 
-**X1 (C10). Alt+←/→ in the Heuresis dialog shadows browser Back/Forward.**
+**X1 (C10). Alt+←/→ in the Heuresis dialog shadows browser Back/Forward.** ✅ RESOLVED 2026-12-09: A. Recorded in policy §4 and UI-KEY-04/UI-OMN-04.
 - A: accept it, scoped to the open dialog, and add it to the key-collision rules.
 - B: pick other keys.
 - ✅ Recommend A. Apps: none change.
 
-**X2. When does the pre-Heuresis omnibar text go?** The three-mode description is kept for apps not yet on Heuresis.
+**X2. When does the pre-Heuresis omnibar text go?** ✅ RESOLVED 2026-12-09: A. Retirement condition noted in policy §7, the skill and UI-OMN-08. The three-mode description is kept for apps not yet on Heuresis.
 - A: retire it once corpusminder and fand-app both opt in.
 - B: keep indefinitely.
 - ✅ Recommend A. Apps: none change.

@@ -5,8 +5,10 @@
  oconeco/visibility (issue #166, policy section 5 "Visibility glyph"): one compact glyph for a
  row's visibility, for table and tree-table cells. Private is a lock in the purple --vis-private
  token (text-vis-private; never red, which reads as an error, nor orange, which is --warn); public
- is a globe in plain text-ink. The words still carry the meaning: the span has a title, an
- aria-label and a sr-only label.
+ is a globe in plain text-ink. The words still carry the meaning: the label is in a hover card
+ (never title=, decided 2026-12-09, guidance review C3; same pattern as oconeco/glyph), in an
+ aria-label and in a sr-only span. Each glyph gets a random card id, so the call signature is
+ unchanged; hover-card.js binds the [data-hover-card-trigger].
 
  Call: `oconeco/visibility :: glyph('PRIVATE')`, or from Kotlin `Cell.visibility(state)` (a
  Cell.fragment). [state] is matched case-insensitively against the th:case lines below.
@@ -29,10 +31,14 @@
 </span>
 
 <span th:fragment="_render(key, label, tone, icon)" class="inline-flex items-center align-middle"
-      th:classappend="${tone}" role="img" th:title="${label}" th:aria-label="${label}"
-      data-visibility-glyph th:attr="data-visibility=${key}">
-    <th:block th:insert="~{oconeco/entity-icons :: icon(${icon})}"></th:block>
-    <span class="sr-only" th:text="${label}">Private</span>
+      th:with="cardId=${'vis-card-' + #strings.randomAlphanumeric(10)}">
+    <span class="inline-flex items-center" th:classappend="${tone}" tabindex="0" role="img"
+          data-visibility-glyph th:attr="data-visibility=${key},aria-label=${label},data-hover-card-trigger=${cardId}">
+        <th:block th:insert="~{oconeco/entity-icons :: icon(${icon})}"></th:block>
+        <span class="sr-only" th:text="${label}">Private</span>
+    </span>
+    <div th:id="${cardId}" class="hidden fixed z-50 rounded-md border border-line-strong bg-surface px-2 py-1 text-xs shadow-lg"
+         popover="auto" role="tooltip" th:text="${label}">Private</div>
 </span>
 </body>
 </html>
