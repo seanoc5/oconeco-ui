@@ -28,10 +28,14 @@ class VisibilityGlyphFragmentTest {
             .replace(Regex("\\s+"), " ")
 
     @Test
-    fun `private is a purple lock with title, aria-label and a sr-only word`() {
+    fun `private is a purple lock with a hover card, aria-label and a sr-only word`() {
         val html = render("PRIVATE")
         assertContains(html, "text-vis-private")
-        assertContains(html, """title="Private"""")
+        assertFalse(html.contains("title="), html)
+        assertContains(html, """role="tooltip"""")
+        val id = Regex("""data-hover-card-trigger="([^"]+)"""").find(html)!!.groupValues[1]
+        assertContains(html, """id="$id"""")
+        assertContains(html, """popover="auto"""")
         assertContains(html, """aria-label="Private"""")
         assertContains(html, """<span class="sr-only">Private</span>""")
         assertContains(html, """rect width="18" height="11"""") // the lock shape from entity-icons
@@ -46,6 +50,12 @@ class VisibilityGlyphFragmentTest {
         assertFalse(html.contains("text-vis-private"), html)
         assertContains(html, """aria-label="Public"""")
         assertContains(html, """<circle cx="12" cy="12" r="10"/>""")
+    }
+
+    @Test
+    fun `two glyphs on one page get different hover card ids`() {
+        val ids = (1..2).map { Regex("""data-hover-card-trigger="([^"]+)"""").find(render("PUBLIC"))!!.groupValues[1] }
+        assertEquals(2, ids.toSet().size, ids.toString())
     }
 
     @Test
