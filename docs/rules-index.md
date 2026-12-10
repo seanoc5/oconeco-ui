@@ -199,6 +199,10 @@
 | UI-JOB-04 | Unknown total: pass `total = null`; show the count with no percent or ETA; never invent a total. | SK Long-running job status; POL §5 | 2026-11-28 | #72 |
 | UI-JOB-05 | Finished: duration, outcome counts, error summary if failed (`errorSummary`), a link to the results (`resultsHref`); the terminal render omits `hx-trigger`, so polling stops by itself. | SK Long-running job status; POL §5 | 2026-11-28 | #72 |
 | UI-JOB-06 | Poll about every 5 seconds (`pollSeconds`) by the fragment re-fetching itself with `hx-swap="outerHTML"`; do not write your own `hx-trigger`; a job finishing for its starter still raises the `job-finished` toast. | SK Long-running job status; POL §5 | 2026-11-28 | #72 |
+| UI-JOB-07 | A wait on an agent or an LLM (Ask, Discover RAG/Chat, agent sessions) shows `oconeco/working :: indicator(id)` at the top of the answer area (never a small muted line under it): accent glyph, current step in ink, `n of N` when known, elapsed seconds, and a Stop button (Esc too) when the call can be cancelled. | SK Waiting on an agent or an LLM; POL §5 | 2026-12-09 | #204 |
+| UI-JOB-08 | `oconeco/job-progress` is for polled server-side jobs with counts, rate and ETA; `oconeco/working` is for one in-flight call with browser-side events and an unknown total. Never both for the same wait. | SK Waiting on an agent or an LLM; POL §5 | 2026-12-09 | #204 |
+| UI-JOB-09 | No event for 20 s: the working line says "still waiting on the model, N s" (seconds since the last event) in the `--warn` tone, so stuck is distinguishable from slow; the next event clears it. | SK Waiting on an agent or an LLM; POL §5 | 2026-12-09 | #204 |
+| UI-JOB-10 | The working line honours `prefers-reduced-motion` (still glyph, seconds keep counting) and only its step text is the `role="status"` `aria-live="polite"` region (step changes announced, ticking seconds not); colours are theme tokens only. | SK Waiting on an agent or an LLM; POL §5 | 2026-12-09 | #204 |
 
 ## Keyboard (KEY)
 

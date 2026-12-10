@@ -260,6 +260,21 @@ fragment. Don't hand-write the markup or the percent/rate/ETA arithmetic.
   results (`resultsHref`). The terminal render has no `hx-trigger`, so polling stops by itself.
 - **Poll every 5 s** (`pollSeconds`); don't write your own `hx-trigger`.
 
+
+## Waiting on an agent or an LLM (policy §5, decided 2026-12-09, oconeco-ui#204)
+
+Ask, Discover RAG/Chat and agent sessions use `oconeco/working :: indicator('<id>')` (JS `working.js`,
+CSS `working.css`), never a small muted status line and never `job-progress`. Put it at the
+**top** of the answer area.
+- `var w = OconecoWorking.mount(el, {onStop: cancel}); w.start('Searching your corpora');
+  w.step('Reading 6 documents', {n: 2, of: 5}); w.beat()` on each token; `w.done()` / `w.hide()`.
+- Shows: accent glyph, current step in ink, `n of N` when known, elapsed seconds, Stop (only when
+  `onStop` is given; Esc stops a running answer before it closes the panel).
+- **No event for 20 s:** "still waiting on the model, 34 s" in the `--warn` tone; any `step` or `beat` clears it.
+- **`job-progress` vs `working`:** polled server job with counts, rate and ETA is `job-progress`; one
+  in-flight call with browser-side events and an unknown total is `working`. Never both.
+- Reduced motion: still glyph, seconds keep counting. Only the step text is the live region.
+
 ## Detail and edit pages
 
 **Layout** (policy §5 "Detail pages"; corpusminder question #1476 and corpus #1492 are the
@@ -480,6 +495,7 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
 - [ ] Dense spacing; no cards on index pages; token colours only
 - [ ] A two-state value is one clickable state pill (`<button aria-pressed>`), not a pill plus a toggle link
 - [ ] A polled job shows `oconeco/job-progress` (n of N, rate, ETA, last checked, stall warning), not just a state word
+- [ ] A wait on an agent or LLM shows `oconeco/working` at the top of the answer area (step, seconds, Stop, 20 s stall message), not a muted status line
 - [ ] No new raw `keydown` listener; no modifier+digit or Alt+letter defaults
 - [ ] New page: one registry row with description and keywords (or an allowlist reason); Ctrl-K finds it by a prefix and by a synonym
 - [ ] View model to the template, not an entity; no inline script; JS inits in `htmx.onLoad`

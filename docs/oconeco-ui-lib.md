@@ -23,6 +23,7 @@ seanoc5/corpusminder-spring#1339 phase 5, with its git history.
 | Empty and notice (#130) | fragment `templates/oconeco/empty.html`: `empty(...)` for a section with nothing in it, `notice(tone, message, actionLabel, actionHref, actionHxGet, actionHxTarget)` for one that is broken (`error`, role alert) or blocked (`warn`, role status); see the fragment comment | the message wording, the one action, and the region URL for Retry |
 | Job progress (#72) | `com.oconeco.ui.job.{JobProgress,JobProgressState}`, fragment `templates/oconeco/job-progress.html` (`jobProgress(id, job)`); see policy section 5 "Long-running job status" | the job record (counts, `lastProgressAt`, error text), the poll endpoint, the results link |
 | Toasts | JS `static/oconeco/js/{toast,undo-toast,job-toast}.js` | the response-header helper |
+| Working indicator (#204) | fragment `templates/oconeco/working.html` (`indicator(id)`), JS `static/oconeco/js/working.js`, CSS `static/oconeco/css/working.css`; see "Working indicator" below | which calls are cancellable (`onStop`), the step wording, the one tag pair in the layout |
 | Click feedback (#189) | JS `static/oconeco/js/click-feedback.js`, CSS `static/oconeco/css/click-feedback.css`; see "Click feedback" below | the two tags in the layout, once; nothing per template |
 | Text annotations (Boost / Bury / Note) | fragment `templates/oconeco/text-annotate.html` (`popover`), JS `static/oconeco/js/text-annotate.js`, CSS `static/oconeco/css/text-annotate.css`, pure Kotlin `com.oconeco.ui.annotate.{AnnotatableText,TextAnchor,Reanchorer}`; see "Text annotations" below | the `text_annotation` table and service, the endpoints and roles, per-document caps, what search does with the signals |
 | Word / concept cloud (#85) | fragment `templates/oconeco/cloud-panel.html` (`cloudPanel`, built on `panel :: panelopen`), JS `static/oconeco/js/cloud.js`, vendored d3-cloud 1.2.7 under `static/oconeco/vendor/d3-cloud/` (BSD-3, lazy-loaded); see "Word cloud" below | fetching, caching and the JSON-to-rows mapping (`toRows`), what a click does |
@@ -262,6 +263,21 @@ progress bar at the top and a busy state on the clicked element. One delegated l
 - **Colour:** `--accent` and `--accent-soft` from `themes.css`, with a plain fallback.
 - **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add a "Click feedback" section with a link to a deliberately slow route (a `/admin/ui-kit/slow?ms=3000` that sleeps), a form posting to it, and an `hx-get` button to it, so the bar, the busy state and the reduced-motion strip can be looked at. `tests/js/fixtures/click-feedback.html` shows the markup and `tests/js/specs/click-feedback.spec.js` the slow endpoint.
 - **Test:** `tests/js/specs/click-feedback.spec.js` runs against the three htmx builds. On an idle machine the bar shows at about 152 ms; the spec allows 400 ms because the rest of the suite runs in parallel.
+
+## Working indicator (oconeco-ui#204, policy §5 "Waiting on an agent or an LLM")
+
+One animated line for anything that waits on an agent or an LLM: Ask first, Discover RAG/Chat and agent sessions next. It replaces the small muted status line that used to sit at the bottom of the Ask panel.
+
+- **Load it** (before `command-palette.js`, which uses it when present): `<link rel="stylesheet" href="/oconeco/css/working.css">` and `<script src="/oconeco/js/working.js" defer></script>`.
+- **Markup:** `th:replace="~{oconeco/working :: indicator('my-id')}"` renders a hidden shell; or `OconecoWorking.mount(div)` on an empty `div` builds the same DOM (the Ask panel does this). `WorkingFragmentTest` and `tests/js/specs/working.spec.js` pin both to the same shape.
+- **API:** `var w = OconecoWorking.mount(el, {onStop, escScope, stallMs, stallText})`; `w.start(step, {n, of})`, `w.step(text, {n, of})`, `w.beat()` (activity without a new step), `w.done()`, `w.cancel()`, `w.fail(text)`, `w.hide()`, `w.stop()`, `w.canStop()`. `onStop` is what shows the Stop button; `escScope` makes Esc inside that element call it.
+- **Shows:** glyph cycling `· ✢ ✳ ✶ ✻ ✽` in `--accent` (~16 px), the step in `--ink`, `(n of N)` when known, elapsed (`12 s`, `1 min 05 s`) and Stop.
+- **Stall:** no `step` or `beat` for 20 s (`stallMs`) swaps the step for "still waiting on the model, 34 s" (seconds since the last event) in `--warn`, with `data-stalled` on the root; the next event clears it.
+- **Which component:** polled server job with item counts, rate and ETA is `oconeco/job-progress`; one in-flight call fed by browser-side events with an unknown total is `oconeco/working`.
+- **Accessibility:** only `[data-working-step]` is the `role="status" aria-live="polite"` region; glyph and seconds are `aria-hidden`. `prefers-reduced-motion`: still glyph (and no pulse), seconds still count.
+- **Ask panel (command-palette.js):** the line sits between the panel head and the answer log. Steps come from the SSE `status` and `tool_call` events (`step` / `maxSteps` numbers, when the server sends them, give `n of N`); the first `token` sets "Writing the answer" and later tokens are heartbeats. **Stop** (and Esc while an answer runs; a second Esc closes the panel) closes the stream and frees the follow-up box. The server is not told: no cancel endpoint is known, so it may still finish the answer.
+- **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add a "Working indicator" section with four lines: running (`w.start('Reading 6 documents', {n: 2, of: 5})`), slow (`stallMs: 2000` and a step that never changes), done (`w.done()`), cancelled (`w.cancel()`). `tests/js/fixtures/working.html?demo=1` shows all four states with the markup to copy.
+- **Test:** `tests/js/specs/working.spec.js` (steps, elapsed, the 20 s stall with a fake clock, Stop, Esc, reduced motion, four themes) and `tests/js/specs/ask-working.spec.js` (the Ask panel end to end with a fake `EventSource`).
 
 ## Panel resize, band click and help (oconeco-ui#181)
 

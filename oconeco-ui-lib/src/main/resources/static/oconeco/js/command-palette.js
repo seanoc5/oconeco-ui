@@ -318,7 +318,8 @@
     var askLog = null;
     var askInput = null;
     var askSendBtn = null;
-    var askStatusEl = null;
+    var askWorkEl = null; // the working indicator's root (oconeco/working, js/working.js), above the log
+    var askWork = null; // its controller; null when working.js is not loaded
     var askDiscoverLink = null;
     var askAnswerEl = null; // the answer node tokens are appended to
     var askLastQuery = '';
@@ -2759,8 +2760,12 @@
         askLog.setAttribute('aria-live', 'polite');
         askLog.className = 'flex-1 overflow-y-auto px-3 py-2 space-y-3 text-sm text-ink';
 
-        askStatusEl = document.createElement('div');
-        askStatusEl.className = 'px-3 py-1 text-xs text-ink-muted';
+        // The working indicator sits at the top of the answer area (oconeco-ui#204), not under it.
+        askWorkEl = document.createElement('div');
+        askWorkEl.id = 'ask-working';
+        if (window.OconecoWorking) {
+            askWork = window.OconecoWorking.mount(askWorkEl, { onStop: stopAskAnswer });
+        }
 
         var form = document.createElement('form');
         form.className = 'border-t border-line-strong p-2 flex items-end gap-2';
@@ -2783,8 +2788,8 @@
         });
 
         panel.appendChild(head);
+        panel.appendChild(askWorkEl);
         panel.appendChild(askLog);
-        panel.appendChild(askStatusEl);
         panel.appendChild(form);
         document.body.appendChild(panel);
         askPanel = panel;
@@ -2804,10 +2809,54 @@
         }
     }
 
-    function setAskStatus(text) {
-        if (askStatusEl) {
-            askStatusEl.textContent = text || '';
+    /** Starts the working line for a new wait (a question or a follow-up). */
+    function askWorkStart(text) {
+        if (askWork) {
+            askWork.start(text);
         }
+    }
+
+    /** A new step (or the same step again: any event counts as a sign of life). `d.step` / `d.maxSteps` give n of N when sent. */
+    function askWorkStep(text, d) {
+        if (!askWork) {
+            return;
+        }
+        var count = d && typeof d.step === 'number' ? { n: d.step, of: typeof d.maxSteps === 'number' ? d.maxSteps : 0 } : null;
+        if (askWork.state !== 'running') {
+            askWork.start(text);
+        } else {
+            askWork.step(text, count);
+        }
+    }
+
+    function askWorkEnd() {
+        if (askWork) {
+            askWork.hide();
+        }
+    }
+
+    /** Stop (button or Esc): drops the stream and frees the panel. The server is not told, so it may still finish the answer. */
+    function stopAskAnswer() {
+        closeAskStream();
+        askWorkEnd();
+        setAskBusy(false);
+        addAskNote('Stopped. Send a follow-up when you are ready.');
+        if (isAskPanelOpen() && askInput) {
+            askInput.focus();
+        }
+    }
+
+    /** Esc in the Ask panel: stops a running answer first, closes the panel when nothing is running. */
+    function onAskEscape() {
+        if (askWork && askWork.canStop()) {
+            askWork.stop();
+            // keymap.js pops the layer before calling us; the panel is still open, so it keeps its Esc
+            if (window.keymap) {
+                window.keymap.pushLayer('omnibar-ask-panel', onAskEscape);
+            }
+            return;
+        }
+        closeAskPanel();
     }
 
     function addAskTurn(userText) {
@@ -2857,7 +2906,7 @@
         }
         askPanel.classList.remove('hidden');
         if (window.keymap) {
-            window.keymap.pushLayer('omnibar-ask-panel', closeAskPanel);
+            window.keymap.pushLayer('omnibar-ask-panel', onAskEscape);
         }
     }
 
@@ -2881,11 +2930,15 @@
                 }
             };
         }
-        source.addEventListener('status', onJson(function (d) { setAskStatus(d.message === 'connected' ? 'Thinking…' : d.message); }));
-        source.addEventListener('tool_call', onJson(function (d) { setAskStatus('Looking things up (' + d.toolName + ')…'); }));
+        source.addEventListener('status', onJson(function (d) { askWorkStep(d.message === 'connected' ? 'Thinking' : d.message, d); }));
+        source.addEventListener('tool_call', onJson(function (d) { askWorkStep('Looking things up (' + d.toolName + ')', d); }));
         source.addEventListener('token', onJson(function (d) {
+            if (!answered && askWork) {
+                askWorkStep('Writing the answer', null);
+            } else if (askWork) {
+                askWork.beat();
+            }
             answered = true;
-            setAskStatus('');
             if (askAnswerEl) {
                 askAnswerEl.textContent += d.content;
                 askLog.scrollTop = askLog.scrollHeight;
@@ -2898,7 +2951,7 @@
         }));
         source.addEventListener('done', onJson(function (d) {
             closeAskStream();
-            setAskStatus('');
+            askWorkEnd();
             setAskBusy(false);
             if (d && d.answeredAtCap) {
                 addAskNote('Stopped searching at the step limit and answered from what was found.');
@@ -2914,7 +2967,7 @@
         source.onerror = function () {
             if (askSource === source && source.readyState === 2) {
                 closeAskStream();
-                setAskStatus('');
+                askWorkEnd();
                 setAskBusy(false);
                 addAskNote('The connection dropped. Send a follow-up to try again.');
             }
@@ -2965,7 +3018,7 @@
         askDiscoverLink.href = discoverAskUrl(query, searchScope(document.body ? document.body.dataset : null));
         addAskTurn(query);
         setAskBusy(true);
-        setAskStatus('Starting…');
+        askWorkStart('Starting');
         var payload = { task: query, pageContext: askContext(document.body ? document.body.dataset : null, window.location.pathname) };
         postJson(AGENT_ENDPOINT, payload)
             .then(function (response) {
@@ -2979,7 +3032,7 @@
                 streamAnswer(askSessionId);
             })
             .catch(function (e) {
-                setAskStatus('');
+                askWorkEnd();
                 setAskBusy(false);
                 addAskNote(e && e.message ? e.message : 'Ask is unavailable right now.');
             });
@@ -2997,7 +3050,7 @@
         askInput.value = '';
         addAskTurn(text);
         setAskBusy(true);
-        setAskStatus('Thinking…');
+        askWorkStart('Thinking');
         postJson(AGENT_ENDPOINT + '/' + askSessionId + '/messages', { message: text })
             .then(function (response) {
                 if (!response.ok) {
@@ -3006,7 +3059,7 @@
                 streamAnswer(askSessionId);
             })
             .catch(function (e) {
-                setAskStatus('');
+                askWorkEnd();
                 setAskBusy(false);
                 addAskNote(e && e.message ? e.message : 'Ask is unavailable right now.');
             });
