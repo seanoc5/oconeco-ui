@@ -111,6 +111,25 @@ for (const size of SIZES) {
       expect(b.body).toBeGreaterThan(size.height * 1.2); // the cap no longer applies
     });
 
+    test('a click on the resize corner of a fitted panel changes and saves nothing', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      const r = await page.evaluate(() => {
+        window.__saves = [];
+        window.fetch = (u, o) => { window.__saves.push(JSON.parse(o.body)); return Promise.resolve({}); };
+        const m = document.createElement('meta'); m.name = 'oconeco-panel-prefs-url'; m.content = '/p'; document.head.appendChild(m);
+        const b = document.getElementById('text-body');
+        const before = b.offsetHeight, rect = b.getBoundingClientRect();
+        b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: rect.right - 4, clientY: rect.bottom - 4 }));
+        const during = b.offsetHeight;
+        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+        return { before, during, after: b.offsetHeight, inline: b.style.height, saves: window.__saves };
+      });
+      expect(Math.abs(r.during - r.before)).toBeLessThanOrEqual(2); // rounding only, not a jump to the content height
+      expect(r.after).toBe(r.before);
+      expect(r.inline).toBe('');
+      expect(r.saves).toEqual([]);
+    });
+
     test('resizing the window refits an automatic panel', async ({ page }, testInfo) => {
       await open(page, testInfo, size);
       await page.setViewportSize({ width: size.width, height: 600 });

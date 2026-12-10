@@ -169,6 +169,12 @@
             var priorMax = body.style.maxHeight;
             // The browser's own handle honours max-height, so growth stops where the content does.
             if (natural > 0) body.style.maxHeight = natural + 'px';
+            // A fitted body has no inline height (it is auto, held by the cap). Raising the cap alone
+            // would grow it to the content at once, so pin the current height for the duration of the
+            // drag and give it back if nothing moved (oconeco-ui#194).
+            var priorHeight = body.style.height;
+            var pinned = priorHeight === '' && body.closest('[data-fit-viewport]') !== null;
+            if (pinned) body.style.height = before + 'px';
             document.addEventListener('pointerup', function () {
                 // A dragged height beats the automatic fit (oconeco-ui#194): measure it while the drag's
                 // own max-height is still on, and if the person moved it, drop the fit's cap for good.
@@ -176,6 +182,7 @@
                     body.dataset.fitUser = '1';
                     priorMax = '';
                 }
+                if (pinned && Math.abs(body.offsetHeight - before) <= 2) body.style.height = priorHeight;
                 body.style.maxHeight = priorMax;
                 var after = body.offsetHeight;
                 if (natural > 0 && after > natural) {
