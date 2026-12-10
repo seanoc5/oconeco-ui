@@ -203,7 +203,7 @@
     th:aria-expanded="${tree != null and tree.parent} ? ${tree.expanded ? 'true' : 'false'} : null"
     th:data-tree-parent="${tree != null and tree.parentId != null} ? ${tree.parentId} : null"
     th:attr="data-row-id=${row.id},data-panel-href=${row.panelHref}__${row.dataAttributeSpec}__"
-    th:hx-get="${row.pollHref}"
+    th:hx-get="${table.pollUrl(row)}"
     th:hx-trigger="${row.pollHref != null ? 'every 5s [this.offsetParent !== null]' : null}"
     th:hx-swap="${row.pollHref != null ? 'outerHTML' : null}">
     <td th:if="${table.selectable}" class="px-2 py-1.5">

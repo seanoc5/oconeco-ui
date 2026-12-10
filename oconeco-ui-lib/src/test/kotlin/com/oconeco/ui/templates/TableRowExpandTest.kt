@@ -171,6 +171,31 @@ class TableRowExpandTest {
     }
 
     @Test
+    fun `the poll URL carries the table's pop-out setting and the builder reads it back`() {
+        fun table(vararg r: TableRow) = TableModelBuilder("posts", "/posts").primaryColumn("Title")
+            .rows(r.toList()).page(0, 20, r.size.toLong(), 1, r.size).build()
+        val withUrl = TableRow(id = 1, primaryHref = "/posts/1", primaryLabel = "A", pollHref = "/posts/1/row")
+        val noUrl = TableRow(id = 3, primaryHref = null, primaryLabel = "B", pollHref = "/posts/3/row?x=1#f")
+        val t = table(withUrl, noUrl)
+        assertEquals("/posts/1/row?popout=1", t.pollUrl(withUrl))
+        assertEquals("/posts/3/row?x=1&popout=1#f", t.pollUrl(noUrl))
+        assertEquals("/posts/3/row?popout=0", table(noUrl.copy(pollHref = "/posts/3/row")).pollUrl(noUrl.copy(pollHref = "/posts/3/row")))
+        assertEquals(null, t.pollUrl(withUrl.copy(pollHref = null)))
+        // rendered on the row's hx-get, so a polled row asks for the right column count
+        val html = engine.process("oconeco/table", setOf("dataRow"),
+            Context().apply { setVariable("table", t); setVariable("row", noUrl) })
+        assertContains(html, "popout=1")
+        // the poll endpoint pins its one-row model from the request parameter
+        val polled = TableModelBuilder("posts", "/posts").primaryColumn("Title").rows(listOf(noUrl))
+            .page(0, 20, 1, 1, 1).popoutColumnParam("1").build()
+        assertEquals(true, polled.hasPopout)
+        assertEquals(false, TableModelBuilder("posts", "/posts").primaryColumn("Title").rows(listOf(withUrl))
+            .page(0, 20, 1, 1, 1).popoutColumnParam("0").build().hasPopout)
+        assertEquals(true, TableModelBuilder("posts", "/posts").primaryColumn("Title").rows(listOf(withUrl))
+            .page(0, 20, 1, 1, 1).popoutColumnParam(null).build().hasPopout)
+    }
+
+    @Test
     fun `a table with no detail URLs draws no pop-out column`() {
         val b = TableModelBuilder("posts", "/posts").primaryColumn("Title")
             .rows(listOf(TableRow(id = 1, primaryHref = null, primaryLabel = "No link"))).page(0, 20, 1, 1, 1)
