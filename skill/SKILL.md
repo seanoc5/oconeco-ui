@@ -35,9 +35,9 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
   (`command-palette.js`) and the toasts. See `docs/oconeco-ui-lib.md`.
 - **corpusminder** is still the prototype: a new shared piece is built and proven there,
   then moved into the lib. Still app-local in corpusminder today: `fragments/ui/field`
-  (edit in place), the chrome (left menu, header, Focused/Complete toggle) and the
-  theme-token CSS (moving to the lib in oconeco-ui#7). Don't invent a one-off component
-  that a shared one will replace.
+  (edit in place) and the chrome (left menu, header, Focused/Complete toggle). The shared themes
+  (`themes.css`) now ship in the lib; each app's move onto them is tracked in oconeco-ui#7. Don't
+  invent a one-off component that a shared one will replace.
 - **Tailwind 4 is the standard** for every app (decided 2026-11-05; how-to in
   `reference/tailwind-4.md`). corpusminder (Tailwind 3.4) and fand-app (Tailwind 3 +
   daisyUI) upgrade in place as planned projects. Don't hand-convert a page to v4 syntax inside
@@ -58,8 +58,9 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
 ## Tables (index/list pages)
 
 1. **Primary field first:** label, then name, then title, then url, then
-   "Untitled #id". It's always column 1 (after the leading type glyph, which is the
-   row's link to the detail page; the field's text is not a link) and is the default sort.
+   "Untitled #id". It's always column 1 (after the leading type glyph, which expands the
+   row) and is the default sort. Its text is the row's one link to the detail page
+   (see "Full by default" below).
 2. **No id column.** id, uuid, created and updated go in a hover card on the primary
    field. It opens after ~400ms hover or on keyboard focus (`i`) and is an HTML
    `popover`, never `title=`.
@@ -195,13 +196,20 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
 - Per-row notes/verdicts/tags are edited on the row, never in a form above the list.
   Boost · Bury · Note works on hand-selected text and on search highlights (one signal).
   In a workspace with a details panel, a row click loads the panel instead of expanding.
+- **Visibility** (private/public) in a table is the shared glyph `Cell.visibility(state)`
+  (`oconeco/visibility :: glyph`), not a word: private = lock in `--vis-private` (purple), public =
+  globe in plain ink; narrow "Vis" column; the word stays in `aria-label` and sr-only text; display
+  only (decided 2026-12-07, #166).
+- **Word clouds** (chip view): three sizes by rank, 12/15/19 px (`tiers`), and inside each tier muted /
+  regular / semibold by rank; muted means `--ink-muted`, never 50% opacity; tooltip `text (count)`;
+  the full `view: 'cloud'` keeps the continuous scale (decided 2026-12-07, #168).
 - Fact/metadata grids: labels in a ~20% left column on `bg-band`, semibold; values in ink.
   Long text fields: label above, text fills the width, plain ink on surface, matches
   highlighted. Main/rail about 2/3 : 1/3 on `lg`+, stacked below.
 
 Target shape, once built: the controller builds a `TableModel` with a Kotlin builder
 and the template calls `oconeco/table :: table(${table})` (shipped; corpusminder uses it on
-every list page). Hand-written tables must still meet rules 1–10.
+every list page). Hand-written tables must still meet rules 1–12.
 
 **Sub-tables** (a list inside a detail page): any list that can grow past its default size
 is a real table, never a silent "first N".
@@ -297,7 +305,8 @@ reference pages):
   bar), Ctrl+Q (quits Firefox on Linux), and Ctrl+W/T/N/Tab.
 - Single-letter keys never fire while focus is in an input.
 - **Global keys:** `/` opens the omnibar (always), Ctrl+/ focuses the page's own search
-  box, `?` shows the shortcut list, Ctrl+K opens the omnibar in Command mode, Ctrl+J
+  box, `?` shows the shortcut list, Ctrl+K opens the omnibar in Command mode (in a Heuresis app:
+  on the last-used tab, see "Omnibar"), Ctrl+J
   opens it in Ask mode, `g` + letter goes to a place, Ctrl+Z / Ctrl+Shift+Z undo/redo
   (outside text fields), and Esc closes the top layer (never navigates).
 - **Table keys:** ↑↓ or `j`/`k` move the cursor, Enter opens (Ctrl+Enter in a new
@@ -319,9 +328,11 @@ reference pages):
 ## Omnibar
 
 - **Heuresis (decided 2026-12-01, policy §7; opt-in with the `heuresis` feature word):** the omnibar
-  is a floating, non-modal, draggable, resizable `<dialog>` with tabs (step 1: All, Pages & Actions,
-  Ask). The header input is a launcher only. All never switches to Ask by itself. Ctrl+K reopens the
-  last tab; Alt+←/→ switch tabs; Tab moves focus. Box and last tab saved as `PanelState` fields.
+  is a floating, non-modal, draggable, resizable `<dialog>` with tabs (All, Pages & Actions, Content,
+  Records, Web, Ask, Glossary; an app shows the tabs whose feature word it has). The header input is a
+  launcher only. All never switches to Ask by itself. Ctrl+K reopens the last tab; Alt+←/→ switch tabs;
+  Tab moves focus; `=` starts a Glossary lookup. Box and last tab saved as `PanelState` fields. The
+  "Search in" row (per-person record kinds, `Alt+Down`) and the Web hand-off row are in policy §7.
   The bullets below describe apps not yet opted in.
 - **One input, three modes:** Command, Search, Ask. A chip shows the current mode.
 - `/` opens it in auto mode. Ctrl+K and Ctrl+J freeze the mode until it's dismissed.
