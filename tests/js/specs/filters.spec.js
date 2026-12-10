@@ -142,7 +142,7 @@ test('typing applies 300 ms after the last keystroke, Enter applies at once, Esc
   // A fake clock, so a slow runner cannot stretch the typing past the 300 ms window (#221).
   await page.clock.install({ time: 0 });
   await page.goto(`${ORIGIN}/desk?stage=1`); // starts open
-  await page.clock.pauseAt(1000);
+  await page.clock.pauseAt(60_000);
   const before = requests.length;
   await page.locator('input[name=q]').pressSequentially('de'); // no real delay; page time stands still
   await page.clock.runFor(299);
