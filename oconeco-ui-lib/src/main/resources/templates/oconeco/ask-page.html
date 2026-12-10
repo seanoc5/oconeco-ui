@@ -22,7 +22,7 @@
          aria-label="Ask">
     <header class="flex items-center gap-2">
         <h1 class="text-base font-semibold text-ink">✦ Ask</h1>
-        <a th:if="${contextPath != null and #strings.startsWith(contextPath, '/') and !#strings.startsWith(contextPath, '//')}"
+        <a th:if="${contextPath != null and #strings.startsWith(contextPath, '/') and !#strings.startsWith(contextPath, '//') and !#strings.startsWith(contextPath, '/\\')}"
            th:href="${contextPath}" data-ask-context
            class="ml-auto inline-flex max-w-[60%] items-center gap-1 truncate rounded-sm border border-line-strong px-2 py-0.5 text-xs text-accent hover:bg-surface-2">
             <span class="text-ink-muted">Asked from</span>

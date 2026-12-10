@@ -113,6 +113,9 @@
                     try { handler(JSON.parse(event.data)); } catch (e) { /* a malformed frame is skipped */ }
                 };
             }
+            // Every (re)connect replays the current answer from its first token, so start the live answer over:
+            // an automatic reconnect after a network blip would otherwise append the replay to the text already shown.
+            es.addEventListener('open', function () { if (live) { live.textContent = ''; } });
             es.addEventListener('status', onJson(function (d) { setStatus(d.message === 'connected' ? 'Thinking…' : d.message); }));
             es.addEventListener('tool_call', onJson(function (d) { setStatus('Looking things up (' + d.toolName + ')…'); }));
             es.addEventListener('token', onJson(function (d) {

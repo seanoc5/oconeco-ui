@@ -3230,6 +3230,10 @@
             return;
         }
         askPanel.classList.add('hidden');
+        askHandOverPending = false; // closing the panel cancels a "Full page" still waiting for its session id
+        if (askFullPageBtn) {
+            askFullPageBtn.disabled = false;
+        }
         // Esc goes through the shared registry's layer stack (keymap.js), never a raw keydown listener.
         if (window.keymap) {
             window.keymap.popLayer('omnibar-ask-panel');
@@ -3272,6 +3276,8 @@
         }
         source.addEventListener('status', onJson(function (d) { askWorkStep(d.message === 'connected' ? 'Thinking' : d.message, d); }));
         source.addEventListener('tool_call', onJson(function (d) { askWorkStep('Looking things up (' + d.toolName + ')', d); }));
+        // A (re)connect replays the answer from its first token (the Ask page contract): start the answer node over.
+        source.addEventListener('open', function () { if (askAnswerEl) { askAnswerEl.textContent = ''; } });
         source.addEventListener('token', onJson(function (d) {
             if (!answered && askWork) {
                 askWorkStep('Writing the answer', null);

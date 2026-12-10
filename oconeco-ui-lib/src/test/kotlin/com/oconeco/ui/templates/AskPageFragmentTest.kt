@@ -53,7 +53,7 @@ class AskPageFragmentTest {
 
     @Test
     fun `an off-site or missing context path gets no chip`() {
-        for (bad in listOf("//evil.example/x", "https://evil.example/x", null)) {
+        for (bad in listOf("//evil.example/x", "/\\evil.example/x", "https://evil.example/x", null)) {
             assertFalse(render(contextPath = bad).contains("data-ask-context"), bad ?: "null")
         }
     }
