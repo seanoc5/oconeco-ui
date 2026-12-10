@@ -1,0 +1,692 @@
+/concepts/{id}/suggest	ConceptSuggestController	form	pages/concept-suggest		
+/admin/heartbeats	AdminHeartbeatsController	heartbeatsDashboard	pages/admin/heartbeats		
+/admin/heartbeats/status	AdminHeartbeatsController	heartbeatsStatus			pages/admin/heartbeats
+/admin/heartbeats/json	AdminHeartbeatsController	heartbeatsJson		DATA	
+/mail/accounts	MailAccountsController	page	pages/mail-accounts		
+/genre/review	GenreReviewController	page	pages/genre-review		
+/genre/review/{id}/detail	GenreReviewController	detail			pages/genre-review
+/admin/view-as	ViewAsController	page	pages/admin/view-as		
+/admin/agent-playground	AdminAgentController	playground	pages/admin/agent-playground		
+/admin/agent-playground/sessions/{id}	AdminAgentController	sessionDetail	pages/admin/agent-session-detail		pages/admin/agent-session-detail
+/admin/concepts/compound-rewrite/{id}	AdminCompoundRewriteController	page	pages/admin/concept-compound-rewrite		
+/forums/{forumId}/needs-you	NeedsYouController	list	pages/needs-you		fragments/needs-you-detail,pages/needs-you
+/forums/{id}/pr/{number}	GithubPartsPageController	page	pages/forum-github-parts		
+/admin/llm/conversations	AdminLlmConversationController	list	pages/admin/llm-conversations		pages/admin/llm-conversations
+/admin/llm/conversations/{id}	AdminLlmConversationController	detail	pages/admin/llm-conversation-detail		
+/forums/{id}/annotation-rules	ForumAnnotationRulesController	page			
+/admin/concepts/similar-label-overlap	AdminConceptSimilarLabelOverlapController	report	pages/admin/concept-similar-label-overlap		
+/expert/proposals/{id}	ExpertProposalController	review	pages/expert-proposal		
+/corpora/{id}/sources	CorpusSourceController	panel			
+/swarm/desks	SwarmDeskListController	list	pages/swarm-desks		
+/mail	MailController	list	pages/mail		pages/mail
+/mail/people	MailController	people	pages/mail-people		
+/mail/threads/{id}	MailController	thread	pages/mail-thread		
+/mail/messages/{id}/body	MailController	body			pages/mail-thread
+/mail/messages/{id}/attachments/{position}	MailController	attachment		DATA	
+/discover	DiscoverController	discoverPage	pages/discover		
+/admin/cross-host-promotion	AdminCrossHostPromotionController	page	pages/admin/cross-host-promotion		
+/admin/cross-host-promotion/export.ndjson	AdminCrossHostPromotionController	export		DATA	
+/login	LoginController	login	pages/login,pages/sso-login-error		
+/login/local	LoginController	loginLocal	pages/login		
+/login/switch-account	LoginController	switchAccount			
+/admin/research-packs	AdminResearchPacksController	list	pages/admin/research-packs-topics		fragments/admin-research-packs-topic-actions
+/admin/research-packs/topics/{topicId}	AdminResearchPacksController	detail	pages/admin/research-packs-detail		
+/corpora	CorpusController	listCorpora	pages/corpora		fragments/corpora-row-extras,fragments/corpus-vocab-counts,pages/corpora
+/corpora/{id}/crawl-folders/{folderId}/children	CorpusController	crawlFolderChildren			fragments/corpus-crawl-accounting
+/corpora/{id}	CorpusController	viewCorpus	pages/corpus-detail		
+/corpora/{id}/content-panel	CorpusController	contentPanel			pages/corpus-detail
+/corpora/{id}/content-tree	CorpusController	contentTreeChildren			fragments/corpus-content-tree
+/corpora/{id}/content/{contentId}/detail	CorpusController	contentRowDetail		DATA	fragments/corpus-content-row-detail
+/corpora/{corpusId}/jobs/{jobId}/card	CorpusController	jobCard			fragments/admin/job-row-extras,fragments/ui/job-card,fragments/ui/job-row-actions
+/corpora/{corpusId}/jobs/{jobId}/row	CorpusController	jobRow			
+/corpora/{id}/analyst-sessions/{sessionId}	CorpusController	analystSessionDetail	pages/corpus-analyst-session		pages/corpus-analyst-session
+/corpora/{id}/upload-jobs/{jobId}	CorpusController	uploadJobStatus			pages/corpus-detail
+/corpora/{id}/vocab-counts	CorpusController	vocabCounts			fragments/corpus-vocab-counts
+/corpora/{id}/row-details	CorpusController	corpusRowDetail			fragments/corpus-row-detail
+/corpora/new	CorpusController	newCorpusForm	pages/corpus-form		
+/corpora/{id}/edit	CorpusController	editCorpusForm	pages/corpus-form		
+/concepts/proposals	ConceptProposalPageController	queue	pages/concept-proposals		
+/concepts/proposals/mine	ConceptProposalPageController	mine	pages/concept-proposals		
+/admin/quantification-qa	AdminQuantificationQaController	listRuns	pages/admin/quantification-qa-run-list		
+/admin/quantification-qa/{id}	AdminQuantificationQaController	viewRun	pages/admin/quantification-qa-run-detail		
+/admin/concepts/hierarchies	AdminConceptHierarchyController	list	pages/admin/concept-hierarchies		pages/admin/concept-hierarchies
+/admin/concepts/hierarchies/new	AdminConceptHierarchyController	newForm	pages/admin/concept-hierarchy-form		
+/admin/concepts/hierarchies/{id}/edit	AdminConceptHierarchyController	editForm	pages/admin/concept-hierarchy-form		
+/admin/placement/unplaced	AdminPlacementUnplacedController	list	pages/admin/placement-unplaced-questions		pages/admin/placement-unplaced-questions
+/admin/agent-sessions	AdminAgentSessionController	list	pages/admin/agent-sessions		pages/admin/agent-sessions
+/search	SearchController	searchPageRedirect			
+/search/legacy	SearchController	searchPageLegacy			
+/search/content-preview/{id}	SearchController	getContentPreview			fragments/content-preview
+/search/{id}	SearchController	viewSearch	pages/search-detail		
+/search/recent-table	SearchController	recentSearchesTable			fragments/recent-searches
+/search/history	SearchController	searchHistory	pages/search-history		
+/search/list	SearchController	searchList	pages/search-list		fragments/search-list
+/search/compare	SearchController	compareResults	pages/search-compare		
+/search/suggest	SearchController	getSuggestions			fragments/search-suggestions
+/search/suggest/json	SearchController	getSuggestionsJson		DATA	
+/search/suggest/quick	SearchController	getQuickSuggestions		DATA	
+/search/suggest/history	SearchController	getHistorySuggestions			fragments/search-history
+/search/contexts	SearchController	getContextsForForum			fragments/search-selectors
+/search/templates	SearchController	getTemplatesForContext			fragments/search-selectors
+/search/cascade-defaults	SearchController	getCascadeDefaults		DATA	
+/search/template-default	SearchController	getTemplateDefault		DATA	
+/search/context-header/popover	SearchController	contextHeaderPopover			fragments/search-context-header
+/search/suggest/forums	SearchController	getForumSuggestions			fragments/selector-suggestions
+/search/suggest/contexts	SearchController	getContextSuggestions			fragments/selector-suggestions
+/search/suggest/templates	SearchController	getTemplateSuggestions			fragments/selector-suggestions
+/search/suggest/concepts	SearchController	getConceptSuggestions		DATA	fragments/selector-suggestions
+/api/corpus/{corpusId}/crawl-schedules	CorpusCrawlScheduleApiController	list		DATA	
+/corpora/{id}/discourse/calibration-report	DiscourseCalibrationReportController	view	pages/corpus-calibration-report		
+/concepts/hierarchies/{id}/sharing	ConceptHierarchySharingController	page	pages/concept-hierarchy-sharing		
+/admin/sayt-seed/status	AdminSaytSeedController	status		DATA	
+/api/v1/me/interests	UserInterestController	list		DATA	
+/api/v1/me/interests/{id}	UserInterestController	get		DATA	
+/me/interests	UserInterestController	page	pages/me-interests		
+/admin/concept-hit-feedback	AdminConceptHitFeedbackController	curationSuggestions	pages/admin/concept-hit-feedback-curation		pages/admin/concept-hit-feedback-curation
+/admin/concept-hit-feedback/nodes/{conceptId}	AdminConceptHitFeedbackController	nodeDiagnostics	pages/admin/concept-hit-feedback-node		
+/admin/corpus	CorpusVocabularyController	listCorpusVocabularies	pages/admin/corpus-vocabulary-list		pages/admin/corpus-vocabulary-list
+/admin/corpus/new	CorpusVocabularyController	newCorpusVocabularyForm	pages/admin/corpus-vocabulary-new		
+/admin/corpus/{id}	CorpusVocabularyController	viewCorpusVocabulary	pages/admin/corpus-vocabulary-view		fragments/admin/corpus-vocab-term-row-extras
+/admin/corpus/{id}/triage	CorpusVocabularyController	triageQueue	pages/admin/corpus-vocabulary-triage		
+/admin/corpus/stopwords	CorpusVocabularyController	viewStopwords	pages/admin/corpus-stopwords		
+/admin/sayt-fragments	AdminSaytFragmentController	page	pages/admin/sayt-fragments		
+/api/v1/admin/sayt-fragments	AdminSaytFragmentController	list		DATA	
+/admin/concept-divergence-report	AdminConceptDivergenceController	list	pages/admin/concept-divergence-report		pages/admin/concept-divergence-report
+/term-review	PatternTermReviewController	index	pages/term-review-sessions		
+/term-review/{conceptId}/{corpusId}	PatternTermReviewController	page	pages/admin/term-review		
+/term-review/{conceptId}/{corpusId}/term-hits	PatternTermReviewController	hits			fragments/term-review
+/term-review/{conceptId}/{corpusId}/term-hits	PatternTermReviewController	hitsNoJs			
+/settings/tokens	SettingsTokensController	page	pages/settings-tokens		
+/admin/invites/new	AdminInviteActionsController	form	pages/admin/invite-action		
+/admin/invites/remove	AdminInviteActionsController	removePreview	pages/admin/invite-action		
+/admin/term-skip-list	AdminTermSkipListController	list	pages/admin/term-skip-list		pages/admin/term-skip-list
+/guidelines	GuidelineController	list	pages/guidelines		
+/guidelines/{id}	GuidelineController	view	pages/guideline-detail		
+/search/workbench	SearchWorkbenchController	workbench	pages/search-workbench		pages/search-workbench
+/collections	CollectionController	listCollections	pages/collections		pages/collections
+/collections/{id}	CollectionController	viewCollection	pages/collection-detail		
+/collections/new	CollectionController	newCollectionForm	pages/collection-edit		
+/collections/picker	CollectionController	picker			fragments/collection-picker
+/admin/extraction-timeouts	AdminExtractionTimeoutController	page	pages/admin/extraction-timeouts		
+/api/v1/admin/extraction-timeouts	AdminExtractionTimeoutController	list		DATA	
+/evaluation/methods	EvaluationMethodsController	catalog	pages/evaluation-methods		
+/admin/cd5-evidence	LegacyResearchPackRedirectController	legacyList			
+/admin/cd5-evidence/topics/{topicId}	LegacyResearchPackRedirectController	legacyDetail			
+/suggestions/review	SuggestionReviewController	queue	pages/suggestions-review		fragments/suggestion-review-row-extras
+/sentence-tags	SentenceTagController	page	pages/sentence-tags		
+/admin/boilerplate/profiles	AdminBoilerplateController	listProfiles	pages/admin/boilerplate-profiles		
+/admin/boilerplate/profiles/{id}	AdminBoilerplateController	profileDetail	pages/admin/boilerplate-profile-detail		
+/admin/boilerplate/shingle-candidates	AdminBoilerplateController	shingleCandidates	pages/admin/boilerplate-shingle-candidates		fragments/admin/shingle-candidate-actions,pages/admin/boilerplate-shingle-candidates
+/admin/boilerplate/fragments	AdminBoilerplateController	fragments	pages/admin/boilerplate-fragments		fragments/boilerplate-fragment-feedback,pages/admin/boilerplate-fragments
+/corpora/{corpusId}/noun-cloud	NounCloudController	page	pages/noun-cloud		
+/corpora/{corpusId}/noun-cloud/words.json	NounCloudController	words		DATA	
+/corpora/{corpusId}/noun-cloud/table	NounCloudController	table		DATA	pages/noun-cloud
+/corpora/{corpusId}/noun-cloud/word	NounCloudController	word			
+/admin/system	AdminSystemController	systemConfig	pages/admin/system-config		
+/admin/metrics	AdminSystemController	metrics	pages/admin/metrics		pages/admin/metrics
+/admin/metrics/live	AdminSystemController	metricsLive			pages/admin/metrics
+/admin/system/embedding/reembed/progress	AdminSystemController	embeddingReembedProgress		DATA	pages/admin/system-config
+/admin/concepts/similar-siblings	AdminConceptSimilarSiblingsController	report	pages/admin/concept-similar-siblings		
+/api/vocab/fand/releases/latest	FandVocabularyReleaseApiController	latest			
+/api/vocab/fand/releases/{version}	FandVocabularyReleaseApiController	byVersion			
+/admin/concepts/duplicate-labels	AdminConceptDuplicateLabelsController	report	pages/admin/concept-duplicate-labels		
+/admin/content/locate	AdminContentLocateController	list	pages/admin/content-locate-list		
+$BASE/query/near	ConceptAnalysisController	queryNearByExpression			
+/admin/settings	AdminInstanceSettingsController	page	pages/admin/instance-settings		
+/api/v1/admin/settings	AdminInstanceSettingsController	list		DATA	
+/api/nav/palette	NavPaletteController	palette		DATA	
+/api/nav/palette/recent	NavPaletteController	recent		DATA	
+/api/nav/palette/entities	NavPaletteController	entities		DATA	
+/api/nav/palette/documents	NavPaletteController	documents		DATA	
+/api/nav/palette/entities/shorthand	NavPaletteController	shorthand		DATA	
+/corpora/{id}/narrative-signals	NarrativeSignalReviewController	list	pages/corpus-narrative-signals		
+/api/analysis/exports/{jobId}	AnalysisExportController	getExportJob			
+/api/analysis/exports/{jobId}/download	AnalysisExportController	downloadExport			
+/forums/{id}/content	ForumContentController	content			fragments/forum-content
+/forums/{id}/content-tree	ForumContentController	contentTree		DATA	fragments/corpus-content-tree,fragments/forum-content-row-detail
+/api/v1/me/forum-layout	ForumContentController	get		DATA	
+/admin/dashboards	AdminDashboardController	index	pages/admin/dashboards		
+/admin/dashboards/{id}	AdminDashboardController	detail	pages/admin/dashboard-detail		
+/api/corpora	CorpusApiController	listCorpora			
+/api/corpus/{id}/term-candidates	CorpusApiController	listTermCandidates			
+/api/corpus/{id}/boilerplate-shingles	CorpusApiController	listBoilerplateShingles			
+/api/corpus/{id}/term-triage/distinctiveness	CorpusApiController	getDistinctivenessStatus			
+/concepts/hierarchies/{id}	ConceptHierarchyDetailController	detail	pages/concept-hierarchy-detail		
+/admin/sources/ledger	AdminSourceLedgerController	ledger	pages/admin/source-ledger		pages/admin/source-ledger
+/forums/{id}/sources-card	SourceSitesController	forumCard			
+/corpora/{id}/sources-card	SourceSitesController	corpusCard			
+/api/v1/forums/{id}/source-sites	SourceSitesController	forumSources			
+/api/v1/corpora/{id}/source-sites	SourceSitesController	corpusSources			
+/dashboard	DashboardController	dashboard	pages/dashboard		
+/dashboard/stats	DashboardController	stats			fragments/dashboard-statistics
+/dashboard/recent-searches	DashboardController	recentSearchesTab			fragments/searches-table
+/dashboard/recent-searches/runners	DashboardController	recentSearchesRunners			fragments/searches-table
+/dashboard/recent-content	DashboardController	recentContent			fragments/dashboard-recent-content
+/about	AboutController	about	pages/about		
+/admin/concept-compare	AdminConceptCompareController	index	pages/admin/concept-compare-index		
+/admin/concept-compare/{runKey}	AdminConceptCompareController	gradingPage	pages/admin/concept-compare		
+/admin/concept-compare/{runKey}/report	AdminConceptCompareController	report		DATA	fragments/concept-compare-topup
+/content	ContentController	listContent	pages/content		fragments/content-row-actions
+/content/compare	ContentController	compareContent	pages/content-compare		
+/content/{id}	ContentController	viewContent	pages/content-detail		
+/content/{id}/tab/readable	ContentController	tabReadable			fragments/content-detail-tabs
+/content/{id}/tab/body	ContentController	tabBody			fragments/content-detail-tabs
+/content/{id}/tab/raw	ContentController	tabRaw			fragments/content-detail-tabs
+/content/{id}/tab/fragments	ContentController	tabFragments			fragments/content-detail-tabs
+/content/{id}/tab/annotations	ContentController	tabAnnotations		DATA	fragments/content-detail-tabs
+/content/{id}/tab/nlp	ContentController	tabNlp			fragments/content-detail-tabs
+/content/{id}/tab/vocabulary	ContentController	tabVocabulary		DATA	fragments/content-detail-tabs
+/content/add	ContentController	addContentForm	pages/content-add		
+/content/{id}/metadata	ContentController	viewMetadata	pages/content-metadata		
+/content/{id}/body	ContentController	viewBodyText	pages/content-body		
+/content/{id}/raw	ContentController	viewRawHtml	pages/content-raw		
+/content/{id}/read	ContentController	readerMode	pages/content-reader		
+/content/api/{id}/status	ContentController	getContentStatus			fragments/content-status
+/admin/search-index	SearchIndexAdminController	browse	pages/admin/search-index		
+/fetchers	FetcherController	list	pages/fetchers		fragments/fetcher-row-extras
+/fetchers/{id}	FetcherController	detail	pages/fetcher-detail		
+/fetchers/new	FetcherController	newFetcher	pages/fetcher-form		
+/admin/api-clients	AdminApiClientController				
+/api/v1/me/llm-default	LlmDefaultController	get		DATA	
+/corpora/{id}/requirement-signals	RequirementSignalReviewController	list	pages/corpus-requirement-signals		
+/evaluation/dashboards/{dashboardId}/nodes/{nodeId}/rubric	EvaluationRubricController	page	pages/evaluation/rubric		
+/evaluation/dashboards/{dashboardId}/calibration	EvaluationRubricController	calibration	pages/evaluation/rubric-calibration		
+/admin/mail/status	AdminMailController	status			
+/statements	StatementController	listStatements	pages/statements		fragments/statement-author-cell
+/statements/{id}	StatementController	viewStatement	pages/statement-detail		
+/statements/new	StatementController	newStatementForm	pages/statement-form		
+/statements/{id}/edit	StatementController	editStatementForm	pages/statement-form		
+/api/corpora/{corpusId}/lenses	LensStatusApiController	lenses		DATA	
+/admin/llm/keys	AdminLlmKeyController				
+/admin/llm/keys/status	AdminLlmKeyController	providerStatus		DATA	
+/llm	LlmSearchController	llmSearchPageRedirect			
+/llm/legacy	LlmSearchController	llmSearchPageLegacy		DATA	
+/llm/providers	LlmSearchController	getProviders		DATA	
+/discover/llm/discuss/button	DiscussLlmAnswerController	button			fragments/llm-discuss
+/discover/llm/discuss/panel	DiscussLlmAnswerController	panel			fragments/llm-discuss
+/items	ItemWebController	list	pages/items		fragments/items-detail,fragments/items-row-extras
+/items/{id:\\d+}	ItemWebController	detail	pages/item-detail		
+/admin/vocab/fand	AdminFandVocabularyController	show	pages/admin/fand-vocabulary		
+/citations/suggest/contents	CitationController	suggestContents			fragments/selector-suggestions
+/api/analysis/grok-mentions/scan/{jobId}	GrokMentionController	getScanJob			
+/api/analysis/grok-mentions/exports/{jobId}	GrokMentionController	getExportJob			
+/api/analysis/grok-mentions/exports/{jobId}/download	GrokMentionController	downloadExport			
+/view-prefs/{viewKey}	ViewPrefsController	getPrefs		DATA	
+/forums/{id}/export-panel	ForumExportPanelController	panel			
+/api/admin/concept-hits/rescore	AdminConceptHitRescoreController	status			
+/admin/concept-provisional	AdminConceptProvisionalController	list	pages/admin/concept-provisional		fragments/admin/concept-provisional-row-extras
+/admin/analysis-profiles	AdminAnalysisProfileController	list	pages/admin/analysis-profiles		pages/admin/analysis-profiles
+/admin/analysis-profiles/new	AdminAnalysisProfileController	newForm	pages/admin/analysis-profile-form		
+/admin/analysis-profiles/{id}/edit	AdminAnalysisProfileController	editForm	pages/admin/analysis-profile-form		
+/forums/{forumId}/review/table	ForumQuestionReviewController	table			
+/forums/{forumId}/review/questions/{questionId}	ForumQuestionReviewController	rowDetail			fragments/empty,fragments/forum-review
+/admin/concept-history	AdminConceptHistoryController	page	pages/admin/concept-history		
+/admin/concepts/hierarchy-versions	AdminConceptHierarchyVersionController	listHierarchies			
+/admin/concepts/hierarchy-versions/{id}	AdminConceptHierarchyVersionController	viewHierarchy	pages/admin/concept-hierarchy-version-detail		
+/admin/concepts/hierarchy-versions/{id}/nodes	AdminConceptHierarchyVersionController	hierarchyNodesFragment			fragments/concept-hierarchy-version-nodes
+/forums/{id}/for-you	ForYouCardController	fragment			fragments/for-you-card
+/sse/status	SseController	getStatus		DATA	
+/admin/concepts/one-word-phrases	AdminOneWordPhraseElementsController	page	pages/admin/concept-one-word-phrases		
+/dashboards/{dashboardId}/runs/{runId}	DashboardRunController	page	pages/dashboard-run		fragments/dashboard-run
+/dashboards/{dashboardId}/runs/{runId}/cell	DashboardRunController	cell		DATA	fragments/dashboard-run
+/admin/ui-kit	AdminUiKitController	uiKit	pages/admin/ui-kit		pages/admin/ui-kit
+/api/quantification-hits/{id}	QuantificationHitController	getById			
+/api/quantification-hits	QuantificationHitController	list			
+/admin/corpus-lenses	AdminCorpusLensController	listCorpora	pages/admin/corpus-lenses		
+/admin/corpus-lenses/{corpusId}	AdminCorpusLensController	corpusLenses	pages/admin/corpus-lens-detail		
+/admin/corpus-lenses/{corpusId}/{hierarchyId}	AdminCorpusLensController	hitSummary	pages/admin/corpus-lens-hits		
+/admin/corpus-lenses/{corpusId}/{hierarchyId}/tree/{conceptId}	AdminCorpusLensController	hitSummaryChildren			pages/admin/corpus-lens-hits
+/admin/corpus-lenses/{corpusId}/{hierarchyId}/status	AdminCorpusLensController	lensRowStatus			fragments/lens-status
+/admin/concept-query-promotion	AdminConceptQueryPromotionController	list	pages/admin/concept-query-promotion		fragments/admin/concept-query-promotion-row-extras
+/admin/sense-suggestions	AdminSenseSuggestionController	page	pages/admin/sense-suggestions		
+/admin/sense-suggestions/export.jsonl	AdminSenseSuggestionController	export			
+/admin/swarm-github	AdminSwarmGithubController	page			
+/forums/{id}/recaps	SwarmRecapPageController	list	pages/forum-recaps		
+/forums/{id}/recaps/{rid}	SwarmRecapPageController	detail	pages/forum-recap		
+/concepts	ConceptController	listConcepts	pages/concepts		
+/concepts/count	ConceptController	countConcepts		DATA	
+/concepts/table	ConceptController	conceptsTable		DATA	fragments/concepts-table
+/concepts/{id}	ConceptController	viewConcept	pages/concept-detail		
+/concepts/new	ConceptController	newConceptForm	pages/concept-form		
+/concepts/{id}/edit	ConceptController	editConceptForm	pages/concept-form		
+/concepts/deleted	ConceptController	deletedConcepts	pages/concepts-deleted		
+/concepts/{id}/vocabulary-entries/suggest	ConceptController	suggestVocabularyEntries		DATA	fragments/concept-term-suggestions
+/concepts/{id}/search/preview	ConceptController	getSearchPreview			fragments/concept-search-result
+/concepts/vocab-matches	ConceptController	vocabMatches		DATA	fragments/concept-vocab-matches
+/concepts/{id}/hits-panel	ConceptController	hitsPanel			fragments/concept-hits-panel
+/concepts/existing-hits	ConceptController	existingHits		DATA	fragments/concept-existing-hits
+/concepts/vocab-panel/table	ConceptController	vocabPanelTable		DATA	fragments/concept-vocab-panel-table
+/concepts/vocab-panel/term-detail	ConceptController	vocabPanelTermDetail			fragments/concept-vocab-term-detail
+/concepts/vocab-panel/fuzzy-expand	ConceptController	previewFuzzyExpansion			fragments/concept-fuzzy-expansion
+/concepts/vocab-panel/preferences	ConceptController	getVocabPanelPreferences		DATA	
+/concepts/tree	ConceptController	getConceptTree		DATA	
+/concepts/tree/debug	ConceptController	getConceptTreeDebug		DATA	
+/concepts/tree/{id}/children	ConceptController	getTreeChildren		DATA	
+/concepts/{id}/card	ConceptController	getConceptCard			fragments/concept-detail-card
+/concepts/{id}/ancestors	ConceptController	getAncestors		DATA	
+/concepts/search/suggest	ConceptController	searchSuggest		DATA	fragments/concept-tree
+/concepts/search/suggest-json	ConceptController	suggestConceptsJson		DATA	
+/vocabularies	VocabularyController	listVocabularies	pages/vocabularies		fragments/vocabularies-row-extras
+/vocabularies/{id}	VocabularyController	viewVocabulary	pages/vocabulary-detail		
+/vocabularies/{id}/terms/table	VocabularyController	vocabularyTermsTable			fragments/corpus-terms-table,fragments/terms-table
+/vocabularies/new	VocabularyController	newVocabularyForm	pages/vocabulary-form		
+/vocabularies/{id}/edit	VocabularyController	editVocabularyForm	pages/vocabulary-form		
+/vocabularies/{vocabId}/terms/new	VocabularyController	newTermForm	pages/term-form		
+/vocabularies/{vocabId}/terms/{termId}	VocabularyController	viewTerm	pages/term-detail		
+/vocabularies/{vocabId}/terms/{termId}/edit	VocabularyController	editTermForm	pages/term-form		
+/vocabularies/{vocabId}/terms/{termId}/relation-type-examples	VocabularyController	getRelationTypeExamples			fragments/relation-type-examples
+/admin/sayt	AdminSaytController	saytConfigPage	pages/admin/sayt-config		
+/admin/batch	AdminBatchController	batchDashboard	pages/admin/batch-dashboard		fragments/admin/batch-execution-row-extras,pages/admin/batch-dashboard
+/admin/batch/status	AdminBatchController	batchStatus			pages/admin/batch-dashboard
+/admin/batch/executions/{executionId}	AdminBatchController	executionDetail	pages/admin/batch-execution-detail		
+/admin/batch/placement/eval-run/{jobId}/card	AdminBatchController	placementDeciderEvalCard			fragments/ui/job-card
+/admin/batch/placement/eval-run/{jobId}	AdminBatchController	placementDeciderEvalResult	pages/admin/placement-eval-result		
+/forums/{id}/desk	SwarmDeskPageController	page	pages/forum-desk		fragments/desk-detail,pages/forum-desk
+/api/admin/search-quality/suites	AdminSearchQualityController	suites		DATA	
+/api/admin/search-quality/runs	AdminSearchQualityController	runs		DATA	
+/api/admin/search-quality/runs/{runKey}/report	AdminSearchQualityController	report		DATA	
+/admin/concept-compare/{runKey}	AdminTermReviewController	page	pages/admin/term-review		
+/admin/concept-compare/{runKey}/term-hits	AdminTermReviewController	hits			fragments/term-review
+/admin/concept-compare/{runKey}/term-hits	AdminTermReviewController	hitsNoJs			
+/questions	QuestionController	listQuestions	pages/questions		
+/questions/table	QuestionController	questionsTable		DATA	fragments/question-asked-by-cell,fragments/questions-table
+/questions/{id}/sign-in	QuestionController	signIn			
+/questions/{id}	QuestionController	viewQuestion	pages/public-question-detail,pages/question-detail		
+/questions/new	QuestionController	newQuestionForm	pages/question-form		
+/questions/{id}/edit	QuestionController	editQuestionForm	pages/question-form		
+/questions/bulk/new	QuestionController	newBulkQuestionsForm	pages/question-bulk-form		
+/questions/{id}/move-form	QuestionController	moveForm			fragments/question-move
+/content-fragments	ContentFragmentController	index	pages/content-fragments		fragments/content-fragments-row-extras
+/content-fragments/{id}	ContentFragmentController	detail	pages/content-fragment-detail,pages/error		
+	ForcedLoginChangeController	form	pages/forced-login-change		
+/admin/boilerplate/sentences	AdminBoilerplateReviewController	sentences	pages/admin/boilerplate-sentences		fragments/admin/boilerplate-sentence-actions
+/admin/boilerplate/sentences/{type}/{hash}	AdminBoilerplateReviewController	sentenceDetail	pages/admin/boilerplate-sentence-detail		fragments/admin/boilerplate-decision-actions
+/admin/forums/suggest-archive	AdminForumArchiveController	suggest	pages/admin/forum-suggest-archive		
+/admin/llm/keys	AdminLlmKeyPageController				
+/admin/llm/keys	AdminLlmKeyPageController				
+/admin/llm/keys	AdminLlmKeyPageController	page	pages/admin/llm-keys		
+/forums/{forumId}/research-packs/usage	ForumResearchPacksController	usage	pages/forum-research-pack-usage		
+/forums/{forumId}/research-packs	ForumResearchPacksController	list	pages/forum-research-packs		fragments/forum-research-packs-topic-actions
+/forums/{forumId}/research-packs/{topicId}	ForumResearchPacksController	detail	pages/forum-research-pack-detail		
+/admin	AdminController	adminDashboard	pages/admin/dashboard		
+/admin/engines	AdminController	listEngineConfigs	pages/admin/engine-list		fragments/admin-engine-config-actions
+/admin/engines/new	AdminController	newEngineConfigForm	pages/admin/engine-form		
+/admin/engines/{id}	AdminController	viewEngineConfig	pages/admin/engine-detail		
+/admin/engines/{id}/edit	AdminController	editEngineConfigForm	pages/admin/engine-form		
+/admin/engines/parent-info/{id}	AdminController	getParentInfo			fragments/engine-parent-info
+/admin/templates	AdminController	listTemplates	pages/admin/template-list		fragments/admin-template-actions
+/admin/templates/new	AdminController	newTemplateForm	pages/admin/template-form		
+/admin/templates/{id}	AdminController	viewTemplate	pages/admin/template-detail		
+/admin/templates/{id}/edit	AdminController	editTemplateForm	pages/admin/template-form		
+/admin/solr	AdminController	listSolrConfigs			
+/admin/solr/new	AdminController	newSolrConfigForm	pages/admin/solr-form		
+/admin/solr/{id}	AdminController	viewSolrConfig	pages/admin/solr-detail		
+/admin/solr/{id}/edit	AdminController	editSolrConfigForm	pages/admin/solr-form		
+/admin/users	AdminController	listUsers	pages/admin/user-list		fragments/admin/user-row-extras
+/admin/users/new	AdminController	newUserForm	pages/admin/user-form		
+/admin/users/{id}	AdminController	viewUser	pages/admin/user-detail		
+/admin/users/{id}/edit	AdminController	editUserForm	pages/admin/user-form		
+/admin/reports/concept-lexicon	AdminController	conceptLexiconReport	pages/admin/concept-lexicon-report		
+/admin/concepts/import	AdminController	showConceptImportForm	pages/admin/concept-import		
+/admin/concepts/vocabulary-migration	AdminController	showVocabularyMigration	pages/admin/concept-vocabulary-migration		
+/admin/eval-playground	AdminController	evalPlayground	pages/admin/eval-playground		
+/api/v1/me/palette-types	PaletteTypesController	get			
+/admin/concept-cross-mappings	AdminConceptCrossMappingController	list	pages/admin/concept-cross-mapping-list		pages/admin/concept-cross-mapping-list
+/admin/concept-cross-mappings/suites	AdminConceptCrossMappingController	suites	pages/admin/concept-cross-mapping-suites		
+/admin/concept-cross-mappings/suites/{version}	AdminConceptCrossMappingController	suiteDetail	pages/admin/concept-cross-mapping-suite-detail		
+/admin/concept-cross-mappings/suites/{version}/export.csv	AdminConceptCrossMappingController	suiteCsv		DATA	
+/concepts/hierarchies/new	ConceptHierarchyCreateController	form	pages/concept-hierarchy-new		
+/discover/llm/typeahead	AskTypeaheadController	suggestions		DATA	fragments/ask-typeahead
+/api/jobs/{jobId}	JobController	getJob			
+/settings/llm-keys	SettingsLlmKeysController	page	pages/settings-llm-keys		pages/settings-llm-keys
+/register	AuthController	showRegistrationForm	pages/register		
+/forgot-password	AuthController	showForgotPasswordForm	pages/forgot-pw		
+/reset-password	AuthController	showResetPasswordForm	pages/reset-pw		
+/admin/invites	AdminInvitesController	page	pages/admin/invites		
+/admin/history	AdminHistoryController	historyPage	pages/admin/history		pages/admin/history
+/admin/history/{id}	AdminHistoryController	historyDetail	pages/admin/history-detail		
+/contexts	ContextController	listContexts	pages/contexts		pages/contexts
+/contexts/{id}	ContextController	viewContext	pages/context-detail		
+/contexts/new	ContextController	newContextForm	pages/context-form		
+/contexts/{id}/edit	ContextController	editContextForm	pages/context-form		
+/placement	PlacementController	form	pages/placement-decider		
+/api/discourse/corpus/{corpusId}/calibration-report	DiscourseRubricJudgeController	calibrationReport		DATA	
+/admin/term-triage	AdminTermTriageController	root		DATA	
+/admin/term-triage/candidates	AdminTermTriageController	list	pages/admin/term-triage-candidate-list		fragments/admin/term-triage-row-extras
+/admin/term-triage/candidates/{id}/sense-panel	AdminTermTriageController	sensePanel			fragments/admin/term-triage-row-extras
+/corpora/compare	CorporaCompareController	compare	pages/corpora-compare		pages/corpora-compare
+/stakeholders	StakeholderController	listStakeholders	pages/stakeholders		
+/stakeholders/{id}	StakeholderController	viewStakeholder	pages/stakeholder-detail		
+/stakeholders/new	StakeholderController	newStakeholderForm	pages/stakeholder-form		
+/stakeholders/{id}/edit	StakeholderController	editStakeholderForm	pages/stakeholder-form		
+/admin/client-errors	ClientErrorController	page	pages/admin/client-errors		
+/api/v1/admin/client-errors	ClientErrorController	report		DATA	
+/admin/navigation	AdminNavigationController	list	pages/admin/navigation		fragments/admin/navigation-row-extras,pages/admin/navigation
+/admin/navigation/entries/new	AdminNavigationController	newEntryForm	pages/admin/navigation-entry-form		
+/admin/navigation/entries/{id}/edit	AdminNavigationController	editEntryForm	pages/admin/navigation-entry-form		
+/admin/navigation/sections/new	AdminNavigationController	newSectionForm	pages/admin/navigation-section-form		
+/admin/navigation/sections/{id}/edit	AdminNavigationController	editSectionForm	pages/admin/navigation-section-form		
+/admin/navigation/preview	AdminNavigationController	preview			pages/admin/navigation
+/admin/xmind-merge-review	AdminXmindMergeReviewController	list	pages/admin/xmind-merge-review		fragments/admin/xmind-merge-actions
+/admin/app-info	AdminAppInfoController	appInfo	pages/admin/app-info		
+/admin/concept-compare/ad-hoc/runs	AdminConceptCompareAdHocController	savedRuns			fragments/concept-compare-adhoc
+/discover/channel/options	DiscoverChannelController	findOptions			fragments/discover-find-options
+/forums/{id}/concept-hierarchies	ForumConceptHierarchyController	page	pages/forum-concepts		
+/forums/{id}/concept-hierarchies/{hierarchyId}/concepts/{conceptId}/hits	ForumConceptHierarchyController	hits			pages/forum-concepts
+/admin/navigation/usage	AdminNavigationUsageController	usageReport	pages/admin/navigation-usage		
+/suggestions/new	SuggestionController	newSuggestionForm	pages/suggestion-form		
+/suggestions/content/{contentId}/new	SuggestionController	newContentSuggestionForm	pages/suggestion-content-form		
+/suggestions/mine	SuggestionController	mine	pages/suggestions-mine		
+/api/corpus/{corpusId}/crawl-runs	CorpusCrawlRunApiController	list		DATA	
+/investigations	InvestigationsController	list	pages/investigations-list		
+/	SearchHomeController	home	pages/home		
+/admin/boilerplate/repetition	AdminBoilerplateRepetitionController	page	pages/admin/boilerplate-repetition		
+/forums/{forumId}/expert	ForumExpertController	page	pages/forum-expert		
+/admin/usage-events	AdminUsageEventController	weeklySummary	pages/admin/usage-event-summary		
+/concepts/{id}/compare	ConceptReleaseCompareController	compare	pages/concept-release-compare		
+/rating-sets	RatingSetController	index	pages/rating-sets		
+/rating-sets/{id}	RatingSetController	detail	pages/rating-set-detail		
+/rating-sets/{id}/rate	RatingSetController	resume			
+/rating-sets/{id}/items/{position}	RatingSetController	rateItem	pages/rating-item		
+/rating-sets/{id}/export.csv	RatingSetController	exportCsv		DATA	
+/settings/items-feed	SettingsItemsFeedController	page	pages/settings-items-feed		
+/admin/quantification-llm-examples	AdminQuantificationLlmExampleController	list	pages/admin/quantification-llm-example-list		
+/corpora/{id}/inline-edit	CorpusManagementController	edit			fragments/corpus-management
+/corpora/{id}/process/catch-up/preview	CorpusManagementController	catchUpPreview			fragments/corpus-management
+/admin/api-clients	AdminApiClientPageController				
+/admin/api-clients	AdminApiClientPageController				
+/admin/api-clients	AdminApiClientPageController	listClientsPage	pages/admin/api-client-list		
+/admin/api-clients/{id}	AdminApiClientPageController	detailPage	pages/admin/api-client-detail		
+/api/boilerplate-profile	ApiBoilerplateProfileController	getOwnProfile			
+/topics	TopicController	listTopics	pages/topics		
+/topics/{id}	TopicController	viewTopic	pages/topic-detail		
+/topics/new	TopicController	newTopicForm	pages/topic-form		
+/topics/{id}/edit	TopicController	editTopicForm	pages/topic-form		
+/forums/{forumId}/evaluation/score-panel	ForumEvaluationController	scorePanel			fragments/forum-evaluation-score
+/forums/{forumId}/evaluation/members-panel	ForumEvaluationController	membersPanel			fragments/forum-evaluation-members
+/admin/quantification-hits	AdminQuantificationHitController	list	pages/admin/quantification-hit-list		
+/admin/quantification-hits/{id}	AdminQuantificationHitController	view	pages/admin/quantification-hit-detail		
+/help	HelpController	help	pages/help		
+/admin/concepts/nested-phrases	AdminConceptNestedPhrasesController	report	pages/admin/concept-nested-phrases		
+/questions/{id}/eval	QuestionEvalController	page	pages/question-eval		
+/questions/{id}/eval/panels/rag	QuestionEvalController	panelRag			pages/question-eval
+/questions/{id}/eval/panels/answer-similarity	QuestionEvalController	panelAnswerSimilarity			pages/question-eval
+/questions/{id}/eval/panels/keyword	QuestionEvalController	panelKeyword			pages/question-eval
+/questions/{id}/eval/panels/hierarchy	QuestionEvalController	panelHierarchy			pages/question-eval
+/questions/{id}/eval/open	QuestionEvalController	open			
+/questions/{id}/eval/term-marks/panel	QuestionEvalController	termMarksPanel			pages/question-eval
+/research/start/quick	ResearchQuickController	form	pages/research-quick		
+/research/start/quick/{id}	ResearchQuickController	page	pages/research-quick		
+/research/start/quick/{id}/body	ResearchQuickController	body			
+/admin/canvass-claims/candidates	AdminCanvassClaimController	list	pages/admin/canvass-claim-candidate-list		fragments/admin/canvass-claim-edit,fragments/admin/canvass-claim-row-extras
+/api/annotations	AnnotationController	getAnnotations		DATA	
+/terms	TermController	listTerms	pages/terms		
+/terms/table	TermController	termsTable			fragments/terms-table
+/concepts/{id}/node-grants	ConceptNodeGrantController	section			
+/analysis-profiles/{profileId}/steps	AnalysisProfileStepController	viewSteps	pages/analysis-profile-steps		
+/profile	ProfileController	viewProfile	pages/profile		
+/profile/edit	ProfileController	editProfileForm	pages/profile-edit		
+/profile/password	ProfileController	changePasswordForm	pages/profile-security		
+/profile/settings	ProfileController	settingsForm	pages/profile-settings		
+/sources	SourceController	listSources	pages/sources		
+/sources/{id}	SourceController	viewSource	pages/source-detail		
+/sources/new	SourceController	newSourceForm	pages/source-form		
+/sources/{id}/edit	SourceController	editSourceForm	pages/source-form		
+/concepts/builder	ConceptReviewController	page	pages/concept-builder		
+/concepts/builder/node/{conceptId}/term-card	ConceptReviewController	termCard			fragments/concept-builder
+/concepts/builder/nodes	ConceptReviewController	nodes		DATA	fragments/concept-builder
+/concepts/builder/node/{conceptId}/try	ConceptReviewController	trySearch			fragments/concept-builder
+/concepts/builder/node/{conceptId}	ConceptReviewController	node			fragments/concept-builder
+/concepts/builder/halo	ConceptReviewController	halo			
+/research/start	ResearchStartController	index	pages/research-start		
+/research/start/{id}/body	ResearchStartController	body			
+/research/start/{id}/topic-options	ResearchStartController	topicOptions			fragments/research-start
+/glossary	GlossaryPageController	glossary	pages/glossary		
+/tools/deal-math	DealMathController	form	pages/deal-math		
+/tools/deal-math/runs/{id}	DealMathController	savedRun	pages/deal-math		
+/forums/{id}/field/{field}	ForumController	fieldFragment		DATA	fragments/empty,fragments/forum-sections,fragments/ui/field
+/forums	ForumController	listForums	pages/forums		pages/forums
+/forums/tree	ForumController	getTreeRoots			fragments/forum-tree
+/forums/tree/{id}/children	ForumController	getTreeChildren		DATA	fragments/empty,fragments/forum-tree
+/forums/suggest/contexts	ForumController	suggestContextsForForumDefault			fragments/selector-suggestions
+/forums/suggest/templates	ForumController	suggestTemplatesForForumDefault			fragments/selector-suggestions
+/forums/{id}/sign-in	ForumController	signIn			
+/forums/{id}	ForumController	viewForum	pages/forum-detail,pages/public-forum-detail		
+/forums/{id}/words.json	ForumController	forumWords		DATA	
+/forums/{id}/concepts.json	ForumController	forumConcepts		DATA	
+/forums/{id}/inputs	ForumController	viewForumInputs	pages/forum-inputs		
+/forums/{id}/inputs/table	ForumController	forumInputsTable		DATA	fragments/author-mark,fragments/empty,fragments/forum-input-detail,fragments/forum-inputs-table
+/forums/{id}/overview	ForumController	viewForumOverview	pages/forum-overview		
+/forums/{id}/overview/activity	ForumController	forumOverviewActivity			fragments/empty,fragments/forum-overview-activity
+/forums/{id}/overview/search	ForumController	forumOverviewSearch			fragments/empty,fragments/forum-overview-search
+/forums/new	ForumController	newForumForm	pages/forum-form		
+/forums/{id}/edit	ForumController	editForumForm	pages/forum-form		
+/forums/suggest/parent-forums	ForumController	suggestParentForums		DATA	fragments/selector-suggestions
+/forums/{id}/rail/members	ForumController	forumMembersRail		DATA	fragments/empty,fragments/forum-sections,pages/forums
+/forums/{id}/rail/corpora	ForumController	forumCorporaRail			fragments/empty,fragments/forum-sections
+/forums/{id}/processing-defaults/push	ForumController	previewProcessingDefaultPush			fragments/forum-processing-default-push
+/forums/{id}/rail/questions	ForumController	forumQuestionsRail			fragments/empty,fragments/forum-sections
+/forums/{id}/agent-sessions/{sessionId}	ForumController	forumAgentSessionDetail	pages/forum-agent-session		pages/forum-agent-session
+/forums/{id}/rail/topics	ForumController	forumTopicsRail		DATA	fragments/empty,fragments/forum-sections
+/admin/concepts/density-tree	AdminConceptDensityTreeController	page	pages/admin/concept-density-tree		
+/admin/concepts/density-tree/data	AdminConceptDensityTreeController	data		DATA	
+/admin/concepts/density-tree/data/{conceptId}/expand	AdminConceptDensityTreeController	expand		DATA	
+/forums/{forumId}/tune/table	ForumTuneController	table			fragments/forum-tune
+/forums/{forumId}/tune/questions/{questionId}	ForumTuneController	rowDetail			fragments/forum-tune
+/forums/{forumId}/tune/panels/answer-similarity	ForumTuneController	panelAnswerSimilarity			fragments/forum-tune
+/forums/{forumId}/tune/panels/rag	ForumTuneController	panelRag			fragments/forum-tune
+/admin/concepts/addressing/{id}	AdminAddressGenerationController	page	pages/admin/concept-addressing		
+/api/corpus/crawl-ignore-templates	CorpusIntakeController	crawlIgnoreTemplates		DATA	
+/admin/embedding-status	AdminEmbeddingStatusController	show	pages/admin/embedding-status		pages/admin/embedding-status
+/admin/embedding-status/live	AdminEmbeddingStatusController	live		DATA	pages/admin/embedding-status
+/tags	TagController	listTags	pages/tags		fragments/tag-color-swatch
+/tags/{id}	TagController	viewTag	pages/tag-detail		
+/tags/new	TagController	newTagForm	pages/tag-form		
+/tags/{id}/edit	TagController	editTagForm	pages/tag-form		
+/admin/llm/quotas	AdminLlmQuotaController	list	pages/admin/llm-quotas		pages/admin/llm-quotas
+/admin/search-comparison	SearchComparisonController	page	pages/admin/search-comparison		
+/admin/search-comparison/columns/keyword	SearchComparisonController	keywordColumn			pages/admin/search-comparison
+/admin/search-comparison/columns/pgvector	SearchComparisonController	pgvectorColumn			pages/admin/search-comparison
+/admin/search-comparison/columns/solr-knn	SearchComparisonController	solrKnnColumn			pages/admin/search-comparison
+/admin/jobs	AdminJobsController	jobsList	pages/admin/jobs		fragments/admin/job-row-extras
+/admin/jobs/row/ingest-group/{headId}	AdminJobsController	ingestGroupRow			
+/admin/jobs/card/processing-job/{id}	AdminJobsController	processingJobCard			fragments/ui/job-card
+/admin/jobs/{id:\\d+}	AdminJobsController	processingJobDetail	pages/admin/job-detail		
+/admin/jobs/card/batch/{id}	AdminJobsController	batchExecutionCard			fragments/ui/job-card
+/corpora/{corpusId}/crawl-schedules	CorpusCrawlScheduleController	section			
+/corpora/{corpusId}/crawl-schedules/history	CorpusCrawlScheduleController	history		DATA	fragments/corpus-crawl-history
+/solr/api/search	SolrSearchController	searchApi		DATA	
+/admin/research-source-kinds	AdminResearchSourceKindController	page			
+/admin/research-source-kinds/report	AdminResearchSourceKindController	reportPage	pages/admin/research-source-kind-report		
+/api/v1/me/sharing-notice	SharingNoticeController	get		DATA	
+/attachments/{id}/download	PostAttachmentController	download		DATA	
+/admin/guidelines	AdminGuidelineController	list	pages/admin/guidelines		fragments/admin/guidelines-row-extras,pages/admin/guidelines
+/admin/guidelines/new	AdminGuidelineController	newForm	pages/admin/guideline-form		
+/admin/guidelines/{id}/edit	AdminGuidelineController	editForm	pages/admin/guideline-form		
+/settings/keyboard	SettingsKeyboardController	page	pages/settings-keyboard		pages/settings-keyboard
+/admin/concepts/hit-version-backfill	AdminConceptHitVersionBackfillController	panel			
+/api/concepts/hit-version-backfill	AdminConceptHitVersionBackfillController	statusFromApi		DATA	fragments/concept-hit-version-backfill
+/api/hierarchies/{id}/releases	ConceptHierarchyReleaseApiController	list		DATA	
+/api/hierarchies/{id}/releases/{n}/tree	ConceptHierarchyReleaseApiController	tree		DATA	
+/api/v1/me/forum-view	ForumViewController	get		DATA	
+/comments/{targetType}/{targetId}/thread/{commentId}	CommentController	continueThread			fragments/comment-sections
+/admin/users/{id}/corpus-access	AdminUserCorpusAccessController	corpusAccess	pages/admin/user-corpus-access		
+/api/v1/me/discover-view	DiscoverResultViewController	get			
+/api/corpus/{id}/tagged-results	TaggedResultApiController	getCorpusTaggedResults			
+/api/content/{id}/tagged-results	TaggedResultApiController	getContentTaggedResults			
+/admin/concept-match-benchmark	AdminConceptMatchBenchmarkController	list	pages/admin/concept-match-benchmark		pages/admin/concept-match-benchmark
+/admin/concept-match-benchmark/compare	AdminConceptMatchBenchmarkController	compare	pages/admin/concept-match-compare		
+/admin/concept-match-benchmark/compare/export.csv	AdminConceptMatchBenchmarkController	compareCsv		DATA	
+/reading-lists	ReadingListController	index	pages/reading-lists		
+/reading-lists/{id}/diff	ReadingListController	diff	pages/reading-list-diff		
+/reading-lists/{id}	ReadingListController	detail			
+/admin/concepts/hierarchy-stats/orphan-report	AdminConceptHierarchyStatsController	orphanReport	pages/admin/concept-orphan-report		
+/forums/{id}/vocabulary/{term}	ForumVocabularyController	termPage	pages/forum-term		
+/forums/{id}/vocabulary	ForumVocabularyController	termList	pages/forum-terms		
+/forums/{id}/swarm-events	SwarmEventPageController	page	pages/forum-swarm-events		
+/api/v1/forums/{id}/swarm-hands	SwarmHandsApiController	status			
+/api/v1/admin/concepts/nested-phrases	AdminConceptNestedPhrasesApiController	nestedPhrases			
+/api/v1/forums/{id}/swarm-events	SwarmEventApiController	list		DATA	
+/api/v1/rating-sets	RatingSetApiController	list			
+/api/v1/rating-sets/{id}	RatingSetApiController	get			
+/api/v1/rating-sets/{id}/items	RatingSetApiController	items			
+/api/v1/rating-sets/{id}/results	RatingSetApiController	results			
+/api/v1/rating-sets/{id}/results.csv	RatingSetApiController	resultsCsv		DATA	
+/api/v1/forums/{id}/concept-hierarchies	ForumConceptHierarchyApiController	list			
+/api/v1/forums/{id}/concept-hierarchies/{hierarchyId}/concepts	ForumConceptHierarchyApiController	concepts			
+/api/v1/forums/{id}/concept-hierarchies/{hierarchyId}/concepts/{conceptId}/hits	ForumConceptHierarchyApiController	hits			
+/api/v1/contents/{id}/genre/publisher-types	DocumentGenreApiController	publisherTypes			
+/api/v1/contents/{id}/genre	DocumentGenreApiController	genre			
+/api/v1/genre/review	DocumentGenreApiController	reviewList			
+/api/v1/genre/review/accuracy	DocumentGenreApiController	reviewAccuracy			
+/api/v1/genre/publisher-types/unmapped	DocumentGenreApiController	unmapped		DATA	
+/api/v1/genre/crosswalk	DocumentGenreApiController	crosswalk		DATA	
+/api/v1/genre/lens-setup	DocumentGenreApiController	lensSetup			
+/api/v1/forums/{forumId}/skip-words	SkipWordsController	forumList			
+/api/v1/corpora/{corpusId}/skip-words	SkipWordsController	corpusList			
+/api/admin/cross-host-promotion/export.ndjson	AdminTriagePromotionClientsApiController	exportBundle		DATA	
+/api/v1/dashboards/{dashboardId}/runs/{runId}	DashboardRunApiController	get		DATA	
+/api/corpus/{corpusId}/catch-up/preview	CorpusMaintenanceApiController	catchUpPreview		DATA	
+/api/corpus/{corpusId}/metrics	CorpusMaintenanceApiController	cachedMetrics		DATA	
+/api/v1/forums/{id}/swarm-shadow	SwarmShadowApiController	status			
+/api/v1/corpora/{id}/promotion-rules	CorpusPromotionRulesApiController	list		DATA	
+/api/v1/content/{id}	AppContentController	fetchContent			
+/api/v1/content	AppContentController	fetchContentByPath			
+/api/v1/content/list	AppContentController	listDocuments			
+/api/search/semantic	SemanticSearchController	searchGet		DATA	
+/api/v1/concepts/{id}/release-compare	ConceptReleaseCompareApiController	concept			
+/api/v1/hierarchies/{id}/release-compare	ConceptReleaseCompareApiController	hierarchy			
+/api/v1/admin/swarm-github	AdminSwarmGithubApiController	status			
+/api/admin/boilerplate/corpora/{corpusId}/settings	AdminBoilerplateScoreApiController	settings		DATA	
+/api/admin/boilerplate/corpora/{corpusId}/repetition-report	AdminBoilerplateScoreApiController	report		DATA	
+/api/v1/concept-compare/{runKey}/terms	TermReviewApiController	terms		DATA	
+/api/v1/concept-compare/{runKey}/terms/hits	TermReviewApiController	hits		DATA	
+/api/v1/concept-compare/{runKey}/votes/export	TermReviewApiController	export		DATA	
+/api/v1/concept-compare/{runKey}/votes/export.csv	TermReviewApiController	exportCsv		DATA	
+/api/v1/corpora/{id}/extra-analyses	CorpusExtraAnalysesApiController	get		DATA	
+/api/mail/accounts	MailAccountsApiController	list		DATA	
+/api/mail/accounts/{id}/history-estimate	MailAccountsApiController	historyEstimate		DATA	
+/api/v1/research-plans/{id}/quick	ResearchQuickApiController	view			
+/api/v1/concepts/{id}/builder/tags	ConceptReviewApiController	list		DATA	
+/api/v1/concepts/{id}/builder/ranking	ConceptReviewApiController	ranking			
+/api/v1/template-search	TemplateSearchApiController	search		DATA	
+/api/v1/content-fragments	ContentFragmentApiController	list			
+/api/v1/forums/{forumId}/evaluation	EvaluationApiController	overview			
+/api/v1/forums/{forumId}/evaluation/methods	EvaluationApiController	methods			
+/api/admin/batch/status	AdminOpsApiController	batchStatus		DATA	
+/api/admin/embedding/status	AdminOpsApiController	embeddingStatus		DATA	
+/api/admin/heartbeats	AdminOpsApiController	heartbeats		DATA	
+/api/admin/batch/executions/{executionId}	AdminOpsApiController	batchExecution		DATA	
+/api/admin/solr/parity-check/{jobId}	AdminOpsApiController	parityCheckResult		DATA	
+/api/v1/tools/deal-math/runs/{id}	DealMathApiController	get		DATA	
+/api/v1/admin/research-source-kinds	AdminResearchSourceKindApiController	list		DATA	
+/api/v1/admin/research-source-kinds/report	AdminResearchSourceKindApiController	report			
+/api/v1/corpora/{id}/grants	CorpusGrantApiController	list		DATA	
+/api/v1/corpora/{id}/access	CorpusGrantApiController	access			
+/api/v1/admin/users/{id}/corpus-access	CorpusGrantApiController	userAccess			
+/api/admin/concept-history/status	AdminConceptHitHistoryApiController	status			
+/api/admin/concept-history/overview	AdminConceptHitHistoryApiController	overview			
+/api/admin/concept-history/archives	AdminConceptHitHistoryApiController	archives		DATA	
+/api/admin/concept-history/releases/{releaseId}/archives	AdminConceptHitHistoryApiController	releaseArchives		DATA	
+/api/v1/search	AppSearchController	search		DATA	
+/api/v1/annotate/rules/{forumId}	TextAnnotateApiController	rules		DATA	
+/api/v1/annotate/rules/{forumId}/history	TextAnnotateApiController	history		DATA	
+/api/v1/annotate/rules/{forumId}/candidates	TextAnnotateApiController	candidates		DATA	
+/api/v1/me/tokens	PersonalAccessTokenApiController	list		DATA	
+/api/admin/tokens	PersonalAccessTokenApiController	listAll		DATA	
+/api/v1/research-plans	ResearchPlanApiController	list			
+/api/v1/research-plans/{id}	ResearchPlanApiController	get			
+/api/v1/research-plans/{id}/history	ResearchPlanApiController	history			
+/api/v1/research-plans/{id}/topic-options	ResearchPlanApiController	topicOptions		DATA	
+/api/v1/research-plans/{id}/jobs	ResearchPlanApiController	jobs		DATA	
+/api/v1/research-plans/{id}/jobs/{jobId}	ResearchPlanApiController	job			
+/api/v1/items/{id}/actions	ItemDeskActionApiController	history		DATA	
+/api/items/ics	ItemIcsFeedController	feed		DATA	
+/api/v1/forums/{forumId}/evaluation/members/me	EvaluationMemberApiController	mine			
+/api/v1/forums/{forumId}/evaluation/members/disagreement	EvaluationMemberApiController	disagreement		DATA	
+/api/v1/corpora/{corpusId}/documents/boilerplate	DocumentBoilerplateApiController	byExternalDocId			
+/api/v1/content/{contentId}/boilerplate	DocumentBoilerplateApiController	byContentId		DATA	
+/api/v1/concept-proposals	ConceptProposalApiController	list			
+/api/v1/concept-proposals/{id}	ConceptProposalApiController	get			
+/api/admin/invites	AdminInvitesApiController	list		DATA	
+/api/v1/expert/proposals/{id}	ExpertProposalApiController	get			
+/api/v1/forums/{forumId}/expert/resolved	ForumExpertApiController	resolved			
+/api/v1/forums/{id}/swarm-recaps	SwarmRecapApiController	list			
+/api/v1/forums/{id}/swarm-recaps/{recapId}	SwarmRecapApiController	get			
+/api/v1/forums/{forumId}/for-you	ForYouApiController	card			
+/api/items	ItemApiController	list			
+/api/items/{id}	ItemApiController	get			
+/api/items/{id}/children	ItemApiController	children		DATA	
+/api/items/{id}/answers	ItemApiController	answers		DATA	
+/api/v1/forums/{id}/desk	SwarmDeskApiController	get			
+/api/v1/term-review/sessions	PatternTermReviewApiController	sessions		DATA	
+/api/v1/term-review/{conceptId}/{corpusId}/terms	PatternTermReviewApiController	terms		DATA	
+/api/v1/term-review/{conceptId}/{corpusId}/terms/hits	PatternTermReviewApiController	hits		DATA	
+/api/v1/term-review/{conceptId}/{corpusId}/votes/export	PatternTermReviewApiController	export		DATA	
+/api/v1/term-review/{conceptId}/{corpusId}/votes/export.csv	PatternTermReviewApiController	exportCsv		DATA	
+/api/v1/searches	SearchVisibilityApiController	list			
+/api/v1/searches/{id}	SearchVisibilityApiController	get			
+/api/v1/dashboards	DashboardApiController	list		DATA	
+/api/v1/dashboards/{id}	DashboardApiController	get			
+/api/v1/dashboards/{id}/nodes/{nodeId}	DashboardApiController	getNode			
+/api/forums/{forumId}/tools	ForumToolsController	effectiveTools			
+/api/mail/people	MailApiController	people			
+/api/mail/messages	MailApiController	messages			
+/api/mail/threads/{id}	MailApiController	thread			
+/api/mail/messages/{id}/attachments/{position}	MailApiController	attachment		DATA	
+/api/forums/{forumId}/research-packs	ResearchPackAnswerApiController	listTopics		DATA	
+/api/forums/{forumId}/research-pack-usage	ResearchPackAnswerApiController	usage			
+/api/forums/{forumId}/research-packs/{topicId}	ResearchPackAnswerApiController	read			
+/api/v1/hierarchies/{id}	ConceptHierarchyApiController	summary			
+/api/v1/hierarchies/{id}/nodes	ConceptHierarchyApiController	nodes		DATA	
+/api/v1/hierarchies/{id}/concepts	ConceptHierarchyApiController	searchConcepts		DATA	
+/api/v1/hierarchies/concepts/search	ConceptHierarchyApiController	searchConceptsScored		DATA	
+/api/v1/hierarchies/orphan-report	ConceptHierarchyApiController	orphanReport		DATA	
+/api/v1/hierarchies/duplicate-labels	ConceptHierarchyApiController	duplicateLabels			
+/api/v1/hierarchies/{id}/similar-sibling-labels	ConceptHierarchyApiController	similarSiblingLabels			
+/api/v1/hierarchies/similar-label-overlap	ConceptHierarchyApiController	similarLabelOverlap			
+/api/forums	ForumApiController	list			
+/api/forums/{id}	ForumApiController	get			
+/api/v1/forums/{forumId}/evaluation/runs	EvaluationRunApiController	list			
+/api/v1/forums/{forumId}/evaluation/runs/{runId}	EvaluationRunApiController	get			
+/api/v1/forums/{id}/github-parts/{repo}/{number}	GithubPartsApiController	get			
+/api/admin/embedding-cache/export	AdminEmbeddingCacheApiController	export		DATA	
+/api/item-templates	ItemTemplateApiController	list			
+/api/item-templates/{id}	ItemTemplateApiController	get			
+/api/v1/corpora/{id}	CorpusLifecycleApiController	get			
+/api/v1/corpora/{id}/includes	CorpusLifecycleApiController	listIncludes		DATA	
+/api/v1/corpora/{id}/forums	CorpusLifecycleApiController	listForums		DATA	
+/api/v1/concept-elements/one-word-phrases	OneWordPhraseElementApiController	report			
+/api/threads/{app}/{entityType}/{externalId}	ExternalThreadApiController	read			
+/api/v1/forums/{id}/swarm-wake-decisions	SwarmWakeDecisionApiController	list		DATA	
+/api/v1/forums/{id}/swarm-wake-gate	SwarmWakeDecisionApiController	status			
+/api/admin/boilerplate/sentences	AdminBoilerplateEditApiController	sentences		DATA	
+/api/admin/boilerplate/sentences/{type}/{hash}	AdminBoilerplateEditApiController	sentence		DATA	
+/api/v1/admin/lens-relevance	AdminLensRelevanceApiController	evaluate		DATA	
+/api/v1/dashboards/{dashboardId}/nodes/{nodeId}/rubric	RubricApiController	get			
+/api/v1/dashboards/{dashboardId}/nodes/{nodeId}/rubric/scores	RubricApiController	cells		DATA	
+/api/v1/dashboards/{dashboardId}/rubric-calibration	RubricApiController	calibration			
+/api/agent/sessions/{id}	AgentApiController	getSession			
+/api/agent/sessions/forums	AgentApiController	listAskForums		DATA	
+/api/agent/sessions	AgentApiController	listSessions		DATA	
+/api/me	WhoAmIApiController	me			
+/api/v1/concept-compare/{runKey}	ConceptCompareApiController	view			
+/api/v1/concept-compare/{runKey}/report	ConceptCompareApiController	report			
+/api/forums/{id}/members	ForumAuthoringApiController	members		DATA	
+/api/forums/{id}/corpora	ForumAuthoringApiController	corpora			
+/api/v1/forums/{forumId}/exports	ForumExportApiController	list		DATA	
+/api/v1/forums/{forumId}/exports/{jobId}	ForumExportApiController	get			
+/api/v1/forums/{forumId}/exports/{jobId}/download	ForumExportApiController	download		DATA	
+/api/admin/invites/pending	InviteAdminApiController	list		DATA	
+/api/v1/corpora/{corpusId}/term-signals	TermSignalsController	list			
+/api/admin/llm/system-keys	AdminSystemLlmKeyApiController	list		DATA	
+/api/admin/llm/system-keys/{provider}	AdminSystemLlmKeyApiController	get			
+/api/v1/reading-lists	ReadingListApiController	list		DATA	
+/api/v1/reading-lists/{id}	ReadingListApiController	get			
+/api/v1/reading-lists/{id}/diff	ReadingListApiController	diff			
+/api/v1/reading-lists/quota	ReadingListApiController	quota		DATA	
+/api/v1/sentence-tags/vocabulary	SentenceTagApiController	vocabulary		DATA	
+/api/v1/sentence-tags	SentenceTagApiController	list			
+/api/v1/sentence-tags/accuracy	SentenceTagApiController	accuracy			
+/api/v1/corpora/{id}/sources	CorpusSourceApiController	list		DATA	
+/api/v1/corpora/{id}/sources/{sourceId}/runs	CorpusSourceApiController	runs		DATA	
