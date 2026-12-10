@@ -79,7 +79,7 @@
          th:style="${table.boundedHeightRem == null} ? null : |max-height:${table.boundedHeightRem}rem;|">
         <div th:if="${table.error == null and not #lists.isEmpty(table.rows)}">
             <table class="min-w-full divide-y divide-hairline" th:id="${table.tableId}"
-                   th:classappend="${table.oneLineRows} ? 'w-full [&>tbody>tr>td:last-child]:whitespace-nowrap' : (${table.primaryColumnWidthPercent == null} ? '' : 'w-full')"
+                   th:classappend="${table.oneLineRows} ? (${table.hasPopout} ? 'w-full [&>tbody>tr>td:nth-last-child(2)]:whitespace-nowrap [&>tbody>tr>td:last-child]:whitespace-nowrap' : 'w-full [&>tbody>tr>td:last-child]:whitespace-nowrap') : (${table.primaryColumnWidthPercent == null} ? '' : 'w-full')"
                    th:attr="data-table-expand=${table.expandMode},data-details-panel-target=${table.detailsPanelTarget},data-table-expand-lazy=${table.lazyDetail} ? 'true' : null,data-bulk-select=${table.selectable} ? 'kit' : null,data-one-line=${table.oneLineRows} ? 'true' : null,data-wrap-rows-reason=${table.wrapRowsReason},data-table-tree=${table.tree} ? 'true' : null,role=${table.tree} ? 'treegrid' : null"
                    th:style="${table.oneLineRows} ? 'width:100%;' : (${table.primaryColumnWidthPercent == null} ? null : 'table-layout:fixed;')">
                 <!-- One-line rows (UI policy §5) use auto layout: the primary column takes what is left
@@ -87,7 +87,8 @@
                      min-width) or widthPercent gets that width, and an unsized column fits its content
                      up to its maxWidthRem, else 16rem. Cells of sized columns carry max-width:0 so their one-line content
                      can't widen them (fixed layout would instead split unsized columns evenly with the
-                     primary one). The last cell (usually the app's actions) doesn't wrap. -->
+                     primary one). The actions cell (the app's own <td>, so it can't carry a class from here) doesn't wrap: it is the last
+                     cell, or the one before the pop-out cell when the table has one; the pop-out cell never wraps either. -->
                 <!-- text-label/font-semibold (issue #1205): matches ui/mini-table's own header
                      styling, promoted here so every index page's column headers use it too. -->
                 <thead class="bg-surface-2 sticky top-0 z-10">
@@ -300,7 +301,7 @@
     <th:block th:if="${table.actionsFragment != null}">
         <td class="px-3 py-1 text-sm" th:replace="~{__${table.actionsFragment}__(row=${row.raw})}"></td>
     </th:block>
-    <td th:if="${table.hasPopout}" class="px-1 py-1 text-sm text-center" style="width:2rem;">
+    <td th:if="${table.hasPopout}" class="px-1 py-1 text-sm text-center whitespace-nowrap" data-cell="popout" style="width:2rem;">
         <!--/* th:if and th:replace on one tag don't compose (see the hover-card note above): split. */-->
         <th:block th:if="${row.primaryHref != null}">
             <span th:replace="~{oconeco/popout :: link(${row.primaryHref}, ${row.primaryLabel}, ${table.tableId + '-popout-' + row.id})}"></span>
