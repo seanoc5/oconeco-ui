@@ -141,6 +141,7 @@
             return opt;
         });
         s.active = -1;
+        s.listQuery = query;
         input.removeAttribute('aria-activedescendant');
         if (p.status) p.status.textContent = s.options.length ? s.options.length + (s.options.length === 1 ? ' suggestion' : ' suggestions') : 'No suggestions';
         if (s.options.length) open(input);
@@ -199,6 +200,9 @@
         var s = stateOf(input);
         clearTimeout(s.timer);
         if (input.value.trim() === '') { close(input); return; }
+        // The list on screen answers the OLD text: nothing in it may stay selected, or Enter before the
+        // refresh would open that stale suggestion instead of searching what is now in the box.
+        if (s.options.length) setActive(input, -1);
         s.timer = setTimeout(function () { fetchSuggestions(input); }, DELAY_MS);
     });
 
@@ -277,7 +281,8 @@
                 var s = stateOf(input);
                 // Nothing selected (or Enter before the list opened): the form applies the search, so drop any
                 // pending or in-flight suggestion request, or the list would pop open over the filtered table.
-                if (!s.open || s.active < 0) { close(input); return; }
+                // A list built for different text than the box now holds is stale too: never open from it.
+                if (!s.open || s.active < 0 || s.listQuery !== input.value) { close(input); return; }
                 if (go(s.options[s.active], false)) event.preventDefault();
             }
         });

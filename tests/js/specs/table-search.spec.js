@@ -263,3 +263,40 @@ test('Enter pressed before the suggestions arrive applies the search and the lis
   await expect(page.locator('#desk-search-list')).toBeHidden();
   await expect(input(page)).toHaveAttribute('aria-expanded', 'false');
 });
+
+test('ArrowDown, then more typing, then Enter at once searches the new text; the old highlighted suggestion is not opened', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.goto(`${ORIGIN}/desk`);
+  await input(page).pressSequentially('report', { delay: 10 });
+  await expect(options(page)).toHaveCount(8);
+  await page.keyboard.press('ArrowDown');
+  await expect(options(page).first()).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.type('s');
+  await page.keyboard.press('Enter'); // before the 300 ms refresh: the list on screen is still the one for "report"
+  await expect(input(page)).not.toHaveAttribute('aria-activedescendant', /.+/);
+  await expect.poll(() => rowNames(page)).toEqual(['Report archive', 'Reports inbox']);
+  await page.waitForTimeout(500);
+  expect(new URL(page.url()).pathname).toBe('/desk'); // no navigation to /desk/1
+  expect(new URL(page.url()).searchParams.get('q')).toBe('reports');
+});
+
+test('a suggestion response for an older query is dropped even when it arrives after the newer one', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  let roadCalls = 0;
+  await page.route(`${ORIGIN}/desk/suggest*`, async (route) => {
+    const q = new URL(route.request().url()).searchParams.get('q');
+    if (q === 'road') roadCalls++;
+    if (q === 'road') await new Promise((r) => setTimeout(r, 900)); // the old query answers last
+    await route.fulfill({ status: 200, contentType: 'text/html', body: suggestions(q) });
+  });
+  await page.goto(`${ORIGIN}/desk`);
+  await input(page).pressSequentially('road', { delay: 10 });
+  await expect.poll(() => roadCalls).toBe(1); // "road" is in flight and slow
+  await input(page).fill('retro');
+  await expect(options(page)).toHaveCount(1);
+  await expect(options(page).first()).toContainText('Retro notes');
+  await page.waitForTimeout(1100); // the "road" answer lands now
+  await expect(options(page)).toHaveCount(1);
+  await expect(options(page).first()).toContainText('Retro notes');
+  await expect(page.locator('[data-table-search-status]')).toHaveText('1 suggestion');
+});
