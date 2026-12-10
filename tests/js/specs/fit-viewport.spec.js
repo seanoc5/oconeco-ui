@@ -51,7 +51,7 @@ for (const size of SIZES) {
       const r = await page.evaluate(() => {
         const s = document.getElementById('primary');
         const rect = s.getBoundingClientRect();
-        const scroll = s.querySelector('.scroll');
+        const scroll = s.querySelector('[data-oc-scroll]');
         const pager = s.querySelector('.pager').getBoundingClientRect();
         return { top: rect.top, height: rect.height, bottom: rect.bottom, vh: window.innerHeight,
                  inner: scroll.scrollHeight > scroll.clientHeight, pagerBottom: pager.bottom };
@@ -136,58 +136,98 @@ for (const size of SIZES) {
       await expect.poll(async () => (await box(page, 'text')).section).toBeLessThanOrEqual(570 + 1);
     });
 
-    // A refit (window resize, fold, htmx swap) must not move a panel the viewer has scrolled.
-    const scrolledHalf = async (page) => page.evaluate(() => {
-      const b = document.getElementById('text-body');
-      b.scrollTop = Math.floor((b.scrollHeight - b.clientHeight) / 2);
-      return b.scrollTop;
-    });
+    // A refit (window resize, fold, htmx swap) must not move a panel the viewer has scrolled. Two
+    // kinds of scroller: a text panel's body, and the real table scroller ([data-oc-scroll], the
+    // element table.html renders; the fixture uses that markup, not a stand-in).
     const settle = (page) => page.evaluate(() => new Promise((r) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(r)), 250)));
-    const textTop = (page) => page.evaluate(() => document.getElementById('text-body').scrollTop);
+    const SCROLLERS = [
+      { name: 'a long text panel', sel: '#text-body', panel: 'text', foldSiblings: ['short', 'primary'] },
+      { name: 'a tall table', sel: '#primary [data-oc-scroll]', panel: 'primary', foldSiblings: ['short', 'text'] },
+    ];
 
-    test('resizing the window keeps a scrolled panel where it was', async ({ page }, testInfo) => {
-      await open(page, testInfo, size);
-      const before = await scrolledHalf(page);
-      expect(before).toBeGreaterThan(100);
-      const h = (await box(page, 'text')).section;
-      await page.setViewportSize({ width: size.width, height: size.height - 150 });
-      await expect.poll(async () => (await box(page, 'text')).section).toBeLessThan(h); // the refit ran
-      await settle(page);
-      await expect.poll(() => textTop(page)).toBeGreaterThan(before - 2);
-      await expect.poll(() => textTop(page)).toBeLessThan(before + 2);
-    });
+    for (const sc of SCROLLERS) {
+      const scrolledHalf = (page) => page.evaluate((sel) => {
+        const b = document.querySelector(sel);
+        b.scrollTop = Math.floor((b.scrollHeight - b.clientHeight) / 2);
+        return b.scrollTop;
+      }, sc.sel);
+      const top = (page) => page.evaluate((sel) => document.querySelector(sel).scrollTop, sc.sel);
+      const expectAt = async (page, before) => {
+        await expect.poll(() => top(page)).toBeGreaterThan(before - 2);
+        await expect.poll(() => top(page)).toBeLessThan(before + 2);
+      };
 
-    test('folding and unfolding a sibling panel keeps a scrolled panel where it was', async ({ page }, testInfo) => {
-      await open(page, testInfo, size);
-      const before = await scrolledHalf(page);
-      for (const id of ['short', 'primary']) {
-        await page.locator(`#${id} [data-panel-toggle]`).click();
-        await expect(page.locator(`#${id} [data-panel-body]`)).toBeHidden();
+      test(`resizing the window keeps ${sc.name} scrolled where it was`, async ({ page }, testInfo) => {
+        await open(page, testInfo, size);
+        const before = await scrolledHalf(page);
+        expect(before).toBeGreaterThan(100);
+        const h = (await box(page, sc.panel)).section;
+        await page.setViewportSize({ width: size.width, height: size.height - 150 });
+        await expect.poll(async () => (await box(page, sc.panel)).section).toBeLessThan(h); // the refit ran
         await settle(page);
-        await expect.poll(() => textTop(page)).toBeGreaterThan(before - 2);
-        await expect.poll(() => textTop(page)).toBeLessThan(before + 2);
-        await page.locator(`#${id} [data-panel-toggle]`).click();
-        await expect(page.locator(`#${id} [data-panel-body]`)).toBeVisible();
-        await settle(page);
-        await expect.poll(() => textTop(page)).toBeGreaterThan(before - 2);
-        await expect.poll(() => textTop(page)).toBeLessThan(before + 2);
-      }
-    });
-
-    test('an htmx swap of a sibling fragment keeps a scrolled panel where it was', async ({ page }, testInfo) => {
-      await open(page, testInfo, size);
-      const before = await scrolledHalf(page);
-      // file:// has no server to answer a request, so do what htmx does after a swap: replace the
-      // sibling's content, then fire htmx:load on it (the event htmx.onLoad listens to).
-      await page.evaluate(() => {
-        const target = document.getElementById('short-body');
-        target.innerHTML = '<p>Swapped in.</p><p>' + 'More swapped text. '.repeat(400) + '</p>';
-        window.htmx.trigger(target, 'htmx:load');
+        await expectAt(page, before);
       });
-      await expect(page.locator('#short-body')).toContainText('Swapped in.');
+
+      test(`folding and unfolding a sibling panel keeps ${sc.name} scrolled where it was`, async ({ page }, testInfo) => {
+        await open(page, testInfo, size);
+        const before = await scrolledHalf(page);
+        expect(before).toBeGreaterThan(100);
+        for (const id of sc.foldSiblings) {
+          await page.locator(`#${id} [data-panel-toggle]`).click();
+          await expect(page.locator(`#${id} [data-panel-body]`)).toBeHidden();
+          await settle(page);
+          await expectAt(page, before);
+          await page.locator(`#${id} [data-panel-toggle]`).click();
+          await expect(page.locator(`#${id} [data-panel-body]`)).toBeVisible();
+          await settle(page);
+          await expectAt(page, before);
+        }
+      });
+
+      test(`an htmx swap of a sibling fragment keeps ${sc.name} scrolled where it was`, async ({ page }, testInfo) => {
+        await open(page, testInfo, size);
+        const before = await scrolledHalf(page);
+        expect(before).toBeGreaterThan(100);
+        // file:// has no server to answer a request, so do what htmx does after a swap: replace the
+        // sibling's content, then fire htmx:load on it (the event htmx.onLoad listens to).
+        await page.evaluate(() => {
+          const target = document.getElementById('short-body');
+          target.innerHTML = '<p>Swapped in.</p><p>' + 'More swapped text. '.repeat(400) + '</p>';
+          window.htmx.trigger(target, 'htmx:load');
+        });
+        await expect(page.locator('#short-body')).toContainText('Swapped in.');
+        await settle(page);
+        await expectAt(page, before);
+      });
+    }
+
+    // The three specs above pass even with the restore code deleted: neither Chrome nor Firefox
+    // snaps a flex-sized scroller when its panel's max-height changes. So this one forces the snap
+    // (the panel body's max-height setter zeroes the real table scroller, as an engine that reset
+    // scroll on a cap change would) and requires the refit to put it back. It is what proves the
+    // restore finds the scroller table.html really renders ([data-oc-scroll]).
+    test('a refit puts back a table scroller the engine reset on a cap change', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      const before = await page.evaluate(() => {
+        const sc = document.querySelector('#primary [data-oc-scroll]');
+        sc.scrollTop = Math.floor((sc.scrollHeight - sc.clientHeight) / 2);
+        const body = document.querySelector('#primary-body');
+        const real = body.style;
+        // A proxy over the body's style: writing max-height zeroes the table scroller afterwards.
+        const proxy = new Proxy(real, {
+          get(t, k) { const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; },
+          set(t, k, v) { t[k] = v; if (k === 'maxHeight') sc.scrollTop = 0; return true; },
+        });
+        Object.defineProperty(body, 'style', { configurable: true, get() { return proxy; } });
+        return sc.scrollTop;
+      });
+      expect(before).toBeGreaterThan(100);
+      const h = (await box(page, 'primary')).section;
+      await page.setViewportSize({ width: size.width, height: size.height - 150 });
+      await expect.poll(async () => (await box(page, 'primary')).section).toBeLessThan(h); // the cap changed
       await settle(page);
-      await expect.poll(() => textTop(page)).toBeGreaterThan(before - 2);
-      await expect.poll(() => textTop(page)).toBeLessThan(before + 2);
+      const after = await page.evaluate(() => document.querySelector('#primary [data-oc-scroll]').scrollTop);
+      expect(Math.abs(after - before)).toBeLessThan(2);
     });
   });
 }

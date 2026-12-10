@@ -153,9 +153,10 @@
         saved.forEach(function (pair) { if (pair[1] > 0) pair[0].scrollTop = pair[1]; });
     }
 
-    // The body and any scrolling table area inside it (.scroll, inside a [data-fill]).
+    // The body and the scrolling area of any table inside it (table.html marks that element
+    // data-oc-scroll; the [data-fill] wrapper around it does not scroll itself).
     function scrollers(body) {
-        return [body].concat(Array.prototype.slice.call(body.querySelectorAll('.scroll, [data-fill]')));
+        return [body].concat(Array.prototype.slice.call(body.querySelectorAll('[data-oc-scroll]')));
     }
 
     var fitQueued = false;
