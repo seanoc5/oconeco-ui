@@ -78,7 +78,7 @@
     <div class="bg-surface border border-line-strong rounded-lg shadow overflow-x-auto overflow-y-auto flex-1 min-h-0"
          th:style="${table.boundedHeightRem == null} ? null : |max-height:${table.boundedHeightRem}rem;|">
         <div th:if="${table.error == null and not #lists.isEmpty(table.rows)}">
-            <table class="min-w-full divide-y divide-gray-200" th:id="${table.tableId}"
+            <table class="min-w-full divide-y divide-hairline" th:id="${table.tableId}"
                    th:classappend="${table.oneLineRows} ? 'w-full [&>tbody>tr>td:last-child]:whitespace-nowrap' : (${table.primaryColumnWidthPercent == null} ? '' : 'w-full')"
                    th:attr="data-table-expand=${table.expandMode},data-details-panel-target=${table.detailsPanelTarget},data-table-expand-lazy=${table.lazyDetail} ? 'true' : null,data-bulk-select=${table.selectable} ? 'kit' : null,data-one-line=${table.oneLineRows} ? 'true' : null,data-wrap-rows-reason=${table.wrapRowsReason},data-table-tree=${table.tree} ? 'true' : null,role=${table.tree} ? 'treegrid' : null"
                    th:style="${table.oneLineRows} ? 'width:100%;' : (${table.primaryColumnWidthPercent == null} ? null : 'table-layout:fixed;')">
@@ -128,7 +128,7 @@
                         th:style="${table.actionsColumnWidthRem == null} ? null : |width:${table.actionsColumnWidthRem}rem;min-width:${table.actionsColumnWidthRem}rem;|"></th>
                 </tr>
                 </thead>
-                <tbody class="bg-surface divide-y divide-gray-200">
+                <tbody class="bg-surface divide-y divide-hairline">
                 <!-- th:each and a parameterized th:replace must NOT share one tag here: on this
                      engine version that silently leaves the called fragment's own parameters
                      (table, row, oob below) unbound (null), throwing deep inside row() instead

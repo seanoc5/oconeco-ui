@@ -57,7 +57,7 @@ class ThemesCssContrastTest {
 
     /** Every token each theme must define. */
     private val requiredTokens = listOf(
-        "page", "surface", "surface-2", "band", "line", "line-strong",
+        "page", "surface", "surface-2", "band", "line", "line-strong", "hairline",
         "ink", "ink-muted", "label", "link",
         "accent", "accent-ink", "accent-soft",
         "row-hover", "row-selected",
@@ -93,7 +93,8 @@ class ThemesCssContrastTest {
 
     @Test
     fun `every colour token is either in a checked pair or a documented decoration`() {
-        val decoration = setOf("line", "line-strong", "stripe-1", "stripe-2", "stripe-3")
+        // Borders are gated by tests/colour/theme-borders.test.mjs (issue #207), not by text pairs.
+        val decoration = setOf("line", "line-strong", "hairline", "stripe-1", "stripe-2", "stripe-3")
         val covered = pairs.flatMap { listOf(it.first, it.second) }.toSet()
         val loose = requiredTokens.filter { it !in covered && it !in decoration }
         assertTrue(loose.isEmpty(), "tokens in no contrast pair (add a pair or list as decoration): $loose")

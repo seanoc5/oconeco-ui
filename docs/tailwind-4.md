@@ -59,6 +59,7 @@ submodule sits.
   --color-label: var(--label);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
+  --color-hairline: var(--hairline);                 /* row dividers inside tables only: divide-hairline (#207) */
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
@@ -73,7 +74,8 @@ submodule sits.
 }
 
 /* v4's border/divide default is currentColor (v3 used gray-200). Point it at the token, so the
-   thousands of bare `border` classes keep a theme-aware hairline instead of turning ink-dark. */
+   thousands of bare `border` classes get the theme's REGION border (>= 3:1 on the page, issue #207)
+   instead of turning ink-dark. A quiet row divider is the explicit `divide-hairline` / `border-hairline`. */
 @layer base {
   *, ::after, ::before, ::backdrop, ::file-selector-button { border-color: var(--line); }
 }

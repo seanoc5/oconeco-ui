@@ -15,7 +15,11 @@
  * They pass the same contrast test anyway, because an unreadable theme is never worth shipping.
  *
  * Token groups (every theme defines every token; ThemesCssContrastTest enforces that):
- *   page content    --page --surface --surface-2 --band --line --line-strong
+ *   page content    --page --surface --surface-2 --band --line --line-strong --hairline
+ *   borders         --line is the REGION border (panel, card, table frame, detail row, input, button):
+ *                   >= 3:1 against --page and --surface. --hairline is only the quiet row divider inside
+ *                   a table (utilities `divide-hairline`, `border-hairline`): >= 1.5:1. --line-strong is the
+ *                   firmer outline (chips, segments, popovers). Issue #207; tests/colour/theme-borders.test.mjs.
  *   text            --ink --ink-muted --label --link
  *   accent          --accent --accent-ink --accent-soft
  *   table rows      --row-hover (light tint under the pointer) --row-selected (heavy tint for the
@@ -35,7 +39,8 @@
  *
  * Contrast rule (policy section 3): every text/background pair reaches 4.5:1. Gold or amber is a
  * fill with dark text on it, or a highlight on a dark frame; never text on a light page.
- * Stripes, borders (--line, --line-strong) and hover fills are decoration and are not text pairs.
+ * Stripes, borders and hover fills are not text pairs; borders have their own gate (see "borders" above):
+ * region line >= 3:1, hairline >= 1.5:1, band >= 1.15:1 and surface-2 >= 1.06:1 against the page/panel.
  *
  * Editing: keep one `[data-theme="id"]` block per theme with all its own tokens, and put only
  * values several themes share in the grouped blocks at the top. The contrast test parses this file
@@ -51,6 +56,7 @@
   --color-band: var(--band);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
+  --color-hairline: var(--hairline);
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
   --color-label: var(--label);
@@ -138,8 +144,9 @@
 [data-theme="charcoal"] {
   --page: #EDEDE8;
   --surface-2: #F6F6F2;
-  --band: #DFDFD7;
-  --line: #D6D6CF;
+  --band: #DCDCD4;
+  --line: #86867D;
+  --hairline: #C0C0B9;
   --line-strong: #7A7A70;
   --link: #0D5BA6;
   --accent: #0D5BA6;
@@ -162,9 +169,10 @@
 /* ---- ledger-green: fand-app's default (supported) ------------------------------------------- */
 [data-theme="ledger-green"] {
   --page: #EEF3E8;
-  --surface-2: #F7FAF3;
-  --band: #DCEACF;
-  --line: #D2DEC6;
+  --surface-2: #F5F8F1;
+  --band: #D7E4CA;
+  --line: #7A8F6A;
+  --hairline: #BCC7B1;
   --line-strong: #748A63;
   --link: #2F6B12;
   --accent: #2F6B12;
@@ -190,9 +198,10 @@
 /* ---- public-record-blue: civicstrata's default (supported) ---------------------------------- */
 [data-theme="public-record-blue"] {
   --page: #ECF1F6;
-  --surface-2: #F5F8FB;
-  --band: #D6E3F0;
-  --line: #CCD8E4;
+  --surface-2: #F4F7FB;
+  --band: #D3E0EC;
+  --line: #768AA1;
+  --hairline: #B9C4D1;
   --line-strong: #6C819A;
   --link: #0057A3;
   --accent: #0057A3;
@@ -215,9 +224,10 @@
 /* ---- federal-teal: SAMlytics' default (supported) ------------------------------------------- */
 [data-theme="federal-teal"] {
   --page: #EBF3F3;
-  --surface-2: #F5FAFA;
-  --band: #D3E9E9;
-  --line: #C9DDDD;
+  --surface-2: #F3F8F8;
+  --band: #CFE4E4;
+  --line: #708F8F;
+  --hairline: #B5C7C7;
   --line-strong: #6A8A8A;
   --link: #1A6B6C;
   --accent: #1A6B6C;
@@ -243,8 +253,9 @@
 [data-theme="slate-indigo"] {
   --page: #EEEFF6;
   --surface-2: #F6F7FB;
-  --band: #DEE1F0;
-  --line: #D4D8E8;
+  --band: #DADDEB;
+  --line: #7F86A4;
+  --hairline: #BEC1D2;
   --line-strong: #747C9C;
   --link: #4338CA;
   --accent: #4338CA;
@@ -270,8 +281,9 @@
   --surface: #171B21;
   --surface-2: #1D232A;
   --band: #242C36;
-  --line: #2C343E;
-  --line-strong: #4A5563;
+  --line: #606976;
+  --hairline: #353D47;
+  --line-strong: #6E7782;
   --ink: #E6E9ED;
   --ink-muted: #9AA4B0;
   --label: #9AA4B0;
@@ -321,9 +333,10 @@
 [data-theme="high-contrast"] {
   --page: #FFFFFF;
   --surface: #FFFFFF;
-  --surface-2: #FFFFFF;
+  --surface-2: #F2F2F2;
   --band: #E6E6E6;
   --line: #8C8C8C;
+  --hairline: #8C8C8C;
   --line-strong: #000000;
   --ink: #000000;
   --ink-muted: #2E2E2E;
@@ -375,9 +388,10 @@
    text, so it stays gold and passes contrast; darkening gold for white text turns it brown. */
 [data-theme="honey-gold"] {
   --page: #F7F2E7;
-  --surface-2: #FCF9F2;
-  --band: #F2E2BC;
-  --line: #E6DAC0;
+  --surface-2: #FAF7EF;
+  --band: #F0E0BA;
+  --line: #9D875B;
+  --hairline: #D0C3AA;
   --line-strong: #9C8559;
   --link: #0B4C8C;
   --accent: #0C2340;
@@ -401,9 +415,10 @@
 /* ---- paper: light menu, quiet bands (EXPERIMENTAL; card C2) ---------------------------------- */
 [data-theme="paper"] {
   --page: #F7F5EF;
-  --surface-2: #FBFAF6;
-  --band: #EEEBE2;
-  --line: #E2DED3;
+  --surface-2: #F9F7F2;
+  --band: #E6E3DA;
+  --line: #8F8B7E;
+  --hairline: #CAC7BE;
   --line-strong: #8A8679;
   --link: #1F5FA8;
   --accent: #2A2A26;
