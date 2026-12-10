@@ -76,7 +76,7 @@
                 </th>
             </tr>
             </thead>
-            <tbody class="divide-y divide-line">
+            <tbody class="divide-y divide-hairline">
             <tr th:each="row : ${table.rows}" class="hover:bg-surface-2">
                 <td class="px-2 py-1 align-top">
                     <a th:if="${row.primaryHref != null}" th:href="${row.primaryHref}" class="font-medium text-ink hover:text-accent truncate block"
