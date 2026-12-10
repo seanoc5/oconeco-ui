@@ -282,6 +282,25 @@ CSS `working.css`), never a small muted status line and never `job-progress`. Pu
   in-flight call with browser-side events and an unknown total is `working`. Never both.
 - Reduced motion: still glyph, seconds keep counting. Only the step text is the live region.
 
+## Attached-items pages (policy §5, proposed 2026-12-10, oconeco-ui#230)
+
+A page of "what is switched on for this owner" + add one + what is running (corpusminder's per-corpus
+lens page). Order: attached table, add picker, runs panel; one `oconeco/panel` each. Markup and
+Kotlin calls: `docs/oconeco-ui-lib.md` "Attached items, add one, run status".
+- **Table:** standard in-place `oconeco/table`, sortable columns, name linked, then state, last run,
+  counts, actions last. Name and state/outcome cells are **full ink** (non-primary cells default to
+  `text-ink-muted`: return `Cell.html` for those). Off = neutral state pill, sorted after the on
+  ones; never `opacity`, a literal grey or muted ink.
+- **Actions:** one primary `btn-secondary text-xs` (Run), at most one `btn-quiet` (Switch off).
+  Reversible = at once + Undo; destructive = the shared `<dialog>`.
+- **Add one:** a single search-as-you-type picker, not a column of "Activate" buttons. Only
+  unattached, caller-visible items (hidden never listed); 8 shown before typing; picking POSTs and
+  swaps the table (never a GET with side effects). No lib pick mode yet: render candidates like
+  `mini-table`'s search-as-add rows.
+- **Runs panel:** running `oconeco/job-progress` blocks first, then the last 5 finished runs in a
+  small table. Polls only while a run is running (blocks stop themselves; a run's end sends one
+  `HX-Trigger` that refreshes the recent table); idle panel has no `hx-trigger`.
+
 ## Detail and edit pages
 
 **Layout** (policy §5 "Detail pages"; corpusminder question #1476 and corpus #1492 are the
