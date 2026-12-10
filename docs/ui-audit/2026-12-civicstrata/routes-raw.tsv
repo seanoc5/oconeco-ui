@@ -1,0 +1,473 @@
+/agent/byok	AgentByokController	panel	agent/byok ::byok-panel	page	
+/agent	AgentChatController	chatPage	agent/chat	page	
+/analysis	AnalysisController	index	analysis/index	page	
+/analysis/new	AnalysisController	newAnalysis	analysis/new	page	
+/analysis/{id:\\d+}	AnalysisController	viewAnalysis		redirect	redirect:/analysis
+/analysis/counties	AnalysisController	getCountiesForState		api	
+/analysis/quick/duval-age	AnalysisController	quickDuvalAgeAnalysis	analysis/results	redirect	redirect:/analysis/new
+/analysis/briefing	DistrictBriefingController	index	analysis/briefing/index	page	
+/analysis/briefing/roi-options	DistrictBriefingController	roiOptions		api	
+/analysis/briefing/results	DistrictBriefingController	results	analysis/briefing/fragments ::results	page	
+/admin/app-info	AppInfoController	appInfo	/admin/app-info,admin/app-info	page	
+/admin/database	DatabaseAdminController	index	admin/database	page	
+/admin/database/mv-table-fragment	DatabaseAdminController	mvTableFragment	admin/database ::materialized-views-table	page	
+/admin/database/stats-fragment	DatabaseAdminController	statsFragment	admin/database ::stats-cards	page	
+/admin/batch	BatchJobAdminController	dashboard	admin/batch/dashboard	page	
+/admin/batch/running	BatchJobAdminController	refreshRunningJobs	admin/batch/fragments ::running-jobs	page	
+/admin/batch/jobs/{jobName}	BatchJobAdminController	getJobsByName	admin/batch/fragments ::job-list	page	
+/admin/batch/execution/{executionId}	BatchJobAdminController	getJobExecution	admin/batch/execution-detail	page	
+/login	FormBasedAuthenticationController	login		redirect	redirect:/oauth2/authorization/keycloak
+/login/local	FormBasedAuthenticationController	localLogin		unknown	
+/login/sso-error	FormBasedAuthenticationController	ssoError	formBasedAuthentication/login,formBasedAuthentication/sso-error	page	
+/admin/data-status	DataStatusController	dashboard	admin/data-status/dashboard	page	
+/api/feedback/target/{targetType}/{targetId}	FeedbackResource	getFeedbackForTarget		api	
+/api/feedback/target/{targetType}/{targetId}/count	FeedbackResource	getFeedbackCount		api	
+/api/feedback/mine	FeedbackResource	getMyFeedback		api	
+/api/feedback/mine/stats	FeedbackResource	getMyStats		api	
+/my/contributions	MyContributionsController	listContributions	my/contributions	page	
+/admin/jobs	JobDashboardController	dashboard	admin/jobs/dashboard	page	
+/admin/jobs/fragment	JobDashboardController	jobsFragment	admin/jobs/dashboard ::jobs	page	
+/admin/jobs/stale	JobDashboardController	staleJobs	admin/jobs/stale	page	
+/admin/jobs/{jobId}	JobDashboardController	jobDetail	admin/jobs/detail,error	redirect	redirect:/admin/jobs
+/maps	MappingController	index	mapping/index	page	
+/maps/geocode	MappingController	geocode	mapping/geocode	page	
+/maps/counties	MappingController	counties	mapping/counties	page	
+/maps/blockgroups	MappingController	blockGroups	mapping/blockgroups	page	
+/maps/blockgroups/{geoid}	MappingController	blockGroupByGeoid	mapping/blockgroups	page	
+/maps/schools	MappingController	schools	mapping/schools	page	
+/maps/alignment	MappingController	alignment	mapping/alignment	page	
+/api/maps/geocode	MappingResource	geocodeAddress	error	api	
+/api/maps/counties	MappingResource	getCounties		api	
+/api/maps/blockgroup/at-address	MappingResource	getBlockGroupAtAddress	error	api	
+/api/maps/blockgroup/{geoid}/neighbors	MappingResource	getNeighboringBlockGroups		api	
+/api/maps/hierarchy/at-address	MappingResource	getHierarchyAtAddress	error	api	
+/api/performance/db/stats	DatabaseDiagnosticsResource	getDatabaseStats		api	
+/api/performance/db/pool	DatabaseDiagnosticsResource	getConnectionPoolStats		api	
+/api/performance/db/hibernate	DatabaseDiagnosticsResource	getHibernateStats		api	
+/api/performance/db/latency	DatabaseDiagnosticsResource	testDatabaseLatency		api	
+/api/performance/db/slow-queries	DatabaseDiagnosticsResource	getSlowQueries		api	
+/api/performance/db/missing-indexes	DatabaseDiagnosticsResource	checkMissingIndexes		api	
+/api/performance/stats	PerformanceResource	getStats		api	
+/api/performance/slow	PerformanceResource	getSlowRequests		api	
+/api/performance/top-slow	PerformanceResource	getTopSlow		api	
+/api/tokens	PersonalAccessTokenApiController	listOwn		api	
+/api/admin/tokens	PersonalAccessTokenApiController	listAll		api	
+/profile/tokens	PersonalAccessTokenController	page	tokens/personal	page	
+/admin/tokens	PersonalAccessTokenController	adminPage	tokens/admin	page	
+/profile	ProfileController	viewProfile	user/profile	page	
+/admin/users	UserAdminController	list	user/list	page	
+/admin/users/add	UserAdminController	add	user/add	page	
+/admin/users/edit/{id}	UserAdminController	edit	user/edit	page	
+/admin/users/pending	UserAdminController	listPending	user/pending	page	
+/api/bls/import/jobs/{id}	BlsImportAdminResource	getJob		api	
+/api/bls/import/jobs	BlsImportAdminResource	getAllJobs		api	
+/api/bls/qcew/naics/{naicsCode}	BlsNaicsResource	getByNaicsCode		api	
+/api/bls/qcew/dor/{dorCode}	BlsNaicsResource	getByDorCode		api	
+/api/bls/qcew/dor/{dorCode}/latest	BlsNaicsResource	getLatestByDorCode		api	
+/api/bls/qcew/sectors	BlsNaicsResource	getSectorSummary		api	
+/api/bls/qcew/series/build/{naicsCode}	BlsNaicsResource	buildSeriesIds		api	
+/api/bls/qcew/sectors/list	BlsNaicsResource	listSectors		api	
+/admin/candidates	CandidateAdminController	list	admin/candidates	page	
+/admin/candidates/new	CandidateAdminController	showCreateForm	admin/candidates/create	page	
+/admin/candidates/{id}/edit	CandidateAdminController	showEditForm	admin/candidates/edit	redirect	redirect:/admin/candidates
+/admin/candidates/{id}	CandidateAdminController	detail	admin/candidate-detail	redirect	redirect:/admin/candidates
+/admin/candidates/{id}/crawl-history	CandidateAdminController	getCrawlHistory	admin/fragments/crawl-history ::crawl-table	page	
+/admin/candidates/{id}/crawl-stats	CandidateAdminController	getCrawlStats	admin/fragments/crawl-stats ::crawl-stats	page	
+/admin/candidates/{id}/crawl-jobs/{jobId}	CandidateAdminController	crawlJobDetail	admin/crawl-job-detail	redirect	redirect:/admin/candidates
+/admin/candidates/import	CandidateImportController	index	admin/candidates-import	page	
+/admin/candidates/import/stats-fragment	CandidateImportController	statsFragment	admin/candidates-import ::stats	page	
+/admin/candidates/import/jobs-fragment	CandidateImportController	jobsFragment	admin/candidates-import ::jobs	page	
+/api/candidates	CandidateResource	list		api	
+/api/candidates/{id}	CandidateResource	get		api	
+/api/candidates/by-office/{officeId}/year/{year}	CandidateResource	getByOfficeAndYear		api	
+/api/candidates/{id}/social-links	CandidateResource	getSocialLinks		api	
+/api/candidates/{id}/positions	CandidateResource	getPositions		api	
+/api/candidates/positions/topics	CandidateResource	getDistinctTopics		api	
+/api/candidates/positions/compare	CandidateResource	comparePositions		api	
+/api/candidates/{id}/finance	CandidateResource	getFinanceHistory		api	
+/api/candidates/{id}/finance/latest	CandidateResource	getLatestFinance		api	
+/api/candidates/finance/compare	CandidateResource	compareFinances		api	
+/api/candidates/{id}/sources	CandidateResource	getSourceArticles		api	
+/api/candidates/{id}/crawl-jobs	CandidateResource	getCrawlJobs		api	
+/api/candidates/parties	CandidateResource	getDistinctParties		api	
+/api/candidates/election-years	CandidateResource	getDistinctElectionYears		api	
+/api/candidates/fec/batch-jobs	FecImportBatchResource	listJobs		api	
+/api/candidates/fec/batch-jobs/stats	FecImportBatchResource	getStats		api	
+/api/candidates/fec/batch-jobs/{executionId}	FecImportBatchResource	getJob		api	
+/api/candidates/fec/batch-jobs/running	FecImportBatchResource	isRunning		api	
+/canvass/log	CanvassNoteController	logForm	canvass/log	page	
+/canvass/rollup	CanvassNoteController	rollupIndex	canvass/rollup-index	page	
+/canvass/rollup/{countyGeoid}/{precinct}	CanvassNoteController	rollupDetail	canvass/rollup-detail	page	
+/api/canvass/aggregation/issue-tags	CanvassAggregationResource	getIssueTagAggregation		api	
+/api/canvass/notes/rollup	CanvassNoteResource	getPrecinctRollup		api	
+/api/canvass/notes/precincts	CanvassNoteResource	getPrecinctsWithNotes		api	
+/admin/census-tables/backfill/{runId}	CatalogBackfillAdminController	status	admin/census-tables/fragments/backfill-panel ::panel,error	page	
+/api/admin/census/backfill/latest	CatalogBackfillApiController	latest		api	
+/api/admin/census/backfill/{runId}	CatalogBackfillApiController	run		api	
+/admin/census-metadata/parse-status/{tableCode}	CensusMetadataAdminController	getParseStatus		api	
+/compare/dashboard	CompareDashboardController	index	compare/dashboard/index	page	
+/compare/dashboard/new	CompareDashboardController	newComparison	compare/dashboard/new	page	
+/compare/dashboard/{id}	CompareDashboardController	viewComparison	compare/dashboard/view	redirect	redirect:/compare/dashboard
+/compare/dashboard/{id}/radar-data	CompareDashboardController	getRadarChartData		api	
+/compare/dashboard/suggest-areas	CompareDashboardController	suggestAreas	compare/dashboard/fragments ::partisan-lean-suggestions	page	
+/compare/dashboard/search-areas	CompareDashboardController	searchAreas	compare/dashboard/fragments ::area-search-results	page	
+/compare	CompareWorkflowController	index	compare/index	page	
+/compare/roi-options	CompareWorkflowController	roiOptions		api	
+/compare/roi-search	CompareWorkflowController	roiSearch	compare/fragments ::roi-search-results	page	
+/compare/indicators	CompareWorkflowController	indicators	compare/indicators	redirect	redirect:/compare
+/compare/results	CompareWorkflowController	results	compare/results	redirect	redirect:/compare/indicators
+/compare/setup	CompareWorkflowController	setup		redirect	redirect:/compare
+/compare/download	CompareWorkflowController	download		redirect	redirect:/compare/indicators
+/compare/buckets	CompareWorkflowController	buckets		redirect	redirect:/compare/indicators
+/compare/qscores	CompareWorkflowController	qscores		redirect	redirect:/compare/indicators
+/api/admin/county-series	CountySeriesAdminController	config		api	
+/api/admin/county-series/import/status	CountySeriesAdminController	importStatus	error	api	
+/admin/crimestats/import	CrimeStatsImportController	showImportPage	admin/crimestats-import	page	
+/admin/data-import	DataImportAdminController	showAdminPage	admin/data-import	page	
+/admin/data-import/jobs/{id}	DataImportAdminController	getJob	error	page	
+/admin/data-import/jobs	DataImportAdminController	getAllJobs	error	page	
+/admin/data-import/jobs/by-status/{status}	DataImportAdminController	getJobsByStatus	error	page	
+/admin/data-import/jobs/stats	DataImportAdminController	getJobStats	error	page	
+/analysis/topics	TopicDossierController	list	analysis/topics/list	page	
+/admin/contest-results	ContestResultAdminController	index	admin/contest-results	page	
+/admin/contest-results/new	ContestResultAdminController	newResult	admin/contest-results-form	page	
+/admin/contest-results/{id}/edit	ContestResultAdminController	edit	admin/contest-results-form	page	
+/admin/election-contests	ElectionContestAdminController	index	admin/election-contests	page	
+/admin/election-contests/new	ElectionContestAdminController	newContest	admin/election-contests-form	page	
+/admin/election-contests/{id}/edit	ElectionContestAdminController	edit	admin/election-contests-form	page	
+/admin/election-results	ElectionResultAdminController	index	admin/election-results	page	
+/elections	ElectionsController	index	elections/list	page	
+/elections/results	ElectionsController	results	elections/results	page	
+/elections/{electionId}/contests/{contestId}	ElectionsController	contestDetail	elections/contest-detail	page	
+/elections/htmx/contests	ElectionsController	getContests	elections/results ::contestOptions	page	
+/elections/htmx/counties	ElectionsController	getCounties	elections/results ::countyOptions	page	
+/admin/medsl-import	MedslImportAdminController	index	admin/medsl-import	page	
+/admin/precinct-demographics	PrecinctDemographicAdminController	index	admin/precinct-demographics	page	
+/behavior/triage	PrecinctTriageController	view	behavior/triage	page	
+/elections/swing	SwingAnalysisController	index	elections/swing	page	
+/elections/swing/htmx/contests	SwingAnalysisController	getContests	elections/swing ::contestOptions	page	
+/elections/swing/htmx/counties	SwingAnalysisController	getCounties	elections/swing ::countyOptions	page	
+/elections/swing/htmx/contest-summaries	SwingAnalysisController	getContestSummaries	elections/swing ::contestSummaries	page	
+/elections/swing/htmx/precinct-detail	SwingAnalysisController	getPrecinctDetail	elections/swing ::precinctDetail	page	
+/turnout/analysis	TurnoutAnalysisController	analysis	turnout/analysis	page	
+/behavior	VoterBehaviorController	index		redirect	redirect:/behavior/apathy
+/behavior/apathy	VoterBehaviorController	apathyAnalysis	behavior/dashboard	page	
+/behavior/performance	VoterBehaviorController	performanceAnalysis	behavior/dashboard	page	
+/behavior/trends	VoterBehaviorController	trendsAnalysis	behavior/dashboard	page	
+/behavior/splitting	VoterBehaviorController	ticketSplittingAnalysis	behavior/dashboard	page	
+/district/insights	VoterInsightsController	districtInsights	public/district-insights	page	
+/district/fl-05	VoterInsightsController	legacyCd5Insights		unknown	
+/api/election-context	ElectionLookupResource	getContextForAreas		api	
+/api/election-context/resolve-election	ElectionLookupResource	resolveElection		api	
+/analysis/fingerprint	FingerprintController	listFingerprints		redirect	redirect:/compare/dashboard
+/analysis/fingerprint/new	FingerprintController	newFingerprint		redirect	redirect:/compare/dashboard/new
+/analysis/fingerprint/{id}	FingerprintController	viewFingerprint		redirect	redirect:/compare/dashboard/$id
+/analysis/fingerprint/{id}/radar-data	FingerprintController	getRadarChartData		redirect	redirect:/compare/dashboard/$id/radar-data
+/analysis/notable-areas	NotableAreasController	index	analysis/notable-areas/index	page	
+/analysis/notable-areas/roi-options	NotableAreasController	roiOptions		api	
+/analysis/notable-areas/results	NotableAreasController	results	analysis/notable-areas/fragments ::results	page	
+/analysis/q-scores	QScoreBrowseController	index	analysis/q-scores/index	page	
+/analysis/q-scores/{analysisId}	QScoreBrowseController	detail	analysis/q-scores/detail	redirect	redirect:/analysis/q-scores
+/analysis/q-scores/{analysisId}/geojson	QScoreBrowseController	getAnalysisGeoJson		api	
+/analysis/q-score-selector	QScoreSelectorController	selectorPage	analysis/q-score-selector/index	page	
+/analysis/q-score-selector/suggest	QScoreSelectorController	suggestAreas	analysis/q-score-selector/fragments ::area-suggestions,analysis/q-score-selector/fragments ::error,error	page	
+/analysis/q-score-selector/search-geoid	QScoreSelectorController	searchByGeoid	analysis/q-score-selector/fragments ::search-results	page	
+/analysis/q-score-selector/search-name	QScoreSelectorController	searchByName	analysis/q-score-selector/fragments ::search-results	page	
+/admin/foodaccess/import	FoodAccessImportController	showImportPage	admin/foodaccess-import	page	
+/admin/geographic-areas	GeographicAreaManagementController	showGeographicAreaManagement	admin/geographic-areas	page	
+/admin/council-districts/import	CouncilDistrictImportController	showImportPage	admin/council-districts-import	page	
+/analysis/alignment	GeographicAlignmentController	index	admin/geographic-alignment	page	
+/context/counties	GeographicContextController	getCountyOptions	fragments/county-options ::options	page	
+/districts	PoliticalDistrictController	listDistricts	admin/districts-list	page	
+/districts/state/{stateCode}	PoliticalDistrictController	showStateDetail	admin/districts-state	page	
+/districts/{id}	PoliticalDistrictController	showDistrictDetail	admin/districts-detail	redirect	redirect:/districts
+/admin/districts	PoliticalDistrictImportController	listDistricts	admin/districts-list	page	
+/admin/districts/state/{stateCode}	PoliticalDistrictImportController	showStateDistricts	admin/districts-state	page	
+/admin/districts/{id}	PoliticalDistrictImportController	showDistrictDetail	admin/districts-detail	redirect	redirect:/admin/districts/import
+/admin/districts/import	PoliticalDistrictImportController	showImportPage	admin/districts-import	page	
+/admin/districts/import/stats	PoliticalDistrictImportController	getStats		api	
+/api/geography/crosswalk/block-group/stats/{stateFips}	PrecinctBlockGroupCrosswalkController	getStats		api	
+/admin/geography/versioned-import	VersionedGeographyImportController	showImportPage	admin/geography-versioned-import	page	
+/admin/geography/versioned-import/counties/{stateCode}	VersionedGeographyImportController	getCounties		api	
+/admin/geography/versioned-import/tiger/counts	VersionedGeographyImportController	getTigerDataCounts		api	
+/admin/geography/versioned-import/tiger/blocks/counts-by-county	VersionedGeographyImportController	getTigerBlockCountsByCounty		api	
+/admin/voter-misalignment	VoterMisalignmentController	index	admin/voter-misalignment	page	
+/admin/voter-misalignment/cache	VoterMisalignmentController	cacheManagement	admin/voter-misalignment-cache	page	
+/admin/voter-misalignment/voters	VoterMisalignmentController	getMisalignedVoters	admin/voter-misalignment ::misaligned-voters-list	page	
+/api/alignment/precinct/{geoid}	AlignmentGeoJsonResource	getPrecinctWithCds	error	api	
+/api/alignment/county/{geoid}	AlignmentGeoJsonResource	getCountyWithCds	error	api	
+/api/alignment/blockgroup/{geoid}	AlignmentGeoJsonResource	getBlockGroupWithCds	error	api	
+/api/districts/geojson	DistrictGeoJsonResource	getDistrictsGeoJson		api	
+/api/districts/{id}/geojson	DistrictGeoJsonResource	getDistrictGeoJson		api	
+/api/districts/at-point	DistrictGeoJsonResource	getDistrictsAtPoint		api	
+/api/districts/state/{stateCode}/counts	DistrictGeoJsonResource	getDistrictCounts		api	
+/api/districts/coverage	DistrictGeoJsonResource	getAllDistrictCounts		api	
+/api/districts/types	DistrictGeoJsonResource	getDistrictTypes		api	
+/api/context	GeographicContextResource	getContext		api	
+/api/context/states	GeographicContextResource	getStates		api	
+/api/context/counties	GeographicContextResource	getCountiesForState		api	
+/api/alignment/voter-weighted/counties	VoterMisalignmentResource	getAvailableCounties		api	
+/api/alignment/voter-weighted/county/{countyGeoid}	VoterMisalignmentResource	getMisalignmentSummary	error	api	
+/api/alignment/voter-weighted/county/{countyGeoid}/quick	VoterMisalignmentResource	getQuickStats	error	api	
+/guidance/card	GuidanceCardController	card	guidance/card ::guidance-card	page	
+/guidance/todos	UserTodoController	list	guidance/todo-list	page	
+/guidance/todos/{id}	UserTodoController	row	guidance/todo-row ::todo-row	page	
+/guidance/todos/{id}/edit	UserTodoController	editNote	guidance/todo-row ::todo-row	page	
+/guidance/todos/{id}/confirm-delete	UserTodoController	confirmDelete	guidance/todo-row ::todo-row	page	
+/admin/data-import/hud/chas/status	HudChasImportAdminResource	status	error	api	
+/api/industry/classify/{dorCode}	IndustryResource	classifyDorCode		api	
+/api/industry/naics/sectors	IndustryResource	getSectors		api	
+/api/industry/naics/{code}	IndustryResource	getNaicsCode		api	
+/api/industry/naics/{code}/children	IndustryResource	getChildCodes		api	
+/api/industry/naics/sector/{sectorCode}	IndustryResource	getCodesBySector		api	
+/api/industry/naics/level/{level}	IndustryResource	getCodesByLevel		api	
+/api/industry/dor-codes/by-sector/{sectorCode}	IndustryResource	findDorCodesBySector		api	
+/api/industry/crosswalk/stats	IndustryResource	getCrosswalkStats		api	
+/api/admin/api-clients	ApiClientAdminController	list		api	
+/api/v1/citations/cite/{id}	CitationControllers	show	cite/snapshot,error	api	
+/api/v1/county-series	CountySeriesController	catalog		api	
+/api/v1/county-series/values	CountySeriesController	values		api	
+/api/v1/county-series/values/{variable}/{vintage}/{geoid}	CountySeriesController	value		api	
+/api/v1/indicators	MachineApiController	indicators		api	
+/api/v1/indicators/{indicator}	MachineApiController	indicator		api	
+/api/v1/areas/search	MachineApiController	searchAreas		api	
+/api/v1/areas/resolve	MachineApiController	resolve		api	
+/api/v1/areas/{geoid}	MachineApiController	area		api	
+/api/v1/values/{indicator}/{vintage}/{level}/{geoid}	MachineApiController	value		api	
+/profile/mcp-tokens	McpTokenController	page	mcp/tokens	page	
+/admin/migration/import	MigrationImportController	showImportPage	admin/migration-import	page	
+/admin/officials	OfficialAdminController	list	admin/officials	page	
+/admin/officials/offices	OfficialAdminController	listOffices	admin/offices	page	
+/admin/officials/import	OfficialImportController	index	admin/officials-import	page	
+/admin/officials/import/congress/jobs-fragment	OfficialImportController	congressJobsFragment	admin/officials-import ::congressJobs	page	
+/admin/officials/import/stats-fragment	OfficialImportController	statsFragment	admin/officials-import ::stats	page	
+/officials	OfficialViewController	listOfficials	officials/list	page	
+/officials/{id}	OfficialViewController	viewOfficial	officials/detail	redirect	redirect:/officials
+/officials/{id}/pane	OfficialViewController	getOfficialPane	officials/partials/detail-pane ::detailPane	page	
+/officials/offices	OfficialViewController	listOffices	officials/offices	page	
+/api/offices	ElectedOfficeResource	list		api	
+/api/offices/by-state/{stateCode}	ElectedOfficeResource	listByState		api	
+/api/offices/{id}	ElectedOfficeResource	get		api	
+/api/offices/{officeId}/terms	ElectedOfficeResource	getTerms		api	
+/api/officials	ElectedOfficialResource	list		api	
+/api/officials/active	ElectedOfficialResource	listActive		api	
+/api/officials/{id}	ElectedOfficialResource	get		api	
+/api/officials/{officialId}/terms	ElectedOfficialResource	getTerms		api	
+/api/officials/divisions	OcdDivisionResource	lookup		api	
+/admin/export/investors	InvestorExportController	exportPage	admin/export/investors	page	
+/admin/export/investors/estimate	InvestorExportController	estimateCount	admin/export/investors ::estimate-fragment	page	
+/admin/export/investors/counties	InvestorExportController	getCounties	admin/export/investors ::county-options	page	
+/admin/export/investors/stats	InvestorExportController	statsPage	admin/export/investor-stats	page	
+/admin/investors	InvestorLandlordAdminController	adminList	admin/investors/list	page	
+/admin/investors/{investorId}	InvestorLandlordAdminController	adminDetail	admin/investors/detail	redirect	redirect:/admin/investors
+/admin/investors/view-status	InvestorLandlordAdminController	viewStatus		api	
+/investors	InvestorLandlordController	investorLanding	parcel/investors	page	
+/investors/subcategory-options	InvestorLandlordController	getSubcategoryOptions	parcel/fragments ::subcategory-options	page	
+/investors/county-options	InvestorLandlordController	getCountyOptions	parcel/fragments ::county-options	page	
+/investors/geo-area-options	InvestorLandlordController	getGeoAreaOptions	parcel/fragments ::geo-area-options	page	
+/investors/{investorId}	InvestorLandlordController	investorDetail	parcel/investor-detail	redirect	redirect:/investors
+/investors/{investorId}/parcels	InvestorLandlordController	investorParcels	parcel/investor-detail ::parcel-list	page	
+/investors/{investorId}/counties-popover	InvestorLandlordController	getCountiesPopover	parcel/fragments ::counties-popover	page	
+/investors/{investorId}/zips-popover	InvestorLandlordController	getZipsPopover	parcel/fragments ::zips-popover	page	
+/admin/parcels/import	ParcelImportController	importPage	admin/parcel-import	page	
+/admin/parcels/import/jobs/active	ParcelImportController	activeJobsFragment	admin/parcel-import ::active-jobs	page	
+/admin/parcels/import/jobs/recent	ParcelImportController	recentJobsFragment	admin/parcel-import ::recent-jobs	page	
+/admin/parcels/import/jobs/{jobId}/status	ParcelImportController	getJobStatus		api	
+/admin/parcels/import/multi-county	ParcelImportController	multiCountyImportPage	admin/parcel-import-multi	page	
+/admin/parcels/import/multi-county/sessions	ParcelImportController	multiCountySessionsFragment	admin/parcel-import-multi ::sessions-section	page	
+/admin/parcels/industry	ParcelIndustryAdminController	browsePage	admin/parcels/industry	page	
+/admin/parcels/industry/table	ParcelIndustryAdminController	tableFragment	admin/parcels/industry ::parcel-table	page	
+/admin/parcels/industry/counties	ParcelIndustryAdminController	countiesFragment	admin/parcels/industry ::county-options	page	
+/admin/parcels/industry/estimate	ParcelIndustryAdminController	estimateCountFragment	admin/parcels/industry ::estimate-count	page	
+/admin/parcels/industry/zipcodes	ParcelIndustryAdminController	zipcodeSuggestions	admin/parcels/industry ::zipcode-options	page	
+/admin/parcels/industry/geographies	ParcelIndustryAdminController	geographySuggestions		api	
+/admin/parcels/industry/geographies/levels	ParcelIndustryAdminController	geographyLevels		api	
+/admin/parcels/industry/export	ParcelIndustryAdminController	exportPage	admin/parcels/industry-export	page	
+/admin/parcels/industry/export/geo-areas	ParcelIndustryAdminController	geoAreaOptionsFragment	admin/parcels/industry-export ::geo-area-options	page	
+/admin/parcels/industry/export/estimate	ParcelIndustryAdminController	estimateCount	admin/parcels/industry-export ::estimate-fragment	page	
+/admin/parcels/industry/export/counties	ParcelIndustryAdminController	exportCountiesFragment	admin/parcels/industry-export ::county-options	page	
+/parcels	ParcelListController	listParcels	parcel/list	page	
+/parcels/{id}	ParcelListController	showParcelDetail	parcel/detail	page	
+/parcels/detail/{id}	ParcelListController	getParcelDetail	parcel/list ::parcel-detail	page	
+/parcels/county-geojson	ParcelListController	getCountyGeoJson	error	page	
+/parcels/subcategory-options	ParcelListController	getSubcategoryOptions	parcel/fragments ::subcategory-options	page	
+/api/investors	InvestorLandlordResource	listInvestors		api	
+/api/investors/{investorId}	InvestorLandlordResource	getInvestorDetail		api	
+/api/admin/parcels/assessments/seed	ParcelAssessmentSeedResource	status		api	
+/api/parcels/batch/fgio/dry-runs/{sessionId}	ParcelFgioFetchResource	dryRunStatus		api	
+/api/parcels/batch/fgio/sessions/{sessionId}	ParcelFgioFetchResource	session		api	
+/api/parcels/batch/fgio/sessions/recent	ParcelFgioFetchResource	recent		api	
+/api/parcels/batch/jobs/{jobId}	ParcelImportBatchResource	getJobStatus		api	
+/api/parcels/batch/jobs/active	ParcelImportBatchResource	getActiveJobs		api	
+/api/parcels/batch/jobs/recent	ParcelImportBatchResource	getRecentJobs		api	
+/api/parcels/batch/multi-county/discover	ParcelImportBatchResource	discoverCounties		api	
+/api/parcels/batch/post-import/summary	ParcelImportBatchResource	postImportSummary		api	
+/api/parcels/batch/multi-county/sessions/{sessionId}	ParcelImportBatchResource	getMultiCountySessionStatus		api	
+/api/parcels/batch/multi-county/sessions/active	ParcelImportBatchResource	getActiveMultiCountySessions		api	
+/api/parcels/batch/multi-county/sessions/recent	ParcelImportBatchResource	getRecentMultiCountySessions		api	
+/api/parcels/batch/sales/seed	ParcelImportBatchResource	salesSeedStatus		api	
+/api/parcels/industry/sector/{sectorCode}	ParcelIndustryResource	findByNaicsSector		api	
+/api/parcels/industry/naics/{naicsCode}	ParcelIndustryResource	findByNaicsCode		api	
+/api/parcels/industry/all	ParcelIndustryResource	findAllParcels		api	
+/api/parcels/industry/dor/{dorCode}	ParcelIndustryResource	findByDorCode		api	
+/api/parcels/industry/summary	ParcelIndustryResource	getIndustrySummary		api	
+/api/parcels/industry/facets/sectors	ParcelIndustryResource	getNaicsSectorFacets		api	
+/api/parcels/industry/classify/{dorCode}	ParcelIndustryResource	classifyDorCode		api	
+/api/parcels/{id}	ParcelResource	getById		api	
+/api/parcels/county/{stateCode}/{countyCode}	ParcelResource	listByCounty		api	
+/api/parcels/search/owner	ParcelResource	searchByOwner		api	
+/api/parcels/search/address	ParcelResource	searchByAddress		api	
+/api/parcels/census-block-group/{geoid}	ParcelResource	findByCensusBlockGroup		api	
+/api/parcels/zip/{zipCode}	ParcelResource	findByZipCode		api	
+/api/parcels/summary/{stateCode}/{countyCode}	ParcelResource	getCountySummary		api	
+/api/parcels/use-codes/categories	ParcelResource	getCategories		api	
+/api/parcels/use-codes/subcategories	ParcelResource	getSubcategories		api	
+/api/parcels/use-codes/category-counts	ParcelResource	getCategoryCounts		api	
+/api/parcels/use-codes/subcategory-counts	ParcelResource	getSubcategoryCounts		api	
+/api/parcels/geometry/batch	ParcelResource	getGeometryBatch		api	
+/registration/partisan	PartisanAnalysisController	redirectToLean		redirect	redirect:/registration/lean$queryString
+/registration/lean	PartisanAnalysisController	lean	registration/lean	page	
+/registration/intensity	PartisanAnalysisController	intensity	registration/intensity	page	
+/registration/trends	PartisanAnalysisController	trends	registration/trends	page	
+/registration/data	PartisanAnalysisController	getData	registration/fragments ::data-table-body	page	
+/registration/check-freshness	PartisanAnalysisController	checkFreshness	registration/fragments ::freshness-status	page	
+/registration/api/data	PartisanAnalysisController	getDataJson		api	
+/api/registration/crosswalk/stats/{countyGeoid}	PrecinctCrosswalkController	getStats		api	
+/api/registration/crosswalk/exists/{countyGeoid}	PrecinctCrosswalkController	checkExists		api	
+/api/registration/crosswalk/coverage/{districtGeoid}	PrecinctCrosswalkController	checkDistrictCoverage		api	
+/api/partisan/intensity/geojson	PartisanGeoJsonResource	getIntensityGeoJson		api	
+/verify-email	EmailVerificationController	verifyEmail		redirect	redirect:${localLoginPathResolver.localLoginPath}
+/register	RegistrationController	showRegistrationForm	registration/register	page	
+/register/success	RegistrationController	registrationSuccess	registration/success	page	
+/register/resend-verification	RegistrationController	showResendForm	registration/resend-verification	page	
+/admin/schools/import	SchoolImportController	showImportPage	admin/schools-import	page	
+/api/maps/schools	SchoolMapResource	getSchools		api	
+/visualizations/chart/{comparisonId}	VisualizationController	renderChart	error,visualizations/error	page	
+/visualizations/map/{comparisonId}	VisualizationController	renderMap	error,visualizations/error	page	
+/visualizations/chart/{comparisonId}/data	VisualizationController	getChartData	error	page	
+/voters/export/geocoded	LegacyGeocodedExportRedirectController	redirectToNewPath		redirect	redirect:/admin/export/voters/geocoded
+/precinct/{county}/{code}	PrecinctBriefingController	show	elections/precinct-briefing	page	
+/admin/precinct-turnout	PrecinctTurnoutAdminController	index	admin/precinct-turnout	page	
+/admin/precinct-turnout/htmx/years	PrecinctTurnoutAdminController	searchYears	admin/precinct-turnout ::summaryItems	page	
+/admin/precinct-turnout/htmx/states	PrecinctTurnoutAdminController	searchStates	admin/precinct-turnout ::summaryItems	page	
+/admin/precinct-turnout/htmx/counties	PrecinctTurnoutAdminController	searchCounties	admin/precinct-turnout ::summaryItems	page	
+/admin/precinct-turnout/htmx/list	PrecinctTurnoutAdminController	getTurnoutList	admin/precinct-turnout ::turnoutList	page	
+/admin/precinct-turnout/htmx/detail/{id}	PrecinctTurnoutAdminController	getTurnoutDetail	admin/precinct-turnout ::turnoutDetail	page	
+/admin/precinct-turnout/comparisons	PrecinctTurnoutAdminController	comparisonsPage	admin/precinct-turnout-comparisons	page	
+/admin/precinct-turnout/party-breakdown	PrecinctTurnoutAdminController	partyBreakdownPage	admin/precinct-turnout-party-breakdown	page	
+/admin/precinct-turnout/party-breakdown/columns	PrecinctTurnoutAdminController	findColumnsForDate	admin/precinct-turnout-party-breakdown ::columnList	page	
+/turnout	PrecinctTurnoutController	listTurnout	turnout/list	page	
+/admin/turnout-variance	TurnoutVarianceAdminController	view	admin/turnout-variance	page	
+/voters	VoterController	listVoters	voter/list	page	
+/voters/stats/count	VoterController	getVoterCount	voter/fragments ::voter-count	page	
+/voters/stats/summary	VoterController	getSummaryStats	voter/fragments ::summary-stats	page	
+/voters/options/zipcodes	VoterController	getZipCodeOptions	voter/fragments ::zipcode-options	page	
+/voters/options/cities	VoterController	getCityOptions	voter/fragments ::city-options	page	
+/voters/options/states	VoterController	getStateOptions	voter/fragments ::state-options	page	
+/voters/options/counties	VoterController	getCountyOptions	voter/fragments ::county-options	page	
+/voters/{id}/likely-parcel-matches	VoterController	getLikelyParcelMatches	voter/fragments ::parcel-matches	page	
+/voters/{id}	VoterController	viewVoter	voter/detail	page	
+/admin/export/voters	VoterExportController	exportPage	admin/export/voters	page	
+/admin/export/voters/precincts	VoterExportController	precinctOptionsFragment	admin/export/voters ::precinct-options	page	
+/admin/export/voters/cd-precincts	VoterExportController	cdPrecinctsFragment	admin/export/voters ::precinct-options	page	
+/admin/export/voters/estimate	VoterExportController	estimateCount	admin/export/voters ::estimate-fragment	page	
+/admin/export/voters/geocoded	VoterGeocodedExportController	exportPage	voter/export-geocoded	page	
+/admin/voters/geocoding/batch	VoterGeocodingBatchController	index	admin/voter-geocoding-batch	page	
+/admin/voters/geocoding/batch/jobs-fragment	VoterGeocodingBatchController	jobsFragment	admin/voter-geocoding-batch ::jobs-list	page	
+/admin/voters/geocoding/batch/stats-fragment	VoterGeocodingBatchController	statsFragment	admin/voter-geocoding-batch ::stats	page	
+/admin/voters/geocoding	VoterGeocodingController	index	admin/voter-geocoding	page	
+/admin/voters/geocoding/stats-fragment	VoterGeocodingController	statsFragment	admin/voter-geocoding ::stats	page	
+/admin/voters/import	VoterImportController	index	admin/voter-import	page	
+/admin/voters/import/stats-fragment	VoterImportController	statsFragment	admin/voter-import ::stats	page	
+/admin/voters/matching	VoterParcelMatchingController	index	admin/voter-parcel-matching	page	
+/admin/voters/matching/jobs-fragment	VoterParcelMatchingController	jobsFragment	admin/voter-parcel-matching ::jobs-list	page	
+/admin/voters/matching/stats-fragment	VoterParcelMatchingController	statsFragment	admin/voter-parcel-matching ::stats	page	
+/admin/voters/matching/list	VoterParcelMatchingController	listMatches	admin/voter-parcel-match-list	page	
+/admin/voters/matching/list-fragment	VoterParcelMatchingController	listFragment	admin/voter-parcel-match-list ::match-table	page	
+/admin/voters/matching/detail/{id}	VoterParcelMatchingController	matchDetail	admin/voter-parcel-match-list ::match-detail	page	
+/admin/voters/matching/likely-matches/{id}	VoterParcelMatchingController	likelyMatches	admin/voter-parcel-match-list ::likely-matches	page	
+/admin/voters/snapshots	VoterSnapshotAdminController	listSnapshots	admin/voters/snapshots/list	page	
+/admin/voters/snapshots/{id}	VoterSnapshotAdminController	viewSnapshot	admin/voters/snapshots/view	redirect	redirect:/admin/voters/snapshots
+/admin/voters/snapshots/{id}/breakdown	VoterSnapshotAdminController	getBreakdown	admin/voters/snapshots/fragments ::breakdown-table	page	
+/admin/voters/snapshots/compare	VoterSnapshotAdminController	showCompareForm	admin/voters/snapshots/compare,error	page	
+/admin/voters/snapshots/new	VoterSnapshotAdminController	showCreateForm	admin/voters/snapshots/create	page	
+/admin/voters/snapshots/{id}/party-breakdown	VoterSnapshotAdminController	getPartyBreakdown	admin/voters/snapshots/fragments ::party-breakdown	page	
+/admin/voters/snapshots/{id}/county-breakdown	VoterSnapshotAdminController	getCountyBreakdown	admin/voters/snapshots/fragments ::county-breakdown	page	
+/admin/voters/refresh	VoterRefreshAdminController	page	admin/voters/refresh/index	page	
+/admin/voters/refresh/sessions	VoterRefreshAdminController	sessions	admin/voters/refresh/index ::sessions	page	
+/api/admin/voters/refresh	VoterRefreshResource	list		api	
+/api/admin/voters/refresh/{sessionId}	VoterRefreshResource	status		api	
+/api/precinct-turnout/comparison	PrecinctTurnoutResource	getComparisons		api	
+/api/turnout-variance	TurnoutVarianceResource	getVariance		api	
+/api/voters/geocoding/batch-jobs	VoterGeocodingBatchResource	listJobs		api	
+/api/voters/geocoding/batch-jobs/stats	VoterGeocodingBatchResource	getStats		api	
+/api/voters/geocoding/batch-jobs/{executionId}	VoterGeocodingBatchResource	getJob		api	
+/api/voters/geocoding/batch-jobs/running	VoterGeocodingBatchResource	isRunning		api	
+/api/voters/geocoding/stats	VoterGeocodingResource	getStats		api	
+/api/voters/matching/stats	VoterParcelMatchingResource	getStats		api	
+/api/voters/matching/batch-jobs	VoterParcelMatchingResource	listJobs		api	
+/api/voters/matching/batch-jobs/stats	VoterParcelMatchingResource	getJobStats		api	
+/api/voters/matching/batch-jobs/{executionId}	VoterParcelMatchingResource	getJob		api	
+/api/voters/matching/batch-jobs/running	VoterParcelMatchingResource	isRunning		api	
+/api/voters/matching/rematch-stale-parcels	VoterParcelRematchResource	preview		api	
+/api/voters	VoterResource	getAllVoters		api	
+/api/voters/{id}	VoterResource	getVoter		api	
+/api/voters/voterId/{voterId}	VoterResource	getVoterByVoterId		api	
+/api/voters/search	VoterResource	searchVoters		api	
+/api/voters/by-zip/{zipCode}	VoterResource	getVotersByZipCode		api	
+/api/voters/by-party/{party}	VoterResource	getVotersByParty		api	
+/api/voters/parties	VoterResource	getDistinctParties		api	
+/api/voters/statuses	VoterResource	getDistinctStatuses		api	
+/api/voters/zip-codes	VoterResource	getDistinctZipCodes		api	
+/api/voters/count	VoterResource	getVoterCount		api	
+/api/voters/import/batch/{jobId}/status	VoterResource	getBatchImportStatus		api	
+/api/voters/import/batch/active	VoterResource	getActiveImportJobs		api	
+/api/voters/import/batch/recent	VoterResource	getRecentImportJobs		api	
+/api/admin/export/voters/estimate	AdminExportResource	estimateVoters		api	
+/api/admin/export/voters	AdminExportResource	exportVoters		api	
+/api/admin/export/parcels/estimate	AdminExportResource	estimateParcels		api	
+/api/admin/export/parcels	AdminExportResource	exportParcels	error	api	
+/admin/buckets	BucketAdminController	showBucketList	admin/buckets/list	page	
+/admin/buckets/new	BucketAdminController	showCreateForm	admin/buckets/form	page	
+/admin/buckets/{id}/edit	BucketAdminController	showEditForm	admin/buckets/form	redirect	redirect:/admin/buckets/$id
+/admin/buckets/{id}	BucketAdminController	viewBucket	admin/buckets/view	redirect	redirect:/admin/buckets
+/admin/buckets/custom-variables	BucketAdminController	getCustomVariables	admin/buckets/fragments ::variable-selector,admin/buckets/fragments ::variable-selector-error,error	page	
+/admin/buckets/{id}/distribution-check	BucketAdminController	checkDistribution		api	
+/admin/buckets/advisor/preview	BucketAdvisorResource	preview		api	
+/admin/buckets/advisor/suggest	BucketAdvisorResource	suggest		api	
+/analysis/buckets	BucketAnalysisController	listBuckets	analysis/buckets/list	page	
+/analysis/buckets/by-code/{code}	BucketAnalysisController	redirectByCode		redirect	redirect:/analysis/buckets/${bucket.id}
+/analysis/buckets/{bucketId}	BucketAnalysisController	showBucketAnalysis	analysis/buckets/error,analysis/buckets/no-indicator,analysis/buckets/view,error	redirect	redirect:/admin/buckets
+/analysis/buckets/{bucketId}/top	BucketAnalysisController	getTopBlockGroups	analysis/buckets/fragments ::block-group-table	page	
+/analysis/buckets/{bucketId}/bottom	BucketAnalysisController	getBottomBlockGroups	analysis/buckets/fragments ::block-group-table	page	
+/analysis/buckets/{bucketId}/histogram	BucketAnalysisController	getHistogramData		api	
+/analysis/buckets/{bucketId}/binned-values	BucketAnalysisController	getBinnedValues		api	
+/analysis/buckets/{bucketId}/export	BucketAnalysisController	exportData		api	
+/analysis/buckets/{bucketId}/bin/{binNumber}	BucketAnalysisController	showBinDetail	analysis/buckets/bin-detail,analysis/buckets/error,error	redirect	redirect:/analysis/buckets
+/analysis/buckets/{bucketId}/bin/{binNumber}/geojson	BucketAnalysisController	getBinBlockGroupsGeoJson		api	
+/analysis/buckets/{bucketId}/bins/geojson	BucketAnalysisController	getBinsGeoJson		api	
+/analysis/buckets/{bucketId}/bins/data	BucketAnalysisController	getBinsData		api	
+/admin/census-tables	CensusTableController	showTableBrowser	admin/census-tables/list	page	
+/admin/census-tables/{tableCode}	CensusTableController	showTableDetail	admin/census-tables/detail	redirect	redirect:/admin/census-tables?error=Table+not+found
+/admin/census-tables/{tableCode}/suggest-buckets	CensusTableController	suggestBuckets	admin/census-tables/fragments/bucket-suggestions ::suggestions	page	
+/admin/census-tables/{tableCode}/structure	CensusTableController	tableStructure	error	page	
+/admin/census-tables/{tableCode}/status	CensusTableController	getTableImportStatus		api	
+/admin/census-tables/{tableCode}/variables	CensusTableController	getTableVariables	admin/census-tables/fragments/table-variables ::table-variables	page	
+/admin/census-tables/{tableCode}/variable/{variableCode}/data	CensusTableController	getVariableData	admin/census-tables/fragments/variable-data ::variable-data	page	
+/admin/census-tables/search	CensusTableController	searchTablesJson		api	
+/admin/census-tables/{tableCode}/bucket-modal	CensusTableController	getBucketModal	admin/census-tables/fragments/bucket-create-modal ::bucket-create-modal	page	
+/dashboard	DashboardController	dashboard	dashboard/index	page	
+/dashboard/stats	DashboardController	getStats	dashboard/index ::stats-panel	page	
+/dashboard/tallies/parcels	DashboardController	getParcelTallies	dashboard/fragments ::parcel-tallies	page	
+/dashboard/tallies/officials	DashboardController	getOfficialTallies	dashboard/fragments ::official-tallies	page	
+/dashboard/tallies/offices	DashboardController	getOfficeTallies	dashboard/fragments ::office-tallies	page	
+/dashboard/tallies/candidates	DashboardController	getCandidateTallies	dashboard/fragments ::candidate-tallies	page	
+/dashboard/tallies/indicators	DashboardController	getIndicatorTallies	dashboard/fragments ::indicator-tallies	page	
+/dashboard/tallies/analysis	DashboardController	getAnalysisTallies	dashboard/fragments ::analysis-tallies	page	
+/dashboard/tallies/investors	DashboardController	getInvestorTallies	dashboard/fragments ::investor-tallies	page	
+/dashboard/tallies/turnout	DashboardController	getTurnoutTallies	dashboard/fragments ::turnout-tallies	page	
+/find-my-representatives	FindMyDistrictsController	showLookupPage	public/find-representatives	page	
+/getting-started	GettingStartedController	gettingStarted	getting-started/index	page	
+/	HomeController	home		redirect	redirect:/dashboard
+/api/representatives/lookup	RepresentativeLookupResource	lookup		api	
+/api/representatives/by-location	RepresentativeLookupResource	byLocation		api	

@@ -1,0 +1,17 @@
+path	width	status	title	h1	h1_count	hscroll_px	tables	cards	selects	title_attrs	btn_primary	body_px	small_targets_lt44	visible_targets	inputs_lt16px
+/dashboard	1440	200	Dashboard - CivicStrata	Dashboard	1	0	0	1	4	2	0	16			
+/find-my-representatives	1440	200	Find My Representatives - CivicStrata	Find My Representatives	1	0	0	1	3	2	1	16			
+/register	1440	200	Create Account - CivicStrata		0	0	0	1	3	2	1	16			
+/login/local	1440	200	Login - CivicStrata	Login	1	0	0	0	0	0	1	16			
+/login/sso-error?code=idp_email_unverified	1440	200	Sign-in problem - CivicStrata	Sign-in problem	1	0	0	0	0	0	1	16			
+/verify-email	1440	400			0	0	0	0	0	0	0	16			
+/error	1440	500	999 - None - CivicStrata	999 - None	1	0	0	0	3	2	1	16			
+/cite/x	1440	404	404 - Not Found - CivicStrata	404 - Not Found	1	0	0	0	3	2	1	16			
+/dashboard	390	200	Dashboard - CivicStrata	Dashboard	1	0	0	1	4	2	0	16	7	7	0
+/find-my-representatives	390	200	Find My Representatives - CivicStrata	Find My Representatives	1	0	0	1	3	2	1	16	7	9	0
+/register	390	200	Create Account - CivicStrata		0	0	0	1	3	2	1	16	14	15	0
+/login/local	390	200	Login - CivicStrata	Login	1	0	0	0	0	0	1	16	7	7	0
+/login/sso-error?code=idp_email_unverified	390	200	Sign-in problem - CivicStrata	Sign-in problem	1	0	0	0	0	0	1	16	3	3	0
+/verify-email	390	400			0	0	0	0	0	0	0	16	0	0	0
+/error	390	500	999 - None - CivicStrata	999 - None	1	0	0	0	3	2	1	16	8	9	0
+/cite/x	390	404	404 - Not Found - CivicStrata	404 - Not Found	1	0	0	0	3	2	1	16	8	9	0
