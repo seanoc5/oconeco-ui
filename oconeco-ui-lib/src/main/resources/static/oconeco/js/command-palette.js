@@ -315,6 +315,7 @@
     var askBusy = false; // an answer is streaming: the follow-up form waits
     var askSource = null; // EventSource of the answer in flight
     var askRun = 0; // bumped by every question and follow-up; a late response for an older one is dropped
+    var askStarting = false; // the first question's session POST is in flight; cleared on every exit (success, failure, abort)
     var askStoppedRun = 0; // the run Stop was pressed on, so its late POST response opens no stream
     var askPanel = null;
     var askLog = null;
@@ -3016,6 +3017,7 @@
         closeAskStream();
         showAskPanel();
         askSessionId = null;
+        askStarting = true;
         var run = ++askRun;
         askLastQuery = query;
         askLog.innerHTML = '';
@@ -3042,12 +3044,21 @@
                 streamAnswer(askSessionId);
             })
             .catch(function (e) {
-                if (run !== askRun || askStoppedRun === run) {
-                    return; // stopped or replaced: already reported
+                if (run !== askRun) {
+                    return; // replaced by a newer question: it owns the panel
                 }
-                askWorkEnd();
-                setAskBusy(false);
+                var stopped = askStoppedRun === run;
+                if (!stopped) {
+                    askWorkEnd();
+                    setAskBusy(false);
+                }
+                // A start that failed after Stop still says why; the panel is already free.
                 addAskNote(e && e.message ? e.message : 'Ask is unavailable right now.');
+            })
+            .finally(function () {
+                if (run === askRun) {
+                    askStarting = false; // a failed or stopped start must not block the next question
+                }
             });
         if (askInput) {
             askInput.value = '';
@@ -3061,8 +3072,13 @@
             return;
         }
         if (askSessionId === null) {
-            // Stop was pressed while the first question was still being sent: the session id has not come back yet.
-            addAskNote('Still starting the last question. Try again in a moment.');
+            if (askStarting) {
+                // Stop was pressed while the first question was still being sent: the session id has not come back yet.
+                addAskNote('Still starting the last question. Try again in a moment.');
+                return;
+            }
+            // The start failed: there is no session to continue, so this question starts fresh.
+            openAskPanel(text);
             return;
         }
         askInput.value = '';

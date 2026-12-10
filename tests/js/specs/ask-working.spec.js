@@ -129,3 +129,44 @@ test('Stop pressed while the question is still being sent opens no stream when t
   await expect(page.locator('#ask-working')).toBeHidden();
   await expect(page.locator('#omnibar-ask-panel input[type="text"]')).toBeEnabled();
 });
+
+test('Stop during the first POST, then the POST fails: the next question starts fresh instead of "Still starting" forever', async ({ page }, testInfo) => {
+  await page.clock.install({ time: 0 });
+  await page.addInitScript(() => {
+    window.__sources = [];
+    window.EventSource = class {
+      constructor(url) { this.url = url; this.readyState = 1; this.l = {}; window.__sources.push(this); }
+      addEventListener(type, fn) { (this.l[type] = this.l[type] || []).push(fn); }
+      close() { this.readyState = 2; }
+    };
+  });
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  let posts = 0;
+  await page.route('**/api/nav/palette', (r) => r.fulfill({ json: { entries: [] }, headers: { ETag: '"v1"' } }));
+  await page.route('**/api/agent/sessions', async (r) => {
+    posts += 1;
+    if (posts === 1) { await gate; await r.fulfill({ status: 500, json: {} }); return; }
+    await r.fulfill({ json: { sessionId: 's2' } });
+  });
+  await page.goto(fixtureUrl('omnibar.html', testInfo) + '&features=search%20ask%20jump');
+  await expect(page.locator('#command-palette-mode-chip')).not.toBeEmpty();
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('?what is the farm bill');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#ask-working')).toHaveAttribute('data-state', 'running');
+  await page.click('#ask-working [data-working-stop]');
+  const log = page.locator('#omnibar-ask-panel [role="log"]');
+  const input = page.locator('#omnibar-ask-panel input[type="text"]');
+  await expect(input).toBeEnabled();
+  release();
+  await expect(log).toContainText('Ask failed (500)'); // the normal error, shown once the failed POST lands
+  expect(await page.evaluate(() => window.__sources.length)).toBe(0);
+  // ask again: a new request goes out and the working line works
+  await input.fill('and the farm subsidies?');
+  await input.press('Enter');
+  await expect.poll(() => posts).toBe(2);
+  await expect(log).not.toContainText('Still starting');
+  await expect.poll(() => page.evaluate(() => window.__sources.length)).toBe(1);
+  await expect(page.locator('#ask-working')).toHaveAttribute('data-state', 'running');
+});
