@@ -12,6 +12,8 @@
  - turns: finished turns, each with `.question` and `.answer` (plain text; the running turn has a null answer).
    When `running` is true the last turn's question is shown and its answer streams in.
  - running: true while the last answer is still being written (hand-over mid-answer); the script re-attaches.
+ - Answers render as markdown when js/markdown-lite.js is loaded before ask-page.js (#249); the host layout also renders
+   <meta name="oconeco-ask-markdown" content="on|off"> from PanelState.askMarkdown (absent = on). The turn's `answer` stays plain text.
  - The working line (oconeco/working, #204) sits above the conversation; the host layout loads css/working.css and
    js/working.js next to ask-page.js (without them the page still works, with no progress line).
  - contextPath / contextLabel: the page Ask was opened from (a site-relative path, anything else is not linked)
@@ -26,10 +28,12 @@
         <h1 class="text-base font-semibold text-ink">✦ Ask</h1>
         <a th:if="${contextPath != null and #strings.startsWith(contextPath, '/') and !#strings.startsWith(contextPath, '//') and !#strings.startsWith(contextPath, '/\\')}"
            th:href="${contextPath}" data-ask-context
-           class="ml-auto inline-flex max-w-[60%] items-center gap-1 truncate rounded-sm border border-line-strong px-2 py-0.5 text-xs text-accent hover:bg-surface-2">
+           class="inline-flex max-w-[60%] items-center gap-1 truncate rounded-sm border border-line-strong px-2 py-0.5 text-xs text-accent hover:bg-surface-2">
             <span class="text-ink-muted">Asked from</span>
             <span class="truncate" th:text="${contextLabel != null ? contextLabel : contextPath}">Topics</span>
         </a>
+        <button type="button" data-ask-markdown aria-pressed="true"
+                class="ml-auto shrink-0 rounded-sm border border-line-strong px-2 py-0.5 text-xs font-medium text-ink hover:bg-surface-2">Markdown: on</button>
     </header>
     <th:block th:replace="~{oconeco/working :: indicator('ask-page-working')}"></th:block>
     <div data-ask-log role="log" aria-live="polite" class="flex flex-col gap-3 text-sm text-ink">

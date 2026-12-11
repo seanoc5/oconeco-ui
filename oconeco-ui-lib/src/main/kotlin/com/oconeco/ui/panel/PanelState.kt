@@ -26,11 +26,13 @@ data class PanelState(
     val semantic: Boolean? = null,
     /** Where Ask shows its answer (panel id `heuresis`): `page` (default when null) or `panel` (the side panel). */
     val askIn: String? = null,
+    /** Whether Ask answers render as markdown (panel id `heuresis`): null means on. */
+    val askMarkdown: Boolean? = null,
 )
 
 /**
  * The body the scripts send: [panelId] plus exactly one of [open], [heightPx], [widthPct], [leftPx],
- * [topPx], [widthPx], [tab], [view], [semantic] or [askIn].
+ * [topPx], [widthPx], [tab], [view], [semantic], [askIn] or [askMarkdown].
  */
 data class PanelStateUpdate(
     val panelId: String,
@@ -44,10 +46,11 @@ data class PanelStateUpdate(
     val view: String? = null,
     val semantic: Boolean? = null,
     val askIn: String? = null,
+    val askMarkdown: Boolean? = null,
 ) {
     /** True when exactly one state field is set -- what an app's save endpoint should require. */
     val isSingleField: Boolean
-        get() = listOfNotNull(open, heightPx, widthPct, leftPx, topPx, widthPx, tab, view, semantic, askIn).size == 1
+        get() = listOfNotNull(open, heightPx, widthPct, leftPx, topPx, widthPx, tab, view, semantic, askIn, askMarkdown).size == 1
 
     /**
      * False for a [tab] that is not a short lowercase id (`all`, `pages`, `ask`, ...) or a [view] other
@@ -70,6 +73,7 @@ data class PanelStateUpdate(
             view = view?.takeIf { it in VIEW_MODES } ?: base.view,
             semantic = semantic ?: base.semantic,
             askIn = askIn?.takeIf { it in ASK_IN } ?: base.askIn,
+            askMarkdown = askMarkdown ?: base.askMarkdown,
         )
     }
 

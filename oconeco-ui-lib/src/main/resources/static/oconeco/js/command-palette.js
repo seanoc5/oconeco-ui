@@ -350,6 +350,7 @@
     var askWork = null; // its controller; null when working.js is not loaded
     var askDiscoverLink = null;
     var askAnswerEl = null; // the answer node tokens are appended to
+    var askMdBtn = null;    // the "Markdown" on/off toggle in the Ask panel header (oconeco-ui#249)
     var askLastQuery = '';
     var askFullPageBtn = null; // the panel's "Full page" button (only when the app renders oconeco-ask-page-url)
 
@@ -396,9 +397,10 @@
     }
 
     // Auto mode picks Ask for a question-shaped query (issue #2302): ends in '?', or at least two words
-    // starting with one of these. Rules only, never an LLM call. The server-side statement of the same
+    // starting with one of these (or "tell me ..."). Rules only, never an LLM call. The server-side statement of the same
     // rules is OmnibarModeRules.kt (exposed as `suggestedMode`); change both, and both unit tests.
-    var QUESTION_WORDS = ['who', 'what', 'why', 'how', 'should', 'can', 'is', 'does', 'explain', 'summarize', 'summarise', 'compare'];
+    var QUESTION_WORDS = ['who', 'what', 'why', 'how', 'should', 'can', 'is', 'does', 'explain', 'summarize', 'summarise', 'compare',
+        'where', 'when', 'which', 'whose', 'are', 'do', 'did', 'will', 'would', 'could', 'was', 'were', 'has', 'have', 'list'];
     function isQuestionShaped(query) {
         var q = String(query || '').trim();
         if (q === '') {
@@ -408,7 +410,11 @@
             return true;
         }
         var words = q.split(/\s+/);
-        return words.length >= 2 && QUESTION_WORDS.indexOf(words[0].toLowerCase()) !== -1;
+        var first = words[0].toLowerCase();
+        if (first === 'tell') {
+            return words.length >= 3 && words[1].toLowerCase() === 'me'; // "tell me ..." only; a page called "Tell ..." is not a question
+        }
+        return words.length >= 2 && QUESTION_WORDS.indexOf(first) !== -1;
     }
 
     // What the Ask panel sends along with the question: the current page path plus the search-context
@@ -3133,6 +3139,54 @@
 
     // --- Ask panel (issue #2302) ---
 
+    // Markdown on/off for Ask answers (oconeco-ui#249): saved on the heuresis panel as `askMarkdown`; default on.
+    function askMarkdownOn() {
+        if (typeof heuresisSaved === 'object' && heuresisSaved && typeof heuresisSaved.askMarkdown === 'boolean') {
+            return heuresisSaved.askMarkdown;
+        }
+        return metaContent('oconeco-ask-markdown') !== 'off';
+    }
+
+    function askShowAnswer(el, raw) {
+        if (window.OconecoMarkdown) {
+            window.OconecoMarkdown.show(el, raw, askMarkdownOn());
+        } else {
+            el.textContent = raw; // markdown-lite.js not loaded: plain text, as before
+        }
+    }
+
+    /** A finished answer (done, stopped or dropped) is shown as markdown; while streaming it was plain text. */
+    function askFinishAnswer() {
+        if (askAnswerEl && askAnswerEl.oconecoRaw) {
+            askShowAnswer(askAnswerEl, askAnswerEl.oconecoRaw);
+        }
+    }
+
+    function syncAskMarkdownBtn() {
+        if (!askMdBtn) {
+            return;
+        }
+        var on = askMarkdownOn();
+        askMdBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        askMdBtn.textContent = on ? 'Markdown: on' : 'Markdown: off';
+    }
+
+    function toggleAskMarkdown() {
+        heuresisSave('askMarkdown', !askMarkdownOn());
+        syncAskMarkdownBtn();
+        if (askLog) {
+            askLog.querySelectorAll('[data-ask-answer]').forEach(function (el) {
+                if (el.oconecoRaw !== undefined && el !== askStreamingEl()) {
+                    askShowAnswer(el, el.oconecoRaw);
+                }
+            });
+        }
+    }
+
+    function askStreamingEl() {
+        return askSource ? askAnswerEl : null;
+    }
+
     var ASK_BTN_CLASS = 'shrink-0 text-xs font-medium px-2 py-1 rounded-sm border border-line-strong text-ink hover:bg-surface-2';
 
     function buildAskPanel() {
@@ -3143,7 +3197,7 @@
         panel.className = 'hidden fixed top-11 bottom-0 right-0 z-50 w-full sm:w-96 flex flex-col bg-surface border-l border-line-strong shadow-2xl';
 
         var head = document.createElement('div');
-        head.className = 'flex items-center gap-2 px-3 py-2 border-b border-line-strong';
+        head.className = 'flex flex-wrap items-center gap-2 px-3 py-2 border-b border-line-strong';
         var title = document.createElement('span');
         title.className = 'text-sm font-medium text-ink';
         title.textContent = MODE_META.ask.icon + ' Ask';
@@ -3160,6 +3214,16 @@
         close.addEventListener('click', closeAskPanel);
         head.appendChild(title);
         head.appendChild(askDiscoverLink);
+        askMdBtn = document.createElement('button');
+        askMdBtn.type = 'button';
+        askMdBtn.id = 'omnibar-ask-markdown';
+        askMdBtn.className = ASK_BTN_CLASS;
+        askMdBtn.setAttribute('aria-label', 'Show answers as formatted markdown or as plain text');
+        askMdBtn.addEventListener('click', toggleAskMarkdown);
+        syncAskMarkdownBtn();
+        askDiscoverLink.classList.remove('ml-auto');
+        askMdBtn.classList.add('ml-auto');
+        head.appendChild(askMdBtn);
         if (askPageTemplate()) {
             askFullPageBtn = document.createElement('button');
             askFullPageBtn.type = 'button';
@@ -3169,8 +3233,6 @@
             askFullPageBtn.setAttribute('aria-label', 'Full page: open this conversation as a page');
             askFullPageBtn.setAttribute('data-hover-card-trigger', 'omnibar-ask-fullpage-card'); // a hover card, never title= (policy section 5)
             askFullPageBtn.addEventListener('click', handOverToAskPage);
-            askDiscoverLink.classList.remove('ml-auto');
-            askFullPageBtn.classList.add('ml-auto');
             head.appendChild(askFullPageBtn);
         }
         head.appendChild(close);
@@ -3270,6 +3332,7 @@
     function stopAskAnswer() {
         askStoppedRun = askRun; // also covers a Stop during the POST, before any stream exists
         closeAskStream();
+        askFinishAnswer();
         askWorkEnd();
         setAskBusy(false);
         addAskNote('Stopped. Send a follow-up when you are ready.');
@@ -3297,6 +3360,7 @@
         q.textContent = userText;
         askAnswerEl = document.createElement('div');
         askAnswerEl.className = 'text-ink whitespace-pre-wrap break-words';
+        askAnswerEl.setAttribute('data-ask-answer', '');
         askLog.appendChild(q);
         askLog.appendChild(askAnswerEl);
         askLog.scrollTop = askLog.scrollHeight;
@@ -3421,7 +3485,7 @@
         source.addEventListener('status', onJson(function (d) { askWorkStep(d.message === 'connected' ? 'Thinking' : d.message, d); }));
         source.addEventListener('tool_call', onJson(function (d) { askWorkStep('Looking things up (' + d.toolName + ')', d); }));
         // A (re)connect replays the answer from its first token (the Ask page contract): start the answer node over.
-        source.addEventListener('open', function () { if (askAnswerEl && askPageTemplate()) { askAnswerEl.textContent = ''; } }); // only apps with an Ask page have the replay contract
+        source.addEventListener('open', function () { if (askAnswerEl && askPageTemplate()) { askAnswerEl.textContent = ''; askAnswerEl.oconecoRaw = ''; } }); // only apps with an Ask page have the replay contract
         source.addEventListener('token', onJson(function (d) {
             if (!answered && askWork) {
                 askWorkStep('Writing the answer', null);
@@ -3430,7 +3494,11 @@
             }
             answered = true;
             if (askAnswerEl) {
-                askAnswerEl.textContent += d.content;
+                if (window.OconecoMarkdown) {
+                    window.OconecoMarkdown.stream(askAnswerEl, d.content);
+                } else {
+                    askAnswerEl.textContent += d.content;
+                }
                 askLog.scrollTop = askLog.scrollHeight;
             }
         }));
@@ -3441,6 +3509,7 @@
         }));
         source.addEventListener('done', onJson(function (d) {
             closeAskStream();
+            askFinishAnswer();
             askWorkEnd();
             setAskBusy(false);
             if (d && d.answeredAtCap) {
@@ -3457,6 +3526,7 @@
         source.onerror = function () {
             if (askSource === source && source.readyState === 2) {
                 closeAskStream();
+                askFinishAnswer();
                 askWorkEnd();
                 setAskBusy(false);
                 addAskNote('The connection dropped. Send a follow-up to try again.');

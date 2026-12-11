@@ -409,6 +409,7 @@ reference pages):
   "Search in" row (per-person record kinds, `Alt+Down`) and the Web hand-off row are in policy §7.
   The bullets below describe apps not yet opted in. Retire them once corpusminder and fand-app both use Heuresis (decided 2026-12-09).
 - **Ask opens on a full page by default** (decided 2026-12-09): `/ask/{sessionId}` shows the question, the streamed answer, a follow-up box (same session) and a chip back to the page it was asked from. Per-user setting "Ask opens in: Full page / Side panel" (`PanelState.askIn`, panel id `heuresis`). The side panel has a "Full page" button that moves the same session over without re-asking. The app renders `<meta name="oconeco-ask-page-url" content="/ask/{sessionId}">` and `<meta name="oconeco-ask-open-in">`; without the first meta Ask stays a side panel.
+- **Ask answers render markdown** (#249): load `js/markdown-lite.js` before `command-palette.js` and `ask-page.js`; a "Markdown: on/off" button on the panel and the page flips it (`PanelState.askMarkdown`, saved like `askIn`; render `<meta name="oconeco-ask-markdown" content="on|off">`). Model text is never put in `innerHTML`; only http(s) and site-relative links are links.
 - **One input, three modes:** Command, Search, Ask. A chip shows the current mode.
 - `/` opens it in auto mode. Ctrl+K and Ctrl+J freeze the mode until it's dismissed.
 - Typing `>`, `?` or `#` as the first character freezes Command, Ask or Search.

@@ -114,3 +114,19 @@ class PanelStateAskInUpdateTest {
         assertEquals(null, PanelState().askIn)
     }
 }
+
+class PanelStateAskMarkdownUpdateTest {
+    @Test
+    fun `askMarkdown is a single field that keeps the other saved fields`() {
+        val saved = PanelState(tab = "ask", askIn = "panel")
+        assertEquals(saved.copy(askMarkdown = false), PanelStateUpdate("heuresis", askMarkdown = false).applyTo(saved))
+        assertEquals(PanelState(askMarkdown = true), PanelStateUpdate("heuresis", askMarkdown = true).applyTo(null))
+        assertTrue(PanelStateUpdate("heuresis", askMarkdown = false).isSingleField)
+        assertFalse(PanelStateUpdate("heuresis", askMarkdown = false, askIn = "page").isSingleField)
+    }
+
+    @Test
+    fun `nothing saved means markdown on, which the page reads as the default`() {
+        assertEquals(null, PanelState().askMarkdown)
+    }
+}
