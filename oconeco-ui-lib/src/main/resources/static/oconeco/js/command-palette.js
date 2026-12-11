@@ -1183,7 +1183,11 @@
         // The Content tab's records are always the CONTENT bucket; its flat layout counts them against the flat budget.
         var key = bucket === 'ALL' || (currentMode === 'search' && currentLayout() === 'flat') ? 'flat' : bucket;
         layoutShown[key] += MORE_PAGE;
-        rebuildResults();
+        if (currentMode === 'search') {
+            rebuildSearchResults(); // the Content tab draws its own list; rebuilding the Places/All one would misalign the rows
+        } else {
+            rebuildResults();
+        }
         renderResults();
     }
 

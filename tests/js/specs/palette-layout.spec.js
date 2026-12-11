@@ -28,10 +28,13 @@ async function open(page, testInfo, opts = {}) {
       const hasMore = offset + limit < pool.length;
       return route.fulfill({ json: { status: 'ok', results: rows, hasMore } });
     }
+    if (p === '/api/v1/query/omnibar') {
+      return route.fulfill({ json: { verdict: 'search', groups: [{ key: 'content', label: 'Documents', count: 1, items: [{ title: 'Alpha guide', snippet: 's', url: '/content/3', channel: 2 }] }] } });
+    }
     return route.fulfill({ status: 404, body: '' });
   });
   const state = encodeURIComponent(JSON.stringify(opts.layout ? { layout: opts.layout } : {}));
-  await page.goto(fixtureUrl('omnibar.html', testInfo) + '&features=' + encodeURIComponent('jump heuresis') + '&state=' + state);
+  await page.goto(fixtureUrl('omnibar.html', testInfo) + '&features=' + encodeURIComponent(opts.features || 'jump heuresis') + '&state=' + state);
   await expect(page.locator('#heuresis-dialog')).toHaveCount(1);
   await page.keyboard.press('Control+K');
   await page.keyboard.type('alpha');
@@ -118,4 +121,19 @@ test('an older server (no group, no paging): rows still show and Load more is hi
   await clickMore(page); // the 10 rows already loaded but hidden
   await expect(rows(page)).toHaveCount(30);
   await expect(more(page)).toHaveCount(0);
+});
+
+test('Content tab: Load more adds content records under the search rows and the rows keep their own targets', async ({ page }, testInfo) => {
+  const urls = await open(page, testInfo, { features: 'search jump heuresis' });
+  await page.locator('[data-heuresis-tab="content"]').click();
+  await expect(page.locator('#command-palette-results')).toContainText('Alpha guide');
+  await expect(page.locator('#command-palette-results')).toContainText('Alpha question 0');
+  await expect(page.locator('#command-palette-results')).not.toContainText('Alpha forum');
+  await clickMore(page);
+  await expect(page.locator('#command-palette-results')).toContainText('Alpha question 25');
+  expect(urls.some((u) => /group=CONTENT/.test(u))).toBe(true);
+  // every row still opens what it shows: the href-less rows carry their own title, in the order drawn
+  const titles = await rows(page).allInnerTexts();
+  expect(titles[0]).toContain('Alpha guide');
+  expect(titles.filter((t) => t.includes('Alpha guide'))).toHaveLength(1);
 });
