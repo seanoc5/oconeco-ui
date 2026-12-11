@@ -9,7 +9,7 @@
  * `<img src=x onerror=...>` in an answer is shown as the characters it is. Links keep only http(s) and site-relative
  * hrefs ("/x", not "//host"); anything else (javascript:, data:, mailto:) renders as its plain text.
  *
- * Supported: headings (# to ######), paragraphs, **bold**, *italic* / _italic_, `inline code`, fenced code blocks,
+ * Supported: headings (# to ######), paragraphs, **bold**, *italic* (stars only: snake_case and __init__ stay as written), `inline code`, fenced code blocks,
  * bullet (-, *, +) and numbered (1.) lists nested one level by indent, and [text](url) links. Everything else is text.
  * Styling classes are the lib's theme tokens only (no literal palette colours).
  */
@@ -41,7 +41,7 @@
 
     /** Inline spans into parent: `code` first (its content is literal), then links, bold, italic. */
     function inline(text, parent) {
-        var re = /`([^`\n]+)`|\[([^\]\n]+)\]\(([^)\s]*)\)|\*\*([^*\n]+?)\*\*|__([^_\n]+?)__|\*([^*\s][^*\n]*?)\*|(?<![\w])_([^_\s][^_\n]*?)_(?![\w])/g;
+        var re = /`([^`\n]+)`|\[([^\]\n]+)\]\(([^)\s]*)\)|\*\*([^*\n]+?)\*\*|\*([^*\s][^*\n]*?)\*/g;
         var last = 0;
         var m;
         while ((m = re.exec(text)) !== null) {
@@ -61,13 +61,13 @@
                 } else {
                     parent.appendChild(document.createTextNode(m[0])); // an unsafe link stays as the characters the model wrote
                 }
-            } else if (m[4] !== undefined || m[5] !== undefined) {
+            } else if (m[4] !== undefined) {
                 var b = el('strong', 'font-semibold');
-                inline(m[4] !== undefined ? m[4] : m[5], b);
+                inline(m[4], b);
                 parent.appendChild(b);
             } else {
                 var i = el('em');
-                inline(m[6] !== undefined ? m[6] : m[7], i);
+                inline(m[5], i);
                 parent.appendChild(i);
             }
             last = re.lastIndex;
