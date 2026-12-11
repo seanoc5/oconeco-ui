@@ -1130,8 +1130,14 @@
         });
     }
 
+    // The text the rows were actually searched with: in shorthand mode (`t settings`) the leading
+    // type letter is a selector, not part of the query, so it must not be highlighted.
     function currentQueryText() {
-        return input ? input.value.trim() : '';
+        if (!input) {
+            return '';
+        }
+        var shorthand = shorthandActive ? parseShorthand(input.value) : null;
+        return shorthand ? shorthand.query : input.value.trim();
     }
 
     // The match sits in a field the row does not show: say where, muted, under the title.

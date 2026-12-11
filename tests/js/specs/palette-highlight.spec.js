@@ -38,7 +38,7 @@ async function open(page, testInfo, features, records) {
   await page.route('**/api/**', (route) => {
     const p = new URL(route.request().url()).pathname;
     if (p === '/api/nav/palette') return route.fulfill({ json: { entries: ENTRIES, entityJump: true }, headers: { ETag: '"v1"' } });
-    if (p === '/api/nav/palette/entities') return route.fulfill({ json: { status: 'ok', results: records || RECORDS } });
+    if (p === '/api/nav/palette/entities' || p === '/api/nav/palette/entities/shorthand') return route.fulfill({ json: { status: 'ok', results: records || RECORDS } });
     if (p === '/api/v1/query/omnibar') return route.fulfill({ json: { verdict: 'search', groups: CONTENT } });
     return route.fulfill({ status: 404, body: '' });
   });
@@ -109,6 +109,23 @@ test('a long title whose match is past the cut shows a middle window with ellips
   expect(text).not.toContain('Annual report');
   expect(text.length).toBeLessThan(LONG.length);
   await expect(row.locator('mark')).toHaveText(['zebra']);
+});
+
+test('shorthand: `t settings` marks only the searched text, not the type letter, and long titles keep their window', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('>'); // freeze Command mode: the jump shorthand is only recognised there
+  await page.keyboard.type('t settings');
+  const row = rowWith(page, 'Settings migration plan');
+  await expect(row.locator('mark')).toHaveText(['Settings']);
+  // Replace the query: the long title must still be cut to a window around the real match.
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('t zebra');
+  const long = rowWith(page, 'zebra herd');
+  const text = (await long.locator('.font-medium').first().textContent()) || '';
+  expect(text.startsWith('… ')).toBe(true);
+  expect(text).not.toContain('Annual report');
+  await expect(long.locator('mark')).toHaveText(['zebra']);
 });
 
 test('a server title containing <b> shows as text, never as markup', async ({ page }, testInfo) => {
