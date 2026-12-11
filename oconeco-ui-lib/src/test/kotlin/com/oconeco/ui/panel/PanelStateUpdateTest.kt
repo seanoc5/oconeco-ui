@@ -130,3 +130,26 @@ class PanelStateAskMarkdownUpdateTest {
         assertEquals(null, PanelState().askMarkdown)
     }
 }
+
+class PanelStateLayoutUpdateTest {
+    @Test
+    fun `layout is a single field that keeps the other saved fields`() {
+        val saved = PanelState(tab = "all", askIn = "panel")
+        assertEquals(saved.copy(layout = "grouped"), PanelStateUpdate("heuresis", layout = "grouped").applyTo(saved))
+        assertTrue(PanelStateUpdate("heuresis", layout = "flat").isSingleField)
+        assertFalse(PanelStateUpdate("heuresis", layout = "flat", tab = "all").isSingleField)
+    }
+
+    @Test
+    fun `a layout other than flat or grouped is invalid and never stored`() {
+        for (bad in listOf("", "Flat", "table", "<script>")) {
+            assertFalse(PanelStateUpdate("heuresis", layout = bad).isValid, bad)
+            assertEquals(PanelState(layout = "grouped"), PanelStateUpdate("heuresis", layout = bad).applyTo(PanelState(layout = "grouped")))
+        }
+    }
+
+    @Test
+    fun `nothing saved means flat, which the palette reads as the default`() {
+        assertEquals(null, PanelState().layout)
+    }
+}

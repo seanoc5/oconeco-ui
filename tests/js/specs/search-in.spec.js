@@ -119,12 +119,12 @@ test('the row is keyboard reachable: Alt+Down focuses it and Space toggles', asy
   expect(state.puts.length).toBe(1);
 });
 
-test('the row is hidden on Pages & Actions, and for a caller with no person (API key, 403)', async ({ page }, testInfo) => {
+test('the row stays on Places, and is hidden for a caller with no person (API key, 403)', async ({ page }, testInfo) => {
   await open(page, testInfo);
   await page.keyboard.press('Control+K');
   await expect(page.locator('.heuresis-searchin')).toBeVisible();
-  await page.keyboard.press('Alt+ArrowRight');
-  await expect(page.locator('.heuresis-searchin')).toBeHidden();
+  await page.keyboard.press('Alt+ArrowRight'); // Places: the per-kind chips stay (#232)
+  await expect(page.locator('.heuresis-searchin')).toBeVisible();
   await page.unrouteAll();
   await open(page, testInfo, { getStatus: 403 });
   await page.keyboard.press('Control+K');
@@ -141,11 +141,11 @@ test('a GUEST (save refused with 403) gets the choice put back and the row disab
   await expect(page.locator('.heuresis-searchin-note')).toContainText('Sign in');
 });
 
-test('the Web switch is hidden on the Records tab and shown on All (#175)', async ({ page }, testInfo) => {
+test('the Web switch is hidden on the Places tab and shown on All (#175)', async ({ page }, testInfo) => {
   await open(page, testInfo);
   await page.keyboard.press('Control+K');
   await expect(kind(page, 'Web')).toBeVisible();
-  await page.locator('[role="tab"]', { hasText: 'Records' }).click();
+  await page.locator('[role="tab"]', { hasText: 'Places' }).click();
   await expect(kind(page, 'Forum')).toBeVisible();
   await expect(kind(page, 'Web')).toBeHidden();
   await page.locator('[role="tab"]', { hasText: 'All' }).click();

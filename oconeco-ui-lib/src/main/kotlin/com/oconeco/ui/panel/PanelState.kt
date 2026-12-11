@@ -28,11 +28,13 @@ data class PanelState(
     val askIn: String? = null,
     /** Whether Ask answers render as markdown (panel id `heuresis`): null means on. */
     val askMarkdown: Boolean? = null,
+    /** How the command palette lays out results (panel id `heuresis`, issue #232): `flat` (default when null) or `grouped`. */
+    val layout: String? = null,
 )
 
 /**
  * The body the scripts send: [panelId] plus exactly one of [open], [heightPx], [widthPct], [leftPx],
- * [topPx], [widthPx], [tab], [view], [semantic], [askIn] or [askMarkdown].
+ * [topPx], [widthPx], [tab], [view], [semantic], [askIn], [askMarkdown] or [layout].
  */
 data class PanelStateUpdate(
     val panelId: String,
@@ -47,17 +49,18 @@ data class PanelStateUpdate(
     val semantic: Boolean? = null,
     val askIn: String? = null,
     val askMarkdown: Boolean? = null,
+    val layout: String? = null,
 ) {
     /** True when exactly one state field is set -- what an app's save endpoint should require. */
     val isSingleField: Boolean
-        get() = listOfNotNull(open, heightPx, widthPct, leftPx, topPx, widthPx, tab, view, semantic, askIn, askMarkdown).size == 1
+        get() = listOfNotNull(open, heightPx, widthPct, leftPx, topPx, widthPx, tab, view, semantic, askIn, askMarkdown, layout).size == 1
 
     /**
-     * False for a [tab] that is not a short lowercase id (`all`, `pages`, `ask`, ...) or a [view] other
-     * than `basic`/`advanced` or an [askIn] other than `page`/`panel`: reject it with a 400.
+     * False for a [tab] that is not a short lowercase id (`all`, `places`, `ask`, ...) or a [view] other
+     * than `basic`/`advanced` or an [askIn] other than `page`/`panel` or a [layout] other than `flat`/`grouped`: reject it with a 400.
      */
     val isValid: Boolean
-        get() = (tab == null || TAB_ID.matches(tab)) && (view == null || view in VIEW_MODES) && (askIn == null || askIn in ASK_IN)
+        get() = (tab == null || TAB_ID.matches(tab)) && (view == null || view in VIEW_MODES) && (askIn == null || askIn in ASK_IN) && (layout == null || layout in LAYOUTS)
 
     /** Applies this update over [current] (null = nothing saved yet), clamping silly sizes and positions. */
     fun applyTo(current: PanelState?): PanelState {
@@ -74,6 +77,7 @@ data class PanelStateUpdate(
             semantic = semantic ?: base.semantic,
             askIn = askIn?.takeIf { it in ASK_IN } ?: base.askIn,
             askMarkdown = askMarkdown ?: base.askMarkdown,
+            layout = layout?.takeIf { it in LAYOUTS } ?: base.layout,
         )
     }
 
@@ -95,6 +99,8 @@ data class PanelStateUpdate(
         val VIEW_MODES = setOf("basic", "advanced")
         /** Ask's two places to show an answer; a full page is the default when nothing is saved (decided 2026-12-09). */
         val ASK_IN = setOf("page", "panel")
+        /** The palette's two result layouts (issue #232); Flat is the default when nothing is saved (decided 2026-12-10). */
+        val LAYOUTS = setOf("flat", "grouped")
         private val TAB_ID = Regex("^[a-z][a-z-]{0,${MAX_TAB_LENGTH - 1}}$")
     }
 }

@@ -402,8 +402,8 @@ reference pages):
 ## Omnibar
 
 - **Heuresis (decided 2026-12-01, policy §7; opt-in with the `heuresis` feature word):** the omnibar
-  is a floating, non-modal, draggable, resizable `<dialog>` with tabs (All, Pages & Actions, Content,
-  Records, Web, Ask, Glossary; an app shows the tabs whose feature word it has). The header input is a
+  is a floating, non-modal, draggable, resizable `<dialog>` with tabs (All, Places, Content,
+  Web, Ask, Glossary; an app shows the tabs whose feature word it has). The header input is a
   launcher only. All never switches to Ask by itself. Ctrl+K reopens the last tab; Alt+←/→ switch tabs (shadows browser Back/Forward only while the dialog is open; accepted 2026-12-09);
   Tab moves focus; `=` starts a Glossary lookup. Box and last tab saved as `PanelState` fields. The
   "Search in" row (per-person record kinds, `Alt+Down`) and the Web hand-off row are in policy §7.

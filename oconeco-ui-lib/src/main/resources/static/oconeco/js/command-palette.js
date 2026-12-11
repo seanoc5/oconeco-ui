@@ -181,16 +181,15 @@
     }
 
     // Heuresis (working title, docs/proposals/2026-11-30-omnibar-tabs.md, build step 1): the omnibar as a
-    // floating dialog with tabs. Step 1 maps today's three modes onto three tabs and adds no endpoint:
-    // All = auto mode (lists only, never switches to Ask by itself, Q5), Pages & Actions = Command frozen,
-    // Ask = Ask frozen. Step 2 adds Content = Search frozen (the omnibar search endpoint; `#` lands here)
-    // and Records = Command frozen showing only the record rows (`only: 'records'`, the entity endpoint;
-    // `g f`/`g t`/... land here). Each tab needs the feature word whose endpoint it calls.
+    // floating dialog with tabs. All = auto mode (lists only, never switches to Ask by itself, Q5), Places =
+    // Command frozen (`only: 'places'`: screens, actions and the container records, issue #232), Content =
+    // Search frozen (the omnibar search endpoint; `#` lands here; the content-kind records are added under it),
+    // Ask = Ask frozen. The old Records tab is gone: its kinds split between Places and Content (`g f`/`g t`/...
+    // open Places with the jump rows only, `only: 'jump'`). Each tab needs the feature word whose endpoint it calls.
     var HEURESIS_TABS = [
         { id: 'all', label: 'All', mode: 'command', frozen: false },
-        { id: 'pages', label: 'Pages & Actions', mode: 'command', frozen: true, only: 'pages' },
+        { id: 'places', label: 'Places', mode: 'command', frozen: true, only: 'places' },
         { id: 'content', label: 'Content', mode: 'search', frozen: true, needs: 'search' },
-        { id: 'records', label: 'Records', mode: 'command', frozen: true, only: 'records', needs: 'jump' },
         // Step 2b: Web = Search frozen with the forced-web flag on (what the Web toggle does); same endpoint, same `search` word.
         { id: 'web', label: 'Web', mode: 'search', frozen: true, web: true, needs: 'search' },
         { id: 'ask', label: 'Ask', mode: 'ask', frozen: true, needs: 'ask' },
@@ -203,7 +202,7 @@
         return HEURESIS_TABS.filter(function (tab) { return !tab.needs || features[tab.needs]; });
     }
 
-    /** Which tab a mode belongs to; [only] is the tab's row filter ('records' or null), [web] the forced-web flag. */
+    /** Which tab a mode belongs to; [only] is the tab's row filter ('places', 'jump' or null; any frozen Command is Places), [web] the forced-web flag. */
     function heuresisTabFor(mode, isFrozen, only, web) {
         if (mode === 'ask') {
             return 'ask';
@@ -217,7 +216,7 @@
         if (mode === 'search') {
             return web ? 'web' : 'content';
         }
-        return only === 'records' ? 'records' : 'pages';
+        return 'places';
     }
 
     /** The tab [delta] steps from [current] (wrapping), among [tabs]; an unknown current starts from All. */
@@ -245,6 +244,132 @@
         return { leftPx: Math.round(left), topPx: Math.round(top), widthPx: w, heightPx: h };
     }
     // END features
+
+    // BEGIN layout (pure: tests/js/palette-layout.test.js runs this block alone; keep it free of DOM and page globals)
+    // Places and Content (issue #232). A record's group is the server's `group` (PLACE | CONTENT) when it sends
+    // one, else the kind lists below (the same split as RecordKinds.kt / type-chip.js). Two layouts, saved per person:
+    //   flat    one list, exact short-name/id matches first, then screens and actions, then records in the order the
+    //           server sent them (it merges Solr and Postgres scores; the client never compares scores across those
+    //           two scales). The first page is 20 rows; Load more appends 20.
+    //   grouped Places, then Content: 5 rows each to start; a group's Load more (or its header) shows 20 more of that
+    //           group only. Exact matches sit above both groups, headerless.
+    var PLACE_KINDS = ['forum', 'corpus', 'topic', 'hierarchy', 'desk', 'collection', 'vocabulary'];
+    var KIND_SPELLINGS = { concept_node: 'concept', concept_hierarchy: 'hierarchy', swarm_desk: 'desk', web_result: 'web', documents: 'document' };
+    var FLAT_PAGE = 20; // flat: rows on the first page, and rows each Load more adds
+    var GROUPED_FIRST = 5; // grouped: rows per group to start
+    var GROUPED_REQUEST = 50; // grouped: rows the first server request asks for (so expanding a group needs no round trip at first)
+    var MORE_PAGE = 20; // rows one Load more adds to its group
+
+    function foldKind(key) {
+        return String(key == null ? '' : key).trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    }
+
+    /** The lib kind key for a server `type`: an app's aliases first (keys folded the same way), then the built-in spellings. */
+    function layoutKind(type, aliases) {
+        var n = foldKind(type);
+        var target = n;
+        if (aliases && typeof aliases === 'object') {
+            Object.keys(aliases).forEach(function (k) {
+                if (foldKind(k) === n) { target = foldKind(aliases[k]); }
+            });
+        }
+        return KIND_SPELLINGS[target] || target;
+    }
+
+    /** 'PLACE' or 'CONTENT' for a record row: the server's `group`, else the kind lists (an unknown kind is Content). */
+    function recordGroup(row, aliases) {
+        var g = String((row && row.group) || '').toUpperCase();
+        if (g === 'PLACE' || g === 'CONTENT') {
+            return g;
+        }
+        return PLACE_KINDS.indexOf(layoutKind(row && (row.type || row.kind), aliases)) !== -1 ? 'PLACE' : 'CONTENT';
+    }
+
+    /**
+     * The server's "more rows exist" answer as {ALL, PLACE, CONTENT} booleans. Accepts `hasMore` as one boolean
+     * (applies to every bucket), as an object keyed by group, or `groups: [{group, hasMore}]`. Absent or malformed
+     * means no paging (an older server): every bucket false, so Load more stays hidden.
+     */
+    function parseHasMore(body) {
+        var out = { ALL: false, PLACE: false, CONTENT: false };
+        if (!body || typeof body !== 'object') {
+            return out;
+        }
+        var h = body.hasMore;
+        if (typeof h === 'boolean') {
+            out.ALL = out.PLACE = out.CONTENT = h;
+        } else if (h && typeof h === 'object') {
+            out.PLACE = h.PLACE === true;
+            out.CONTENT = h.CONTENT === true;
+            out.ALL = h.ALL === true || out.PLACE || out.CONTENT;
+        }
+        if (Array.isArray(body.groups)) {
+            body.groups.forEach(function (g) {
+                var id = String((g && g.group) || '').toUpperCase();
+                if ((id === 'PLACE' || id === 'CONTENT') && g.hasMore === true) {
+                    out[id] = true;
+                    out.ALL = true;
+                }
+            });
+        }
+        return out;
+    }
+
+    /**
+     * Cuts the result rows into the sections a layout shows. [parts]: {pinned: exact rows (any group), local:
+     * screens and actions, records: server rows in server order, more: {ALL, PLACE, CONTENT} from parseHasMore}.
+     * [shown]: {flat, PLACE, CONTENT} row budgets. [groupOf] maps a record row to 'PLACE' or 'CONTENT'.
+     * Each section is {id: 'ALL'|'PIN'|'PLACE'|'CONTENT', rows, hidden: loaded rows not shown yet, more: Load more applies}.
+     */
+    function planResults(layout, parts, shown, groupOf) {
+        var more = parts.more || {};
+        function cut(id, rows, budget, serverMore) {
+            var hidden = Math.max(0, rows.length - budget);
+            return { id: id, rows: rows.slice(0, budget), hidden: hidden, more: hidden > 0 || !!serverMore };
+        }
+        if (layout !== 'grouped') {
+            return [cut('ALL', parts.pinned.concat(parts.local, parts.records), shown.flat, more.ALL)];
+        }
+        var places = parts.local.concat(parts.records.filter(function (r) { return groupOf(r) === 'PLACE'; }));
+        var content = parts.records.filter(function (r) { return groupOf(r) === 'CONTENT'; });
+        var sections = [];
+        if (parts.pinned.length > 0) {
+            sections.push({ id: 'PIN', rows: parts.pinned, hidden: 0, more: false });
+        }
+        sections.push(cut('PLACE', places, shown.PLACE, more.PLACE));
+        sections.push(cut('CONTENT', content, shown.CONTENT, more.CONTENT));
+        return sections;
+    }
+
+    /** The URL of the next page for [bucket]: `offset` = rows of that bucket already loaded; a group bucket also names its group. */
+    function moreParams(bucket, loadedByBucket) {
+        var p = { limit: MORE_PAGE, offset: loadedByBucket[bucket] || 0 };
+        if (bucket === 'PLACE' || bucket === 'CONTENT') {
+            p.group = bucket;
+        }
+        return p;
+    }
+    // END layout
+
+    // Paging state for the record rows (issue #232). Reset with every new query (resetPaging).
+    function freshShown() { return { flat: FLAT_PAGE, PLACE: GROUPED_FIRST, CONTENT: GROUPED_FIRST }; }
+    var layoutShown = freshShown(); // row budgets the layouts show
+    var recordMore = { ALL: false, PLACE: false, CONTENT: false }; // the server said more rows exist (parseHasMore)
+    var moreLoading = { ALL: false, PLACE: false, CONTENT: false }; // one Load more request in flight per bucket
+    var recordsQuery = ''; // the query the first page was fetched for; Load more asks the same
+    var currentSections = null; // section id per currentResults index (the planned layouts); null = the legacy list
+    var lastPlan = []; // the sections the last rebuildResults planned
+    var moreObserver = null;
+
+    function resetPaging() {
+        layoutShown = freshShown();
+        recordMore = { ALL: false, PLACE: false, CONTENT: false };
+        moreLoading = { ALL: false, PLACE: false, CONTENT: false };
+    }
+
+    function currentLayout() {
+        return heuresisOn && heuresisSaved && heuresisSaved.layout === 'grouped' ? 'grouped' : 'flat';
+    }
 
     var features = parseFeatures('');
     var MODE_ORDER = enabledModes(features);
@@ -295,6 +420,7 @@
     var webOnly = false;
     var searchWebNotice = null; // {message, settingsUrl} the server returns for a forced run with no Web rows
     var webToggle = null;
+    var searchPinnedCount = 0; // exact record matches drawn above the search groups on the Content tab
     var searchTimer = null;
     var searchAbort = null; // AbortController of the request in flight, where the browser has one
     var searchSeq = 0; // a response for an older query never lands over a newer one
@@ -984,9 +1110,165 @@
     var ROW_IDLE_CLASS = ' hover:bg-surface-2';
 
     function rowKey(result) {
+        if (result.kind === 'more') {
+            return 'more:' + result.item.bucket;
+        }
+        if (result.kind === 'search' || result.kind === 'discover') {
+            return result.kind + ':' + result.item.route + ':' + result.item.title;
+        }
         return result.kind === 'screen' || result.kind === 'action' || result.kind === 'web'
             ? result.kind + ':' + result.item.id
             : 'record:' + result.item.type + ':' + result.item.id;
+    }
+
+    /**
+     * The Places / Content layouts (issue #232): sets currentResults (and currentSections, one section id per row)
+     * from the screens and actions [local] and the server's [records]. A section with rows still to show gets a
+     * last "Load more" row ({kind: 'more', item: {bucket}}) that is selectable like any other row.
+     */
+    function planCurrentResults(local, records) {
+        var aliases = kindAliases();
+        var typed = records.map(function (r) {
+            return { kind: 'record', item: r.item, group: recordGroup(r.item, aliases) };
+        });
+        if (heuresisOnly === 'places') { // the Places tab lists screens, actions and container records
+            typed = typed.filter(function (r) { return r.group === 'PLACE'; });
+        }
+        var pinned = typed.filter(function (r) { return r.item.exact === true; });
+        var rest = typed.filter(function (r) { return r.item.exact !== true; });
+        lastPlan = planResults(currentLayout(), { pinned: pinned, local: local, records: rest, more: recordMore }, layoutShown, function (r) { return r.group; });
+        currentResults = [];
+        currentSections = [];
+        lastPlan.forEach(function (section) {
+            section.rows.forEach(function (row) {
+                currentResults.push(row);
+                currentSections.push(section.id);
+            });
+            if (section.more) {
+                currentResults.push({ kind: 'more', item: { bucket: section.id } });
+                currentSections.push(section.id);
+            }
+        });
+    }
+
+    /** Loaded record rows per bucket: what the next page's `offset` counts from. */
+    function loadedCounts() {
+        var aliases = kindAliases();
+        var counts = { ALL: recordResults.length, PLACE: 0, CONTENT: 0 };
+        recordResults.forEach(function (row) { counts[recordGroup(row, aliases)]++; });
+        return counts;
+    }
+
+    /** Load more for a bucket: rows already loaded but not shown come first; only then does it ask the server. */
+    function loadMore(bucket) {
+        if (!isOpen || moreLoading[bucket]) {
+            return;
+        }
+        var section = lastPlan.filter(function (s) { return s.id === bucket; })[0];
+        if (!section) {
+            return;
+        }
+        var active = activeIndex >= 0 ? currentResults[activeIndex] : null;
+        if (active && active.kind === 'more') {
+            autoActive = false; // the highlight is the user's: keep it on its row through the rebuild
+        }
+        if (section.hidden > 0) {
+            revealRows(bucket);
+        } else if (recordMore[bucket]) {
+            fetchMoreRecords(bucket);
+        }
+    }
+
+    function revealRows(bucket) {
+        // The Content tab's records are always the CONTENT bucket; its flat layout counts them against the flat budget.
+        var key = bucket === 'ALL' || (currentMode === 'search' && currentLayout() === 'flat') ? 'flat' : bucket;
+        layoutShown[key] += MORE_PAGE;
+        rebuildResults();
+        renderResults();
+    }
+
+    function fetchMoreRecords(bucket) {
+        var seq = requestSeq;
+        moreLoading[bucket] = true;
+        renderResults();
+        var forumScope = searchScope(document.body ? document.body.dataset : null).forumId;
+        var url = entityUrl(recordsQuery, forumScope, moreParams(bucket, loadedCounts()));
+        fetch(url, { credentials: 'same-origin' })
+            .then(function (response) {
+                if (!response.ok) {
+                    throw requestError('Palette entity request failed: ', ENTITY_ENDPOINT, response.status);
+                }
+                return response.json();
+            })
+            .then(function (body) {
+                if (seq !== requestSeq || !isOpen) {
+                    return; // a newer query or a close got there first
+                }
+                moreLoading[bucket] = false;
+                var known = {};
+                recordResults.forEach(function (row) { known[row.type + ':' + row.id] = true; });
+                var fresh = ((body && body.results) || []).filter(function (row) { return !known[row.type + ':' + row.id]; });
+                recordResults = recordResults.concat(fresh);
+                // An empty page ends the paging whatever the flag says, so a server that keeps saying "more" cannot loop us.
+                recordMore[bucket] = fresh.length > 0 && parseHasMore(body)[bucket];
+                revealRows(bucket);
+            })
+            .catch(function (e) {
+                var aborted = e && e.name === 'AbortError';
+                if (!aborted) {
+                    noteFailure(e && e.endpoint ? e.endpoint : ENTITY_ENDPOINT, failureStatus(e));
+                }
+                if (seq !== requestSeq || !isOpen) {
+                    return;
+                }
+                moreLoading[bucket] = false;
+                renderResults(); // the row is back to "Load more": the user can try again
+            });
+    }
+
+    /**
+     * Load more also fires when its row scrolls into view. A row that is already in view when the list is drawn
+     * does not fire (a short list would load everything at once and the grouped view's five rows would never hold);
+     * it arms once it has been out of view, then fires on the next time it scrolls in.
+     */
+    function observeMoreRows() {
+        if (moreObserver) {
+            moreObserver.disconnect();
+            moreObserver = null;
+        }
+        if (typeof IntersectionObserver !== 'function' || !resultsList) {
+            return;
+        }
+        var rows = resultsList.querySelectorAll('[data-load-more]');
+        if (rows.length === 0) {
+            return;
+        }
+        var armed = {};
+        moreObserver = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                var bucket = entry.target.getAttribute('data-load-more');
+                if (!entry.isIntersecting) {
+                    armed[bucket] = true;
+                } else if (armed[bucket]) {
+                    armed[bucket] = false;
+                    loadMore(bucket);
+                }
+            });
+        }, { root: overlay && overlay.classList.contains('heuresis-results') ? overlay : null });
+        Array.prototype.forEach.call(rows, function (row) { moreObserver.observe(row); });
+    }
+
+    function createMoreRow(result, index) {
+        var li = document.createElement('li');
+        li.id = 'command-palette-row-' + index;
+        li.setAttribute('role', 'option');
+        li.dataset.index = String(index);
+        li.setAttribute('data-load-more', result.item.bucket);
+        var label = document.createElement('span');
+        label.className = 'mx-auto text-accent font-medium';
+        label.textContent = moreLoading[result.item.bucket] ? 'Loading…' : 'Load more';
+        li.appendChild(label);
+        return li;
     }
 
     /**
@@ -1017,20 +1299,24 @@
             .map(function (entry) { return { kind: 'screen', item: entry }; });
         var actionRows = screenResults.filter(isActionEntry)
             .map(function (entry) { return { kind: 'action', item: entry }; });
-        var recordRows = heuresisOnly === 'pages' // the Pages & Actions tab never lists records (#149)
-            ? []
-            : recordResults.map(function (row) { return { kind: 'record', item: row }; });
-        if (heuresisOnly === 'records') { // the Records tab: record rows only
+        var recordRows = recordResults.map(function (row) { return { kind: 'record', item: row }; });
+        if (heuresisOnly === 'jump') { // `g f` and friends: the jump rows only
             screenRows = [];
             actionRows = [];
         }
-        currentResults = shorthandActive
-            ? recordRows.concat(screenRows, actionRows)
-            : screenRows.concat(actionRows, recordRows);
+        currentSections = null;
+        if (heuresisOn && !shorthandActive) {
+            planCurrentResults(screenRows.concat(actionRows), recordRows);
+        } else {
+            currentResults = shorthandActive
+                ? recordRows.concat(screenRows, actionRows)
+                : screenRows.concat(actionRows, recordRows);
+        }
         var webQuery = input ? input.value.trim() : '';
         if (searchInWebOn(searchInList) && webQuery !== '' && !shorthandActive && heuresisOnly === null) {
             // Hand-off only (oconeco-ui#172): the row opens Discover; the palette never asks a web engine itself.
             currentResults.push({ kind: 'web', item: { id: 'web-handoff', name: 'Search the web in Discover', summary: 'Opens Discover with "' + webQuery + '"', sectionName: 'Web', route: webHandoffUrl(webQuery) } });
+            if (currentSections) { currentSections.push('WEB'); }
         }
         var nextIndex = -1;
         if (previousKey !== null) {
@@ -1040,6 +1326,9 @@
                     break;
                 }
             }
+        }
+        if (nextIndex === -1 && previousKey !== null && previousKey.indexOf('more:') === 0 && currentResults.length > 0) {
+            nextIndex = currentResults.length - 1; // the Load more row used up its rows: stay at the end of the list, not back at the top
         }
         var pendingShorthand = shorthandActive && recordsStatus === 'pending';
         // A highlighted group header is a manual highlight too: with no row selected (its group is
@@ -1818,22 +2107,14 @@
             appendSignedOutNotice(); // before any row, so an expired session never reads as "No matches."
         }
 
-        if (heuresisOnly === 'records' && !shorthandActive && input.value.trim().length < ENTITY_MIN_CHARS) {
-            emptyState.classList.add('hidden');
-            appendSearchMessage(entityJumpEnabled
-                ? 'Type ' + ENTITY_MIN_CHARS + ' or more letters to find forums, topics, questions, answers and comments.'
-                : 'Record search is not switched on here.');
-            return;
-        }
-
         var hasQuery = input.value.trim() !== '';
-        var searchesRecords = shorthandActive || (entityJumpEnabled && heuresisOnly !== 'pages' && hasQuery && input.value.trim().length >= ENTITY_MIN_CHARS);
+        var searchesRecords = shorthandActive || (entityJumpEnabled && hasQuery && input.value.trim().length >= ENTITY_MIN_CHARS);
         // "Nothing to show yet" (blank query, no recent picks) is not "No matches" (issue #876
         // self-review); and while a records request is still pending the verdict isn't in, so the
         // empty message waits for it rather than flashing "No matches." and then filling in.
         var settled = !searchesRecords || (recordsStatus !== 'pending' && recordsStatus !== 'idle');
         emptyState.classList.toggle('hidden', currentResults.length > 0 || !hasQuery || !settled || signedOut);
-        emptyState.textContent = heuresisOnly === 'records' ? 'No matching records.' : recordsStatus === 'ok' || recordsStatus === 'partial'
+        emptyState.textContent = recordsStatus === 'ok' || recordsStatus === 'partial'
             ? 'No matching screens or records.'
             : 'No matches.';
 
@@ -1845,10 +2126,39 @@
         var screensGroup = null;
         var recordsGroup = null;
         var actionsGroup = null;
+        var plannedGroups = {};
+        // Where a planned row goes: its group's list in the grouped layout, else straight into the results (null = legacy list).
+        function plannedBox(index) {
+            var section = currentSections ? currentSections[index] : null;
+            if (!section) {
+                return null;
+            }
+            if (currentLayout() !== 'grouped' || (section !== 'PLACE' && section !== 'CONTENT')) {
+                return resultsList;
+            }
+            if (!plannedGroups[section]) {
+                plannedGroups[section] = appendGroup(section === 'PLACE' ? 'Places' : 'Content');
+                var header = plannedGroups[section].parentNode.previousSibling;
+                header.dataset.family = section === 'PLACE' ? 'place' : 'content';
+                header.firstChild.style.color = section === 'PLACE' ? 'var(--kind-forum)' : 'var(--kind-question)'; // the family's lead kind colour
+            }
+            return plannedGroups[section];
+        }
         currentResults.forEach(function (result, index) {
+            var box = plannedBox(index);
+            if (result.kind === 'more') {
+                var moreLi = createMoreRow(result, index);
+                bindRow(moreLi, result, index);
+                box.appendChild(moreLi);
+                return;
+            }
             if (result.kind === 'action') {
                 var actionLi = createActionRow(result.item, index);
                 bindRow(actionLi, result, index);
+                if (box) {
+                    box.appendChild(actionLi);
+                    return;
+                }
                 actionsGroup = actionsGroup || appendGroup('Actions');
                 actionsGroup.appendChild(actionLi);
                 return;
@@ -1867,13 +2177,17 @@
                     screensGroup = screensGroup || appendGroup('Screens');
                     screensGroup.appendChild(screenLi);
                 } else {
-                    resultsList.appendChild(screenLi);
+                    (box || resultsList).appendChild(screenLi);
                 }
                 return;
             }
             var recordLi = createRecordRow(result.item, index);
             decorateKindRow(recordLi, result.item, !result.item.context); // the badge shows context when set, so only then is the type word absent from the text
             bindRow(recordLi, result, index);
+            if (box) {
+                box.appendChild(recordLi);
+                return;
+            }
             if (shorthandActive) {
                 jumpGroup = jumpGroup || appendGroup('Jump');
                 jumpGroup.appendChild(recordLi);
@@ -1899,6 +2213,7 @@
         }
         applyCollapsedGroups();
         syncActiveDescendant();
+        observeMoreRows();
     }
 
     /**
@@ -1954,6 +2269,10 @@
 
     function navigateTo(result, inNewTab) {
         if (!result) {
+            return;
+        }
+        if (result.kind === 'more') {
+            loadMore(result.item.bucket); // Enter and a click on a Load more row fetch rows, never navigate
             return;
         }
         if (result.kind === 'ask') {
@@ -2020,6 +2339,14 @@
     function scheduleSearch() {
         cancelSearch();
         var query = input.value.trim();
+        if (contentRecordsApply()) {
+            scheduleRecords(query); // the Content tab's records: their own request, never blocks the search
+        } else if (recordsStatus !== 'idle' || recordResults.length > 0) {
+            cancelRecordRequest();
+            resetPaging();
+            recordsStatus = 'idle';
+            recordResults = [];
+        }
         semanticDone = ''; // this keyword search replaces any semantic answer on screen
         if (query !== searchCommitted) {
             searchCommitted = '';
@@ -2121,6 +2448,65 @@
             });
     }
 
+    /** Content tab (frozen Search, not Web): the content-kind records ride under the search groups, from the entities endpoint. */
+    function contentRecordsApply() {
+        return heuresisOn && frozen && currentMode === 'search' && !webOnly && entityJumpEnabled;
+    }
+
+    /**
+     * Search mode's selectable list: [exact record matches], the server's search rows, [content records and their
+     * Load more row], then "Open in Discover". Records wait for the search answer (nothing is selectable that is not drawn).
+     */
+    function rebuildSearchResults() {
+        var previousKey = !autoActive && activeIndex >= 0 && activeIndex < currentResults.length ? rowKey(currentResults[activeIndex]) : null;
+        searchPinnedCount = 0;
+        lastPlan = [];
+        if (searchStatus !== 'ok') {
+            currentResults = [];
+            activeIndex = -1;
+            return;
+        }
+        var pinned = [];
+        var tail = [];
+        if (contentRecordsApply()) {
+            var aliases = kindAliases();
+            var typed = recordResults.filter(function (r) { return recordGroup(r, aliases) === 'CONTENT'; })
+                .map(function (r) { return { kind: 'record', item: r }; });
+            pinned = typed.filter(function (r) { return r.item.exact === true; });
+            var rest = typed.filter(function (r) { return r.item.exact !== true; });
+            var budget = currentLayout() === 'flat' ? layoutShown.flat : layoutShown.CONTENT;
+            var hidden = Math.max(0, rest.length - budget);
+            var section = { id: 'CONTENT', rows: rest.slice(0, budget), hidden: hidden, more: hidden > 0 || recordMore.CONTENT };
+            lastPlan = [section];
+            tail = section.rows.slice();
+            if (section.more) {
+                tail.push({ kind: 'more', item: { bucket: 'CONTENT' } });
+            }
+        }
+        searchPinnedCount = pinned.length;
+        currentResults = pinned.concat(flattenSearchGroups(searchGroups, searchDiscoverUrl).filter(function (r) { return r.kind !== 'discover'; }), tail);
+        if (searchDiscoverUrl) {
+            currentResults.push({ kind: 'discover', item: { title: 'Open in Discover →', route: searchDiscoverUrl } });
+        }
+        var next = -1;
+        if (previousKey !== null) {
+            for (var i = 0; i < currentResults.length; i++) {
+                if (rowKey(currentResults[i]) === previousKey) {
+                    next = i;
+                    break;
+                }
+            }
+            if (next === -1 && previousKey.indexOf('more:') === 0) {
+                next = Math.max(0, currentResults.length - (searchDiscoverUrl ? 2 : 1)); // the Load more row is used up: stay near the end
+            }
+        }
+        if (next === -1 && currentResults.length > 0) {
+            next = 0;
+            autoActive = true;
+        }
+        activeIndex = next;
+    }
+
     function applySearchAnswer(answer) {
         var verdict = answer.verdict === 'search' ? 'search' : 'command';
         if (!frozen) {
@@ -2143,9 +2529,8 @@
         searchNote = answer.errors && answer.errors.length > 0 ? answer.errors.join('; ') : null;
         searchWebNotice = normalizeWebNotice(answer.webNotice);
         searchStatus = 'ok';
-        currentResults = flattenSearchGroups(searchGroups, searchDiscoverUrl);
-        activeIndex = currentResults.length > 0 ? 0 : -1;
         autoActive = true;
+        rebuildSearchResults();
         renderResults();
     }
 
@@ -2243,6 +2628,20 @@
         wrapper.appendChild(li);
     }
 
+    /** Draws currentResults[index] (a record row or a Load more row) into [box]. */
+    function appendRecordRowAt(box, index) {
+        var result = currentResults[index];
+        var li;
+        if (result.kind === 'more') {
+            li = createMoreRow(result, index);
+        } else {
+            li = createRecordRow(result.item, index);
+            decorateKindRow(li, result.item, !result.item.context);
+        }
+        bindRow(li, result, index);
+        box.appendChild(li);
+    }
+
     function renderSearch() {
         resultsList.innerHTML = '';
         var hasQuery = input.value.trim().length >= SEARCH_MIN_CHARS;
@@ -2260,6 +2659,9 @@
             }
         } else {
             var flatIndex = 0;
+            for (; flatIndex < searchPinnedCount; flatIndex++) { // exact short-name / id matches sit above every group
+                appendRecordRowAt(resultsList, flatIndex);
+            }
             searchGroups.forEach(function (group) {
                 var wrapper = appendGroup(groupLabel(group), group.label);
                 decorateKindHeader(wrapper, group.key);
@@ -2272,10 +2674,23 @@
                     flatIndex++;
                 });
             });
+            var contentBox = null;
+            while (flatIndex < currentResults.length && currentResults[flatIndex].kind !== 'discover') {
+                if (!contentBox) {
+                    contentBox = currentLayout() === 'grouped' ? appendGroup('Content') : resultsList;
+                    if (contentBox !== resultsList) {
+                        var contentHeader = contentBox.parentNode.previousSibling;
+                        contentHeader.dataset.family = 'content';
+                        contentHeader.firstChild.style.color = 'var(--kind-question)';
+                    }
+                }
+                appendRecordRowAt(contentBox, flatIndex);
+                flatIndex++;
+            }
             if (searchWebNotice) {
                 appendWebNotice(searchWebNotice);
             }
-            if (searchGroups.length === 0 && !searchWebNotice) {
+            if (searchGroups.length === 0 && !searchWebNotice && !currentResults.some(function (r) { return r.kind === 'record'; })) {
                 appendSearchMessage(searchNote ? 'No results. ' + searchNote : 'No results for this query.');
             } else if (searchNote) {
                 appendSearchMessage(searchNote);
@@ -2297,6 +2712,7 @@
         }
         applyCollapsedGroups();
         syncActiveDescendant();
+        observeMoreRows();
     }
 
     // --- Records (entity jump) request: debounced, one in flight, last keystroke wins ---
@@ -2320,13 +2736,21 @@
     function applyRecords(status, rows) {
         recordsStatus = status;
         recordResults = rows;
-        rebuildResults();
+        if (currentMode === 'search') {
+            rebuildSearchResults(); // the Content tab: records land under the search groups
+        } else {
+            rebuildResults();
+        }
         renderResults();
     }
 
     // BEGIN entity-url
-    function entityUrl(query, forumId) {
-        return ENTITY_ENDPOINT + '?q=' + encodeURIComponent(query) + (forumId ? '&forumId=' + forumId : '');
+    function entityUrl(query, forumId, page) {
+        var url = ENTITY_ENDPOINT + '?q=' + encodeURIComponent(query) + (forumId ? '&forumId=' + forumId : '');
+        if (page && page.limit) { url += '&limit=' + page.limit; } // paging (issue #232): an older server ignores all three
+        if (page && page.offset) { url += '&offset=' + page.offset; }
+        if (page && page.group) { url += '&group=' + encodeURIComponent(page.group); }
+        return url;
     }
     // END entity-url
 
@@ -2376,7 +2800,13 @@
         }
         // Issue corpusminder#2702: the forum the user is looking at boosts that forum's records (and its sub-forums') server-side.
         var forumScope = searchScope(document.body ? document.body.dataset : null).forumId;
-        var url = entityUrl(query, forumScope);
+        recordsQuery = query;
+        var pageSize = !heuresisOn ? 0 : currentLayout() === 'grouped' ? GROUPED_REQUEST : FLAT_PAGE;
+        var firstPage = pageSize ? { limit: pageSize } : null;
+        if (firstPage && currentMode === 'search') {
+            firstPage.group = 'CONTENT'; // the Content tab wants the content kinds only
+        }
+        var url = entityUrl(query, forumScope, firstPage);
         fetch(url, options)
             .then(function (response) {
                 if (!response.ok) {
@@ -2391,6 +2821,7 @@
                 inFlight = null;
                 var status = body && body.status === 'partial' ? 'partial'
                     : body && body.status === 'ok' ? 'ok' : 'unavailable';
+                recordMore = status === 'unavailable' ? { ALL: false, PLACE: false, CONTENT: false } : parseHasMore(body);
                 applyRecords(status, status === 'unavailable' ? [] : ((body && body.results) || []));
             })
             .catch(function (e) {
@@ -2408,6 +2839,7 @@
 
     function scheduleRecords(query) {
         cancelRecordRequest();
+        resetPaging();
         if (!entityJumpEnabled || query.length < ENTITY_MIN_CHARS) {
             recordsStatus = 'idle';
             recordResults = [];
@@ -2492,10 +2924,7 @@
      * screens search, no jump group, no "unavailable" line).
      */
     function recomputeCommandResults() {
-        // The Pages & Actions tab is screens and actions only (proposal omnibar-tabs): no records request,
-        // no shorthand. Without this, switching to it from Records re-ran the records search and the rows
-        // landed after the switch, whenever the response was slower than the user (issue #149).
-        var shorthand = heuresisOnly === 'pages' ? null : parseShorthand(input.value);
+        var shorthand = parseShorthand(input.value);
         shorthandActive = !!shorthand && entityJumpEnabled;
         if (shorthandActive) {
             // Screens are scored against the text after the letter the same way an ordinary query
@@ -2508,13 +2937,7 @@
             scheduleShorthand(shorthand);
         } else {
             screenResults = computeResults(input.value);
-            if (heuresisOnly === 'pages') {
-                cancelRecordRequest();
-                recordsStatus = 'idle';
-                recordResults = [];
-            } else {
-                scheduleRecords(input.value.trim());
-            }
+            scheduleRecords(input.value.trim());
         }
         // A new query starts a new list: the highlight resets to the top row, as before.
         currentResults = [];
@@ -2715,7 +3138,7 @@
 
     var HEURESIS_PANEL_ID = 'heuresis';
     var heuresisOn = false;
-    var heuresisOnly = null; // the tab's row filter: 'records' (Records tab), 'pages' (Pages & Actions: no records), else null; see HEURESIS_TABS
+    var heuresisOnly = null; // the tab's row filter: 'places' (Places tab: container records only), 'jump' (`g f`: jump rows only), else null; see HEURESIS_TABS
     var HEURESIS_CHIP_HUES = 6; // data-hue 0..5, one colour token each in heuresis.css
     var heuresisDialog = null;
     var heuresisLauncher = null; // the header's #command-palette-input once the dialog owns typing
@@ -2730,6 +3153,8 @@
     var searchInDirty = false; // the choice changed since the PUT in flight was sent
     var searchInConfirmed = null; // the list the server last confirmed
     var heuresisAskInBox = null; // the "Ask opens in" setting (Ask tab only, when the app has an Ask page)
+    var heuresisLayoutBox = null; // the Flat / Grouped result layout toggle (every list tab; issue #232)
+    var heuresisLayoutButtons = {};
     var heuresisSemanticBox = null; // the "Meaning, not just words" label (Content tab only)
     var heuresisReturnFocus = null;
     var heuresisSizeTimer = null;
@@ -2756,11 +3181,14 @@
     }
 
     function heuresisTabOpts(tabId) {
+        if (tabId === 'pages' || tabId === 'records') {
+            tabId = 'places'; // saved before issue #232 renamed Pages & Actions and folded Records into Places and Content
+        }
         var tab = heuresisTabs(features).filter(function (t) { return t.id === tabId; })[0] || HEURESIS_TABS[0];
         return { mode: tab.mode, frozen: tab.frozen, only: tab.only || null, web: !!tab.web };
     }
 
-    /** Sets the Records-style row filter and redraws the Command list if it changed. */
+    /** Sets the tab's row filter and redraws the Command list if it changed. */
     function setHeuresisOnly(only) {
         only = only || null;
         if (heuresisOnly === only) {
@@ -2789,6 +3217,9 @@
         }
         if (heuresisAskInBox) {
             heuresisAskInBox.hidden = current !== 'ask';
+        }
+        if (heuresisLayoutBox) {
+            heuresisLayoutBox.hidden = current === 'ask' || current === 'glossary' || current === 'web';
         }
         if (isOpen) {
             heuresisSave('tab', current);
@@ -3000,6 +3431,8 @@
             heuresisAskInBox.appendChild(askInSelect);
             head.appendChild(heuresisAskInBox);
         }
+        heuresisLayoutBox = buildLayoutToggle();
+        head.appendChild(heuresisLayoutBox);
         var grip = document.createElement('span');
         grip.className = 'heuresis-grip';
         grip.setAttribute('aria-hidden', 'true');
@@ -3073,10 +3506,60 @@
         input = dialogInput;
     }
 
+    // --- Flat / Grouped layout toggle (issue #232) ---
+
+    function syncLayoutToggle() {
+        var layout = currentLayout();
+        Object.keys(heuresisLayoutButtons).forEach(function (key) {
+            heuresisLayoutButtons[key].setAttribute('aria-pressed', key === layout ? 'true' : 'false');
+        });
+    }
+
+    /** Switching layouts keeps the query: the records are asked for again, since the first page is a different size (20 flat, 50 grouped). */
+    function chooseLayout(layout) {
+        if (currentLayout() === layout) {
+            return;
+        }
+        heuresisSave('layout', layout);
+        syncLayoutToggle();
+        if (!isOpen) {
+            return;
+        }
+        if (currentMode === 'command') {
+            recomputeCommandResults();
+        } else if (currentMode === 'search') {
+            rebuildSearchResults();
+            renderResults();
+        }
+    }
+
+    function buildLayoutToggle() {
+        var box = document.createElement('span');
+        box.className = 'heuresis-semantic';
+        box.setAttribute('role', 'group');
+        box.setAttribute('aria-label', 'Result layout');
+        box.appendChild(document.createTextNode('Layout '));
+        [['flat', 'Flat', 'One list, best matches first'], ['grouped', 'Grouped', 'Places, then Content, with a few rows each']].forEach(function (pair) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'heuresis-searchin-kind';
+            b.id = 'heuresis-layout-' + pair[0];
+            b.setAttribute('data-layout', pair[0]);
+            b.title = pair[2];
+            b.textContent = pair[1];
+            b.addEventListener('mousedown', function (event) { event.preventDefault(); }); // typing carries on
+            b.addEventListener('click', function () { chooseLayout(pair[0]); });
+            heuresisLayoutButtons[pair[0]] = b;
+            box.appendChild(b);
+        });
+        syncLayoutToggle();
+        return box;
+    }
+
     // --- "Search in" row (oconeco-ui#172) ---
 
     function searchInVisible() {
-        return !!searchInRow && !!searchInList && isOpen && currentMode === 'command' && heuresisOnly !== 'pages';
+        return !!searchInRow && !!searchInList && isOpen && currentMode === 'command';
     }
 
     /** Shows or hides the row for the current tab, and redraws its buttons from [searchInList]. */
@@ -3111,8 +3594,8 @@
             b.textContent = option.label;
             b.title = searchInLocked ? 'Sign in with an account to save this choice' : (option.on ? 'Searching ' : 'Not searching ') + option.label;
             b.disabled = searchInLocked;
-            // The Web hand-off row is listed on the All tab only, so the switch does nothing on Records (#175).
-            b.hidden = option.key === WEB_KIND && heuresisOnly === 'records';
+            // The Web hand-off row is listed on the All tab only, so the switch does nothing on Places (#175).
+            b.hidden = option.key === WEB_KIND && heuresisOnly !== null;
         });
         searchInRow.querySelector('[data-search-in-note]').textContent = searchInLocked ? 'Sign in with an account to save this choice.' : '';
     }
@@ -3224,7 +3707,7 @@
                     searchInList = list;
                     syncSearchIn();
                 }
-                if (isOpen && currentMode === 'command' && heuresisOnly !== 'pages' && input.value.trim() !== '') {
+                if (isOpen && currentMode === 'command' && input.value.trim() !== '') {
                     recomputeCommandResults(); // the next lookup, no reload
                 }
             })
@@ -3891,7 +4374,7 @@
         var mode = MODE_ORDER.indexOf(opts.mode) === -1 ? 'command' : opts.mode;
         var isFrozen = !!opts.frozen;
         var hasPrefill = typeof opts.prefill === 'string';
-        // The Records tab's row filter: given by the caller, kept by a reopen that keeps the query, else cleared.
+        // The tab's row filter: given by the caller, kept by a reopen that keeps the query, else cleared.
         var only = 'only' in opts ? (opts.only || null) : (opts.preserveQuery ? heuresisOnly : null);
         if ('web' in opts) {
             setWebOnly(!!opts.web); // a Heuresis tab: Web on, every other tab off
@@ -4028,6 +4511,9 @@
         document.addEventListener('click', function (event) {
             if (!isOpen) {
                 return;
+            }
+            if (event.target && event.target.isConnected === false) {
+                return; // a row the palette itself re-drew in its own click handler (Load more): not an outside click
             }
             if (anchorEl && anchorEl.contains(event.target)) {
                 return;
@@ -4178,7 +4664,7 @@
                     label: opener.label,
                     handler: function (event) {
                         event.preventDefault();
-                        openOmnibar({ mode: 'command', frozen: true, prefill: opener.key + ' ', only: heuresisOn ? 'records' : null });
+                        openOmnibar({ mode: 'command', frozen: true, prefill: opener.key + ' ', only: heuresisOn ? 'jump' : null });
                     }
                 });
             });
