@@ -140,11 +140,11 @@
             <svg class="w-3.5 h-3.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
         </button>
         <th:block th:switch="${level}">
-            <h3 th:case="'h3'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:classappend="${help != null} ? 'cursor-help'" th:attr="data-hover-card-trigger=${help != null} ? ${id + '-help'},tabindex=${help != null} ? '0'" th:text="${title}">Panel</h3>
-            <h4 th:case="'h4'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:classappend="${help != null} ? 'cursor-help'" th:attr="data-hover-card-trigger=${help != null} ? ${id + '-help'},tabindex=${help != null} ? '0'" th:text="${title}">Panel</h4>
-            <h5 th:case="'h5'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:classappend="${help != null} ? 'cursor-help'" th:attr="data-hover-card-trigger=${help != null} ? ${id + '-help'},tabindex=${help != null} ? '0'" th:text="${title}">Panel</h5>
-            <h6 th:case="'h6'" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:classappend="${help != null} ? 'cursor-help'" th:attr="data-hover-card-trigger=${help != null} ? ${id + '-help'},tabindex=${help != null} ? '0'" th:text="${title}">Panel</h6>
-            <h2 th:case="*" th:id="${id + '-title'}" class="text-sm font-semibold text-ink" th:classappend="${help != null} ? 'cursor-help'" th:attr="data-hover-card-trigger=${help != null} ? ${id + '-help'},tabindex=${help != null} ? '0'" th:text="${title}">Panel</h2>
+            <h3 th:case="'h3'" th:id="${id + '-title'}" class="text-base font-bold text-ink" th:classappend="${help != null} ? 'cursor-help'" th:attr="data-hover-card-trigger=${help != null} ? ${id + '-help'},tabindex=${help != null} ? '0'" th:text="${title}">Panel</h3>
+            <h4 th:case="'h4'" th:id="${id + '-title'}" class="text-base font-bold text-ink" th:classappend="${help != null} ? 'cursor-help'" th:attr="data-hover-card-trigger=${help != null} ? ${id + '-help'},tabindex=${help != null} ? '0'" th:text="${title}">Panel</h4>
+            <h5 th:case="'h5'" th:id="${id + '-title'}" class="text-base font-bold text-ink" th:classappend="${help != null} ? 'cursor-help'" th:attr="data-hover-card-trigger=${help != null} ? ${id + '-help'},tabindex=${help != null} ? '0'" th:text="${title}">Panel</h5>
+            <h6 th:case="'h6'" th:id="${id + '-title'}" class="text-base font-bold text-ink" th:classappend="${help != null} ? 'cursor-help'" th:attr="data-hover-card-trigger=${help != null} ? ${id + '-help'},tabindex=${help != null} ? '0'" th:text="${title}">Panel</h6>
+            <h2 th:case="*" th:id="${id + '-title'}" class="text-base font-bold text-ink" th:classappend="${help != null} ? 'cursor-help'" th:attr="data-hover-card-trigger=${help != null} ? ${id + '-help'},tabindex=${help != null} ? '0'" th:text="${title}">Panel</h2>
         </th:block>
         <th:block th:if="${titleAside != null}"><th:block th:replace="${titleAside}"></th:block></th:block>
         <th:block th:if="${cues != null}"><th:block th:replace="${cues}"></th:block></th:block>

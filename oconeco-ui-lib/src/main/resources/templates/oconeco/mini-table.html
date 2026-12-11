@@ -89,7 +89,7 @@
                     </th:block>
                 </td>
                 <td th:each="col : ${table.columns}"
-                    th:class="${col.align.name() == 'RIGHT'} ? 'px-2 py-1 align-top text-ink-muted text-right tabular-nums truncate' : 'px-2 py-1 align-top text-ink-muted truncate'"
+                    th:class="${col.align.name() == 'RIGHT'} ? 'px-2 py-1 align-top text-ink text-right tabular-nums truncate' : 'px-2 py-1 align-top text-ink truncate'"
                     th:with="cell=${row.cells.get(col.key)}">
                     <span th:switch="${cell != null ? cell.kind.name() : 'EMPTY'}">
                         <th:block th:case="'TEXT'" th:text="${cell.text}">text</th:block>
