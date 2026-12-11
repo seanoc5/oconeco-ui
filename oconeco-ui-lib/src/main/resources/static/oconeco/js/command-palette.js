@@ -342,12 +342,22 @@
     }
 
     /** The URL of the next page for [bucket]: `offset` = rows of that bucket already loaded; a group bucket also names its group. */
-    function moreParams(bucket, loadedByBucket) {
+    function moreParams(bucket, loadedByBucket, tabOnly) {
         var p = { limit: MORE_PAGE, offset: loadedByBucket[bucket] || 0 };
         if (bucket === 'PLACE' || bucket === 'CONTENT') {
             p.group = bucket;
+        } else if (tabOnly) {
+            p.group = tabOnly; // the Places tab's flat Load more (bucket ALL): still only its own group
         }
         return p;
+    }
+
+    /** The "more" flags for a tab that lists one group: its ALL bucket follows that group's flag, not the mixed total. */
+    function tabMoreFlags(more, tabOnly) {
+        if (!tabOnly) {
+            return more;
+        }
+        return { ALL: more[tabOnly] === true, PLACE: more.PLACE, CONTENT: more.CONTENT };
     }
     // END layout
 
@@ -365,6 +375,18 @@
         layoutShown = freshShown();
         recordMore = { ALL: false, PLACE: false, CONTENT: false };
         moreLoading = { ALL: false, PLACE: false, CONTENT: false };
+    }
+
+    /** The one group this tab lists: 'CONTENT' on the Content tab, 'PLACE' on Places, null on the mixed tabs. */
+    function tabGroup() {
+        if (!heuresisOn) {
+            return null;
+        }
+        return currentMode === 'search' ? 'CONTENT' : heuresisOnly === 'places' ? 'PLACE' : null;
+    }
+
+    function tabMore(more) {
+        return tabMoreFlags(more, tabGroup());
     }
 
     function currentLayout() {
@@ -1196,7 +1218,7 @@
         moreLoading[bucket] = true;
         renderResults();
         var forumScope = searchScope(document.body ? document.body.dataset : null).forumId;
-        var url = entityUrl(recordsQuery, forumScope, moreParams(bucket, loadedCounts()));
+        var url = entityUrl(recordsQuery, forumScope, moreParams(bucket, loadedCounts(), tabGroup()));
         fetch(url, { credentials: 'same-origin' })
             .then(function (response) {
                 if (!response.ok) {
@@ -1214,7 +1236,7 @@
                 var fresh = ((body && body.results) || []).filter(function (row) { return !known[row.type + ':' + row.id]; });
                 recordResults = recordResults.concat(fresh);
                 // An empty page ends the paging whatever the flag says, so a server that keeps saying "more" cannot loop us.
-                recordMore[bucket] = fresh.length > 0 && parseHasMore(body)[bucket];
+                recordMore[bucket] = fresh.length > 0 && tabMore(parseHasMore(body))[bucket];
                 revealRows(bucket);
             })
             .catch(function (e) {
@@ -2752,7 +2774,7 @@
     function entityUrl(query, forumId, page) {
         var url = ENTITY_ENDPOINT + '?q=' + encodeURIComponent(query) + (forumId ? '&forumId=' + forumId : '');
         if (page && page.limit) { url += '&limit=' + page.limit; } // paging (issue #232): an older server ignores all three
-        if (page && page.offset) { url += '&offset=' + page.offset; }
+        if (page && page.offset !== undefined) { url += '&offset=' + page.offset; } // offset=0 counts: any offset puts the server in paged mode (it sends hasMore)
         if (page && page.group) { url += '&group=' + encodeURIComponent(page.group); }
         return url;
     }
@@ -2806,9 +2828,10 @@
         var forumScope = searchScope(document.body ? document.body.dataset : null).forumId;
         recordsQuery = query;
         var pageSize = !heuresisOn ? 0 : currentLayout() === 'grouped' ? GROUPED_REQUEST : FLAT_PAGE;
-        var firstPage = pageSize ? { limit: pageSize } : null;
-        if (firstPage && currentMode === 'search') {
-            firstPage.group = 'CONTENT'; // the Content tab wants the content kinds only
+        var firstPage = pageSize ? { limit: pageSize, offset: 0 } : null;
+        var tabOnly = tabGroup();
+        if (firstPage && tabOnly) {
+            firstPage.group = tabOnly; // each tab asks for its own group only: Places = PLACE, Content = CONTENT
         }
         var url = entityUrl(query, forumScope, firstPage);
         fetch(url, options)
@@ -2825,7 +2848,7 @@
                 inFlight = null;
                 var status = body && body.status === 'partial' ? 'partial'
                     : body && body.status === 'ok' ? 'ok' : 'unavailable';
-                recordMore = status === 'unavailable' ? { ALL: false, PLACE: false, CONTENT: false } : parseHasMore(body);
+                recordMore = status === 'unavailable' ? { ALL: false, PLACE: false, CONTENT: false } : tabMore(parseHasMore(body));
                 applyRecords(status, status === 'unavailable' ? [] : ((body && body.results) || []));
             })
             .catch(function (e) {

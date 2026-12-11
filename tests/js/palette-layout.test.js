@@ -10,7 +10,7 @@ const src = fs.readFileSync(path.join(__dirname, '../../oconeco-ui-lib/src/main/
 const m = src.match(/\/\/ BEGIN layout[^\n]*\n([\s\S]*?)\/\/ END layout/);
 assert.ok(m, 'BEGIN layout / END layout markers not found');
 const ctx = {};
-vm.runInNewContext(m[1] + '\nthis.recordGroup = recordGroup; this.parseHasMore = parseHasMore; this.planResults = planResults; this.moreParams = moreParams; this.layoutKind = layoutKind; this.C = { FLAT_PAGE, GROUPED_FIRST, GROUPED_REQUEST, MORE_PAGE, PLACE_KINDS };', ctx);
+vm.runInNewContext(m[1] + '\nthis.recordGroup = recordGroup; this.parseHasMore = parseHasMore; this.planResults = planResults; this.moreParams = moreParams; this.tabMoreFlags = tabMoreFlags; this.layoutKind = layoutKind; this.C = { FLAT_PAGE, GROUPED_FIRST, GROUPED_REQUEST, MORE_PAGE, PLACE_KINDS };', ctx);
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 const rec = (type, id, extra) => Object.assign({ kind: 'record', item: { type, id, title: type + ' ' + id } }, extra || {});
@@ -114,4 +114,14 @@ test('paging params: the next page asks from the rows already loaded, and a grou
     assert.deepEqual(plain(ctx.moreParams('PLACE', loaded)), { limit: 20, offset: 7, group: 'PLACE' });
     assert.deepEqual(plain(ctx.moreParams('CONTENT', loaded)), { limit: 20, offset: 13, group: 'CONTENT' });
     assert.deepEqual(plain(ctx.moreParams('CONTENT', {})), { limit: 20, offset: 0, group: 'CONTENT' });
+    // a one-group tab (Places) pages its ALL bucket within its own group
+    assert.deepEqual(plain(ctx.moreParams('ALL', loaded, 'PLACE')), { limit: 20, offset: 20, group: 'PLACE' });
+});
+
+test('a one-group tab drives Load more from its own group flag, not the mixed total', () => {
+    const more = ctx.parseHasMore({ hasMore: { PLACE: false, CONTENT: true } }); // ALL is true: Content has more
+    assert.equal(more.ALL, true);
+    assert.equal(plain(ctx.tabMoreFlags(more, 'PLACE')).ALL, false);
+    assert.equal(plain(ctx.tabMoreFlags(more, 'CONTENT')).ALL, true);
+    assert.equal(plain(ctx.tabMoreFlags(more, null)).ALL, true);
 });

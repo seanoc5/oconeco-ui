@@ -20,9 +20,9 @@ test('off forum pages the param is omitted', () => {
 });
 
 // oconeco-ui#232: paging. limit, offset and group are added only when given; an older server ignores them.
-test('paging adds limit, offset and group only when given', () => {
+test('paging adds limit, offset (even 0) and group only when given', () => {
   assert.equal(ctx.entityUrl('x', undefined, { limit: 20 }), '/api/nav/palette/entities?q=x&limit=20');
   assert.equal(ctx.entityUrl('x', 3, { limit: 20, offset: 40, group: 'PLACE' }), '/api/nav/palette/entities?q=x&forumId=3&limit=20&offset=40&group=PLACE');
-  assert.equal(ctx.entityUrl('x', undefined, { limit: 20, offset: 0 }), '/api/nav/palette/entities?q=x&limit=20'); // a first page needs no offset
+  assert.equal(ctx.entityUrl('x', undefined, { limit: 20, offset: 0 }), '/api/nav/palette/entities?q=x&limit=20&offset=0'); // offset=0 is sent: any offset puts the server in paged mode (it then sends hasMore)
   assert.equal(ctx.entityUrl('x', undefined, null), '/api/nav/palette/entities?q=x');
 });

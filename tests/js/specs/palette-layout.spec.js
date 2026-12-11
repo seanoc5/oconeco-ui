@@ -19,14 +19,18 @@ async function open(page, testInfo, opts = {}) {
     if (p === '/api/nav/palette/entities') {
       urls.push(u.search);
       if (opts.legacy) { return route.fulfill({ json: { status: 'ok', results: PLACES.slice(0, 30).map(({ group, ...r }) => r) } }); }
+      // The real server (corpusminder #4200): paged only when `offset` is sent (even 0); hasMore is a map keyed by group.
       const limit = Number(u.searchParams.get('limit') || 50);
+      const paged = u.searchParams.has('offset');
       const offset = Number(u.searchParams.get('offset') || 0);
       const g = u.searchParams.get('group');
       const pool = g === 'PLACE' ? PLACES : g === 'CONTENT' ? CONTENT : PLACES.flatMap((r, i) => [r, CONTENT[i]]);
       const exact = !offset && opts.exact ? [opts.exact] : [];
       const rows = exact.concat(pool.slice(offset, offset + limit));
-      const hasMore = offset + limit < pool.length;
-      return route.fulfill({ json: { status: 'ok', results: rows, hasMore } });
+      if (!paged) { return route.fulfill({ json: { status: 'ok', results: rows } }); }
+      const more = (list) => offset + limit < list.length;
+      const hasMore = g ? { [g]: more(g === 'PLACE' ? PLACES : CONTENT) } : { PLACE: more(pool), CONTENT: more(pool) };
+      return route.fulfill({ json: { status: 'ok', results: rows, hasMore, hasMoreAny: Object.values(hasMore).some(Boolean), offset } });
     }
     if (p === '/api/v1/query/omnibar') {
       return route.fulfill({ json: { verdict: 'search', groups: [{ key: 'content', label: 'Documents', count: 1, items: [{ title: 'Alpha guide', snippet: 's', url: '/content/3', channel: 2 }] }] } });
@@ -94,7 +98,9 @@ test('Grouped: 5 per group to start, Places above Content, expanding one group l
   await clickMore(page); // Places
   await expect(rows(page)).toHaveCount(30); // Places 5 + 20, Content still 5
   await expect(page.locator('#command-palette-results [role="option"]', { hasText: 'Alpha question' })).toHaveCount(5);
-  expect(urls.some((u) => /group=PLACE/.test(u)) || true).toBe(true);
+  // the Places group's Load more reveals rows already loaded (the first request asked for 50), so no round trip yet
+  await expect(page.locator('#command-palette-results [role="option"]', { hasText: 'Alpha forum' })).toHaveCount(25);
+  expect(urls.every((u) => /offset=0/.test(u))).toBe(true); // every request so far was the first page, in paged mode
 });
 
 test('the layout toggle switches layouts and saves the choice', async ({ page }, testInfo) => {
@@ -136,4 +142,56 @@ test('Content tab: Load more adds content records under the search rows and the 
   const titles = await rows(page).allInnerTexts();
   expect(titles[0]).toContain('Alpha guide');
   expect(titles.filter((t) => t.includes('Alpha guide'))).toHaveLength(1);
+});
+
+const openTab = async (page, id) => { await page.locator('[data-heuresis-tab="' + id + '"]').click(); };
+
+async function highlightRow(page, text) {
+  const active = () => page.locator('#heuresis-input').getAttribute('aria-activedescendant').then((id) => id ? page.locator('#' + id).innerText() : '');
+  for (let i = 0; i < 80; i++) {
+    if ((await active()).includes(text)) { return; }
+    await page.keyboard.press('ArrowDown');
+  }
+  throw new Error('never highlighted ' + text);
+}
+
+async function contentWithMore(page, testInfo) {
+  await open(page, testInfo, { features: 'search jump heuresis' });
+  await openTab(page, 'content');
+  await expect(page.locator('#command-palette-results')).toContainText('Alpha question 0');
+  await clickMore(page);
+  await expect(page.locator('#command-palette-results')).toContainText('Alpha question 25');
+}
+
+test('Content tab: Enter on a row revealed by Load more opens that row', async ({ page }, testInfo) => {
+  await contentWithMore(page, testInfo);
+  await highlightRow(page, 'Alpha question 25');
+  const nav = page.waitForRequest((r) => r.isNavigationRequest() && r.url().includes('/questions/'));
+  await page.keyboard.press('Enter');
+  expect(new URL((await nav).url()).pathname).toBe('/questions/525');
+});
+
+test('Content tab: clicking a row revealed by Load more opens that row', async ({ page }, testInfo) => {
+  await contentWithMore(page, testInfo);
+  const nav = page.waitForRequest((r) => r.isNavigationRequest() && r.url().includes('/questions/'));
+  await page.locator('#command-palette-results [role="option"]', { hasText: 'Alpha question 25' }).click();
+  expect(new URL((await nav).url()).pathname).toBe('/questions/525');
+});
+
+test('Places tab: every request names group=PLACE, and Flat Load more follows the PLACE flag', async ({ page }, testInfo) => {
+  const urls = await open(page, testInfo, { features: 'search jump heuresis' });
+  await openTab(page, 'places');
+  await expect(page.locator('#command-palette-results [role="option"]', { hasText: 'Alpha forum 0' })).toHaveCount(1);
+  await expect(page.locator('#command-palette-results')).not.toContainText('Alpha question');
+  const first = urls.filter((u) => /offset=0/.test(u)).pop();
+  expect(first).toMatch(/group=PLACE/);
+  await expect(rows(page)).toHaveCount(20);
+  await clickMore(page); // rows 21-40 are not loaded yet: the page is 20, so this asks the server
+  await expect(rows(page)).toHaveCount(40);
+  await clickMore(page);
+  await expect(rows(page)).toHaveCount(60);
+  await expect(more(page)).toHaveCount(0); // 60 places, hasMore.PLACE false: no dead Load more
+  const placesOnly = urls.slice(urls.findIndex((u) => /group=PLACE/.test(u)));
+  expect(placesOnly.length).toBeGreaterThan(0);
+  expect(placesOnly.every((u) => /group=PLACE/.test(u))).toBe(true);
 });
