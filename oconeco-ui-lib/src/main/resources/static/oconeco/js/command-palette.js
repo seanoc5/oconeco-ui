@@ -1210,7 +1210,7 @@
         if (row.code) {
             // Short name (e.g. "850A"): its own chip, highlighted, since the long title may not contain it.
             var chip = document.createElement('span');
-            chip.className = 'font-mono text-[11px] px-1 rounded-sm bg-surface-2 text-ink-muted flex-shrink-0';
+            chip.className = 'font-mono text-[11px] px-1 rounded-sm bg-surface-2 text-ink flex-shrink-0';
             chip.dataset.codeChip = 'true';
             appendHighlighted(chip, row.code, query);
             line.appendChild(chip);
@@ -2178,7 +2178,7 @@
             var codeLine = document.createElement('div');
             codeLine.className = 'min-w-0 flex items-center gap-2';
             var codeChip = document.createElement('span');
-            codeChip.className = 'font-mono text-[11px] px-1 rounded-sm bg-surface-2 text-ink-muted flex-shrink-0';
+            codeChip.className = 'font-mono text-[11px] px-1 rounded-sm bg-surface-2 text-ink flex-shrink-0';
             codeChip.dataset.codeChip = 'true';
             appendHighlighted(codeChip, result.item.code, currentQueryText());
             title.classList.add('min-w-0');
