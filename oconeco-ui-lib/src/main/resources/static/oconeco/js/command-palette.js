@@ -439,7 +439,7 @@
         var rows = [];
         (groups || []).forEach(function (group) {
             (group.items || []).forEach(function (item) {
-                rows.push({ kind: 'search', item: { title: item.title, snippet: item.snippet, route: item.url, channel: item.channel, group: group.key, type: item.type || null, domain: item.domain || null } });
+                rows.push({ kind: 'search', item: { title: item.title, snippet: item.snippet, route: item.url, channel: item.channel, group: group.key, type: item.type || null, domain: item.domain || null, code: item.code || null } });
             });
         });
         if (discoverUrl) {
@@ -1046,6 +1046,119 @@
         activeIndex = nextIndex;
     }
 
+    // BEGIN highlight (extracted and run by tests/js/palette-highlight.test.js; keep it free of DOM and page globals)
+    // Typed-text highlighting for result rows (issue #231). Case- and accent-insensitive; the fold keeps
+    // one output character per input character so ranges found in the folded text index the original.
+    function foldText(text) {
+        var out = '';
+        var s = String(text || '');
+        for (var i = 0; i < s.length; i++) {
+            var f = s.charAt(i).normalize('NFD').charAt(0).toLowerCase();
+            out += f.length === 1 ? f : s.charAt(i);
+        }
+        return out;
+    }
+    // [start, end) ranges of the query words in text: word-prefix hits, else (per word) substring hits.
+    function highlightRanges(text, query) {
+        var hay = foldText(text);
+        var terms = foldText(query).split(/\s+/).filter(function (t) { return t.length > 0; });
+        var ranges = [];
+        var isWordChar = function (c) { return /[a-z0-9]/.test(c); };
+        terms.forEach(function (term) {
+            var prefix = [];
+            var any = [];
+            var at = hay.indexOf(term);
+            while (at !== -1) {
+                any.push(at);
+                if (at === 0 || !isWordChar(hay.charAt(at - 1))) { prefix.push(at); }
+                at = hay.indexOf(term, at + 1);
+            }
+            (prefix.length > 0 ? prefix : any).forEach(function (pos) { ranges.push([pos, pos + term.length]); });
+        });
+        ranges.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+        var merged = [];
+        ranges.forEach(function (r) {
+            var last = merged[merged.length - 1];
+            if (last && r[0] <= last[1]) { last[1] = Math.max(last[1], r[1]); } else { merged.push([r[0], r[1]]); }
+        });
+        return merged;
+    }
+    // Pieces [{t: text, m: matched?}] for text. With max, a title longer than max whose first match would
+    // fall past the cut shows a window around that match, with an ellipsis on each cut side.
+    function highlightSegments(text, query, max) {
+        var s = String(text || '');
+        var ranges = highlightRanges(s, query);
+        var from = 0;
+        var to = s.length;
+        if (max && s.length > max && ranges.length > 0 && ranges[0][1] > max) {
+            from = Math.max(0, ranges[0][0] - Math.floor(max / 3));
+            var space = s.indexOf(' ', from);
+            if (from > 0 && space !== -1 && space < ranges[0][0]) { from = space + 1; }
+            to = Math.min(s.length, from + max);
+        }
+        var out = [];
+        if (from > 0) { out.push({ t: '\u2026 ', m: false }); }
+        var pos = from;
+        ranges.forEach(function (r) {
+            var a = Math.max(r[0], from);
+            var b = Math.min(r[1], to);
+            if (b <= a) { return; }
+            if (a > pos) { out.push({ t: s.slice(pos, a), m: false }); }
+            out.push({ t: s.slice(a, b), m: true });
+            pos = b;
+        });
+        if (pos < to) { out.push({ t: s.slice(pos, to), m: false }); }
+        if (to < s.length) { out.push({ t: ' \u2026', m: false }); }
+        return out;
+    }
+    // END highlight
+
+    var MARK_CLASS = 'bg-warn-soft text-ink rounded-sm no-underline';
+    var TITLE_WINDOW = 70;
+
+    // Fills el with text, query words wrapped in <mark>. Built from DOM nodes: server text is never HTML.
+    function appendHighlighted(el, text, query, max) {
+        highlightSegments(text, query, max).forEach(function (seg) {
+            if (seg.m) {
+                var mark = document.createElement('mark');
+                mark.className = MARK_CLASS;
+                mark.textContent = seg.t;
+                el.appendChild(mark);
+            } else {
+                el.appendChild(document.createTextNode(seg.t));
+            }
+        });
+    }
+
+    // The text the rows were actually searched with: in shorthand mode (`t settings`) the leading
+    // type letter is a selector, not part of the query, so it must not be highlighted.
+    function currentQueryText() {
+        if (!input) {
+            return '';
+        }
+        var shorthand = shorthandActive ? parseShorthand(input.value) : null;
+        return shorthand ? shorthand.query : input.value.trim();
+    }
+
+    // The match sits in a field the row does not show: say where, muted, under the title.
+    function appendMatchLine(parent, row, query) {
+        var field = row.matchedField;
+        if (!field || field === 'title' || field === 'code') {
+            return;
+        }
+        var line = document.createElement('div');
+        line.className = 'text-xs text-ink-muted truncate';
+        line.dataset.matchLine = 'true';
+        if (row.snippet) {
+            appendHighlighted(line, row.snippet, query, 120);
+        } else if (field !== 'other') {
+            line.textContent = 'matched in: ' + field;
+        } else {
+            line.textContent = 'matched in: another field';
+        }
+        parent.appendChild(line);
+    }
+
     function createScreenRow(entry, index) {
         var li = document.createElement('li');
         li.id = 'command-palette-row-' + index;
@@ -1057,7 +1170,7 @@
         var nameRow = document.createElement('div');
         nameRow.className = 'flex items-center gap-2 text-ink font-medium truncate';
         var nameSpan = document.createElement('span');
-        nameSpan.textContent = entry.name;
+        appendHighlighted(nameSpan, entry.name, currentQueryText(), TITLE_WINDOW);
         nameRow.appendChild(nameSpan);
         if (entry.retired) {
             var retiredBadge = document.createElement('span');
@@ -1095,10 +1208,26 @@
         li.setAttribute('role', 'option');
         li.dataset.index = String(index);
 
+        var query = currentQueryText();
+        var left = document.createElement('div');
+        left.className = 'min-w-0 flex flex-col';
+        var line = document.createElement('div');
+        line.className = 'min-w-0 flex items-center gap-2';
+        if (row.code) {
+            // Short name (e.g. "850A"): its own chip, highlighted, since the long title may not contain it.
+            var chip = document.createElement('span');
+            chip.className = 'font-mono text-[11px] px-1 rounded-sm bg-surface-2 text-ink flex-shrink-0';
+            chip.dataset.codeChip = 'true';
+            appendHighlighted(chip, row.code, query);
+            line.appendChild(chip);
+        }
         var title = document.createElement('div');
         title.className = 'min-w-0 text-ink font-medium truncate';
-        title.textContent = row.title;
-        li.appendChild(title);
+        appendHighlighted(title, row.title, query, TITLE_WINDOW);
+        line.appendChild(title);
+        left.appendChild(line);
+        appendMatchLine(left, row, query);
+        li.appendChild(left);
 
         var typeBadge = document.createElement('span');
         typeBadge.className = 'text-[11px] uppercase tracking-wide text-ink-muted flex-shrink-0';
@@ -2050,8 +2179,21 @@
         left.className = 'min-w-0 flex flex-col';
         var title = document.createElement('div');
         title.className = result.kind === 'discover' || result.kind === 'ask' || result.kind === 'define' ? 'text-accent font-medium truncate' : 'text-ink font-medium truncate';
-        title.textContent = result.item.title;
-        left.appendChild(title);
+        appendHighlighted(title, result.item.title, currentQueryText(), TITLE_WINDOW);
+        if (result.item.code) {
+            var codeLine = document.createElement('div');
+            codeLine.className = 'min-w-0 flex items-center gap-2';
+            var codeChip = document.createElement('span');
+            codeChip.className = 'font-mono text-[11px] px-1 rounded-sm bg-surface-2 text-ink flex-shrink-0';
+            codeChip.dataset.codeChip = 'true';
+            appendHighlighted(codeChip, result.item.code, currentQueryText());
+            title.classList.add('min-w-0');
+            codeLine.appendChild(codeChip);
+            codeLine.appendChild(title);
+            left.appendChild(codeLine);
+        } else {
+            left.appendChild(title);
+        }
         if (result.item.domain) {
             var site = document.createElement('div');
             site.className = 'text-xs text-accent truncate';
@@ -2061,7 +2203,7 @@
         if (result.item.snippet) {
             var snippet = document.createElement('div');
             snippet.className = 'text-xs text-ink-muted truncate';
-            snippet.textContent = result.item.snippet;
+            appendHighlighted(snippet, result.item.snippet, currentQueryText(), 160);
             left.appendChild(snippet);
         }
         li.appendChild(left);
