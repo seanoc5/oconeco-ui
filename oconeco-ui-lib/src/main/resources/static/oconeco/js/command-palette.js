@@ -1055,13 +1055,13 @@
         var left = document.createElement('div');
         left.className = 'min-w-0';
         var nameRow = document.createElement('div');
-        nameRow.className = 'flex items-center gap-2 text-gray-900 font-medium truncate';
+        nameRow.className = 'flex items-center gap-2 text-ink font-medium truncate';
         var nameSpan = document.createElement('span');
         nameSpan.textContent = entry.name;
         nameRow.appendChild(nameSpan);
         if (entry.retired) {
             var retiredBadge = document.createElement('span');
-            retiredBadge.className = 'px-1.5 py-0.5 text-[10px] uppercase rounded bg-red-100 text-red-700';
+            retiredBadge.className = 'px-1.5 py-0.5 text-[10px] uppercase rounded bg-bad-soft text-bad';
             retiredBadge.textContent = 'retired';
             nameRow.appendChild(retiredBadge);
         }
@@ -1075,14 +1075,14 @@
             nameRow.appendChild(inlineSummary);
         } else if (entry.summary) {
             var summaryEl = document.createElement('div');
-            summaryEl.className = 'text-xs text-gray-500 truncate';
+            summaryEl.className = 'text-xs text-ink-muted truncate';
             summaryEl.textContent = entry.summary;
             left.appendChild(summaryEl);
         }
         li.appendChild(left);
 
         var sectionBadge = document.createElement('span');
-        sectionBadge.className = 'text-[11px] uppercase tracking-wide text-gray-400 flex-shrink-0';
+        sectionBadge.className = 'text-[11px] uppercase tracking-wide text-ink-muted flex-shrink-0';
         sectionBadge.textContent = entry.sectionName || '';
         heuresisChip(sectionBadge);
         li.appendChild(sectionBadge);
@@ -1096,12 +1096,12 @@
         li.dataset.index = String(index);
 
         var title = document.createElement('div');
-        title.className = 'min-w-0 text-gray-900 font-medium truncate';
+        title.className = 'min-w-0 text-ink font-medium truncate';
         title.textContent = row.title;
         li.appendChild(title);
 
         var typeBadge = document.createElement('span');
-        typeBadge.className = 'text-[11px] uppercase tracking-wide text-gray-400 flex-shrink-0';
+        typeBadge.className = 'text-[11px] uppercase tracking-wide text-ink-muted flex-shrink-0';
         typeBadge.textContent = row.context || row.type || '';
         heuresisChip(typeBadge);
         li.appendChild(typeBadge);
@@ -1136,7 +1136,7 @@
         if (parent) {
             var nameSpan = li.querySelector('span');
             var parentSpan = document.createElement('span');
-            parentSpan.className = 'font-normal text-gray-500';
+            parentSpan.className = 'font-normal text-ink-muted';
             parentSpan.textContent = '— ' + parent;
             nameSpan.parentNode.insertBefore(parentSpan, nameSpan.nextSibling);
         }
@@ -1202,7 +1202,7 @@
     function createGroupHeader(label, key, labelHasCount) {
         var header = document.createElement('li');
         header.setAttribute('role', 'presentation'); // not an option: never focusable or selectable
-        header.className = 'px-4 pt-2 pb-1 text-[11px] uppercase tracking-wide text-gray-400 border-t border-gray-100';
+        header.className = 'px-4 pt-2 pb-1 text-[11px] uppercase tracking-wide text-ink-muted border-t border-hairline';
         if (heuresisOn) {
             header.className = 'heuresis-group';
         }
@@ -1706,7 +1706,7 @@
             // Muted, never an alert: the screens above stay fully usable (design 4.5).
             var muted = document.createElement('li');
             muted.setAttribute('role', 'presentation');
-            muted.className = 'px-4 py-2 text-xs text-gray-400';
+            muted.className = 'px-4 py-2 text-xs text-ink-muted';
             muted.textContent = shorthandActive ? 'Record jump unavailable' : 'Record search unavailable';
             resultsList.appendChild(muted);
         }

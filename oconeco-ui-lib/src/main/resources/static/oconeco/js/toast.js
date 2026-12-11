@@ -31,23 +31,27 @@ window.toast = (function() {
     const TYPES = {
         success: {
             icon: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>',
-            bgClass: 'bg-green-600',
-            borderClass: 'border-green-700'
+            bgClass: 'bg-ok',
+            textClass: 'text-surface',
+            borderClass: 'border-ok'
         },
         error: {
             icon: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>',
-            bgClass: 'bg-red-600',
-            borderClass: 'border-red-700'
+            bgClass: 'bg-bad',
+            textClass: 'text-surface',
+            borderClass: 'border-bad'
         },
         warning: {
             icon: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>',
-            bgClass: 'bg-amber-500',
-            borderClass: 'border-amber-600'
+            bgClass: 'bg-warn',
+            textClass: 'text-surface',
+            borderClass: 'border-warn'
         },
         info: {
             icon: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
-            bgClass: 'bg-blue-600',
-            borderClass: 'border-blue-700'
+            bgClass: 'bg-accent',
+            textClass: 'text-accent-ink',
+            borderClass: 'border-accent'
         }
     };
 
@@ -93,7 +97,7 @@ window.toast = (function() {
         // Create toast element
         const toast = document.createElement('div');
         toast.id = id;
-        toast.className = 'pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg text-white text-sm border toast-enter ' + config.bgClass + ' ' + config.borderClass;
+        toast.className = 'pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg text-sm border toast-enter ' + config.textClass + ' ' + config.bgClass + ' ' + config.borderClass;
         const parts = [
             '<div class="flex-shrink-0">' + config.icon + '</div>',
             '<div class="flex-1 font-medium">' + escapeHtml(message) + '</div>'
@@ -103,7 +107,7 @@ window.toast = (function() {
             parts.push('<button type="button" class="flex-shrink-0 font-semibold underline hover:no-underline" data-toast-action>' + escapeHtml(action.label) + '</button>');
         }
         parts.push(
-            '<button type="button" class="flex-shrink-0 p-1 rounded hover:bg-white/20 transition-colors" onclick="window.toast.dismiss(\'' + id + '\')">',
+            '<button type="button" class="flex-shrink-0 p-1 rounded hover:bg-surface/20 transition-colors" onclick="window.toast.dismiss(\'' + id + '\')">',
             '  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>',
             '</button>'
         );
@@ -179,17 +183,17 @@ window.toast = (function() {
         };
 
         const content = document.createElement('div');
-        content.className = 'bg-white rounded-lg shadow-2xl border border-gray-200 w-80 max-h-96 flex flex-col animate-slide-up';
+        content.className = 'bg-surface rounded-lg shadow-2xl border border-line w-80 max-h-96 flex flex-col animate-slide-up';
 
         // Header
         const header = document.createElement('div');
-        header.className = 'px-4 py-3 border-b border-gray-200 flex items-center justify-between bg-gray-50 rounded-t-lg';
+        header.className = 'px-4 py-3 border-b border-line flex items-center justify-between bg-surface-2 rounded-t-lg';
         header.innerHTML = [
-            '<h3 class="font-semibold text-gray-900 flex items-center gap-2">',
-            '  <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>',
+            '<h3 class="font-semibold text-ink flex items-center gap-2">',
+            '  <svg class="w-5 h-5 text-ink-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>',
             '  Notifications',
             '</h3>',
-            '<button type="button" onclick="window.toast.hideHistoryPanel()" class="p-1 text-gray-400 hover:text-gray-600 rounded hover:bg-gray-200">',
+            '<button type="button" onclick="window.toast.hideHistoryPanel()" class="p-1 text-ink-muted hover:text-ink rounded hover:bg-band">',
             '  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>',
             '</button>'
         ].join('');
@@ -200,19 +204,19 @@ window.toast = (function() {
         body.className = 'flex-1 overflow-y-auto';
 
         if (history.length === 0) {
-            body.innerHTML = '<div class="p-8 text-center text-gray-500 text-sm">No notifications yet</div>';
+            body.innerHTML = '<div class="p-8 text-center text-ink-muted text-sm">No notifications yet</div>';
         } else {
             history.forEach(function(entry) {
                 const config = TYPES[entry.type] || TYPES.info;
                 const item = document.createElement('div');
-                item.className = 'px-4 py-3 border-b border-gray-100 hover:bg-gray-50 flex items-start gap-3';
+                item.className = 'px-4 py-3 border-b border-hairline hover:bg-surface-2 flex items-start gap-3';
                 item.innerHTML = [
-                    '<div class="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-white ' + config.bgClass + '">',
+                    '<div class="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ' + config.textClass + ' ' + config.bgClass + '">',
                     config.icon.replace('w-5 h-5', 'w-4 h-4'),
                     '</div>',
                     '<div class="flex-1 min-w-0">',
-                    '  <p class="text-sm text-gray-900">' + escapeHtml(entry.message) + '</p>',
-                    '  <p class="text-xs text-gray-500 mt-0.5">' + formatTime(entry.time) + '</p>',
+                    '  <p class="text-sm text-ink">' + escapeHtml(entry.message) + '</p>',
+                    '  <p class="text-xs text-ink-muted mt-0.5">' + formatTime(entry.time) + '</p>',
                     '</div>'
                 ].join('');
                 body.appendChild(item);
