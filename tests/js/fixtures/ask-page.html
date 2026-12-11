@@ -11,6 +11,7 @@
       <span class="oc-working__elapsed" data-working-elapsed aria-hidden="true"></span>
       <button type="button" class="oc-working__stop" data-working-stop hidden>Stop</button>
     </div>
+    <button type="button" data-ask-markdown aria-pressed="true">Markdown: on</button>
     <div data-ask-log role="log">
       <div data-ask-question>What is a corpus?</div>
       <div data-ask-answer></div>
@@ -21,11 +22,15 @@
     (function () {
       var q = new URLSearchParams(location.search);
       var root = document.getElementById('ask');
+      var prefs = q.get('prefs');
+      if (prefs) { var pm = document.createElement('meta'); pm.name = 'oconeco-panel-prefs-url'; pm.content = prefs; document.head.appendChild(pm); }
+      if (q.get('md')) { var mm = document.createElement('meta'); mm.name = 'oconeco-ask-markdown'; mm.content = q.get('md'); document.head.appendChild(mm); }
       root.setAttribute('data-ask-session', q.get('s') || '');
       root.setAttribute('data-ask-running', q.get('running') === '1' ? 'true' : 'false');
       if (q.get('running') === '1') { root.querySelector('[data-ask-answer]').setAttribute('data-ask-live', 'true'); }
     })();
   </script>
   <script src="../../../oconeco-ui-lib/src/main/resources/static/oconeco/js/working.js"></script>
+  <script src="../../../oconeco-ui-lib/src/main/resources/static/oconeco/js/markdown-lite.js"></script>
   <script src="../../../oconeco-ui-lib/src/main/resources/static/oconeco/js/ask-page.js"></script>
 </body>

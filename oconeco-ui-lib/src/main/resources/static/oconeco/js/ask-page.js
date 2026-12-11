@@ -59,10 +59,70 @@
         var busy = false;
         var run = 0;        // bumped by every follow-up; a late POST response for an older one opens no stream
         var stoppedRun = 0; // the run Stop was pressed on
+        var mdBtn = root.querySelector('[data-ask-markdown]');
         var workEl = root.querySelector('[data-working]');
         var work = workEl && window.OconecoWorking ? window.OconecoWorking.mount(workEl, { onStop: stopAnswer }) : null;
         if (!sessionId || !log) {
             return;
+        }
+
+        // Markdown on/off (oconeco-ui#249): the saved choice arrives as <meta name="oconeco-ask-markdown" content="on|off">
+        // (absent = on) and is saved back on the heuresis panel as `askMarkdown`, the same place as `askIn`.
+        function markdownOn() {
+            var m = document.querySelector('meta[name="oconeco-ask-markdown"]');
+            return !(m && m.content === 'off');
+        }
+
+        function showAnswer(el, raw) {
+            if (window.OconecoMarkdown) {
+                window.OconecoMarkdown.show(el, raw, markdownOn());
+            } else {
+                el.textContent = raw;
+            }
+        }
+
+        /** A finished answer is shown as markdown; while it streams it is plain text. */
+        function finishAnswer() {
+            if (live && live.oconecoRaw) { showAnswer(live, live.oconecoRaw); }
+        }
+
+        function renderAnswers() {
+            root.querySelectorAll('[data-ask-answer]').forEach(function (el) {
+                if (el.hasAttribute('data-ask-live')) { return; } // still streaming: rendered when it finishes
+                if (el.oconecoRaw === undefined) { el.oconecoRaw = el.textContent; }
+                showAnswer(el, el.oconecoRaw);
+            });
+        }
+
+        function syncMdBtn() {
+            if (!mdBtn) { return; }
+            var on = markdownOn();
+            mdBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            mdBtn.textContent = on ? 'Markdown: on' : 'Markdown: off';
+        }
+
+        function saveMarkdown(on) {
+            var prefs = document.querySelector('meta[name="oconeco-panel-prefs-url"]');
+            if (!prefs || !prefs.content) { return; }
+            var headers = Object.assign({ 'Content-Type': 'application/json' }, csrfHeaders());
+            fetch(prefs.content, { method: 'PUT', credentials: 'same-origin', headers: headers, body: JSON.stringify({ panelId: 'heuresis', askMarkdown: on }) })
+                .catch(function () { /* a lost save only costs the remembered choice */ });
+        }
+
+        if (mdBtn) {
+            mdBtn.addEventListener('click', function () {
+                var on = !markdownOn();
+                var m = document.querySelector('meta[name="oconeco-ask-markdown"]');
+                if (!m) {
+                    m = document.createElement('meta');
+                    m.name = 'oconeco-ask-markdown';
+                    document.head.appendChild(m);
+                }
+                m.content = on ? 'on' : 'off';
+                syncMdBtn();
+                renderAnswers();
+                saveMarkdown(on);
+            });
         }
 
         function setBusy(on) {
@@ -98,6 +158,7 @@
             workEnd();
             setBusy(false);
             if (live) { live.removeAttribute('data-ask-live'); }
+            finishAnswer();
             addNote('Stopped. Send a follow-up when you are ready.');
             if (field) { field.focus(); }
         }
@@ -148,7 +209,7 @@
             }
             // Every (re)connect replays the current answer from its first token, so start the live answer over:
             // an automatic reconnect after a network blip would otherwise append the replay to the text already shown.
-            es.addEventListener('open', function () { if (live) { live.textContent = ''; } });
+            es.addEventListener('open', function () { if (live) { live.textContent = ''; live.oconecoRaw = ''; } });
             es.addEventListener('status', onJson(function (d) { workStep(d.message === 'connected' ? 'Thinking' : d.message, d); }));
             es.addEventListener('tool_call', onJson(function (d) { workStep('Looking things up (' + d.toolName + ')', d); }));
             es.addEventListener('token', onJson(function (d) {
@@ -158,7 +219,9 @@
                     work.beat();
                 }
                 answered = true;
-                if (live) { live.textContent += d.content; }
+                if (live) {
+                    if (window.OconecoMarkdown) { window.OconecoMarkdown.stream(live, d.content); } else { live.textContent += d.content; }
+                }
             }));
             es.addEventListener('error', onJson(function (d) {
                 if (d && d.message) { addNote('The answer failed: ' + d.message); }
@@ -170,6 +233,7 @@
                 if (d && d.answeredAtCap) { addNote('Stopped searching at the step limit and answered from what was found.'); }
                 if (!answered && d && d.status !== 'ERROR' && live && live.textContent === '') { addNote('No answer came back.'); }
                 if (live) { live.removeAttribute('data-ask-live'); }
+                finishAnswer();
                 if (field) { field.focus(); }
             }));
             // A bare 'error' (no data) is a dropped connection; EventSource would reconnect forever.
@@ -178,6 +242,8 @@
                     closeStream();
                     workEnd();
                     setBusy(false);
+                    if (live) { live.removeAttribute('data-ask-live'); }
+                    finishAnswer();
                     addNote('The connection dropped. Send a follow-up to try again.');
                 }
             };
@@ -214,6 +280,8 @@
             });
         }
 
+        syncMdBtn();
+        renderAnswers();
         if (root.getAttribute('data-ask-running') === 'true' && live) {
             live.textContent = ''; // the stream replays this answer from its first token
             setBusy(true);

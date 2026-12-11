@@ -3,10 +3,12 @@
 <title>omnibar fixture</title>
 <!-- ?features=search%20ask%20jump turns the optional modes on (corpusminder); no param = Command only (SAMlytics).
      ?key=... sets data-omnibar-storage-key. Scripts load via load.js (htmx, tinykeys, keymap, command-palette). -->
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css">
 <link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/heuresis.css">
 <link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/working.css">
 <link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/type-chip.css">
-<script src="load.js" data-widgets="working,type-chip,command-palette"></script>
+<script>var th = new URLSearchParams(location.search).get('theme'); document.documentElement.setAttribute('data-theme', th || 'charcoal');</script>
+<script src="load.js" data-widgets="working,type-chip,markdown-lite,command-palette"></script>
 <body>
   <div id="command-palette-anchor" style="position:relative">
     <span id="command-palette-mode-chip"></span><span id="command-palette-mode-live"></span>
@@ -28,6 +30,8 @@
       // oconeco-ui#203: ?askpage=<url template with {sessionId}> and ?openin=page|panel render the Ask page contract metas.
       if (q.get('askpage')) { var p = document.createElement('meta'); p.name = 'oconeco-ask-page-url'; p.content = q.get('askpage'); document.head.appendChild(p); }
       if (q.get('openin')) { var o = document.createElement('meta'); o.name = 'oconeco-ask-open-in'; o.content = q.get('openin'); document.head.appendChild(o); }
+      // oconeco-ui#249: ?askmd=on|off renders <meta name="oconeco-ask-markdown"> (the saved choice, as the app renders it).
+      if (q.get('askmd')) { var md = document.createElement('meta'); md.name = 'oconeco-ask-markdown'; md.content = q.get('askmd'); document.head.appendChild(md); }
       if (q.get('key')) { input.setAttribute('data-omnibar-storage-key', q.get('key')); }
     })();
   </script>
