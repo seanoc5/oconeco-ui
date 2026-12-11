@@ -201,6 +201,25 @@ corpusminder has. They are **off unless the input opts in**:
 - Tests: `tests/js/omnibar-features.test.js` (the opt-in parsing) and
   `tests/js/specs/omnibar-features.spec.js` (modes off and modes on in a browser).
 
+### Typed-text highlighting in palette rows (oconeco-ui#231)
+
+Every row kind (pages, actions, records, content) wraps the typed words in `<mark>`: case- and accent-insensitive,
+word starts first, then any substring. Rows are built from DOM nodes, so server text is never parsed as HTML.
+Fallbacks, all optional on the wire (a payload without them gets the title highlight only):
+
+- Long title, match past the cut: the row shows a window around the match with an ellipsis on each cut side.
+- `row.code` (the item's short name, e.g. "850A"): a small monospace chip before the title, highlighted.
+- `row.matchedField` other than `title`/`code`: the server `snippet` as a muted second line, highlighted; with no
+  snippet, "matched in: <field>".
+- No client-side match (fuzzy or stemmed server hit): no highlight, no error.
+
+Style is `bg-warn-soft text-ink` (a pair `ThemesCssContrastTest` already gates in every theme), so it also reads on
+the selected row. Server side: seanoc5/corpusminder-spring#4198. Tests: `tests/js/palette-highlight.test.js`.
+
+- **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add a "Palette highlight" sample there: one
+  row with `<mark class="bg-warn-soft text-ink rounded-sm">850A</mark>` in a title, one with the code chip, and one
+  with the muted snippet line, so the mark can be looked at in each theme.
+
 ### Collapsible result groups (oconeco-ui#228)
 
 Each result group header in the palette (Content, Web, Records, Actions ...) is a toggle button with a chevron,
