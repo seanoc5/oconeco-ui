@@ -1,0 +1,53 @@
+/* Record-kind chip (templates/oconeco/type-chip.html, js/type-chip.js; oconeco-ui#234).
+ * One colour pair per kind, the `--kind-<k>` / `--kind-<k>-bg` theme tokens (themes.css, every theme,
+ * contrast-tested). Two families read apart without a header: Places (containers) are cool hues with
+ * square-ish corners; Content is warm hues with pill corners. The shape is a second, non-colour cue;
+ * the icon and the label are the others.
+ * A kind with no rule below (an app key the lib does not know) keeps the neutral defaults here: muted
+ * text on the band with a dashed edge, whatever its data-kind says. Tokens only; no literal colours.
+ */
+.type-chip {
+    --k-fg: var(--ink-muted, inherit);
+    --k-bg: var(--band, transparent);
+    --k-edge: dashed;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0 0.375rem;
+    font-size: 11px;
+    line-height: 1.125rem;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--k-fg);
+    background: var(--k-bg);
+    border: 1px var(--k-edge) var(--k-fg);
+    border-radius: 0.25rem;
+}
+.type-chip > svg { width: 0.75rem; height: 0.75rem; flex: none; }
+/* An icon-only chip's label, for screen readers; same as Tailwind's sr-only so the chip works without it. */
+.type-chip > .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.type-chip[data-family="content"] { border-radius: 9999px; padding: 0 0.5rem; }
+
+/* Bare: icon and label in the kind colour on the surrounding background (group headers, inline links). */
+.type-chip.type-chip-bare { background: none; border-color: transparent; padding-left: 0; padding-right: 0; }
+
+.type-chip[data-kind="forum"] { --k-fg: var(--kind-forum); --k-bg: var(--kind-forum-bg); --k-edge: solid; }
+.type-chip[data-kind="corpus"] { --k-fg: var(--kind-corpus); --k-bg: var(--kind-corpus-bg); --k-edge: solid; }
+.type-chip[data-kind="topic"] { --k-fg: var(--kind-topic); --k-bg: var(--kind-topic-bg); --k-edge: solid; }
+.type-chip[data-kind="hierarchy"] { --k-fg: var(--kind-hierarchy); --k-bg: var(--kind-hierarchy-bg); --k-edge: solid; }
+.type-chip[data-kind="desk"] { --k-fg: var(--kind-desk); --k-bg: var(--kind-desk-bg); --k-edge: solid; }
+.type-chip[data-kind="collection"] { --k-fg: var(--kind-collection); --k-bg: var(--kind-collection-bg); --k-edge: solid; }
+.type-chip[data-kind="vocabulary"] { --k-fg: var(--kind-vocabulary); --k-bg: var(--kind-vocabulary-bg); --k-edge: solid; }
+.type-chip[data-kind="document"] { --k-fg: var(--kind-document); --k-bg: var(--kind-document-bg); --k-edge: solid; }
+.type-chip[data-kind="question"] { --k-fg: var(--kind-question); --k-bg: var(--kind-question-bg); --k-edge: solid; }
+.type-chip[data-kind="answer"] { --k-fg: var(--kind-answer); --k-bg: var(--kind-answer-bg); --k-edge: solid; }
+.type-chip[data-kind="comment"] { --k-fg: var(--kind-comment); --k-bg: var(--kind-comment-bg); --k-edge: solid; }
+.type-chip[data-kind="item"] { --k-fg: var(--kind-item); --k-bg: var(--kind-item-bg); --k-edge: solid; }
+.type-chip[data-kind="concept"] { --k-fg: var(--kind-concept); --k-bg: var(--kind-concept-bg); --k-edge: solid; }
+.type-chip[data-kind="term"] { --k-fg: var(--kind-term); --k-bg: var(--kind-term-bg); --k-edge: solid; }
+.type-chip[data-kind="web"] { --k-fg: var(--kind-web); --k-bg: var(--kind-web-bg); --k-edge: solid; }
+
+@media (forced-colors: active) {
+    .type-chip, .type-chip.type-chip-bare { color: CanvasText; background: Canvas; border-color: CanvasText; }
+    .type-chip.type-chip-bare { background: none; border-color: transparent; }
+}

@@ -303,6 +303,16 @@ A categorical column with a small, fixed set of values (about 10 or fewer: conte
 - **More than about 10 values** (or values that need reading at a glance) keep the text badge (`Cell.badge`).
 - **Dates:** default to the stacked form `Cell.dateStacked(instant)` where row height allows two lines: line 1 the compact absolute date (`12-08` this year, `2024-12-08` older), line 2 smaller and muted the compact relative form (`today`, `yesterday`, `4 wk`, `2 y`); the hover card holds the full date, time, weekday and zone. One-line rows (the default one-line table rows) use the single-line `Cell.dateCompact` instead.
 
+### Record kinds: colour and icon (decided 2026-12-10, oconeco-ui#234; binding once the PR merges)
+
+Operator 2026-12-10: "color code result types (and cminder 'things' in general)". Every kind of record has one colour pair and one icon, defined once in `oconeco-ui-lib` and used in the command palette, table cells, badges and links.
+
+- **15 kinds, two families:** Places (forum, corpus, topic, concept hierarchy, swarm desk, collection, vocabulary) in cool hues with square-ish chips; Content (document, question, answer, comment, item, concept node, term, web) in warm hues with pill chips. The split matches the palette's Places and Content tabs and is visible without a header.
+- **Tokens, not literals:** `--kind-<key>` and `--kind-<key>-bg`, in every theme, 4.5:1 on every surface and on its own fill (lib contrast test). Not the `--type-*` tokens: those colour a document's content type (PDF, email); this colours what the record is.
+- **Colour is never the only signal:** every use carries the icon and the label (visible, or hover card plus sr-only text). `web` is a link icon, not a globe: the globe means "public".
+- **The app supplies the kind, the lib supplies the look:** the app's `type` key maps to a kind (`Cell.recordKind(type, aliases)`); an unknown key is a neutral dashed chip with its raw name. Details and the mapping note: `oconeco-ui-lib.md` "Record kinds".
+- **Colour meanings still follow the precedence in "Tokens":** a kind colour is a category colour (lowest), so it never fills a status badge.
+
 ### Sub-tables (lists inside a detail page)
 
 A list inside a detail page (a corpus's content, a forum's questions, a job history) is a real table, not a capped list. Any list that can grow past its default size gets the following. A silent "first N" cut-off, or a list that keeps stretching the page, is a bug.

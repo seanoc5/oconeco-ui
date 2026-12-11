@@ -294,6 +294,7 @@
 | UI-COL-09 | Type scale is 11 (labels, meta) / 12.5 (tables) / 14 (body) / 16 (section heads) / 20 (page title); nothing larger on working pages. | SK Colour and themes; POL §3 | 2026-10-07 | policy v0.2 |
 | UI-COL-10 | Reading mode (public site, forum pages, briefs, PDFs, About pages) uses its own type, measure and spacing scale (`reading-mode.md`); the working-page cap does not apply. | SK Colour and themes; POL §3 | 2026-11-08 | #35 |
 | UI-COL-11 | Native `<dialog>` and the HTML `popover` attribute for modals, menus and hover cards; Tippy only where precise positioning is needed; no Alpine. | SK Colour and themes; POL §3 | 2026-10-07 | policy v0.2 |
+| UI-COL-12 | Every kind of record (15: forum, corpus, topic, hierarchy, desk, collection, vocabulary; document, question, answer, comment, item, concept, term, web) has one `--kind-<key>` / `--kind-<key>-bg` token pair in every theme and one icon, drawn by `oconeco/type-chip`, `Cell.recordKind` and `js/type-chip.js`; Places are cool hues with square-ish chips, Content warm hues with pill chips; an app maps its own `type` keys with aliases, and an unknown key is a neutral chip with its raw name. Colour is never the only signal (icon and label too). | POL §5 Record kinds; LIB Record kinds | 2026-12-10 | oconeco-ui#234 |
 
 ## Word clouds (VIZ)
 

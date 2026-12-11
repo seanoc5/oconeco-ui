@@ -19,6 +19,7 @@ seanoc5/corpusminder-spring#1339 phase 5, with its git history.
 | Themes | CSS `static/oconeco/css/themes.css`, Kotlin `com.oconeco.ui.theme.{OconEcoTheme,OconEcoThemes}`, fragment `templates/oconeco/theme-picker.html`; see "Themes" below | the app's default theme, the hidden list, the saved choice in its own `user_settings`, the POST endpoint |
 | Source label (#127) | fragment `templates/oconeco/source-label.html` (`sourceLabel(source, from, off)`), CSS `static/oconeco/css/source-label.css`; see "Source label" below | which setting is inherited, the `from` text, the override / revert buttons |
 | Cause-first differences (#145) | fragment `templates/oconeco/cause.html` (`classChip(cls)`, `shareBar(share, cls)`, `coverage(explained, unexplained)`), CSS `static/oconeco/css/cause.css`; see "Cause pieces" below | ranking, shares, samples, the unexplained remainder, the three drill-down pages and the CSV |
+| Record kinds (#234) | `com.oconeco.ui.kind.RecordKinds`, `Cell.recordKind(...)`, fragment `templates/oconeco/type-chip.html` (`chip`, `bare`), CSS `static/oconeco/css/type-chip.css`, JS `static/oconeco/js/type-chip.js`, tokens `--kind-*` in `themes.css`; see "Record kinds" below | the mapping from the app's own `type` keys to a kind, the two tags in the layout |
 | Hover card | fragment `templates/oconeco/hover-card.html`, JS `static/oconeco/js/hover-card.js` | the data at each call site |
 | Empty and notice (#130) | fragment `templates/oconeco/empty.html`: `empty(...)` for a section with nothing in it, `notice(tone, message, actionLabel, actionHref, actionHxGet, actionHxTarget)` for one that is broken (`error`, role alert) or blocked (`warn`, role status); see the fragment comment | the message wording, the one action, and the region URL for Retry |
 | Job progress (#72) | `com.oconeco.ui.job.{JobProgress,JobProgressState}`, fragment `templates/oconeco/job-progress.html` (`jobProgress(id, job)`); see policy section 5 "Long-running job status" | the job record (counts, `lastProgressAt`, error text), the poll endpoint, the results link |
@@ -607,6 +608,39 @@ cells = mapOf("vis" to Cell.visibility(forum.visibility.name))
 - **Colour:** `--vis-private` is defined in every theme in `themes.css` and mapped as `--color-vis-private`; an app that copies the `@theme inline` block adds the one line `--color-vis-private: var(--vis-private);`. `ThemesCssContrastTest` checks it at 4.5:1 on every surface.
 - **New state:** add one `th:case` line in `visibility.html` (key, label, colour utility, an `entity-icons` name; add the icon there if needed). An unknown or new enum value shows its raw name in muted text; null/blank shows a dash.
 - **ui-kit:** the lib has no ui-kit page. Add a "Visibility" row to each app's `/admin/ui-kit` that calls `oconeco/visibility :: glyph('PRIVATE')`, `'PUBLIC'` and `'UNLISTED'` (the unknown case). `VisibilityGlyphFragmentTest` and `test/visibility-callers.html` show the exact calls.
+
+## Record kinds: one colour and one icon per kind of record (oconeco-ui#234)
+
+Every kind of record an app lists (forum, corpus, topic ...) has one colour pair and one small icon, defined once here and used everywhere: the command palette (rows and group headers), table cells, badges, links. Operator 2026-12-10: "color code result types (and cminder 'things' in general)".
+
+**The 15 kinds, in two families that read apart without a header** (same split as the palette's Places and Content tabs, oconeco-ui#232):
+
+| Family | Look | Kinds (key → icon) |
+|---|---|---|
+| **Places** (containers you go to) | cool hues (teal to indigo), square-ish chip | `forum` (messages), `corpus` (library), `topic` (hash), `hierarchy` (network; "Concept hierarchy"), `desk` (briefcase; "Swarm desk"), `collection` (layers), `vocabulary` (open book) |
+| **Content** (what you read or work on) | warm hues (gold, red, magenta, purple), pill chip | `document` (files), `question` (circle-help), `answer` (reply), `comment` (speech bubble), `item` (clipboard list), `concept` (lightbulb; "Concept node"), `term` (letter T), `web` (link) |
+
+Colour is never the only signal: every chip also has the icon, the label (visible, or in a hover card / sr-only text) and, for family, the corner shape. `web` is a link icon, not a globe, because the globe already means "public" (visibility glyph).
+
+- **Tokens:** `--kind-<key>` (text and icon) and `--kind-<key>-bg` (chip fill) for each key, in every theme of `themes.css` (the three value sets: the shared light block, `night`, `high-contrast`), mapped as `--color-kind-<key>` and `--color-kind-<key>-bg` so Tailwind has `text-kind-forum` and `bg-kind-forum-bg`. An app that copies the `@theme inline` block adds the 30 mapping lines. `ThemesCssContrastTest` holds every text on every page surface and on its own fill to 4.5:1 in every theme. These are *record* kinds; the older `--type-*` tokens (`ContentTypeGlyphs`) colour a *document's* content type (PDF, email) and are unchanged.
+- **Load it:** `<link rel="stylesheet" href="/oconeco/css/type-chip.css">` after `themes.css`, and `<script src="/oconeco/js/type-chip.js" defer></script>` before `command-palette.js` where the palette runs (the palette uses it when present and draws nothing extra when not).
+- **Server side (Kotlin / Thymeleaf):** `Cell.recordKind(type)` is a chip cell (icon + label); `Cell.recordKind(type, iconOnly = true)` is the narrow glyph cell (icon in the kind colour, label in a hover card). In a plain template: `<span th:replace="~{oconeco/type-chip :: chip('forum', 'Forum', 'place', 'forum')}"></span>`, or `bare(...)` for icon and label with no fill (group headers, inline links). `RecordKinds.forKey(key, aliases)` returns the label, family and icon to pass.
+- **Client side:** `OconecoTypeChip.chip(key, { aliases, bare, iconOnly, silent, label })` returns the chip element (or `null` for a key that is not a kind, unless `neutral: true`); `OconecoTypeChip.resolve(key, aliases)` and `keyOf(row, aliases)` look a key up.
+- **Command palette:** a result row whose `type` (or `kind`) is a kind gets a leading icon in the kind colour; a group header whose key is a kind (`forum`, `question`, `web` ...) gets the icon and the colour, between the chevron and the label. Rows and headers with no known kind are unchanged, so an older server shows no difference. The palette never reorders or regroups because of it.
+
+**How an app maps its own kinds to the tokens.** The kind list is the lib's; the names are the app's. corpusminder's `type` keys already match (`concept_node`, `concept_hierarchy`, `swarm_desk` and `web_result` are built-in spellings). An app with other words maps them once, server side, and passes the map wherever it builds a chip:
+
+```kotlin
+val APP_KINDS = mapOf("thread" to "topic", "task" to "item", "glossary_term" to "term")
+Cell.recordKind(row.type, APP_KINDS)            // table cell
+RecordKinds.forKey(row.type, APP_KINDS)         // label, family, icon for a template
+```
+
+For the palette, put the same map on the input: `data-omnibar-kind-aliases='{"thread":"topic","task":"item"}'`. A key nobody maps shows a neutral dashed chip with its raw name (`Cell.recordKind("Podcast")`), never blank. Keys match case-insensitively with spaces and dashes folded to `_`.
+
+**Adding a kind** (rare; the list is deliberately small): one `k(...)` line in `RecordKinds.kt`, the same entry in `js/type-chip.js`, an icon `th:case` in `entity-icons.html` (the JS holds a copy of its markup), one `--kind-<key>` and `--kind-<key>-bg` pair in each of the three value sets of `themes.css` plus their two `@theme` lines, and one rule in `type-chip.css`. `tests/js/type-chip.test.js` and `ThemesCssContrastTest` fail until all of them agree. Pick the hue from the family's band (Places 160°–260°, Content 290°–65°).
+
+- **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add a "Record kinds" section there with two rows (Places, Content) of `Cell.recordKind(key)` for all 15 keys, a row of the same with `iconOnly = true`, one `bare` chip, and one unknown key (`Podcast`) for the neutral case; view it in the three supported themes. `TypeChipFragmentTest` and `test/type-chip-callers.html` show the exact calls, and `tests/js/fixtures/type-chip.html` renders the same grid for a visual check (`docs/evidence/iss-234/chips-three-themes.png`).
 
 ## Template lint: `whitespace-pre*` on containers (oconeco-ui#160)
 

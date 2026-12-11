@@ -1,5 +1,6 @@
 package com.oconeco.ui.table
 
+import com.oconeco.ui.kind.RecordKinds
 import org.springframework.data.domain.Page
 import org.springframework.web.util.HtmlUtils
 import org.springframework.web.util.UriComponentsBuilder
@@ -221,6 +222,23 @@ data class Cell(val kind: CellKind, val text: String? = null, val html: String? 
             if (type.isNullOrBlank()) return empty()
             val g = ContentTypeGlyphs.forKey(type)
             return glyph(ContentTypeGlyphs.normalize(type), g.label, g.colorToken, g.icon)
+        }
+
+        /**
+         * Record-kind cell (issue #234): the app's [type] key (a forum, a question, a term ...) as the shared
+         * [RecordKinds] chip, icon plus label in the kind's `--kind-*` colours. [aliases] maps the app's own
+         * keys to a kind (see [RecordKinds.forKey]); an unmapped key is a neutral chip with its raw name.
+         * [iconOnly] gives the compact `oconeco/glyph` cell instead (icon in the kind colour, label in a hover
+         * card) for a narrow Type column. Blank or null renders the muted dash.
+         */
+        @JvmOverloads
+        fun recordKind(type: String?, aliases: Map<String, String> = emptyMap(), iconOnly: Boolean = false): Cell {
+            if (type.isNullOrBlank()) return empty()
+            val kind = RecordKinds.forKey(type, aliases)
+            if (iconOnly) return glyph(kind.key, kind.label, kind.colorToken, kind.icon)
+            val key = if (kind.known) kind.key else ""
+            val icon = kind.icon.filter { it in 'a'..'z' || it in '0'..'9' || it == '-' }
+            return fragment("oconeco/type-chip :: chip('$key', '${literalSafe(kind.label)}', '${kind.family.key}', '$icon')")
         }
 
         /**

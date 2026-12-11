@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>type-chip fixture</title>
+<!-- oconeco-ui#234: every record kind as a chip, bare chip and icon-only chip, in three themes, plus an unknown kind.
+     Built by js/type-chip.js (the same markup oconeco/type-chip.html renders on the server). -->
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/type-chip.css">
+<script src="../../../oconeco-ui-lib/src/main/resources/static/oconeco/js/type-chip.js"></script>
+<style>
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; }
+  section { padding: 12px 16px; background: var(--page); color: var(--ink); }
+  section > div { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 6px 0; }
+  h2 { margin: 0 0 4px; font-size: 13px; color: var(--ink-muted); }
+  .row-label { width: 5.5rem; font-size: 12px; color: var(--ink-muted); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+<body>
+<script>
+  ['charcoal', 'night', 'high-contrast'].forEach(function (theme) {
+    var sec = document.createElement('section');
+    sec.setAttribute('data-theme', theme);
+    sec.innerHTML = '<h2>' + theme + '</h2>';
+    function row(label, family, opts) {
+      var d = document.createElement('div');
+      d.innerHTML = '<span class="row-label">' + label + '</span>';
+      Object.keys(OconecoTypeChip.KINDS).filter(function (k) { return !family || OconecoTypeChip.KINDS[k].family === family; })
+        .forEach(function (k) { d.appendChild(OconecoTypeChip.chip(k, opts)); });
+      sec.appendChild(d);
+      return d;
+    }
+    row('Places', 'place', {});
+    row('Content', 'content', {});
+    row('Bare', null, { bare: true });
+    row('Icon only', null, { iconOnly: true });
+    var other = document.createElement('div');
+    other.innerHTML = '<span class="row-label">Unknown</span>';
+    other.appendChild(OconecoTypeChip.chip('Podcast', { neutral: true }));
+    sec.appendChild(other);
+    document.body.appendChild(sec);
+  });
+</script>
+</body>
