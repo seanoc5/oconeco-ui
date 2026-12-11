@@ -25,11 +25,13 @@ async function open(page, testInfo, opts = {}) {
       const offset = Number(u.searchParams.get('offset') || 0);
       const g = u.searchParams.get('group');
       const pool = g === 'PLACE' ? PLACES : g === 'CONTENT' ? CONTENT : PLACES.flatMap((r, i) => [r, CONTENT[i]]);
-      const exact = !offset && opts.exact ? [opts.exact] : [];
-      const rows = exact.concat(pool.slice(offset, offset + limit));
+      // An exact match is one of the ranked rows, first of them: it counts against limit and offset like any row
+      // (EntityJumpPaletteService: candidates.drop(skip).take(limit)); it never rides on top of a full page.
+      const ranked = opts.exact && (!g || g === opts.exact.group) ? [opts.exact].concat(pool) : pool;
+      const rows = ranked.slice(offset, offset + limit);
       if (!paged) { return route.fulfill({ json: { status: 'ok', results: rows } }); }
-      const more = (list) => offset + limit < list.length;
-      const hasMore = g ? { [g]: more(g === 'PLACE' ? PLACES : CONTENT) } : { PLACE: more(pool), CONTENT: more(pool) };
+      const more = offset + limit < ranked.length;
+      const hasMore = g ? { [g]: more } : { PLACE: more, CONTENT: more };
       return route.fulfill({ json: { status: 'ok', results: rows, hasMore, hasMoreAny: Object.values(hasMore).some(Boolean), offset } });
     }
     if (p === '/api/v1/query/omnibar') {
@@ -119,6 +121,20 @@ test('an exact id match is pinned on top in both layouts', async ({ page }, test
   await expect(rows(page).first()).toContainText('Exact 850a');
   await page.locator('#heuresis-layout-grouped').click();
   await expect(rows(page).first()).toContainText('Exact 850a');
+});
+
+test('Flat: with an exact match on page one, Load more continues with the next row (none skipped, none repeated)', async ({ page }, testInfo) => {
+  const exact = { type: 'ITEM', id: 850, title: 'Exact 850a', route: '/items/850', exact: true, group: 'CONTENT' };
+  const urls = await open(page, testInfo, { exact });
+  await expect(rows(page)).toHaveCount(20);
+  await clickMore(page);
+  await expect(rows(page)).toHaveCount(40);
+  const titles = (await rows(page).allInnerTexts()).map((t) => t.trim());
+  const expected = PLACES.flatMap((r, i) => [r, CONTENT[i]]).slice(0, 39).map((r) => r.title);
+  expected.unshift(exact.title);
+  expected.forEach((title, i) => expect(titles[i]).toContain(title));
+  // the server counted the pinned row, so page two starts at the number of rows page one held
+  expect(urls.some((u) => /offset=20(&|$)/.test(u))).toBe(true);
 });
 
 test('an older server (no group, no paging): rows still show and Load more is hidden', async ({ page }, testInfo) => {
