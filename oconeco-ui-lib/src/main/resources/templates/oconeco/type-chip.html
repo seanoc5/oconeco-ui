@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/type-chip (issue #234): a record kind (forum, question, term ...) as a small coloured chip, icon
+ first, then the label. The colours are the `--kind-*` theme tokens, picked by css/type-chip.css from
+ data-kind; the icon is an oconeco/entity-icons entry. Colour is never the only signal: the icon is always
+ there and the label is visible (full) or read out (bare / iconOnly).
+
+   chip(key, label, family, icon)       icon + visible label, filled
+   bare(key, label, family, icon)       icon + visible label, no fill or border (group headers, inline links)
+
+ Look the arguments up with RecordKinds.forKey(appKey, aliases) (Kotlin: Cell.recordKind(...) does it) -- an
+ unmapped key is a neutral chip (family "neutral", icon "dot"), never blank. Table icon-only cells use
+ Cell.recordKind(key, iconOnly = true), which is a oconeco/glyph cell (hover card) in the same token.
+ key and family go in data attributes only; CSS ignores a value it does not know and draws the neutral chip.
+-->
+<span th:fragment="chip(key, label, family, icon)" class="type-chip"
+      th:attr="data-kind=${key},data-family=${family}">
+    <th:block th:insert="~{oconeco/entity-icons :: icon(${icon})}"></th:block>
+    <span th:text="${label}">Forum</span>
+</span>
+
+<span th:fragment="bare(key, label, family, icon)" class="type-chip type-chip-bare"
+      th:attr="data-kind=${key},data-family=${family}">
+    <th:block th:insert="~{oconeco/entity-icons :: icon(${icon})}"></th:block>
+    <span th:text="${label}">Forum</span>
+</span>
+</body>
+</html>

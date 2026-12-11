@@ -31,6 +31,11 @@
  *                   --type-note --type-other --type-document --type-blog --type-forum --type-social
  *                   --type-image --type-data --type-code (glyph colours for a categorical Type column;
  *                   ContentTypeGlyphs / Cell.glyph, policy section 5 "Glyph cells")
+ *   record kind     --kind-<k> and --kind-<k>-bg (fg and chip fill) for the 15 kinds forum corpus topic hierarchy
+ *                   desk collection vocabulary (Places, cool hues) and document question answer comment item
+ *                   concept term web (Content, warm hues). One pair per kind, defined once here and drawn by
+ *                   css/type-chip.css, RecordKinds and the palette (issue #234; policy section 5 "Record kinds").
+ *                   Not the --type-* tokens above: those colour a document's content type (a PDF, an email).
  *   left menu       --sidebar-bg --sidebar-hover --sidebar-ink --sidebar-muted
  *                   --sidebar-active-bg --sidebar-active-ink
  *   header          --header-bg --header-ink --header-muted
@@ -88,6 +93,36 @@
   --color-type-image: var(--type-image);
   --color-type-data: var(--type-data);
   --color-type-code: var(--type-code);
+  --color-kind-forum: var(--kind-forum);
+  --color-kind-forum-bg: var(--kind-forum-bg);
+  --color-kind-corpus: var(--kind-corpus);
+  --color-kind-corpus-bg: var(--kind-corpus-bg);
+  --color-kind-topic: var(--kind-topic);
+  --color-kind-topic-bg: var(--kind-topic-bg);
+  --color-kind-hierarchy: var(--kind-hierarchy);
+  --color-kind-hierarchy-bg: var(--kind-hierarchy-bg);
+  --color-kind-desk: var(--kind-desk);
+  --color-kind-desk-bg: var(--kind-desk-bg);
+  --color-kind-collection: var(--kind-collection);
+  --color-kind-collection-bg: var(--kind-collection-bg);
+  --color-kind-vocabulary: var(--kind-vocabulary);
+  --color-kind-vocabulary-bg: var(--kind-vocabulary-bg);
+  --color-kind-document: var(--kind-document);
+  --color-kind-document-bg: var(--kind-document-bg);
+  --color-kind-question: var(--kind-question);
+  --color-kind-question-bg: var(--kind-question-bg);
+  --color-kind-answer: var(--kind-answer);
+  --color-kind-answer-bg: var(--kind-answer-bg);
+  --color-kind-comment: var(--kind-comment);
+  --color-kind-comment-bg: var(--kind-comment-bg);
+  --color-kind-item: var(--kind-item);
+  --color-kind-item-bg: var(--kind-item-bg);
+  --color-kind-concept: var(--kind-concept);
+  --color-kind-concept-bg: var(--kind-concept-bg);
+  --color-kind-term: var(--kind-term);
+  --color-kind-term-bg: var(--kind-term-bg);
+  --color-kind-web: var(--kind-web);
+  --color-kind-web-bg: var(--kind-web-bg);
   --color-sidebar-bg: var(--sidebar-bg);
   --color-sidebar-hover: var(--sidebar-hover);
   --color-sidebar-ink: var(--sidebar-ink);
@@ -137,6 +172,36 @@
   --type-image: #1F6B2A;
   --type-data: #715500;
   --type-code: #6E2FA0;
+  --kind-forum: #186267;
+  --kind-forum-bg: #DEF5F7;
+  --kind-corpus: #1D5F7C;
+  --kind-corpus-bg: #DEEFF7;
+  --kind-topic: #176356;
+  --kind-topic-bg: #DEF7F3;
+  --kind-hierarchy: #3040CF;
+  --kind-hierarchy-bg: #DEE1F7;
+  --kind-desk: #4030CF;
+  --kind-desk-bg: #E1DEF7;
+  --kind-collection: #225991;
+  --kind-collection-bg: #DEEBF7;
+  --kind-vocabulary: #2A52B2;
+  --kind-vocabulary-bg: #DEE6F7;
+  --kind-document: #5F580C;
+  --kind-document-bg: #F7F5DE;
+  --kind-question: #A82815;
+  --kind-question-bg: #F7E2DE;
+  --kind-answer: #8D4311;
+  --kind-answer-bg: #F7E8DE;
+  --kind-comment: #AC1552;
+  --kind-comment-bg: #F7DEE8;
+  --kind-item: #71500E;
+  --kind-item-bg: #F7EFDE;
+  --kind-concept: #9A139A;
+  --kind-concept-bg: #F7DEF7;
+  --kind-term: #A31478;
+  --kind-term-bg: #F7DEEF;
+  --kind-web: #AC1529;
+  --kind-web-bg: #F7DEE2;
   --header-ink: #FFFFFF;
 }
 
@@ -315,6 +380,36 @@
   --type-image: #8FD694;
   --type-data: #E8C170;
   --type-code: #D4A5F5;
+  --kind-forum: #B4E1E4;
+  --kind-forum-bg: #225559;
+  --kind-corpus: #B4D6E4;
+  --kind-corpus-bg: #224859;
+  --kind-topic: #B4E4DC;
+  --kind-topic-bg: #225950;
+  --kind-hierarchy: #B4B9E4;
+  --kind-hierarchy-bg: #222759;
+  --kind-desk: #B9B4E4;
+  --kind-desk-bg: #272259;
+  --kind-collection: #B4CCE4;
+  --kind-collection-bg: #223D59;
+  --kind-vocabulary: #B4C2E4;
+  --kind-vocabulary-bg: #223259;
+  --kind-document: #ECE7AC;
+  --kind-document-bg: #595422;
+  --kind-question: #ECB4AC;
+  --kind-question-bg: #592922;
+  --kind-answer: #ECC6AC;
+  --kind-answer-bg: #593822;
+  --kind-comment: #ECACC6;
+  --kind-comment-bg: #592238;
+  --kind-item: #ECD7AC;
+  --kind-item-bg: #594622;
+  --kind-concept: #ECACEC;
+  --kind-concept-bg: #592259;
+  --kind-term: #ECACD9;
+  --kind-term-bg: #592248;
+  --kind-web: #ECACB4;
+  --kind-web-bg: #592229;
   --sidebar-bg: #0B0E12;
   --sidebar-hover: #171B21;
   --sidebar-ink: #E6E9ED;
@@ -369,6 +464,36 @@
   --type-image: #0B4F12;
   --type-data: #5C4300;
   --type-code: #4B1A7A;
+  --kind-forum: #11474A;
+  --kind-forum-bg: #F1F8F9;
+  --kind-corpus: #15465B;
+  --kind-corpus-bg: #F1F6F9;
+  --kind-topic: #10463D;
+  --kind-topic-bg: #F1F9F8;
+  --kind-hierarchy: #2632A1;
+  --kind-hierarchy-bg: #F1F2F9;
+  --kind-desk: #3528A9;
+  --kind-desk-bg: #F2F1F9;
+  --kind-collection: #19426B;
+  --kind-collection-bg: #F1F5F9;
+  --kind-vocabulary: #1F3D84;
+  --kind-vocabulary-bg: #F1F3F9;
+  --kind-document: #443F08;
+  --kind-document-bg: #F9F8F1;
+  --kind-question: #7B1D0F;
+  --kind-question-bg: #F9F2F1;
+  --kind-answer: #68320D;
+  --kind-answer-bg: #F9F4F1;
+  --kind-comment: #7F103C;
+  --kind-comment-bg: #F9F1F4;
+  --kind-item: #563D0B;
+  --kind-item-bg: #F9F6F1;
+  --kind-concept: #710E71;
+  --kind-concept-bg: #F9F1F9;
+  --kind-term: #7B0F5A;
+  --kind-term-bg: #F9F1F6;
+  --kind-web: #7F101F;
+  --kind-web-bg: #F9F1F2;
   --sidebar-bg: #000000;
   --sidebar-hover: #1A1A1A;
   --sidebar-ink: #FFFFFF;

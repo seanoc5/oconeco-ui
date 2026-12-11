@@ -439,7 +439,7 @@
         var rows = [];
         (groups || []).forEach(function (group) {
             (group.items || []).forEach(function (item) {
-                rows.push({ kind: 'search', item: { title: item.title, snippet: item.snippet, route: item.url, channel: item.channel, group: group.key, domain: item.domain || null } });
+                rows.push({ kind: 'search', item: { title: item.title, snippet: item.snippet, route: item.url, channel: item.channel, group: group.key, type: item.type || null, domain: item.domain || null } });
             });
         });
         if (discoverUrl) {
@@ -1123,6 +1123,51 @@
         badge.setAttribute('data-hue', String(hash % HEURESIS_CHIP_HUES));
     }
 
+    // --- Record-kind colour and icon (oconeco-ui#234) ---
+    // The row's / group's kind (the server's `type` key, mapped by an app through data-omnibar-kind-aliases='{"task":"item"}'
+    // on the input) gets its icon in the kind's --kind-* colour. All of it comes from js/type-chip.js + css/type-chip.css and is
+    // skipped when either is absent or the key is not a known kind, so an app or an older server sees no change. These helpers
+    // only decorate an already-built row or header; they never change how rows are built, ordered or selected.
+    var kindAliasesCache = null;
+    function kindAliases() {
+        if (kindAliasesCache === null) {
+            kindAliasesCache = {};
+            try {
+                var optionsEl = document.getElementById('command-palette-input'); // the omnibar's other data-omnibar-* options live here too
+                var raw = optionsEl && optionsEl.getAttribute('data-omnibar-kind-aliases');
+                var parsed = raw ? JSON.parse(raw) : null;
+                if (parsed && typeof parsed === 'object') { kindAliasesCache = parsed; }
+            } catch (e) { /* a bad attribute means no aliases */ }
+        }
+        return kindAliasesCache;
+    }
+
+    /** Puts the kind's icon in front of a row. [textSaysKind]: the row already shows a type word, so the icon is silent for screen readers. */
+    function decorateKindRow(li, item, textSaysKind) {
+        var chips = window.OconecoTypeChip;
+        if (!chips || !li || !li.firstChild) { return; }
+        var key = chips.keyOf(item, kindAliases());
+        var icon = key ? chips.chip(key, { aliases: kindAliases(), iconOnly: true, silent: !!textSaysKind }) : null;
+        if (!icon) { return; }
+        li.firstChild.classList.add('flex-1'); // keeps the title left and the badge right with a third item in the flex row
+        li.insertBefore(icon, li.firstChild);
+    }
+
+    /** Colours a group header in its kind and puts the icon between the chevron and the label (the label stays the button's last child). */
+    function decorateKindHeader(groupUl, key) {
+        var chips = window.OconecoTypeChip;
+        var header = groupUl && groupUl.parentNode && groupUl.parentNode.previousSibling;
+        var button = header && header.querySelector && header.querySelector('button');
+        if (!chips || !button || button.children.length < 2) { return; }
+        var kind = chips.resolve(key, kindAliases());
+        var icon = kind.known ? chips.chip(kind.key, { aliases: kindAliases(), iconOnly: true, silent: true }) : null;
+        if (!icon) { return; }
+        button.insertBefore(icon, button.lastChild);
+        button.style.color = 'var(--kind-' + kind.key + ')';
+        header.dataset.kind = kind.key;
+        header.dataset.family = kind.family;
+    }
+
     function isActionEntry(entry) {
         return !!entry && String(entry.kind || '').toUpperCase() === 'ACTION';
     }
@@ -1692,6 +1737,7 @@
                 return;
             }
             var recordLi = createRecordRow(result.item, index);
+            decorateKindRow(recordLi, result.item, true);
             bindRow(recordLi, result, index);
             if (shorthandActive) {
                 jumpGroup = jumpGroup || appendGroup('Jump');
@@ -2068,9 +2114,11 @@
             var flatIndex = 0;
             searchGroups.forEach(function (group) {
                 var wrapper = appendGroup(groupLabel(group), group.label);
+                decorateKindHeader(wrapper, group.key);
                 group.items.forEach(function () {
                     var result = currentResults[flatIndex];
                     var li = createSearchRow(result, flatIndex);
+                    decorateKindRow(li, result.item, false);
                     bindRow(li, result, flatIndex);
                     wrapper.appendChild(li);
                     flatIndex++;

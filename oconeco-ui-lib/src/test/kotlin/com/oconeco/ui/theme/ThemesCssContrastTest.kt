@@ -1,5 +1,6 @@
 package com.oconeco.ui.theme
 
+import com.oconeco.ui.kind.RecordKinds
 import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -67,7 +68,7 @@ class ThemesCssContrastTest {
         "sidebar-bg", "sidebar-hover", "sidebar-ink", "sidebar-muted", "sidebar-active-bg", "sidebar-active-ink",
         "header-bg", "header-ink", "header-muted",
         "stripe-1", "stripe-2", "stripe-3",
-    )
+    ) + RecordKinds.TOKENS.filter { it.startsWith("kind-") }.sorted() // record-kind text + fill pairs (issue #234)
 
     /**
      * The pairs are DERIVED, not hand-listed, so a new token or background cannot slip past.
@@ -77,7 +78,8 @@ class ThemesCssContrastTest {
      */
     private val contentText = listOf("ink", "ink-muted", "label", "link", "accent", "ok", "warn", "bad", "vis-private",
         "type-webpage", "type-article", "type-pdf", "type-video", "type-email", "type-github", "type-note", "type-other",
-        "type-document", "type-blog", "type-forum", "type-social", "type-image", "type-data", "type-code")
+        "type-document", "type-blog", "type-forum", "type-social", "type-image", "type-data", "type-code") +
+        RecordKinds.MAP.keys.map { "kind-$it" }
     private val contentBackgrounds = listOf("page", "surface", "surface-2", "band", "accent-soft", "row-hover", "row-selected")
     private val statusFills = mapOf("ok" to "ok-soft", "warn" to "warn-soft", "bad" to "bad-soft")
 
@@ -86,6 +88,8 @@ class ThemesCssContrastTest {
         for ((fg, bg) in statusFills) add(fg to bg)
         add("ink" to "ok-soft"); add("ink" to "warn-soft"); add("ink" to "bad-soft")
         add("accent-ink" to "accent")
+        // A record-kind chip draws its text on its own fill (issue #234); the text also reaches 4.5:1 on every page surface above.
+        for (k in RecordKinds.MAP.keys) add("kind-$k" to "kind-$k-bg")
         for (fg in listOf("sidebar-ink", "sidebar-muted")) for (bg in listOf("sidebar-bg", "sidebar-hover")) add(fg to bg)
         add("sidebar-active-ink" to "sidebar-active-bg")
         for (fg in listOf("header-ink", "header-muted")) add(fg to "header-bg")
@@ -139,6 +143,14 @@ class ThemesCssContrastTest {
     fun `the at-theme mapping covers every token`() {
         for (token in requiredTokens) {
             assertTrue("--color-$token: var(--$token);" in css, "@theme inline lacks a mapping for --$token")
+        }
+    }
+
+    @Test
+    fun `every theme defines every token the record-kind map uses (issue 234)`() {
+        for ((id, tokens) in themes) {
+            val missing = RecordKinds.TOKENS.filter { it.startsWith("kind-") && it !in tokens }
+            assertTrue(missing.isEmpty(), "theme $id lacks record-kind tokens: $missing")
         }
     }
 
