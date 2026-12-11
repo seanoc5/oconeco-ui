@@ -1737,7 +1737,7 @@
                 return;
             }
             var recordLi = createRecordRow(result.item, index);
-            decorateKindRow(recordLi, result.item, true);
+            decorateKindRow(recordLi, result.item, !result.item.context); // the badge shows context when set, so only then is the type word absent from the text
             bindRow(recordLi, result, index);
             if (shorthandActive) {
                 jumpGroup = jumpGroup || appendGroup('Jump');

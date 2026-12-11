@@ -93,6 +93,32 @@ test('palette rows of a known kind get a leading coloured icon; unknown and web-
   expect(colour).toBe(want);
 });
 
+// Record rows (the server's entity-jump rows, not search rows): the right-hand badge shows `context` when there is one, else `type`.
+test('a record row with a context exposes its kind to assistive tech; one without does not announce it twice', async ({ page }, testInfo) => {
+  await page.route('**/api/**', (route) => {
+    const p = new URL(route.request().url()).pathname;
+    if (p === '/api/nav/palette') return route.fulfill({ json: { entries: [], entityJump: true }, headers: { ETag: '"v1"' } });
+    if (p === '/api/nav/palette/entities') {
+      return route.fulfill({ json: { status: 'ok', results: [
+        { type: 'question', id: 1, title: 'With context', context: 'Yoga forum', route: '/q/1' },
+        { type: 'question', id: 2, title: 'No context', route: '/q/2' } ] } });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.goto(fixtureUrl('omnibar.html', testInfo));
+  await expect(page.locator('#command-palette-mode-chip')).not.toBeEmpty();
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('abc');
+  const rows = page.locator('#command-palette-results [role="option"]', { hasText: /context/i });
+  await expect(rows).toHaveCount(2);
+  // the badge says "Yoga forum", so nothing else in the text names the kind: the icon must carry it
+  const loud = rows.nth(0).locator('.type-chip');
+  await expect(loud).not.toHaveAttribute('aria-hidden', 'true');
+  await expect(loud).toHaveText('Question');
+  // the badge says "question", so the icon stays silent instead of announcing it twice
+  await expect(rows.nth(1).locator('.type-chip')).toHaveAttribute('aria-hidden', 'true');
+});
+
 test('a group whose key is a kind gets its icon and colour; the label stays the last child and collapse still works', async ({ page }, testInfo) => {
   await open(page, testInfo);
   const toggle = (label) => page.locator('#command-palette-results .oc-group-toggle', { hasText: label });
