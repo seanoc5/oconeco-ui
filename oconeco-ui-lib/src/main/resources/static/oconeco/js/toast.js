@@ -31,22 +31,26 @@ window.toast = (function() {
     const TYPES = {
         success: {
             icon: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>',
-            bgClass: 'bg-ok-soft',
+            bgClass: 'bg-ok',
+            textClass: 'text-surface',
             borderClass: 'border-ok'
         },
         error: {
             icon: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>',
-            bgClass: 'bg-bad-soft',
+            bgClass: 'bg-bad',
+            textClass: 'text-surface',
             borderClass: 'border-bad'
         },
         warning: {
             icon: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>',
-            bgClass: 'bg-warn-soft',
+            bgClass: 'bg-warn',
+            textClass: 'text-surface',
             borderClass: 'border-warn'
         },
         info: {
             icon: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
-            bgClass: 'bg-accent-soft',
+            bgClass: 'bg-accent',
+            textClass: 'text-accent-ink',
             borderClass: 'border-accent'
         }
     };
@@ -93,7 +97,7 @@ window.toast = (function() {
         // Create toast element
         const toast = document.createElement('div');
         toast.id = id;
-        toast.className = 'pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg text-ink text-sm border toast-enter ' + config.bgClass + ' ' + config.borderClass;
+        toast.className = 'pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg text-sm border toast-enter ' + config.textClass + ' ' + config.bgClass + ' ' + config.borderClass;
         const parts = [
             '<div class="flex-shrink-0">' + config.icon + '</div>',
             '<div class="flex-1 font-medium">' + escapeHtml(message) + '</div>'
@@ -103,7 +107,7 @@ window.toast = (function() {
             parts.push('<button type="button" class="flex-shrink-0 font-semibold underline hover:no-underline" data-toast-action>' + escapeHtml(action.label) + '</button>');
         }
         parts.push(
-            '<button type="button" class="flex-shrink-0 p-1 rounded hover:bg-ink/10 transition-colors" onclick="window.toast.dismiss(\'' + id + '\')">',
+            '<button type="button" class="flex-shrink-0 p-1 rounded hover:bg-surface/20 transition-colors" onclick="window.toast.dismiss(\'' + id + '\')">',
             '  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>',
             '</button>'
         );
@@ -207,7 +211,7 @@ window.toast = (function() {
                 const item = document.createElement('div');
                 item.className = 'px-4 py-3 border-b border-hairline hover:bg-surface-2 flex items-start gap-3';
                 item.innerHTML = [
-                    '<div class="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-ink ' + config.bgClass + '">',
+                    '<div class="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ' + config.textClass + ' ' + config.bgClass + '">',
                     config.icon.replace('w-5 h-5', 'w-4 h-4'),
                     '</div>',
                     '<div class="flex-1 min-w-0">',

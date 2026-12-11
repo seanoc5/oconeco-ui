@@ -416,11 +416,11 @@
             groups.get(scope).forEach(function (binding) {
                 var keysHtml = binding.keys.length
                     ? binding.keys.map(function (seq) {
-                        return '<kbd class="text-xs border border-line rounded px-1.5 py-0.5 text-ink-muted bg-surface-2">' + formatKeySeq(seq) + '</kbd>';
+                        return '<kbd class="text-xs border border-line rounded px-1.5 py-0.5 text-ink bg-surface-2">' + formatKeySeq(seq) + '</kbd>';
                     }).join('')
                     : '<span class="text-xs text-ink-muted">Unbound</span>';
                 html += '<div class="flex items-center justify-between gap-3">' +
-                    '<dt class="text-ink-muted">' + binding.label + '</dt>' +
+                    '<dt class="text-ink">' + binding.label + '</dt>' +
                     '<dd class="flex gap-1">' + keysHtml + '</dd>' +
                     '</div>';
             });
