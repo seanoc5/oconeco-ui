@@ -92,45 +92,45 @@ test('browse is parsed and independent of the modes', () => {
 test('heuresis: opt-in word; tabs follow the opted-in endpoints', () => {
     assert.equal(ctx.parseFeatures('search ask jump heuresis').heuresis, true);
     assert.equal(ctx.parseFeatures(ALL).heuresis, false);
-    assert.deepEqual(plain(ctx.heuresisTabs(ctx.parseFeatures('search ask jump heuresis')).map((t) => t.id)), ['all', 'pages', 'content', 'records', 'web', 'ask']);
-    assert.deepEqual(plain(ctx.heuresisTabs(ctx.parseFeatures('search ask heuresis')).map((t) => t.id)), ['all', 'pages', 'content', 'web', 'ask']); // Records needs jump
-    assert.deepEqual(plain(ctx.heuresisTabs(ctx.parseFeatures('ask heuresis')).map((t) => t.id)), ['all', 'pages', 'ask']); // Content needs search
-    // SAMlytics and civicstrata (no Ask endpoint): All and Pages & Actions only
-    assert.deepEqual(plain(ctx.heuresisTabs(ctx.parseFeatures('heuresis')).map((t) => t.id)), ['all', 'pages']);
+    assert.deepEqual(plain(ctx.heuresisTabs(ctx.parseFeatures('search ask jump heuresis')).map((t) => t.id)), ['all', 'places', 'content', 'web', 'ask']); // issue #232: no Records tab, Places before Content
+    assert.deepEqual(plain(ctx.heuresisTabs(ctx.parseFeatures('search ask heuresis')).map((t) => t.id)), ['all', 'places', 'content', 'web', 'ask']);
+    assert.deepEqual(plain(ctx.heuresisTabs(ctx.parseFeatures('ask heuresis')).map((t) => t.id)), ['all', 'places', 'ask']); // Content needs search
+    // SAMlytics and civicstrata (no Ask endpoint): All and Places only
+    assert.deepEqual(plain(ctx.heuresisTabs(ctx.parseFeatures('heuresis')).map((t) => t.id)), ['all', 'places']);
 });
 
-test('heuresis: modes map onto tabs; a frozen Search is Content, a records-only Command is Records', () => {
+test('heuresis: modes map onto tabs; a frozen Search is Content, any frozen Command is Places', () => {
     assert.equal(ctx.heuresisTabFor('command', false), 'all');
     assert.equal(ctx.heuresisTabFor('search', false), 'all');
     assert.equal(ctx.heuresisTabFor('search', true), 'content');
-    assert.equal(ctx.heuresisTabFor('command', true), 'pages');
-    assert.equal(ctx.heuresisTabFor('command', true, 'records'), 'records');
-    assert.equal(ctx.heuresisTabFor('command', false, 'records'), 'all'); // the filter only applies to a frozen tab
+    assert.equal(ctx.heuresisTabFor('command', true), 'places');
+    assert.equal(ctx.heuresisTabFor('command', true, 'jump'), 'places'); // `g f`: jump rows only, still the Places tab
+    assert.equal(ctx.heuresisTabFor('command', false, 'places'), 'all'); // the filter only applies to a frozen tab
     assert.equal(ctx.heuresisTabFor('ask', true), 'ask');
     // step 2b: a frozen Search with the forced-web flag is the Web tab; the flag means nothing elsewhere
     assert.equal(ctx.heuresisTabFor('search', true, null, true), 'web');
     assert.equal(ctx.heuresisTabFor('search', true, null, false), 'content');
     assert.equal(ctx.heuresisTabFor('search', false, null, true), 'all');
-    assert.equal(ctx.heuresisTabFor('command', true, null, true), 'pages');
+    assert.equal(ctx.heuresisTabFor('command', true, null, true), 'places');
 });
 
-test('heuresis: the Web tab sits between Records and Ask, needs the search word, and carries the web flag', () => {
+test('heuresis: the Web tab sits between Content and Ask, needs the search word, and carries the web flag', () => {
     const tabs = Array.from(ctx.heuresisTabs(ctx.parseFeatures('search ask jump heuresis')));
-    assert.deepEqual(plain(tabs.map((t) => t.id)), ['all', 'pages', 'content', 'records', 'web', 'ask']);
+    assert.deepEqual(plain(tabs.map((t) => t.id)), ['all', 'places', 'content', 'web', 'ask']);
     const web = tabs.find((t) => t.id === 'web');
     assert.equal(web.web, true);
     assert.equal(web.mode, 'search');
     assert.equal(web.frozen, true);
     assert.equal(tabs.find((t) => t.id === 'content').web, undefined);
-    assert.deepEqual(plain(ctx.heuresisTabs(ctx.parseFeatures('ask jump heuresis')).map((t) => t.id)), ['all', 'pages', 'records', 'ask']); // no search word, no Web
+    assert.deepEqual(plain(ctx.heuresisTabs(ctx.parseFeatures('ask jump heuresis')).map((t) => t.id)), ['all', 'places', 'ask']); // no search word, no Content and no Web
 });
 
 test('heuresis: Alt+arrows step through the tabs and wrap', () => {
     const tabs = ctx.heuresisTabs(ctx.parseFeatures('ask heuresis'));
-    assert.equal(ctx.heuresisStep(tabs, 'all', 1), 'pages');
+    assert.equal(ctx.heuresisStep(tabs, 'all', 1), 'places');
     assert.equal(ctx.heuresisStep(tabs, 'ask', 1), 'all');
     assert.equal(ctx.heuresisStep(tabs, 'all', -1), 'ask');
-    assert.equal(ctx.heuresisStep(ctx.heuresisTabs(ctx.parseFeatures('heuresis')), 'ask', 1), 'pages'); // unknown tab starts from All
+    assert.equal(ctx.heuresisStep(ctx.heuresisTabs(ctx.parseFeatures('heuresis')), 'ask', 1), 'places'); // unknown tab starts from All
 });
 
 test('heuresis: geometry centres by default and clamps a saved box onto the screen', () => {
@@ -149,7 +149,7 @@ test('glossary: opt-in word adds the mode last, the "=" prefix and a Glossary ta
     assert.equal(f.glossary, true);
     assert.deepEqual(plain(ctx.enabledModes(f)), ['command', 'search', 'ask', 'glossary']);
     assert.deepEqual(plain(ctx.enabledPrefixes(f)), { '>': 'command', '?': 'ask', '#': 'search', '=': 'glossary' });
-    assert.deepEqual(plain(ctx.heuresisTabs(f)).map((t) => t.id), ['all', 'pages', 'content', 'web', 'ask', 'glossary']);
+    assert.deepEqual(plain(ctx.heuresisTabs(f)).map((t) => t.id), ['all', 'places', 'content', 'web', 'ask', 'glossary']);
     assert.equal(ctx.heuresisTabFor('glossary', true, null, false), 'glossary');
     const off = ctx.parseFeatures(ALL);
     assert.equal(ctx.enabledPrefixes(off)['='], undefined);

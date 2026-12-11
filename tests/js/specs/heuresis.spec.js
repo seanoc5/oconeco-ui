@@ -12,6 +12,7 @@ test.afterEach(() => {
   expect(pageErrors).toEqual([]);
 });
 
+const TOPIC = { type: 'TOPIC', id: 7, title: 'Settings migration', route: '/topics/7' };
 const ENTRIES = [
   { id: 'a', name: 'Opportunities', route: '/opportunities', summary: 'Browse notices', sectionName: 'Data', keywords: 'notices contracts' },
   { id: 'b', name: 'Settings', route: '/settings', summary: 'Your settings', sectionName: 'Account', keywords: 'preferences' },
@@ -30,10 +31,11 @@ async function open(page, testInfo, opts = {}) {
       return route.fulfill({ json: { entries: ENTRIES, entityJump: true }, headers: { ETag: '"v1"' } });
     }
     if (p === '/api/nav/palette/entities') {
+      const answer = { json: { status: 'ok', results: opts.entities || [TOPIC] } };
       if (opts.entityDelayMs) {
-        return new Promise((resolve) => setTimeout(resolve, opts.entityDelayMs)).then(() => route.fulfill({ json: { status: 'ok', results: [{ type: 'TOPIC', id: 7, title: 'Settings migration', route: '/topics/7' }] } }));
+        return new Promise((resolve) => setTimeout(resolve, opts.entityDelayMs)).then(() => route.fulfill(answer));
       }
-      return route.fulfill({ json: { status: 'ok', results: [{ type: 'TOPIC', id: 7, title: 'Settings migration', route: '/topics/7' }] } });
+      return route.fulfill(answer);
     }
     if (p === '/api/v1/query/omnibar') {
       const body = JSON.parse(req.postData() || '{}');
@@ -82,17 +84,17 @@ test('Ctrl+K opens a floating dialog on All the first time, with the results ins
 
 test('tabs follow the endpoints: three with Ask only; two with none', async ({ page }, testInfo) => {
   await open(page, testInfo);
-  await expect(page.locator('#heuresis-dialog [role="tab"]')).toHaveText(['All', 'Pages & Actions', 'Ask']);
+  await expect(page.locator('#heuresis-dialog [role="tab"]')).toHaveText(['All', 'Places', 'Ask']);
   await page.unrouteAll();
   await open(page, testInfo, { features: 'heuresis' });
-  await expect(page.locator('#heuresis-dialog [role="tab"]')).toHaveText(['All', 'Pages & Actions']);
+  await expect(page.locator('#heuresis-dialog [role="tab"]')).toHaveText(['All', 'Places']);
 });
 
 test('Alt+Right/Left switch tabs; Tab moves focus instead of cycling the mode', async ({ page }, testInfo) => {
   await open(page, testInfo);
   await page.keyboard.press('Control+K');
   await page.keyboard.press('Alt+ArrowRight');
-  await expect(tab(page, 'pages')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab(page, 'places')).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Alt+ArrowRight');
   await expect(tab(page, 'ask')).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Alt+ArrowRight');
@@ -118,13 +120,13 @@ test('Esc closes it and returns focus; Ctrl+K then reopens the last tab used (Q3
   const { saves } = await open(page, testInfo);
   await page.locator('#after').focus();
   await page.keyboard.press('Control+K');
-  await page.keyboard.press('Alt+ArrowRight'); // Pages & Actions
+  await page.keyboard.press('Alt+ArrowRight'); // Places
   await page.keyboard.press('Escape');
   await expect(dialog(page)).not.toHaveAttribute('open', '');
   await expect(page.locator('#after')).toBeFocused();
   await page.keyboard.press('Control+K');
-  await expect(tab(page, 'pages')).toHaveAttribute('aria-selected', 'true');
-  await expect.poll(() => saves.filter((s) => s.tab).map((s) => s.tab)).toContain('pages');
+  await expect(tab(page, 'places')).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => saves.filter((s) => s.tab).map((s) => s.tab)).toContain('places');
   for (const s of saves) {
     expect(s.panelId).toBe('heuresis');
     expect(Object.keys(s).length).toBe(2); // one field per PUT, as the store requires
@@ -204,11 +206,11 @@ test('rows are one line with the summary after the name, and the section label i
   expect(hueAgain).toMatch(/^[0-5]$/);
 });
 
-// ---- Step 2: Content and Records tabs ----------------------------------------------------------------
+// ---- Step 2: Content tab (the Records tab is gone: its kinds split between Places and Content, #232) ----------------------------------------------------------------
 
-test('step 2: Content and Records tabs appear with the search and jump endpoints', async ({ page }, testInfo) => {
+test('step 2: the Content tab appears with the search endpoint, and there is no Records tab', async ({ page }, testInfo) => {
   await open(page, testInfo, { features: 'search ask jump heuresis' });
-  await expect(page.locator('#heuresis-dialog [role="tab"]')).toHaveText(['All', 'Pages & Actions', 'Content', 'Records', 'Web', 'Ask']);
+  await expect(page.locator('#heuresis-dialog [role="tab"]')).toHaveText(['All', 'Places', 'Content', 'Web', 'Ask']);
 });
 
 test('Content tab searches documents only (the search endpoint), not screens', async ({ page }, testInfo) => {
@@ -222,22 +224,36 @@ test('Content tab searches documents only (the search endpoint), not screens', a
   expect(calls).toContain('/api/v1/query/omnibar');
 });
 
-test('Records tab lists only record rows, and says what to type when the box is empty', async ({ page }, testInfo) => {
-  await open(page, testInfo, { features: 'search ask jump heuresis' });
+const QUESTION = { type: 'QUESTION', id: 9, title: 'Settings question', route: '/questions/9' };
+
+test('Places lists screens and container records (a topic) but not content records (a question); All lists both (#232)', async ({ page }, testInfo) => {
+  await open(page, testInfo, { features: 'search ask jump heuresis', entities: [TOPIC, QUESTION] });
   await page.keyboard.press('Control+K');
-  await tab(page, 'records').click();
-  await expect(tab(page, 'records')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('#command-palette-results')).toContainText('forums, topics, questions');
+  await tab(page, 'places').click();
+  await expect(tab(page, 'places')).toHaveAttribute('aria-selected', 'true');
   await page.locator('#heuresis-input').fill('sett');
-  await expect(page.locator('#command-palette-results li[role="option"]')).toHaveCount(1);
-  await expect(page.locator('#command-palette-results li[role="option"]')).toContainText('Settings migration');
-  // Pages & Actions (same mode, no filter) shows the screen again
-  await tab(page, 'pages').click();
-  await expect(page.locator('#command-palette-results li[role="option"]').first()).toContainText('Settings');
+  const rows = page.locator('#command-palette-results li[role="option"]');
+  await expect(rows).toHaveCount(2); // the Settings screen and the topic
+  await expect(rows.nth(0)).toContainText('Settings');
+  await expect(rows.nth(1)).toContainText('Settings migration');
+  await expect(page.locator('#command-palette-results')).not.toContainText('Settings question');
+  await tab(page, 'all').click();
+  await expect(rows).toHaveCount(3);
+  await expect(page.locator('#command-palette-results')).toContainText('Settings question');
+});
+
+test('Content lists content records (a question) under the search groups, and no container records (#232)', async ({ page }, testInfo) => {
+  await open(page, testInfo, { features: 'search ask jump heuresis', entities: [TOPIC, QUESTION] });
+  await page.keyboard.press('Control+K');
+  await tab(page, 'content').click();
+  await page.locator('#heuresis-input').fill('settings');
+  const rows = page.locator('#command-palette-results li[role="option"]');
+  await expect(rows.first()).toContainText('Settings guide');
+  await expect(page.locator('#command-palette-results')).toContainText('Settings question');
   await expect(page.locator('#command-palette-results')).not.toContainText('Settings migration');
 });
 
-test('"#" moves to Content; Ctrl+Shift+F opens Content; "g t" opens Records prefilled', async ({ page }, testInfo) => {
+test('"#" moves to Content; Ctrl+Shift+F opens Content; "g t" opens Places prefilled', async ({ page }, testInfo) => {
   const { saves } = await open(page, testInfo, { features: 'search ask jump heuresis' });
   await page.keyboard.press('Control+K');
   await page.keyboard.type('#');
@@ -251,15 +267,15 @@ test('"#" moves to Content; Ctrl+Shift+F opens Content; "g t" opens Records pref
   await page.evaluate(() => { document.activeElement && document.activeElement.blur(); });
   await page.keyboard.press('g');
   await page.keyboard.press('t');
-  await expect(tab(page, 'records')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab(page, 'places')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#heuresis-input')).toHaveValue('t ');
-  await expect.poll(() => saves.map((s) => s.tab).filter(Boolean)).toContain('records'); // Ctrl+K reopens Records next time
+  await expect.poll(() => saves.map((s) => s.tab).filter(Boolean)).toContain('places'); // Ctrl+K reopens Places next time
 });
 
-test('Alt+arrows step through all six tabs', async ({ page }, testInfo) => {
+test('Alt+arrows step through all five tabs', async ({ page }, testInfo) => {
   await open(page, testInfo, { features: 'search ask jump heuresis' });
   await page.keyboard.press('Control+K');
-  for (const id of ['pages', 'content', 'records', 'web', 'ask', 'all']) {
+  for (const id of ['places', 'content', 'web', 'ask', 'all']) {
     await page.keyboard.press('Alt+ArrowRight');
     await expect(tab(page, id)).toHaveAttribute('aria-selected', 'true');
   }
@@ -293,7 +309,6 @@ test('Web tab is absent without the search word, so SAMlytics-style apps keep th
 test('Web tab: Ctrl+K restores it as the last tab used, and the toggle and tab agree', async ({ page }, testInfo) => {
   const { saves, bodies } = await open(page, testInfo, { features: 'search ask jump heuresis' });
   await page.keyboard.press('Control+K');
-  await page.keyboard.press('Alt+ArrowRight');
   await page.keyboard.press('Alt+ArrowRight');
   await page.keyboard.press('Alt+ArrowRight');
   await page.keyboard.press('Alt+ArrowRight');
@@ -347,18 +362,16 @@ test('leaving the Web tab for Ask does not save a transient Content tab', async 
   expect(saves.slice(mark).map((s) => s.tab).filter(Boolean)).not.toContain('content');
 });
 
-// Issue #149: the Pages & Actions tab must never list records, however late the records response lands.
-// The slow endpoint (400 ms) makes the old race deterministic: the record rows used to arrive after the tab switch.
-test('Pages & Actions never lists records, even when the records response is slow (#149)', async ({ page }, testInfo) => {
-  await open(page, testInfo, { features: 'search ask jump heuresis', entityDelayMs: 400 });
+// Issue #149 (kept for the Places tab): a slow records response must never put a row the tab does not list into it.
+// The slow endpoint (400 ms) makes the race deterministic: the content record arrives after the tab is already drawn.
+test('Places never lists content records, even when the records response is slow (#149, #232)', async ({ page }, testInfo) => {
+  await open(page, testInfo, { features: 'search ask jump heuresis', entityDelayMs: 400, entities: [TOPIC, QUESTION] });
   await page.keyboard.press('Control+K');
-  await tab(page, 'records').click();
+  await tab(page, 'places').click();
   await page.locator('#heuresis-input').fill('sett');
-  await expect(page.locator('#command-palette-results li[role="option"]')).toContainText('Settings migration');
-  await tab(page, 'pages').click();
-  await expect(page.locator('#command-palette-results li[role="option"]').first()).toContainText('Settings');
-  await page.waitForTimeout(700); // longer than debounce + the slow response: a late record row would have landed by now
-  await expect(page.locator('#command-palette-results')).not.toContainText('Settings migration');
+  await expect(page.locator('#command-palette-results')).toContainText('Settings migration');
+  await page.waitForTimeout(700); // longer than debounce + the slow response: a late content row would have landed by now
+  await expect(page.locator('#command-palette-results')).not.toContainText('Settings question');
 });
 
 // ---- "Meaning, not just words" (#156) ---------------------------------------------------------------
