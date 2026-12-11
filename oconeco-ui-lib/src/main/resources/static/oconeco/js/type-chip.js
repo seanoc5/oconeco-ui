@@ -5,7 +5,7 @@
  *   OconecoTypeChip.resolve(key, aliases)   -> { key, label, family, icon, known }  (never throws; unknown is neutral)
  *   OconecoTypeChip.chip(key, opts)         -> <span class="type-chip"> (or null when the key is not a known kind and
  *                                              opts.neutral is not set). opts: { aliases, bare, iconOnly, label }
- *   OconecoTypeChip.keyOf(obj, aliases)     -> the first of obj.type / obj.kind / obj.group that is a known kind, or ''
+ *   OconecoTypeChip.keyOf(obj, aliases)     -> the first present of obj.type / obj.kind / obj.group if it is a known kind, else ''
  *   OconecoTypeChip.KINDS                   -> the map, Places first (a node test keeps it equal to RecordKinds.kt and
  *                                              to the paths in entity-icons.html)
  *
@@ -111,7 +111,7 @@
         var fields = ['type', 'kind', 'group'];
         for (var i = 0; i < fields.length; i++) {
             var v = obj[fields[i]];
-            if (typeof v === 'string' && v && resolve(v, aliases).known) { return v; }
+            if (typeof v === 'string' && v) { return resolve(v, aliases).known ? v : ''; } // the first field present decides
         }
         return '';
     }

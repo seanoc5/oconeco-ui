@@ -73,9 +73,10 @@ test('resolve: case, spaces and dashes fold; an app alias wins; unknown is neutr
     assert.equal(T.resolve(null).label, 'Other');
 });
 
-test('keyOf takes the first of type, kind, group that is a known kind', () => {
+test('keyOf: the first of type, kind, group that is present decides; an unknown type is not overridden by a group', () => {
     assert.equal(T.keyOf({ type: 'question', group: 'web' }), 'question');
-    assert.equal(T.keyOf({ type: 'nonsense', group: 'web' }), 'web');
+    assert.equal(T.keyOf({ type: 'nonsense', group: 'web' }), '');
+    assert.equal(T.keyOf({ group: 'web' }), 'web');
     assert.equal(T.keyOf({ group: 'content' }), '');
     assert.equal(T.keyOf(null), '');
 });
@@ -96,3 +97,4 @@ test('the places use cooler hues than the content (family bands do not overlap)'
         else assert.ok(h >= 290 || h <= 65, k.key + ' hue ' + h);
     }
 });
+
