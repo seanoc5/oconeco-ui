@@ -9,13 +9,13 @@ import kotlin.test.assertTrue
  * `text-ink`, `bg-ok-soft`), never Tailwind's literal palette (`bg-gray-50`, `text-red-700`, `bg-white`).
  * civicstrata drops the default palette (`--color-*: initial`), so a literal class generates nothing there,
  * and in the other apps it stays a light-theme colour whatever theme is chosen.
- * Comments are ignored. Opacity scrims (`bg-black/40`) are allowed: no token means "always dark".
+ * Comments are ignored. Only black opacity scrims (`bg-black/40`) are allowed: no token means "always dark".
  */
 class NoLiteralPaletteClassesTest {
     private val scales = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose"
-    private val prefixes = "bg|text|border|ring|divide|outline|fill|stroke|from|via|to|placeholder|accent|caret|decoration|shadow"
+    private val prefixes = "bg|text|border(?:-[trblxyse])?|ring(?:-offset)?|divide|outline|fill|stroke|from|via|to|placeholder|accent|caret|decoration|shadow"
     private val literal = Regex(
-        "(?<![\\w-])(?:[a-z-]+:)*(?:$prefixes)-(?:(?:$scales)-\\d{2,3}|(?:white|black)(?![\\w/-]))(?![\\w-])"
+        "(?<![\\w-])(?:[a-z-]+:)*(?:$prefixes)-(?:(?:$scales)-\\d{2,3}|(?:white(?![\\w-])|black(?![\\w/-])))(?![\\w-])"
     )
 
     /** table.html is fixed by PR #244; delete this set (and its use below) once that merges. */
@@ -51,7 +51,7 @@ class NoLiteralPaletteClassesTest {
 
     @Test
     fun `the pattern catches what it should and spares what it should`() {
-        for (bad in listOf("bg-green-600", "hover:bg-gray-50", "text-white", "bg-white", "border-red-700", "dark:bg-slate-900"))
+        for (bad in listOf("bg-green-600", "hover:bg-gray-50", "text-white", "bg-white", "border-red-700", "dark:bg-slate-900", "bg-white/20", "border-t-gray-200", "ring-offset-white"))
             assertTrue(literal.containsMatchIn("class=\"x $bad y\""), "should flag $bad")
         for (ok in listOf("bg-surface", "text-ink-muted", "bg-black/40", "border-line", "bg-ok-soft", "text-accent-ink", "hover:bg-ink/10"))
             assertTrue(!literal.containsMatchIn("class=\"x $ok y\""), "should allow $ok")
