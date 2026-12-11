@@ -345,17 +345,17 @@
         overlay.className = 'hidden fixed inset-0 z-[70] bg-black/40 items-start justify-center pt-24 px-4';
         overlay.innerHTML =
             '<div role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" tabindex="-1" ' +
-            'class="outline-none w-full max-w-lg bg-white rounded-xl shadow-2xl overflow-hidden max-h-[70vh] flex flex-col">' +
-            '  <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-gray-100">' +
-            '    <h2 class="text-sm font-semibold text-gray-900">Keyboard shortcuts</h2>' +
-            '    <button id="keymap-help-close" type="button" class="text-gray-400 hover:text-gray-600 p-1 rounded hover:bg-gray-100">' +
+            'class="outline-none w-full max-w-lg bg-surface rounded-xl shadow-2xl overflow-hidden max-h-[70vh] flex flex-col">' +
+            '  <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-hairline">' +
+            '    <h2 class="text-sm font-semibold text-ink">Keyboard shortcuts</h2>' +
+            '    <button id="keymap-help-close" type="button" class="text-ink-muted hover:text-ink p-1 rounded hover:bg-row-hover">' +
             '      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>' +
             '    </button>' +
             '  </div>' +
             '  <div id="keymap-help-body" class="flex-1 overflow-y-auto px-4 py-3 space-y-4 text-sm"></div>' +
             (customizeUrl() ?
-            '  <div class="px-4 py-2.5 border-t border-gray-100 text-right">' +
-            '    <a href="' + customizeUrl().replace(/"/g, '&quot;') + '" class="text-xs text-indigo-600 hover:text-indigo-800">Customize shortcuts &rarr;</a>' +
+            '  <div class="px-4 py-2.5 border-t border-hairline text-right">' +
+            '    <a href="' + customizeUrl().replace(/"/g, '&quot;') + '" class="text-xs text-accent hover:underline">Customize shortcuts &rarr;</a>' +
             '  </div>' : '') +
             '</div>';
         overlay.addEventListener('click', function (event) {
@@ -412,21 +412,21 @@
         });
         var html = '';
         scopes.forEach(function (scope) {
-            html += '<div><h3 class="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1.5">' + scopeLabel(scope) + '</h3><dl class="space-y-1">';
+            html += '<div><h3 class="text-xs font-semibold uppercase tracking-wide text-ink-muted mb-1.5">' + scopeLabel(scope) + '</h3><dl class="space-y-1">';
             groups.get(scope).forEach(function (binding) {
                 var keysHtml = binding.keys.length
                     ? binding.keys.map(function (seq) {
-                        return '<kbd class="text-xs border border-gray-200 rounded px-1.5 py-0.5 text-gray-500 bg-gray-50">' + formatKeySeq(seq) + '</kbd>';
+                        return '<kbd class="text-xs border border-line rounded px-1.5 py-0.5 text-ink-muted bg-surface-2">' + formatKeySeq(seq) + '</kbd>';
                     }).join('')
-                    : '<span class="text-xs text-gray-400">Unbound</span>';
+                    : '<span class="text-xs text-ink-muted">Unbound</span>';
                 html += '<div class="flex items-center justify-between gap-3">' +
-                    '<dt class="text-gray-600">' + binding.label + '</dt>' +
+                    '<dt class="text-ink-muted">' + binding.label + '</dt>' +
                     '<dd class="flex gap-1">' + keysHtml + '</dd>' +
                     '</div>';
             });
             html += '</dl></div>';
         });
-        body.innerHTML = html || '<p class="text-gray-400">No shortcuts are active on this page.</p>';
+        body.innerHTML = html || '<p class="text-ink-muted">No shortcuts are active on this page.</p>';
     }
 
     function ensureOverlay() {
