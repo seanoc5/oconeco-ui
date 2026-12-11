@@ -18,9 +18,6 @@ class NoLiteralPaletteClassesTest {
         "(?<![\\w-])(?:[a-z-]+:)*(?:$prefixes)-(?:(?:$scales)-\\d{2,3}|(?:white(?![\\w-])|black(?![\\w/-])))(?![\\w-])"
     )
 
-    /** table.html is fixed by PR #244; delete this set (and its use below) once that merges. */
-    private val pendingElsewhere = setOf("templates/oconeco/table.html")
-
     private val root: File = listOf("src/main/resources", "oconeco-ui-lib/src/main/resources")
         .map(::File).first { it.isDirectory }
 
@@ -35,7 +32,7 @@ class NoLiteralPaletteClassesTest {
 
     private fun offenders(): List<String> = buildList {
         for (dir in listOf("templates", "static/oconeco/js")) {
-            File(root, dir).walkTopDown().filter { it.isFile && (it.extension == "html" || it.extension == "js") && it.relativeTo(root).path !in pendingElsewhere }.forEach { f ->
+            File(root, dir).walkTopDown().filter { it.isFile && (it.extension == "html" || it.extension == "js") }.forEach { f ->
                 stripComments(f.name, f.readText()).lines().forEachIndexed { i, line ->
                     literal.findAll(line).forEach { add("${f.relativeTo(root)}:${i + 1}: ${it.value}") }
                 }
