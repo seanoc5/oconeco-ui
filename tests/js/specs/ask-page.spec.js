@@ -255,6 +255,17 @@ test('Full page mid-answer, then a bfcache restore: the cut-off answer is marked
   await expect(note.locator('a')).toHaveAttribute('href', /ask-page\.html\?running=1&s=s1/);
 });
 
+test('leaving by an ordinary link mid-answer, then a bfcache restore: the cut-off answer is marked interrupted', async ({ page }, testInfo) => {
+  await open(page, testInfo, { openin: 'panel', partialStream: true });
+  await askFromKeyboard(page, 'What is a corpus?');
+  const log = page.locator('#omnibar-ask-panel [role="log"]');
+  await expect(log).toContainText('A body '); // part of the answer has streamed, and it is still streaming
+  await persistedPageshow(page); // the page was hidden by some route other than Full page
+  const note = log.locator('[data-ask-interrupted]');
+  await expect(note).toContainText('Answer interrupted');
+  await expect(note).toContainText('page was left');
+});
+
 test('a bfcache restore after a finished answer adds no interrupted note', async ({ page }, testInfo) => {
   await open(page, testInfo, { openin: 'panel' });
   await askFromKeyboard(page, 'What is a corpus?');
