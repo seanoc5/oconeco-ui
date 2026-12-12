@@ -23,7 +23,7 @@ function iconMarkup(name) {
     return m[1].trim().replace(/>\s+</g, '><');
 }
 
-test('the Kotlin map has 15 kinds', () => assert.equal(ktKinds.length, 15));
+test('the Kotlin map has 16 kinds', () => assert.equal(ktKinds.length, 16));
 
 test('the JS map has the same kinds, in the same order, with the same label and family', () => {
     assert.deepEqual(Object.keys(T.KINDS), ktKinds.map((k) => k.key));

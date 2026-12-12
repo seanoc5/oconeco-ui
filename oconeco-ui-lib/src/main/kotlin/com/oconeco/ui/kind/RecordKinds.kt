@@ -45,6 +45,7 @@ object RecordKinds {
         k("desk", "Swarm desk", Family.PLACE, "desk"),
         k("collection", "Collection", Family.PLACE, "collection"),
         k("vocabulary", "Vocabulary", Family.PLACE, "vocabulary"),
+        k("screen", "Screen", Family.PLACE, "screen"),
         k("document", "Document", Family.CONTENT, "document"),
         k("question", "Question", Family.CONTENT, "question"),
         k("answer", "Answer", Family.CONTENT, "answer"),

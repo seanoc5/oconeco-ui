@@ -2,7 +2,7 @@
 const { test, expect } = require('@playwright/test');
 const { fixtureUrl } = require('./helpers');
 
-const PLACES = ['forum', 'corpus', 'topic', 'hierarchy', 'desk', 'collection', 'vocabulary'];
+const PLACES = ['forum', 'corpus', 'topic', 'hierarchy', 'desk', 'collection', 'vocabulary', 'screen'];
 const CONTENT = ['document', 'question', 'answer', 'comment', 'item', 'concept', 'term', 'web'];
 
 test('every kind chip takes its own --kind-* colour in every theme, and the families differ in shape', async ({ page }, testInfo) => {
@@ -28,7 +28,7 @@ test('every kind chip takes its own --kind-* colour in every theme, and the fami
       seen.add(r.color);
       expect(parseFloat(r.radius) > 8, theme + ' ' + kind + ' pill?').toBe(CONTENT.includes(kind));
     }
-    expect(seen.size, theme + ' colours are all different').toBe(15);
+    expect(seen.size, theme + ' colours are all different').toBe(16);
   }
 });
 
