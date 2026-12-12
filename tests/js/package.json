@@ -3,7 +3,9 @@
   "private": true,
   "description": "Headless browser tests for the oconeco-ui-lib client JS. Dev tooling only: never part of the published library artifact.",
   "scripts": {
-    "test": "playwright test"
+    "test": "node --test \"*.test.js\" && playwright test",
+    "test:unit": "node --test \"*.test.js\"",
+    "test:browser": "playwright test"
   },
   "devDependencies": {
     "@playwright/test": "1.65.0",

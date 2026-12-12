@@ -29,9 +29,9 @@ jobs:
       - name: Build and test oconeco-ui-lib
         run: ./gradlew :oconeco-ui-lib:build
 
-  # Headless-Chrome tests for the library's client JS (tests/js). Separate job so a JS failure
-  # and a Gradle failure show up as two distinct red checks. Uses the runner's preinstalled
-  # Google Chrome; no browser download.
+  # Node unit suites (*.test.js) and headless-browser Playwright specs (specs/*.spec.js) for client JS
+  # (tests/js). Separate job so a JS failure and a Gradle failure show up as two distinct red checks.
+  # Uses the runner's preinstalled Google Chrome; Firefox is installed for the cross-browser specs.
   js:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -45,11 +45,13 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: tests/js/package-lock.json
+      - name: Test client JS unit suites
+        run: npm run test:unit
       - run: npm ci
       - name: Install Firefox for the cross-browser specs
         run: npx playwright install --with-deps firefox
-      - name: Test client JS
-        run: npm test
+      - name: Test client JS browser specs
+        run: npm run test:browser
 
   # Colour-precedence rule (policy section 3, issue #53): status colours must stay readable on
   # each app's page tint and distinct from frame/accent. Dependency-free node:test, so no install.
