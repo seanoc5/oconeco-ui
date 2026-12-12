@@ -10,7 +10,7 @@ const src = fs.readFileSync(path.join(__dirname, '../../oconeco-ui-lib/src/main/
 const m = src.match(/\/\/ BEGIN layout[^\n]*\n([\s\S]*?)\/\/ END layout/);
 assert.ok(m, 'BEGIN layout / END layout markers not found');
 const ctx = {};
-vm.runInNewContext(m[1] + '\nthis.recordGroup = recordGroup; this.parseHasMore = parseHasMore; this.planResults = planResults; this.moreParams = moreParams; this.tabMoreFlags = tabMoreFlags; this.layoutKind = layoutKind; this.C = { FLAT_PAGE, GROUPED_FIRST, GROUPED_REQUEST, MORE_PAGE, PLACE_KINDS };', ctx);
+vm.runInNewContext(m[1] + '\nthis.recordGroup = recordGroup; this.parseHasMore = parseHasMore; this.planResults = planResults; this.moreParams = moreParams; this.tabMoreFlags = tabMoreFlags; this.layoutKind = layoutKind; this.recordIdentity = recordIdentity; this.dedupeContentSearch = dedupeContentSearch; this.C = { FLAT_PAGE, GROUPED_FIRST, GROUPED_REQUEST, MORE_PAGE, PLACE_KINDS };', ctx);
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 const rec = (type, id, extra) => Object.assign({ kind: 'record', item: { type, id, title: type + ' ' + id } }, extra || {});
@@ -124,4 +124,92 @@ test('a one-group tab drives Load more from its own group flag, not the mixed to
     assert.equal(plain(ctx.tabMoreFlags(more, 'PLACE')).ALL, false);
     assert.equal(plain(ctx.tabMoreFlags(more, 'CONTENT')).ALL, true);
     assert.equal(plain(ctx.tabMoreFlags(more, null)).ALL, true);
+});
+
+test('recordIdentity: normalizes kind and id across omnibar URLs, explicit fields, spellings and app aliases (#260)', () => {
+    const keyOf = (item, group, aliases) => {
+        const id = ctx.recordIdentity(item, group, aliases);
+        return id ? id.key : null;
+    };
+    assert.equal(keyOf({ url: '/concepts/42', title: 'Epistemology' }, 'concepts'), 'kind:concept:42');
+    assert.equal(keyOf({ url: '/concept/42', title: 'Epistemology' }, 'concepts'), 'kind:concept:42');
+    assert.equal(keyOf({ type: 'Concept node', id: 42, route: '/concepts/42' }, null), 'kind:concept:42');
+    assert.equal(keyOf({ url: '/terms/7' }, 'terms'), 'kind:term:7');
+    assert.equal(keyOf({ type: 'TERM', id: '7', route: '/terms/7' }, null), 'kind:term:7');
+    assert.equal(keyOf({ url: '/content/42' }, 'content'), 'kind:document:42');
+    assert.equal(keyOf({ url: '/questions/9' }, 'forums'), 'kind:question:9');
+    assert.equal(keyOf({ url: '/questions/9#answer-12' }, 'forums'), 'kind:answer:12');
+    assert.equal(keyOf({ url: '/questions/9#comment-5' }, 'content'), 'kind:comment:5');
+    assert.equal(keyOf({ type: 'task', id: 15, route: '/tasks/15' }, null, { task: 'item' }), 'kind:item:15');
+    assert.equal(keyOf({ url: '/tasks/15' }, 'tasks', { task: 'item' }), 'kind:item:15');
+    assert.equal(keyOf({ url: '/concepts/epistemology' }, 'concepts'), 'route:/concepts/epistemology');
+    assert.equal(keyOf({ title: 'corpus', url: null }, 'other'), null);
+});
+
+test('dedupeContentSearch: drops duplicate concepts and terms from trailing records without spending the Load more budget (#260)', () => {
+    const groups = [
+        { key: 'concepts', label: 'Concepts', count: 1, items: [{ title: 'Concept 42', url: '/concepts/42' }] },
+        { key: 'terms', label: 'Terms', count: 1, items: [{ title: 'Term 7', url: '/terms/7' }] },
+    ];
+    const records = [
+        { type: 'CONCEPT', id: 42, title: 'Concept 42', route: '/concepts/42', group: 'CONTENT' },
+        { type: 'TERM', id: 7, title: 'Term 7', route: '/terms/7', group: 'CONTENT' },
+        { type: 'FORUM', id: 3, title: 'Place forum', route: '/forums/3', group: 'PLACE' },
+        ...Array.from({ length: 5 }, (_, i) => ({ type: 'QUESTION', id: 100 + i, title: 'Q ' + i, route: '/questions/' + (100 + i), group: 'CONTENT' })),
+    ];
+    const plan = plain(ctx.dedupeContentSearch(groups, records, true, 5, false));
+    assert.equal(plan.pinned.length, 0);
+    assert.equal(plan.groups.length, 2);
+    assert.equal(plan.section.rows.length, 5); // all 5 unique questions fit in the grouped budget of 5
+    assert.equal(plan.section.hidden, 0);
+    assert.equal(plan.section.more, false); // dropped duplicates did not trigger a dead Load more row
+    assert.equal(plan.tail.length, 5);
+    assert.equal(plan.total, 7); // 2 search + 5 unique questions
+});
+
+test('dedupeContentSearch: different kinds with the same numeric id (document 42 and concept 42) never collide (#260)', () => {
+    const groups = [
+        { key: 'content', label: 'Documents', count: 1, items: [{ title: 'Doc 42', url: '/content/42' }] },
+    ];
+    const records = [
+        { type: 'CONCEPT', id: 42, title: 'Concept 42', route: '/concepts/42', group: 'CONTENT' },
+        { type: 'TERM', id: 42, title: 'Term 42', route: '/terms/42', group: 'CONTENT' },
+    ];
+    const plan = plain(ctx.dedupeContentSearch(groups, records, true, 20, false));
+    assert.equal(plan.groups[0].items.length, 1);
+    assert.deepEqual(plan.section.rows.map((r) => r.item.type), ['CONCEPT', 'TERM']);
+    assert.equal(plan.total, 3);
+});
+
+test('dedupeContentSearch: an exact-match pinned row wins over searchGroups, updates group count and drops emptied groups (#260)', () => {
+    const groups = [
+        { key: 'concepts', label: 'Concepts', count: 1, items: [{ title: 'Concept 42', url: '/concepts/42' }] },
+        { key: 'terms', label: 'Terms', count: 3, capped: true, items: [{ title: 'Term 7', url: '/terms/7' }, { title: 'Term 8', url: '/terms/8' }] },
+    ];
+    const records = [
+        { type: 'CONCEPT', id: 42, title: 'Concept 42', route: '/concepts/42', exact: true, group: 'CONTENT' },
+        { type: 'TERM', id: 7, title: 'Term 7', route: '/terms/7', exact: true, group: 'CONTENT' },
+    ];
+    const plan = plain(ctx.dedupeContentSearch(groups, records, true, 20, false));
+    assert.equal(plan.pinned.length, 2);
+    assert.equal(plan.groups.length, 1); // Concepts group had 1 item and is now empty, so its header is omitted
+    assert.equal(plan.groups[0].key, 'terms');
+    assert.equal(plan.groups[0].count, 2); // decremented from 3 by the 1 pinned duplicate
+    assert.equal(plan.groups[0].items.length, 1);
+    assert.equal(plan.groups[0].items[0].url, '/terms/8');
+    assert.equal(plan.total, 4); // 2 pinned + 2 remaining in Terms (count 2)
+});
+
+test('dedupeContentSearch: id-less slug routes deduplicate against matching routes while null-url rows are kept (#260)', () => {
+    const groups = [
+        { key: 'concepts', label: 'Concepts', count: 1, items: [{ title: 'Epistemology', url: '/concepts/epistemology' }] },
+        { key: 'other', label: 'Other', count: 2, items: [{ title: 'alpha', url: null }, { title: 'beta', url: null }] },
+    ];
+    const records = [
+        { type: 'CONCEPT', id: 42, title: 'Epistemology', route: '/concepts/epistemology', group: 'CONTENT' },
+    ];
+    const plan = plain(ctx.dedupeContentSearch(groups, records, true, 20, false));
+    assert.equal(plan.groups[1].items.length, 2); // null-url rows do not collide with each other
+    assert.equal(plan.section.rows.length, 0); // slug match dropped the duplicate record
+    assert.equal(plan.total, 3);
 });

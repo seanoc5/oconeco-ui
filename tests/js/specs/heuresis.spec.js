@@ -28,7 +28,11 @@ async function open(page, testInfo, opts = {}) {
     const p = new URL(req.url()).pathname;
     calls.push(p);
     if (p === '/api/nav/palette') {
-      return route.fulfill({ json: { entries: ENTRIES, entityJump: true }, headers: { ETag: '"v1"' } });
+      const answer = { json: { entries: ENTRIES, entityJump: true }, headers: { ETag: '"v1"' } };
+      if (opts.paletteDelayMs) {
+        return new Promise((resolve) => setTimeout(resolve, opts.paletteDelayMs)).then(() => route.fulfill(answer));
+      }
+      return route.fulfill(answer);
     }
     if (p === '/api/nav/palette/entities') {
       const answer = { json: { status: 'ok', results: opts.entities || [TOPIC] } };
@@ -46,7 +50,11 @@ async function open(page, testInfo, opts = {}) {
       if (body.web) {
         return route.fulfill({ json: { verdict: 'search', groups: [{ key: 'web', label: 'Web', count: 1, items: [{ title: 'Settings on the web', snippet: 'An outside page', url: 'https://example.org/settings', channel: 'full-text', domain: 'example.org' }] }] } });
       }
-      return route.fulfill({ json: { verdict: 'search', groups: [{ key: 'content', label: 'Documents', count: 1, items: [{ title: 'Settings guide', snippet: 'How to change settings', url: '/content/3', channel: 2 }] }] } });
+      return route.fulfill({ json: {
+        verdict: 'search',
+        discoverUrl: opts.discoverUrl || null,
+        groups: opts.searchGroups || [{ key: 'content', label: 'Documents', count: 1, items: [{ title: 'Settings guide', snippet: 'How to change settings', url: '/content/3', channel: 2 }] }],
+      } });
     }
     if (p === '/api/prefs/panel' && req.method() === 'PUT') {
       saves.push(JSON.parse(req.postData()));
@@ -449,4 +457,96 @@ test('Meaning checkbox: a second Enter while the meaning-based search runs sends
   await page.locator('#heuresis-input').press('Enter');
   await page.waitForTimeout(300);
   expect(bodies.filter((b) => b.semantic).length).toBe(1);
+});
+
+// ---- Content tab deduplication (#260) -----------------------------------------------------------------
+
+test('Content tab deduplicates overlapping concepts and terms, preserves different kinds with the same id, and keeps count and Load more budget accurate (#260)', async ({ page }, testInfo) => {
+  const searchGroups = [
+    { key: 'content', label: 'Documents', count: 1, items: [{ title: 'Document forty-two', snippet: 'Doc body', url: '/content/42', channel: 'solr' }] },
+    { key: 'concepts', label: 'Concepts', count: 1, items: [{ title: 'Concept forty-two', snippet: 'Concept summary', url: '/concepts/42', channel: 'solr' }] },
+    { key: 'terms', label: 'Terms', count: 1, items: [{ title: 'Term seven', snippet: 'Glossary entry', url: '/terms/7', channel: 'solr' }] },
+  ];
+  const entities = [
+    { type: 'CONCEPT', id: 42, title: 'Concept forty-two', route: '/concepts/42', group: 'CONTENT' },
+    { type: 'TERM', id: 7, title: 'Term seven', route: '/terms/7', group: 'CONTENT' },
+    ...Array.from({ length: 5 }, (_, i) => ({ type: 'QUESTION', id: 200 + i, title: 'Unique question ' + i, route: '/questions/' + (200 + i), group: 'CONTENT' })),
+  ];
+  await open(page, testInfo, { features: 'search ask jump heuresis', state: { tab: 'content', layout: 'grouped' }, paletteDelayMs: 120, searchGroups, entities });
+  await page.keyboard.press('Control+K');
+  await page.locator('#heuresis-input').fill('forty');
+  const rows = page.locator('#command-palette-results li[role="option"]');
+  await expect(rows).toHaveCount(8); // 3 search rows + all 5 unique questions; no duplicates and no dead Load more row
+  await expect(rows.filter({ hasText: 'Document forty-two' })).toHaveCount(1);
+  await expect(rows.filter({ hasText: 'Concept forty-two' })).toHaveCount(1);
+  await expect(rows.filter({ hasText: 'Term seven' })).toHaveCount(1);
+  await expect(rows.filter({ hasText: 'Unique question 4' })).toHaveCount(1);
+  await expect(page.locator('#command-palette-results [data-load-more]')).toHaveCount(0);
+  await expect(page.locator('#command-palette-status')).toHaveText('8 results');
+});
+
+test('Content tab keeps row indexing aligned for keyboard navigation and click across pinned, search-group and trailing record rows (#260)', async ({ page }, testInfo) => {
+  const searchGroups = [
+    { key: 'concepts', label: 'Concepts', count: 2, items: [
+      { title: 'Pinned concept', snippet: 'Exact id hit', url: '/concepts/850', channel: 'solr' },
+      { title: 'Sibling concept', snippet: 'Second concept', url: '/concepts/851', channel: 'solr' },
+    ] },
+    { key: 'terms', label: 'Terms', count: 1, items: [
+      { title: 'Shared term', snippet: 'Term hit', url: '/terms/9', channel: 'solr' },
+    ] },
+  ];
+  const entities = [
+    { type: 'CONCEPT', id: 850, title: 'Pinned concept', route: '/concepts/850', exact: true, group: 'CONTENT' },
+    { type: 'TERM', id: 9, title: 'Shared term', route: '/terms/9', group: 'CONTENT' },
+    { type: 'QUESTION', id: 9, title: 'Trailing question nine', route: '/questions/9', group: 'CONTENT' }, // same id 9, different kind: kept
+  ];
+  await open(page, testInfo, { features: 'search ask jump heuresis', state: { tab: 'content' }, searchGroups, entities, discoverUrl: '/discover?q=850' });
+  await page.keyboard.press('Control+K');
+  await page.locator('#heuresis-input').fill('850');
+  const rows = page.locator('#command-palette-results li[role="option"]');
+  await expect(rows).toHaveCount(5); // pinned + 1 remaining concept + 1 term + 1 trailing question + Discover
+  await expect(rows.nth(0)).toContainText('Pinned concept');
+  await expect(rows.nth(1)).toContainText('Sibling concept');
+  await expect(rows.nth(2)).toContainText('Shared term');
+  await expect(rows.nth(3)).toContainText('Trailing question nine');
+  await expect(rows.nth(4)).toContainText('Open in Discover');
+  await expect(page.locator('#command-palette-results .oc-group-toggle').first()).toContainText('Concepts (1)');
+  await expect(page.locator('#command-palette-status')).toHaveText('4 results');
+
+  // ArrowDown steps through headers and visible options without off-by-one drift; ArrowUp returns cleanly.
+  const activeText = () => page.locator('#heuresis-input').getAttribute('aria-activedescendant')
+    .then((id) => id ? page.locator('#' + id).innerText() : '');
+  for (let i = 0; i < 12; i++) {
+    if ((await activeText()).includes('Trailing question nine')) { break; }
+    await page.keyboard.press('ArrowDown');
+  }
+  expect(await activeText()).toContain('Trailing question nine');
+  await page.keyboard.press('ArrowDown');
+  expect(await activeText()).toContain('Open in Discover');
+  await page.keyboard.press('ArrowUp');
+  expect(await activeText()).toContain('Trailing question nine');
+
+  const keyNav = page.waitForRequest((r) => r.isNavigationRequest() && r.url().includes('/questions/9'));
+  await page.keyboard.press('Enter');
+  expect(new URL((await keyNav).url()).pathname).toBe('/questions/9');
+});
+
+test('Content tab row click opens the exact clicked search-group row after pinned deduplication (#260)', async ({ page }, testInfo) => {
+  const searchGroups = [
+    { key: 'concepts', label: 'Concepts', count: 2, items: [
+      { title: 'Pinned concept', snippet: 'Exact id hit', url: '/concepts/850', channel: 'solr' },
+      { title: 'Sibling concept', snippet: 'Second concept', url: '/concepts/851', channel: 'solr' },
+    ] },
+  ];
+  const entities = [
+    { type: 'CONCEPT', id: 850, title: 'Pinned concept', route: '/concepts/850', exact: true, group: 'CONTENT' },
+  ];
+  await open(page, testInfo, { features: 'search ask jump heuresis', state: { tab: 'content' }, searchGroups, entities });
+  await page.keyboard.press('Control+K');
+  await page.locator('#heuresis-input').fill('850');
+  const rows = page.locator('#command-palette-results li[role="option"]');
+  await expect(rows).toHaveCount(2);
+  const clickNav = page.waitForRequest((r) => r.isNavigationRequest() && r.url().includes('/concepts/851'));
+  await rows.nth(1).click();
+  expect(new URL((await clickNav).url()).pathname).toBe('/concepts/851');
 });

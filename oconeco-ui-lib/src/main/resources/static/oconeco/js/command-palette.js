@@ -254,7 +254,17 @@
     //   grouped Places, then Content: 5 rows each to start; a group's Load more (or its header) shows 20 more of that
     //           group only. Exact matches sit above both groups, headerless.
     var PLACE_KINDS = ['forum', 'corpus', 'topic', 'hierarchy', 'desk', 'collection', 'vocabulary'];
-    var KIND_SPELLINGS = { concept_node: 'concept', concept_hierarchy: 'hierarchy', swarm_desk: 'desk', web_result: 'web', documents: 'document' };
+    var CONTENT_KINDS = ['document', 'question', 'answer', 'comment', 'item', 'concept', 'term', 'web'];
+    var KIND_SPELLINGS = {
+        forums: 'forum', corpora: 'corpus', topics: 'topic',
+        concept_hierarchy: 'hierarchy', concept_hierarchies: 'hierarchy', hierarchies: 'hierarchy',
+        swarm_desk: 'desk', swarm_desks: 'desk', desks: 'desk',
+        collections: 'collection', vocabularies: 'vocabulary',
+        documents: 'document', questions: 'question', answers: 'answer', comments: 'comment',
+        items: 'item', concept_node: 'concept', concept_nodes: 'concept', concepts: 'concept',
+        terms: 'term', web_result: 'web', web_results: 'web'
+    };
+    var MULTI_KIND_GROUPS = { content: true, forums: true, other: true, web: true };
     var FLAT_PAGE = 20; // flat: rows on the first page, and rows each Load more adds
     var GROUPED_FIRST = 5; // grouped: rows per group to start
     var GROUPED_REQUEST = 50; // grouped: rows the first server request asks for (so expanding a group needs no round trip at first)
@@ -267,13 +277,17 @@
     /** The lib kind key for a server `type`: an app's aliases first (keys folded the same way), then the built-in spellings. */
     function layoutKind(type, aliases) {
         var n = foldKind(type);
-        var target = n;
+        var target = null;
         if (aliases && typeof aliases === 'object') {
+            var singular = n.length > 1 && n.charAt(n.length - 1) === 's' ? n.slice(0, -1) : '';
             Object.keys(aliases).forEach(function (k) {
-                if (foldKind(k) === n) { target = foldKind(aliases[k]); }
+                var fk = foldKind(k);
+                if (fk === n) { target = foldKind(aliases[k]); }
+                else if (target === null && singular && fk === singular) { target = foldKind(aliases[k]); }
             });
         }
-        return KIND_SPELLINGS[target] || target;
+        var resolved = target !== null ? target : n;
+        return KIND_SPELLINGS[resolved] || resolved;
     }
 
     /** 'PLACE' or 'CONTENT' for a record row: the server's `group`, else the kind lists (an unknown kind is Content). */
@@ -359,6 +373,216 @@
         }
         return { ALL: more[tabOnly] === true, PLACE: more.PLACE, CONTENT: more.CONTENT };
     }
+
+    function isKnownKind(kind) {
+        return PLACE_KINDS.indexOf(kind) !== -1 || CONTENT_KINDS.indexOf(kind) !== -1;
+    }
+
+    function identityKind(raw, aliases) {
+        var k = layoutKind(raw, aliases);
+        return k === 'content' ? 'document' : k;
+    }
+
+    function cleanRoute(route) {
+        if (typeof route !== 'string') {
+            return '';
+        }
+        var trimmed = route.trim();
+        if (!trimmed) {
+            return '';
+        }
+        var hashAt = trimmed.indexOf('#');
+        var base = hashAt === -1 ? trimmed : trimmed.slice(0, hashAt);
+        var frag = hashAt === -1 ? '' : trimmed.slice(hashAt);
+        base = base.replace(/([?&])via=[^&#]*(&|$)/, function (_, lead, tail) {
+            return tail === '&' ? lead : '';
+        }).replace(/[?&]$/, '');
+        if (base.length > 1 && base.charAt(base.length - 1) === '/') {
+            base = base.slice(0, -1);
+        }
+        return base + frag;
+    }
+
+    function parseRouteRecord(route, aliases) {
+        var clean = cleanRoute(route);
+        if (!clean || clean.charAt(0) !== '/' || clean.charAt(1) === '/') {
+            return null;
+        }
+        var hashAt = clean.indexOf('#');
+        var base = hashAt === -1 ? clean : clean.slice(0, hashAt);
+        var frag = hashAt === -1 ? '' : clean.slice(hashAt + 1);
+        var fragMatch = /^(answer|comment)-(\d+)$/i.exec(frag);
+        if (fragMatch) {
+            return { kind: identityKind(fragMatch[1], aliases), id: fragMatch[2], known: true };
+        }
+        if (base.indexOf('?') !== -1) {
+            return null;
+        }
+        var deskMatch = /^\/forums\/(\d+)\/desk$/i.exec(base);
+        if (deskMatch) {
+            return { kind: 'desk', id: deskMatch[1], known: true };
+        }
+        var twoSeg = /^\/([^\/]+)\/(\d+)$/.exec(base);
+        if (twoSeg) {
+            var k2 = identityKind(twoSeg[1], aliases);
+            return { kind: k2, id: twoSeg[2], known: isKnownKind(k2) };
+        }
+        var tailSeg = /\/([^\/]+)\/(\d+)$/.exec(base);
+        if (tailSeg) {
+            var kt = identityKind(tailSeg[1], aliases);
+            if (isKnownKind(kt)) {
+                return { kind: kt, id: tailSeg[2], known: true };
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Record identity for Content-tab deduplication (issue #260): `{key, route}` or null when neither id nor route
+     * is present. Prefers normalized `kind:<kind>:<id>` so two different record kinds sharing a numeric id (e.g.
+     * document 42 at `/content/42` and concept 42 at `/concepts/42`) never collide; falls back to normalized route
+     * only when an id cannot be determined.
+     */
+    function recordIdentity(item, groupKey, aliases) {
+        if (!item || typeof item !== 'object') {
+            return null;
+        }
+        var rawRoute = item.route !== undefined && item.route !== null ? item.route : item.url;
+        var route = cleanRoute(rawRoute);
+        var parsed = parseRouteRecord(route, aliases);
+        var hasExplicitId = item.id !== undefined && item.id !== null && String(item.id).trim() !== '';
+        var isLegacyMore = hasExplicitId && Number(item.id) === 0 && route.indexOf('?') !== -1;
+        var id = hasExplicitId && !isLegacyMore ? String(item.id).trim() : (parsed ? parsed.id : '');
+        var rawType = item.type || item.kind || '';
+        var gk = foldKind(groupKey);
+        var kind = '';
+        if (rawType) {
+            kind = identityKind(rawType, aliases);
+        } else if (parsed && parsed.known) {
+            kind = parsed.kind;
+        } else if (gk && !MULTI_KIND_GROUPS[gk]) {
+            kind = identityKind(groupKey, aliases);
+        } else if (parsed) {
+            kind = parsed.kind;
+        } else if (gk && gk !== 'other') {
+            kind = identityKind(groupKey, aliases);
+        }
+        var routeKey = route ? 'route:' + route : '';
+        if (kind && id !== '') {
+            return { key: 'kind:' + kind + ':' + id, route: routeKey };
+        }
+        if (id !== '') {
+            return { key: routeKey ? 'id:' + id + ':' + route : 'id:' + id, route: routeKey };
+        }
+        if (routeKey) {
+            return { key: routeKey, route: routeKey };
+        }
+        return null;
+    }
+
+    function createIdentitySet() {
+        var keys = {};
+        var allRoutes = {};
+        var idlessRoutes = {};
+        return {
+            has: function (ident) {
+                if (!ident) { return false; }
+                if (keys[ident.key]) { return true; }
+                if (ident.route && idlessRoutes[ident.route]) { return true; }
+                if (ident.key.indexOf('route:') === 0 && allRoutes[ident.key]) { return true; }
+                return false;
+            },
+            add: function (ident) {
+                if (!ident) { return; }
+                keys[ident.key] = true;
+                if (ident.route) {
+                    allRoutes[ident.route] = true;
+                    if (ident.key.indexOf('route:') === 0) {
+                        idlessRoutes[ident.route] = true;
+                    }
+                }
+            }
+        };
+    }
+
+    /**
+     * Plans and deduplicates the Content tab's three bands (issue #260) in top-to-bottom visual precedence:
+     * exact-match pinned records win over search-group rows, which win over the trailing entity-records tail.
+     * Duplicates are dropped before slicing [budget] so dropped rows never consume visible page slots or Load more.
+     */
+    function dedupeContentSearch(groups, recordRows, includeRecords, budget, serverMoreContent, aliases) {
+        var seen = createIdentitySet();
+        var pinned = [];
+        var rawRest = [];
+        if (includeRecords) {
+            (recordRows || []).forEach(function (r) {
+                if (recordGroup(r, aliases) !== 'CONTENT') {
+                    return;
+                }
+                if (r.exact === true) {
+                    var pinId = recordIdentity(r, null, aliases);
+                    if (!seen.has(pinId)) {
+                        seen.add(pinId);
+                        pinned.push({ kind: 'record', item: r });
+                    }
+                } else {
+                    rawRest.push(r);
+                }
+            });
+        }
+        var visibleGroups = [];
+        (groups || []).forEach(function (group) {
+            var rawItems = group.items || [];
+            var items = [];
+            var dropped = 0;
+            rawItems.forEach(function (item) {
+                var ident = recordIdentity(item, group.key, aliases);
+                if (seen.has(ident)) {
+                    dropped++;
+                    return;
+                }
+                seen.add(ident);
+                items.push(item);
+            });
+            if (items.length > 0 || (dropped === 0 && rawItems.length === 0)) {
+                var baseCount = typeof group.count === 'number' ? group.count : rawItems.length;
+                visibleGroups.push({
+                    key: group.key,
+                    label: group.label,
+                    count: Math.max(items.length, baseCount - dropped),
+                    capped: !!group.capped,
+                    items: items
+                });
+            }
+        });
+        var rest = [];
+        var section = null;
+        var tail = [];
+        if (includeRecords) {
+            rawRest.forEach(function (r) {
+                var ident = recordIdentity(r, null, aliases);
+                if (seen.has(ident)) {
+                    return;
+                }
+                seen.add(ident);
+                rest.push({ kind: 'record', item: r });
+            });
+            var hidden = Math.max(0, rest.length - budget);
+            section = { id: 'CONTENT', rows: rest.slice(0, budget), hidden: hidden, more: hidden > 0 || !!serverMoreContent };
+            tail = section.rows.slice();
+            if (section.more) {
+                tail.push({ kind: 'more', item: { bucket: 'CONTENT' } });
+            }
+        }
+        var searchCount = visibleGroups.reduce(function (n, g) { return n + g.count; }, 0);
+        return {
+            pinned: pinned,
+            groups: visibleGroups,
+            section: section,
+            tail: tail,
+            total: searchCount + pinned.length + rest.length
+        };
+    }
     // END layout
 
     // Paging state for the record rows (issue #232). Reset with every new query (resetPaging).
@@ -434,6 +658,8 @@
     var SEARCH_MIN_CHARS = 2;
     var SEARCH_DEBOUNCE_MS = 300;
     var searchGroups = []; // {key, label, count, items[]}[] from the server
+    var visibleSearchGroups = []; // searchGroups after dropping rows already pinned above them (issue #260)
+    var searchResultTotal = 0; // deduplicated result count across pinned, search groups and content records
     var searchStatus = 'idle'; // idle | pending | ok | error
     var searchDiscoverUrl = null; // "Open in Discover" target for the last answer
     var searchNote = null; // server-side per-channel errors, shown muted under the groups
@@ -593,7 +819,8 @@
         var rows = [];
         (groups || []).forEach(function (group) {
             (group.items || []).forEach(function (item) {
-                rows.push({ kind: 'search', item: { title: item.title, snippet: item.snippet, route: item.url, channel: item.channel, group: group.key, type: item.type || null, domain: item.domain || null, code: item.code || null } });
+                var route = item.url !== undefined ? item.url : (item.route || null);
+                rows.push({ kind: 'search', item: { id: item.id !== undefined && item.id !== null ? item.id : null, title: item.title, snippet: item.snippet, route: route, channel: item.channel, group: group.key, type: item.type || null, domain: item.domain || null, code: item.code || null } });
             });
         });
         if (discoverUrl) {
@@ -834,6 +1061,8 @@
             currentResults = [];
             activeIndex = -1;
             searchGroups = [];
+            visibleSearchGroups = [];
+            searchResultTotal = 0;
             searchStatus = 'idle';
             searchDiscoverUrl = null;
             searchFragmentId = null;
@@ -2379,6 +2608,8 @@
         }
         if (query.length < SEARCH_MIN_CHARS) {
             searchGroups = [];
+            visibleSearchGroups = [];
+            searchResultTotal = 0;
             searchStatus = 'idle';
             searchDiscoverUrl = null;
             searchFragmentId = null;
@@ -2479,38 +2710,48 @@
         return heuresisOn && frozen && currentMode === 'search' && !webOnly && entityJumpEnabled;
     }
 
+    function resultRecordIdentity(result, aliases) {
+        if (!result || !result.item) {
+            return null;
+        }
+        if (result.kind === 'search') {
+            return recordIdentity(result.item, result.item.group, aliases);
+        }
+        if (result.kind === 'record') {
+            return recordIdentity(result.item, null, aliases);
+        }
+        return null;
+    }
+
     /**
      * Search mode's selectable list: [exact record matches], the server's search rows, [content records and their
      * Load more row], then "Open in Discover". Records wait for the search answer (nothing is selectable that is not drawn).
+     * Duplicate records across both endpoints follow top-to-bottom precedence (issue #260): exact pinned records win
+     * over search-group rows, which win over the trailing entity-records tail.
      */
     function rebuildSearchResults() {
-        var previousKey = !autoActive && activeIndex >= 0 && activeIndex < currentResults.length ? rowKey(currentResults[activeIndex]) : null;
+        var aliases = kindAliases();
+        var previousRow = !autoActive && activeIndex >= 0 && activeIndex < currentResults.length ? currentResults[activeIndex] : null;
+        var previousKey = previousRow ? rowKey(previousRow) : null;
+        var previousId = previousRow ? resultRecordIdentity(previousRow, aliases) : null;
         searchPinnedCount = 0;
+        visibleSearchGroups = [];
+        searchResultTotal = 0;
         lastPlan = [];
         if (searchStatus !== 'ok') {
             currentResults = [];
             activeIndex = -1;
             return;
         }
-        var pinned = [];
-        var tail = [];
-        if (contentRecordsApply()) {
-            var aliases = kindAliases();
-            var typed = recordResults.filter(function (r) { return recordGroup(r, aliases) === 'CONTENT'; })
-                .map(function (r) { return { kind: 'record', item: r }; });
-            pinned = typed.filter(function (r) { return r.item.exact === true; });
-            var rest = typed.filter(function (r) { return r.item.exact !== true; });
-            var budget = currentLayout() === 'flat' ? layoutShown.flat : layoutShown.CONTENT;
-            var hidden = Math.max(0, rest.length - budget);
-            var section = { id: 'CONTENT', rows: rest.slice(0, budget), hidden: hidden, more: hidden > 0 || recordMore.CONTENT };
-            lastPlan = [section];
-            tail = section.rows.slice();
-            if (section.more) {
-                tail.push({ kind: 'more', item: { bucket: 'CONTENT' } });
-            }
+        var budget = currentLayout() === 'flat' ? layoutShown.flat : layoutShown.CONTENT;
+        var plan = dedupeContentSearch(searchGroups, recordResults, contentRecordsApply(), budget, recordMore.CONTENT, aliases);
+        visibleSearchGroups = plan.groups;
+        searchResultTotal = plan.total;
+        if (plan.section) {
+            lastPlan = [plan.section];
         }
-        searchPinnedCount = pinned.length;
-        currentResults = pinned.concat(flattenSearchGroups(searchGroups, searchDiscoverUrl).filter(function (r) { return r.kind !== 'discover'; }), tail);
+        searchPinnedCount = plan.pinned.length;
+        currentResults = plan.pinned.concat(flattenSearchGroups(visibleSearchGroups, searchDiscoverUrl).filter(function (r) { return r.kind !== 'discover'; }), plan.tail);
         if (searchDiscoverUrl) {
             currentResults.push({ kind: 'discover', item: { title: 'Open in Discover →', route: searchDiscoverUrl } });
         }
@@ -2520,6 +2761,15 @@
                 if (rowKey(currentResults[i]) === previousKey) {
                     next = i;
                     break;
+                }
+            }
+            if (next === -1 && previousId) {
+                for (var j = 0; j < currentResults.length; j++) {
+                    var candidateId = resultRecordIdentity(currentResults[j], aliases);
+                    if (candidateId && candidateId.key === previousId.key) {
+                        next = j;
+                        break;
+                    }
                 }
             }
             if (next === -1 && previousKey.indexOf('more:') === 0) {
@@ -2688,7 +2938,7 @@
             for (; flatIndex < searchPinnedCount; flatIndex++) { // exact short-name / id matches sit above every group
                 appendRecordRowAt(resultsList, flatIndex);
             }
-            searchGroups.forEach(function (group) {
+            visibleSearchGroups.forEach(function (group) {
                 var wrapper = appendGroup(groupLabel(group), group.label);
                 decorateKindHeader(wrapper, group.key);
                 group.items.forEach(function () {
@@ -2716,7 +2966,7 @@
             if (searchWebNotice) {
                 appendWebNotice(searchWebNotice);
             }
-            if (searchGroups.length === 0 && !searchWebNotice && !currentResults.some(function (r) { return r.kind === 'record'; })) {
+            if (visibleSearchGroups.length === 0 && !searchWebNotice && !currentResults.some(function (r) { return r.kind === 'record'; })) {
                 appendSearchMessage(searchNote ? 'No results. ' + searchNote : 'No results for this query.');
             } else if (searchNote) {
                 appendSearchMessage(searchNote);
@@ -2733,8 +2983,7 @@
             }
         }
         if (statusEl) {
-            var total = searchGroups.reduce(function (n, g) { return n + g.count; }, 0);
-            statusEl.textContent = searchStatus === 'ok' ? total + (total === 1 ? ' result' : ' results') : '';
+            statusEl.textContent = searchStatus === 'ok' ? searchResultTotal + (searchResultTotal === 1 ? ' result' : ' results') : '';
         }
         applyCollapsedGroups();
         syncActiveDescendant();
@@ -4451,6 +4700,10 @@
             recentEntryIds = loaded[1] || [];
             if (isOpen && currentMode === 'command') {
                 recomputeCommandResults();
+            } else if (isOpen && contentRecordsApply() && recordsStatus === 'idle' && input.value.trim().length >= ENTITY_MIN_CHARS) {
+                // Saved Content tab opened on a cold cache: typing before /api/nav/palette resolved ran
+                // scheduleSearch while entityJumpEnabled was still false, so start the records lookup now.
+                scheduleRecords(input.value.trim());
             }
         });
     }
