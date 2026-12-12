@@ -502,6 +502,9 @@
     var askLastQuery = '';
     var askFullPageBtn = null; // the panel's "Full page" button (only when the app renders oconeco-ask-page-url)
 
+    var forumPicker = null;
+    var forumPickerSelected = null;
+
     // BEGIN failure (extracted and run by tests/js/omnibar-failure.test.js; keep it free of DOM and page globals)
     // A failed omnibar/palette call used to vanish into an empty list (corpusminder#2973: an expired
     // session answers every /api call with a bare 401). Two rules live here: a 401 is shown as a
@@ -734,8 +737,93 @@
         });
     }
 
+    function buildForumPicker() {
+        var el = document.createElement('div');
+        el.id = 'omnibar-forum-picker';
+        el.className = 'fixed z-50 rounded-md border border-line-strong bg-surface p-2 text-sm shadow-lg';
+        el.setAttribute('popover', 'auto');
+        
+        var title = document.createElement('div');
+        title.className = 'font-semibold mb-2';
+        title.textContent = 'Ask in forums';
+        el.appendChild(title);
+        
+        var list = document.createElement('div');
+        list.className = 'flex flex-col gap-1 max-h-64 overflow-y-auto';
+        el.appendChild(list);
+        
+        var applyBtn = document.createElement('button');
+        applyBtn.className = 'mt-3 w-full rounded bg-accent px-2 py-1 text-accent-ink font-medium';
+        applyBtn.textContent = 'Apply';
+        applyBtn.addEventListener('click', function() {
+            var checkboxes = list.querySelectorAll('input[type="checkbox"]');
+            var selected = [];
+            var allChecked = true;
+            for (var i = 0; i < checkboxes.length; i++) {
+                if (checkboxes[i].checked) {
+                    selected.push(Number(checkboxes[i].value));
+                } else {
+                    allChecked = false;
+                }
+            }
+            forumPickerSelected = allChecked ? [] : selected;
+            try { el.hidePopover(); } catch(e) {}
+            if (isOpen) {
+                setMode('ask', true);
+            } else {
+                openOmnibar({ mode: 'ask', frozen: true, preserveQuery: true });
+            }
+            if (input) input.focus();
+        });
+        el.appendChild(applyBtn);
+        
+        document.body.appendChild(el);
+        return { el: el, list: list };
+    }
+
+    function showAskForumPicker() {
+        if (!forumPicker) {
+            forumPicker = buildForumPicker();
+        }
+        var list = forumPicker.list;
+        list.innerHTML = '<div class="text-ink-muted">Loading...</div>';
+        
+        var r = (modeChip || input).getBoundingClientRect();
+        forumPicker.el.style.top = Math.round(r.bottom + 6) + 'px';
+        forumPicker.el.style.left = Math.round(Math.max(8, r.left - 8)) + 'px';
+        
+        if (modeMenu && typeof modeMenu.hidePopover === 'function') {
+            try { modeMenu.hidePopover(); } catch(e) {}
+        }
+        try { forumPicker.el.showPopover(); } catch(e) {}
+        
+        fetch('/api/agent/sessions/forums', {credentials: 'include'})
+            .then(function(res) { if (!res.ok) throw new Error(); return res.json(); })
+            .then(function(forums) {
+                list.innerHTML = '';
+                forums.forEach(function(f) {
+                    var label = document.createElement('label');
+                    label.className = 'flex items-center gap-2 cursor-pointer';
+                    var cb = document.createElement('input');
+                    cb.type = 'checkbox';
+                    cb.value = f.id;
+                    cb.checked = !forumPickerSelected || forumPickerSelected.length === 0 || forumPickerSelected.indexOf(f.id) !== -1;
+                    label.appendChild(cb);
+                    label.appendChild(document.createTextNode(f.label || f.id));
+                    list.appendChild(label);
+                });
+            })
+            .catch(function(e) {
+                list.innerHTML = '<div class="text-danger">Failed to load forums</div>';
+            });
+    }
+
     /** A live mode-menu entry was picked: switch mode (frozen, except "auto"), then back to typing. */
     function chooseMenuMode(choice) {
+        if (choice === 'ask-all') {
+            showAskForumPicker();
+            return;
+        }
         var mode = choice === 'auto' ? 'command' : (choice === 'web' ? 'search' : choice);
         if (MODE_ORDER.indexOf(mode) === -1) {
             return;
@@ -4233,7 +4321,13 @@
     }
 
     function askPayload(query) {
-        return { task: query, pageContext: askContext(document.body ? document.body.dataset : null, window.location.pathname) };
+        var payload = { task: query, pageContext: askContext(document.body ? document.body.dataset : null, window.location.pathname) };
+        if (forumPickerSelected !== null) {
+            payload.allForums = true;
+            payload.forumIds = forumPickerSelected;
+            delete payload.pageContext.forumId;
+        }
+        return payload;
     }
 
     /** Page mode: creates the session, then lands on its page, where the answer streams. A failure falls back to the panel to say why. */
@@ -4507,6 +4601,18 @@
         resumeEntry = buildResumeEntry();
         autoPlaceholder = input.getAttribute('placeholder');
         modeMenu = document.getElementById('command-palette-mode-menu');
+        if (modeMenu) {
+            var askAllItem = modeMenu.querySelector('[data-omnibar-mode="ask-all"]');
+            if (askAllItem) {
+                askAllItem.removeAttribute('disabled');
+                askAllItem.removeAttribute('aria-disabled');
+                askAllItem.title = '';
+                var muted = askAllItem.querySelector('.text-ink-muted');
+                if (muted && muted.textContent.toLowerCase().indexOf('coming soon') !== -1) {
+                    muted.remove();
+                }
+            }
+        }
         heuresisOn = features.heuresis;
         if (heuresisOn) {
             // The header chip and its mode menu give way to the dialog's tab strip.
