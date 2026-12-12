@@ -2584,8 +2584,7 @@
             }
             if (result.kind === 'screen') {
                 var screenLi = createScreenRow(result.item, index);
-                result.item.kind = result.item.kind || 'screen';
-                decorateKindRow(screenLi, result.item, false);
+                decorateKindRow(screenLi, result.item.type || result.item.kind ? result.item : { kind: 'screen' }, false);
                 bindRow(screenLi, result, index);
                 if (shorthandActive) {
                     screensGroup = screensGroup || appendGroup('Screens');

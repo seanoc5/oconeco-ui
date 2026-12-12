@@ -26,8 +26,8 @@ test('group: the server field wins, in any case', () => {
     assert.equal(ctx.recordGroup({ type: 'QUESTION', group: 'place' }), 'PLACE');
 });
 
-test('group: without the field the kind lists decide (seven Places, the rest Content)', () => {
-    for (const k of ['Forum', 'CORPUS', 'topic', 'Concept hierarchy', 'Swarm desk', 'collection', 'VOCABULARY']) {
+test('group: without the field the kind lists decide (eight Places, the rest Content)', () => {
+    for (const k of ['Forum', 'CORPUS', 'topic', 'Concept hierarchy', 'Swarm desk', 'collection', 'VOCABULARY', 'Screen']) {
         assert.equal(ctx.recordGroup({ type: k }), 'PLACE', k);
     }
     for (const k of ['Document', 'QUESTION', 'Answer', 'comment', 'Item', 'Concept node', 'Term', 'WEB']) {

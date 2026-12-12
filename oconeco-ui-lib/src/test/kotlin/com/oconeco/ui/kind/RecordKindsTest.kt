@@ -6,13 +6,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** The shared record-kind map (issue #234): 15 kinds in two families, aliases, neutral fallback. */
+/** The shared record-kind map (issue #234, #257): 16 kinds in two families, aliases, neutral fallback. */
 class RecordKindsTest {
     @Test
-    fun `fifteen kinds, seven places then eight content`() {
-        assertEquals(15, RecordKinds.MAP.size)
+    fun `sixteen kinds, eight places then eight content`() {
+        assertEquals(16, RecordKinds.MAP.size)
         assertEquals(
-            listOf("forum", "corpus", "topic", "hierarchy", "desk", "collection", "vocabulary"),
+            listOf("forum", "corpus", "topic", "hierarchy", "desk", "collection", "vocabulary", "screen"),
             RecordKinds.MAP.values.filter { it.family == Family.PLACE }.map { it.key },
         )
         assertEquals(
@@ -24,7 +24,7 @@ class RecordKindsTest {
 
     @Test
     fun `every kind has its own icon, so two kinds never share a glyph`() {
-        assertEquals(15, RecordKinds.MAP.values.map { it.icon }.toSet().size)
+        assertEquals(16, RecordKinds.MAP.values.map { it.icon }.toSet().size)
     }
 
     @Test
@@ -66,6 +66,6 @@ class RecordKindsTest {
     @Test
     fun `tokens are the kind pair for every kind`() {
         assertTrue(RecordKinds.TOKENS.containsAll(listOf("kind-forum", "kind-forum-bg", "kind-web", "kind-web-bg")))
-        assertEquals(30, RecordKinds.TOKENS.size)
+        assertEquals(32, RecordKinds.TOKENS.size)
     }
 }
