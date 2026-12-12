@@ -2,7 +2,7 @@
 const { test, expect } = require('@playwright/test');
 const { fixtureUrl } = require('./helpers');
 
-const PLACES = ['forum', 'corpus', 'topic', 'hierarchy', 'desk', 'collection', 'vocabulary'];
+const PLACES = ['forum', 'corpus', 'topic', 'hierarchy', 'desk', 'collection', 'vocabulary', 'screen'];
 const CONTENT = ['document', 'question', 'answer', 'comment', 'item', 'concept', 'term', 'web'];
 
 test('every kind chip takes its own --kind-* colour in every theme, and the families differ in shape', async ({ page }, testInfo) => {
@@ -28,7 +28,7 @@ test('every kind chip takes its own --kind-* colour in every theme, and the fami
       seen.add(r.color);
       expect(parseFloat(r.radius) > 8, theme + ' ' + kind + ' pill?').toBe(CONTENT.includes(kind));
     }
-    expect(seen.size, theme + ' colours are all different').toBe(15);
+    expect(seen.size, theme + ' colours are all different').toBe(16);
   }
 });
 
@@ -141,6 +141,46 @@ test('an app alias on the input maps its own key to a kind', async ({ page }, te
   });
   await open(page, testInfo);
   await expect(page.locator('#command-palette-results [role="option"]').nth(2).locator('.type-chip')).toHaveAttribute('data-kind', 'item');
+});
+
+test('screen rows in Flat layout and on the Places tab render the screen kind icon', async ({ page }, testInfo) => {
+  await page.route('**/api/**', (route) => {
+    const p = new URL(route.request().url()).pathname;
+    if (p === '/api/nav/palette') {
+      return route.fulfill({
+        json: {
+          entries: [
+            { id: 's1', name: 'Alpha screen', route: '/screens/1', summary: 'Overview page', sectionName: 'Admin' },
+            { id: 's2', kind: 'PAGE', name: 'Alpha page', route: '/screens/2', summary: 'Policy wire kind', sectionName: 'Admin' },
+            { id: 's3', kind: 'custom_route', name: 'Alpha fallback', route: '/screens/3', summary: 'Unrecognized nav kind', sectionName: 'Admin' },
+          ],
+          entityJump: true,
+        },
+        headers: { ETag: '"v1"' },
+      });
+    }
+    if (p === '/api/nav/palette/entities') {
+      return route.fulfill({ json: { status: 'ok', results: [{ type: 'FORUM', id: 10, title: 'Alpha forum', route: '/forums/10', group: 'PLACE' }] } });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.goto(fixtureUrl('omnibar.html', testInfo) + '&features=' + encodeURIComponent('search jump heuresis'));
+  await expect(page.locator('#heuresis-dialog')).toHaveCount(1);
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('alpha');
+  for (const label of ['Alpha screen', 'Alpha page', 'Alpha fallback']) {
+    const row = page.locator('#command-palette-results [role="option"]', { hasText: label });
+    await expect(row).toHaveCount(1);
+    const chip = row.locator('.type-chip');
+    await expect(chip).toHaveAttribute('data-kind', 'screen');
+    await expect(chip).toHaveAttribute('data-family', 'place');
+    await expect(chip).toHaveText('Screen');
+  }
+  await page.locator('[data-heuresis-tab="places"]').click();
+  for (const label of ['Alpha screen', 'Alpha page', 'Alpha fallback']) {
+    const row = page.locator('#command-palette-results [role="option"]', { hasText: label });
+    await expect(row.locator('.type-chip')).toHaveAttribute('data-kind', 'screen');
+  }
 });
 
 test('with type-chip.js absent the palette renders exactly as before', async ({ page }, testInfo) => {

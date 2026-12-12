@@ -38,6 +38,7 @@
 .type-chip[data-kind="desk"] { --k-fg: var(--kind-desk); --k-bg: var(--kind-desk-bg); --k-edge: solid; }
 .type-chip[data-kind="collection"] { --k-fg: var(--kind-collection); --k-bg: var(--kind-collection-bg); --k-edge: solid; }
 .type-chip[data-kind="vocabulary"] { --k-fg: var(--kind-vocabulary); --k-bg: var(--kind-vocabulary-bg); --k-edge: solid; }
+.type-chip[data-kind="screen"] { --k-fg: var(--kind-screen); --k-bg: var(--kind-screen-bg); --k-edge: solid; }
 .type-chip[data-kind="document"] { --k-fg: var(--kind-document); --k-bg: var(--kind-document-bg); --k-edge: solid; }
 .type-chip[data-kind="question"] { --k-fg: var(--kind-question); --k-bg: var(--kind-question-bg); --k-edge: solid; }
 .type-chip[data-kind="answer"] { --k-fg: var(--kind-answer); --k-bg: var(--kind-answer-bg); --k-edge: solid; }

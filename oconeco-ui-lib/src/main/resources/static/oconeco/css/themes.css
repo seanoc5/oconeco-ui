@@ -107,6 +107,8 @@
   --color-kind-collection-bg: var(--kind-collection-bg);
   --color-kind-vocabulary: var(--kind-vocabulary);
   --color-kind-vocabulary-bg: var(--kind-vocabulary-bg);
+  --color-kind-screen: var(--kind-screen);
+  --color-kind-screen-bg: var(--kind-screen-bg);
   --color-kind-document: var(--kind-document);
   --color-kind-document-bg: var(--kind-document-bg);
   --color-kind-question: var(--kind-question);
@@ -186,6 +188,8 @@
   --kind-collection-bg: #DEEBF7;
   --kind-vocabulary: #2A52B2;
   --kind-vocabulary-bg: #DEE6F7;
+  --kind-screen: #1D5B99;
+  --kind-screen-bg: #DDEBF7;
   --kind-document: #5F580C;
   --kind-document-bg: #F7F5DE;
   --kind-question: #A82815;
@@ -394,6 +398,8 @@
   --kind-collection-bg: #223D59;
   --kind-vocabulary: #B4C2E4;
   --kind-vocabulary-bg: #223259;
+  --kind-screen: #B4CBE4;
+  --kind-screen-bg: #223859;
   --kind-document: #ECE7AC;
   --kind-document-bg: #595422;
   --kind-question: #ECB4AC;
@@ -478,6 +484,8 @@
   --kind-collection-bg: #F1F5F9;
   --kind-vocabulary: #1F3D84;
   --kind-vocabulary-bg: #F1F3F9;
+  --kind-screen: #1A3E8A;
+  --kind-screen-bg: #F1F4F9;
   --kind-document: #443F08;
   --kind-document-bg: #F9F8F1;
   --kind-question: #7B1D0F;

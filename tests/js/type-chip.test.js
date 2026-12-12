@@ -23,7 +23,7 @@ function iconMarkup(name) {
     return m[1].trim().replace(/>\s+</g, '><');
 }
 
-test('the Kotlin map has 15 kinds', () => assert.equal(ktKinds.length, 15));
+test('the Kotlin map has 16 kinds', () => assert.equal(ktKinds.length, 16));
 
 test('the JS map has the same kinds, in the same order, with the same label and family', () => {
     assert.deepEqual(Object.keys(T.KINDS), ktKinds.map((k) => k.key));
@@ -41,7 +41,7 @@ test('the built-in aliases match', () => {
     const block = kt.match(/BUILT_IN_ALIASES[^=]*=\s*mapOf\(([\s\S]*?)\n    \)/);
     assert.ok(block, 'BUILT_IN_ALIASES not found in RecordKinds.kt');
     const ktAliases = Object.fromEntries([...block[1].matchAll(/"([a-z_]+)" to "([a-z]+)"/g)].map((m) => [m[1], m[2]]));
-    assert.equal(Object.keys(ktAliases).length, 5);
+    assert.equal(Object.keys(ktAliases).length, 6);
     for (const [from, to] of Object.entries(ktAliases)) assert.equal(T.resolve(from).key, to, from);
 });
 
@@ -67,6 +67,8 @@ test('themes.css gives every kind a text and a fill token in each of the three v
 test('resolve: case, spaces and dashes fold; an app alias wins; unknown is neutral with its raw name', () => {
     assert.equal(T.resolve('Concept Node').key, 'concept');
     assert.equal(T.resolve('concept-hierarchy').key, 'hierarchy');
+    assert.equal(T.resolve('page').key, 'screen');
+    assert.equal(T.resolve('PAGE').key, 'screen');
     assert.equal(T.resolve('task', { task: 'item' }).key, 'item');
     const u = T.resolve('Podcast');
     assert.deepEqual([u.known, u.family, u.label], [false, 'neutral', 'Podcast']);
@@ -75,6 +77,8 @@ test('resolve: case, spaces and dashes fold; an app alias wins; unknown is neutr
 
 test('keyOf: the first of type, kind, group that is present decides; an unknown type is not overridden by a group', () => {
     assert.equal(T.keyOf({ type: 'question', group: 'web' }), 'question');
+    assert.equal(T.keyOf({ kind: 'page' }), 'page');
+    assert.equal(T.keyOf({ kind: 'PAGE' }), 'PAGE');
     assert.equal(T.keyOf({ type: 'nonsense', group: 'web' }), '');
     assert.equal(T.keyOf({ group: 'web' }), 'web');
     assert.equal(T.keyOf({ group: 'content' }), '');

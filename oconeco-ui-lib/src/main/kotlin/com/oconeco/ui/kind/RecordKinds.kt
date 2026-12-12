@@ -45,6 +45,7 @@ object RecordKinds {
         k("desk", "Swarm desk", Family.PLACE, "desk"),
         k("collection", "Collection", Family.PLACE, "collection"),
         k("vocabulary", "Vocabulary", Family.PLACE, "vocabulary"),
+        k("screen", "Screen", Family.PLACE, "screen"),
         k("document", "Document", Family.CONTENT, "document"),
         k("question", "Question", Family.CONTENT, "question"),
         k("answer", "Answer", Family.CONTENT, "answer"),
@@ -62,6 +63,7 @@ object RecordKinds {
         "swarm_desk" to "desk",
         "web_result" to "web",
         "documents" to "document",
+        "page" to "screen",
     )
 
     /** Every `--kind-*` token the map uses (text and fill); each theme must define all of them. */
