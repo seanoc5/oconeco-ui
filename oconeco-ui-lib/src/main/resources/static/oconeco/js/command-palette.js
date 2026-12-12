@@ -253,7 +253,7 @@
     //           two scales). The first page is 20 rows; Load more appends 20.
     //   grouped Places, then Content: 5 rows each to start; a group's Load more (or its header) shows 20 more of that
     //           group only. Exact matches sit above both groups, headerless.
-    var PLACE_KINDS = ['forum', 'corpus', 'topic', 'hierarchy', 'desk', 'collection', 'vocabulary'];
+    var PLACE_KINDS = ['forum', 'corpus', 'topic', 'hierarchy', 'desk', 'collection', 'vocabulary', 'screen'];
     var KIND_SPELLINGS = { concept_node: 'concept', concept_hierarchy: 'hierarchy', swarm_desk: 'desk', web_result: 'web', documents: 'document' };
     var FLAT_PAGE = 20; // flat: rows on the first page, and rows each Load more adds
     var GROUPED_FIRST = 5; // grouped: rows per group to start
@@ -2198,6 +2198,8 @@
             }
             if (result.kind === 'screen') {
                 var screenLi = createScreenRow(result.item, index);
+                result.item.kind = result.item.kind || 'screen';
+                decorateKindRow(screenLi, result.item, false);
                 bindRow(screenLi, result, index);
                 if (shorthandActive) {
                     screensGroup = screensGroup || appendGroup('Screens');
