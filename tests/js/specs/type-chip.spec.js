@@ -149,7 +149,11 @@ test('screen rows in Flat layout and on the Places tab render the screen kind ic
     if (p === '/api/nav/palette') {
       return route.fulfill({
         json: {
-          entries: [{ id: 's1', name: 'Alpha screen', route: '/screens/1', summary: 'Overview page', sectionName: 'Admin' }],
+          entries: [
+            { id: 's1', name: 'Alpha screen', route: '/screens/1', summary: 'Overview page', sectionName: 'Admin' },
+            { id: 's2', kind: 'PAGE', name: 'Alpha page', route: '/screens/2', summary: 'Policy wire kind', sectionName: 'Admin' },
+            { id: 's3', kind: 'custom_route', name: 'Alpha fallback', route: '/screens/3', summary: 'Unrecognized nav kind', sectionName: 'Admin' },
+          ],
           entityJump: true,
         },
         headers: { ETag: '"v1"' },
@@ -164,14 +168,19 @@ test('screen rows in Flat layout and on the Places tab render the screen kind ic
   await expect(page.locator('#heuresis-dialog')).toHaveCount(1);
   await page.keyboard.press('Control+K');
   await page.keyboard.type('alpha');
-  const screenRow = page.locator('#command-palette-results [role="option"]', { hasText: 'Alpha screen' });
-  await expect(screenRow).toHaveCount(1);
-  const chip = screenRow.locator('.type-chip');
-  await expect(chip).toHaveAttribute('data-kind', 'screen');
-  await expect(chip).toHaveAttribute('data-family', 'place');
-  await expect(chip).toHaveText('Screen');
+  for (const label of ['Alpha screen', 'Alpha page', 'Alpha fallback']) {
+    const row = page.locator('#command-palette-results [role="option"]', { hasText: label });
+    await expect(row).toHaveCount(1);
+    const chip = row.locator('.type-chip');
+    await expect(chip).toHaveAttribute('data-kind', 'screen');
+    await expect(chip).toHaveAttribute('data-family', 'place');
+    await expect(chip).toHaveText('Screen');
+  }
   await page.locator('[data-heuresis-tab="places"]').click();
-  await expect(screenRow.locator('.type-chip')).toHaveAttribute('data-kind', 'screen');
+  for (const label of ['Alpha screen', 'Alpha page', 'Alpha fallback']) {
+    const row = page.locator('#command-palette-results [role="option"]', { hasText: label });
+    await expect(row.locator('.type-chip')).toHaveAttribute('data-kind', 'screen');
+  }
 });
 
 test('with type-chip.js absent the palette renders exactly as before', async ({ page }, testInfo) => {

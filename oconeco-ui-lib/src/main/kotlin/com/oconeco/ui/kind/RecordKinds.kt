@@ -63,6 +63,7 @@ object RecordKinds {
         "swarm_desk" to "desk",
         "web_result" to "web",
         "documents" to "document",
+        "page" to "screen",
     )
 
     /** Every `--kind-*` token the map uses (text and fill); each theme must define all of them. */

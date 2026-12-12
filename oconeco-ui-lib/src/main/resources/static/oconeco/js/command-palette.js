@@ -260,6 +260,7 @@
         concept_hierarchy: 'hierarchy', concept_hierarchies: 'hierarchy', hierarchies: 'hierarchy',
         swarm_desk: 'desk', swarm_desks: 'desk', desks: 'desk',
         collections: 'collection', vocabularies: 'vocabulary',
+        screens: 'screen', page: 'screen', pages: 'screen',
         documents: 'document', questions: 'question', answers: 'answer', comments: 'comment',
         items: 'item', concept_node: 'concept', concept_nodes: 'concept', concepts: 'concept',
         terms: 'term', web_result: 'web', web_results: 'web'
@@ -2584,7 +2585,12 @@
             }
             if (result.kind === 'screen') {
                 var screenLi = createScreenRow(result.item, index);
-                decorateKindRow(screenLi, result.item.type || result.item.kind ? result.item : { kind: 'screen' }, false);
+                var screenItem = (result.item.type || result.item.kind)
+                    && window.OconecoTypeChip
+                    && window.OconecoTypeChip.keyOf(result.item, kindAliases())
+                    ? result.item
+                    : { kind: 'screen' };
+                decorateKindRow(screenLi, screenItem, false);
                 bindRow(screenLi, result, index);
                 if (shorthandActive) {
                     screensGroup = screensGroup || appendGroup('Screens');

@@ -27,7 +27,7 @@ test('group: the server field wins, in any case', () => {
 });
 
 test('group: without the field the kind lists decide (eight Places, the rest Content)', () => {
-    for (const k of ['Forum', 'CORPUS', 'topic', 'Concept hierarchy', 'Swarm desk', 'collection', 'VOCABULARY', 'Screen']) {
+    for (const k of ['Forum', 'CORPUS', 'topic', 'Concept hierarchy', 'Swarm desk', 'collection', 'VOCABULARY', 'Screen', 'page', 'PAGE']) {
         assert.equal(ctx.recordGroup({ type: k }), 'PLACE', k);
     }
     for (const k of ['Document', 'QUESTION', 'Answer', 'comment', 'Item', 'Concept node', 'Term', 'WEB']) {
@@ -42,6 +42,8 @@ test('group: an app alias maps its own key before the lists apply', () => {
     assert.equal(ctx.recordGroup({ type: 'swarm_thread' }, { swarm_thread: 'topic' }), 'PLACE');
     assert.equal(ctx.recordGroup({ type: 'task' }, { task: 'item' }), 'CONTENT');
     assert.equal(ctx.layoutKind('concept_hierarchy'), 'hierarchy');
+    assert.equal(ctx.layoutKind('page'), 'screen');
+    assert.equal(ctx.layoutKind('PAGE'), 'screen');
 });
 
 test('hasMore: a boolean, an object per group, a groups array; absent means no paging', () => {

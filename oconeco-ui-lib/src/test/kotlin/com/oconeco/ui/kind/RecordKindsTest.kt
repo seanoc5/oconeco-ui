@@ -37,6 +37,8 @@ class RecordKindsTest {
         assertEquals("concept", RecordKinds.forKey("Concept Node").key)
         assertEquals("hierarchy", RecordKinds.forKey("concept-hierarchy").key)
         assertEquals("desk", RecordKinds.forKey("SWARM_DESK").key)
+        assertEquals("screen", RecordKinds.forKey("page").key)
+        assertEquals("screen", RecordKinds.forKey("PAGE").key)
         assertEquals("forum", RecordKinds.forKey("  Forum ").key)
     }
 

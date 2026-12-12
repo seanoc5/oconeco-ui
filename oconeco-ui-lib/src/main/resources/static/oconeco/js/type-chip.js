@@ -46,7 +46,7 @@
     // END kinds
 
     var BUILT_IN_ALIASES = {
-        concept_node: 'concept', concept_hierarchy: 'hierarchy', swarm_desk: 'desk', web_result: 'web', documents: 'document'
+        concept_node: 'concept', concept_hierarchy: 'hierarchy', swarm_desk: 'desk', web_result: 'web', documents: 'document', page: 'screen'
     };
 
     function normalize(key) {
