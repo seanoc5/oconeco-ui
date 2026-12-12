@@ -22,7 +22,6 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { chromium, devices } = require('@playwright/test');
 
 function parseArgs(argv) {
   const opts = { paths: [], widths: [1440, 390], schemes: ['light'], full: false, loginOnly: false,
@@ -82,6 +81,7 @@ async function login(browser, opts, authFile) {
 }
 
 function contextOptions(width, scheme, authFile) {
+  const { devices } = require('@playwright/test');
   const base = width < 768
     ? { ...devices['iPhone 13'], viewport: { width, height: 844 } }
     : { viewport: { width, height: Math.round(width * 0.625) } };
@@ -105,6 +105,7 @@ async function main() {
   const u = new URL(opts.baseURL);
   const hostTag = `${u.hostname}-${u.port || (u.protocol === 'https:' ? 443 : 80)}`;
   const authFile = path.join(__dirname, 'auth', `${hostTag}.json`);
+  const { chromium } = require('@playwright/test');
   const browser = await chromium.launch(getLaunchOptions(opts.baseURL));
   try {
     if (opts.loginOnly || !fs.existsSync(authFile)) await login(browser, opts, authFile);
