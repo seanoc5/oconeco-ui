@@ -11,6 +11,10 @@
 //   --creds <file>     Keycloak credentials, default ~/.config/oconeco-ux-bot/credentials
 //                      (two lines: username=... / password=...; keep it chmod 600)
 //   --login-only       just refresh the saved session and exit
+//   --login-path <p>   path to visit to trigger Keycloak login (default: /)
+//
+// If the baseURL is http://, Chrome is launched with --unsafely-treat-insecure-origin-as-secure
+// to preserve Secure session cookies (e.g. Keycloak on a LAN host).
 //
 // The login is saved to auth/<host>-<port>.json (gitignored) and reused until Keycloak
 // bounces us again. That same file works as tests/mobile's "storageState".
@@ -22,7 +26,7 @@ const { chromium, devices } = require('@playwright/test');
 
 function parseArgs(argv) {
   const opts = { paths: [], widths: [1440, 390], schemes: ['light'], full: false, loginOnly: false,
-    creds: path.join(os.homedir(), '.config/oconeco-ux-bot/credentials') };
+    creds: path.join(os.homedir(), '.config/oconeco-ux-bot/credentials'), loginPath: '/' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--out') opts.out = argv[++i];
@@ -31,11 +35,12 @@ function parseArgs(argv) {
     else if (a === '--full') opts.full = true;
     else if (a === '--creds') opts.creds = argv[++i];
     else if (a === '--login-only') opts.loginOnly = true;
+    else if (a === '--login-path') opts.loginPath = argv[++i];
     else if (a.startsWith('--')) throw new Error(`unknown option ${a}`);
     else if (!opts.baseURL) opts.baseURL = a.replace(/\/$/, '');
     else opts.paths.push(a);
   }
-  if (!opts.baseURL) throw new Error('usage: node ux-shots.js <baseURL> <path> [...] [--widths 1440,390] [--schemes light,dark] [--full]');
+  if (!opts.baseURL) throw new Error('usage: node ux-shots.js <baseURL> <path> [...] [--widths 1440,390] [--schemes light,dark] [--full] [--login-path <path>]');
   if (!opts.paths.length && !opts.loginOnly) opts.paths = ['/'];
   return opts;
 }
@@ -59,7 +64,7 @@ async function login(browser, opts, authFile) {
   const { username, password } = readCreds(opts.creds);
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
-  await page.goto(opts.baseURL + '/', { waitUntil: 'domcontentloaded' });
+  await page.goto(opts.baseURL + opts.loginPath, { waitUntil: 'domcontentloaded' });
   if (isLoginPage(page.url())) {
     await page.fill('#username', username);
     await page.fill('#password', password);
@@ -87,12 +92,20 @@ function contextOptions(width, scheme, authFile) {
 let relogged = false; // survives the one restart in main()
 const slug = (p) => (p.replace(/^\/+|\/+$/g, '').replace(/[^A-Za-z0-9._-]+/g, '_') || 'root');
 
+function getLaunchOptions(baseURL) {
+  const launchOpts = { channel: 'chrome', headless: true };
+  if (baseURL.startsWith('http://')) {
+    launchOpts.args = [`--unsafely-treat-insecure-origin-as-secure=${baseURL}`];
+  }
+  return launchOpts;
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const u = new URL(opts.baseURL);
   const hostTag = `${u.hostname}-${u.port || (u.protocol === 'https:' ? 443 : 80)}`;
   const authFile = path.join(__dirname, 'auth', `${hostTag}.json`);
-  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  const browser = await chromium.launch(getLaunchOptions(opts.baseURL));
   try {
     if (opts.loginOnly || !fs.existsSync(authFile)) await login(browser, opts, authFile);
     if (opts.loginOnly) return;
@@ -121,4 +134,8 @@ async function main() {
   }
 }
 
-main().catch((e) => { console.error(`ux-shots: ${e.message}`); process.exit(1); });
+if (require.main === module) {
+  main().catch((e) => { console.error(`ux-shots: ${e.message}`); process.exit(1); });
+} else {
+  module.exports = { parseArgs, getLaunchOptions };
+}
