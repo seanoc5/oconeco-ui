@@ -1,5 +1,6 @@
 package com.oconeco.ui.templates
 
+import com.oconeco.ui.table.BadgeVariant
 import com.oconeco.ui.table.Cell
 import com.oconeco.ui.table.TableModel
 import com.oconeco.ui.table.TableModelBuilder
@@ -100,5 +101,36 @@ class TableOneLineRowsTest {
         val html = engine.process("oconeco/table", setOf("table(table)"), Context().apply { setVariable("table", table) })
         assertContains(html, "[&amp;&gt;tbody&gt;tr&gt;td:last-child]:whitespace-nowrap")
         assertFalse(html.contains("nth-last-child"), html)
+    }
+
+    @Test
+    fun `one-line clip boxes borrow cell vertical padding into 1lh so inline badges and record-kind chips keep their borders`() {
+        val table = TableModelBuilder("corpora", "/corpora")
+            .primaryColumn("Title")
+            .column("kind", "Type", widthRem = 8)
+            .column("nlp", "NLP", widthRem = 6)
+            .rows(listOf(TableRow(
+                id = 61,
+                primaryHref = "/corpora/61",
+                primaryLabel = "Corpus 61",
+                primaryBadgesHtml = "<span class=\"badge badge-ok\">EMBEDDED</span>",
+                cells = mapOf(
+                    "kind" to Cell.recordKind("corpus"),
+                    "nlp" to Cell.badge("NLP", BadgeVariant.OK),
+                ),
+            )))
+            .page(0, 20, 1, 1, 1)
+            .build()
+        val html = engine.process("oconeco/table", setOf("table(table)"), Context().apply { setVariable("table", table) })
+        // primary label/badge clip box + two data-column clip boxes all carry leading-7 -my-1 max-h-[1lh]
+        // and restore leading-5 my-0 when expanded
+        assertEquals(
+            3,
+            Regex("class=\"truncate min-w-0 (?:flex-1 )?leading-7 -my-1 max-h-\\[1lh\\] \\[!*&_\\*\\]:min-w-0 \\[tr\\[data-expanded=true\\]_&\\]:whitespace-normal \\[tr\\[data-expanded=true\\]_&\\]:max-h-\\[var\\(--oc-row-max,50vh\\)\\] \\[tr\\[data-expanded=true\\]_&\\]:overflow-y-auto \\[tr\\[data-expanded=true\\]_&\\]:leading-5 \\[tr\\[data-expanded=true\\]_&\\]:my-0\"")
+                .findAll(html).count(),
+            html
+        )
+        assertContains(html, "class=\"type-chip\"")
+        assertContains(html, "class=\"badge badge-ok\"")
     }
 }
