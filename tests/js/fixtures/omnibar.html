@@ -33,6 +33,26 @@
       // oconeco-ui#249: ?askmd=on|off renders <meta name="oconeco-ask-markdown"> (the saved choice, as the app renders it).
       if (q.get('askmd')) { var md = document.createElement('meta'); md.name = 'oconeco-ask-markdown'; md.content = q.get('askmd'); document.head.appendChild(md); }
       if (q.get('key')) { input.setAttribute('data-omnibar-storage-key', q.get('key')); }
+      if (q.get('forumId')) { document.body.setAttribute('data-forum-id', q.get('forumId')); }
+      if (q.get('modemenu')) {
+        var oldChip = document.getElementById('command-palette-mode-chip');
+        var btnChip = document.createElement('button');
+        btnChip.id = 'command-palette-mode-chip';
+        btnChip.type = 'button';
+        oldChip.parentNode.replaceChild(btnChip, oldChip);
+        var menu = document.createElement('div');
+        menu.id = 'command-palette-mode-menu';
+        menu.setAttribute('popover', '');
+        menu.setAttribute('role', 'menu');
+        menu.innerHTML =
+          '<button type="button" role="menuitemradio" data-omnibar-mode="auto">Anything</button>' +
+          '<button type="button" role="menuitemradio" data-omnibar-mode="command">Pages and commands</button>' +
+          '<button type="button" role="menuitemradio" data-omnibar-mode="search">This app\'s content</button>' +
+          '<button type="button" role="menuitemradio" data-omnibar-mode="web">The web</button>' +
+          '<button type="button" role="menuitemradio" data-omnibar-mode="ask">This forum or page</button>' +
+          '<button type="button" role="menuitem" data-omnibar-mode="ask-all" disabled aria-disabled="true" title="Coming soon">All forums <span class="ml-auto text-xs text-ink-muted">coming soon</span></button>';
+        document.getElementById('command-palette-anchor').appendChild(menu);
+      }
     })();
   </script>
 </body>

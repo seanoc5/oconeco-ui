@@ -502,6 +502,10 @@
     var askLastQuery = '';
     var askFullPageBtn = null; // the panel's "Full page" button (only when the app renders oconeco-ask-page-url)
 
+    var forumPicker = null;
+    var forumPickerSelected = null; // null = single-forum/page Ask; [] = all readable forums; [id, ...] = chosen subset
+    var forumPickerReq = 0; // bumped on each open so a late fetch response never overwrites a newer list
+
     // BEGIN failure (extracted and run by tests/js/omnibar-failure.test.js; keep it free of DOM and page globals)
     // A failed omnibar/palette call used to vanish into an empty list (corpusminder#2973: an expired
     // session answers every /api call with a bare 401). Two rules live here: a 401 is shown as a
@@ -573,6 +577,23 @@
             ctx.path = pathname.slice(0, 200);
         }
         return ctx;
+    }
+
+    // The POST body for `POST /api/agent/sessions` (issue #154, corpusminder-spring#3797).
+    // `selectedForumIds` is null for a regular single-forum/page Ask (keeps pageContext.forumId, omits allForums/forumIds),
+    // [] when every checkbox in the forum picker is ticked (every readable forum), or [id, ...] for a chosen subset.
+    // The backend rejects `allForums: true` together with top-level `forumId` as HTTP 400, and pageContext.forumId is
+    // stripped too so the prompt hint never names a single forum on a multi-forum ask.
+    function buildAskBody(query, pageContext, selectedForumIds) {
+        var ctx = Object.assign({}, pageContext);
+        var payload = { task: query, pageContext: ctx };
+        if (selectedForumIds !== null && selectedForumIds !== undefined) {
+            payload.allForums = true;
+            payload.forumIds = selectedForumIds.slice();
+            delete payload.forumId;
+            delete ctx.forumId;
+        }
+        return payload;
     }
 
     // "Open in Discover" for an Ask: the query in Discover's search box with channel 3 (RAG / Chat,
@@ -696,10 +717,13 @@
         return autoMeta.icon + ' ' + autoMeta.label + (mode === 'command' ? '' : ': ' + meta.label);
     }
 
-    /** Which mode-menu entry is current: auto, web (Search with the web flag on), or the frozen mode. */
-    function menuChoice(mode, isFrozen, web) {
+    /** Which mode-menu entry is current: auto, web (Search with the web flag on), ask-all (Ask with forum picker), or the frozen mode. */
+    function menuChoice(mode, isFrozen, web, allForums) {
         if (!isFrozen) {
             return 'auto';
+        }
+        if (mode === 'ask' && allForums) {
+            return 'ask-all';
         }
         return mode === 'search' && web ? 'web' : mode;
     }
@@ -728,18 +752,148 @@
         if (!modeMenu) {
             return;
         }
-        var choice = menuChoice(currentMode, frozen, webOnly);
+        var choice = menuChoice(currentMode, frozen, webOnly, forumPickerSelected !== null);
         Array.prototype.forEach.call(modeMenu.querySelectorAll('[data-omnibar-mode]'), function (item) {
             item.setAttribute('aria-checked', item.getAttribute('data-omnibar-mode') === choice ? 'true' : 'false');
         });
     }
 
+    function buildForumPicker() {
+        var el = document.createElement('div');
+        el.id = 'omnibar-forum-picker';
+        el.className = 'fixed z-50 rounded-md border border-line-strong bg-surface p-2 text-sm text-ink shadow-lg';
+        el.style.margin = '0';
+        el.setAttribute('popover', 'auto');
+
+        var title = document.createElement('div');
+        title.className = 'font-semibold text-ink mb-2';
+        title.textContent = 'Ask in forums';
+        el.appendChild(title);
+
+        var list = document.createElement('div');
+        list.className = 'flex flex-col gap-1 max-h-64 overflow-y-auto';
+        el.appendChild(list);
+
+        var applyBtn = document.createElement('button');
+        applyBtn.type = 'button';
+        applyBtn.className = 'mt-3 w-full rounded-sm bg-accent px-2 py-1 text-accent-ink font-medium disabled:bg-surface-2 disabled:text-ink-muted disabled:cursor-not-allowed';
+        applyBtn.textContent = 'Apply';
+        applyBtn.disabled = true;
+
+        function syncApply() {
+            var checkboxes = list.querySelectorAll('input[type="checkbox"]');
+            var checkedCount = 0;
+            for (var i = 0; i < checkboxes.length; i++) {
+                if (checkboxes[i].checked) {
+                    checkedCount++;
+                }
+            }
+            applyBtn.disabled = checkboxes.length === 0 || checkedCount === 0;
+        }
+
+        list.addEventListener('change', syncApply);
+
+        applyBtn.addEventListener('click', function () {
+            var checkboxes = list.querySelectorAll('input[type="checkbox"]');
+            var selected = [];
+            for (var i = 0; i < checkboxes.length; i++) {
+                if (checkboxes[i].checked) {
+                    selected.push(Number(checkboxes[i].value));
+                }
+            }
+            // Never submit 0 checked forums: the backend treats an empty forumIds list as every readable forum.
+            if (checkboxes.length === 0 || selected.length === 0) {
+                syncApply();
+                return;
+            }
+            var nextSelected = selected.length === checkboxes.length ? [] : selected;
+            try { el.hidePopover(); } catch (e) {}
+            if (isOpen) {
+                setMode('ask', true);
+            } else {
+                openOmnibar({ mode: 'ask', frozen: true, preserveQuery: true });
+            }
+            forumPickerSelected = nextSelected;
+            syncModeMenu();
+            if (input) {
+                input.focus();
+            }
+        });
+        el.appendChild(applyBtn);
+
+        document.body.appendChild(el);
+        return { el: el, list: list, applyBtn: applyBtn, syncApply: syncApply };
+    }
+
+    function showAskForumPicker() {
+        if (!forumPicker) {
+            forumPicker = buildForumPicker();
+        }
+        var list = forumPicker.list;
+        list.innerHTML = '<div class="text-ink-muted">Loading...</div>';
+        forumPicker.syncApply();
+
+        var r = (modeChip || input).getBoundingClientRect();
+        forumPicker.el.style.top = Math.round(r.bottom + 6) + 'px';
+        forumPicker.el.style.left = Math.round(Math.max(8, r.left - 8)) + 'px';
+
+        if (modeMenu && typeof modeMenu.hidePopover === 'function') {
+            try { modeMenu.hidePopover(); } catch (e) {}
+        }
+        try { forumPicker.el.showPopover(); } catch (e) {}
+
+        var req = ++forumPickerReq;
+        fetch('/api/agent/sessions/forums', { credentials: 'include' })
+            .then(function (res) { if (!res.ok) throw new Error(); return res.json(); })
+            .then(function (forums) {
+                if (req !== forumPickerReq) {
+                    return;
+                }
+                list.innerHTML = '';
+                if (!Array.isArray(forums) || forums.length === 0) {
+                    var empty = document.createElement('div');
+                    empty.className = 'text-ink-muted';
+                    empty.textContent = 'No readable forums';
+                    list.appendChild(empty);
+                    forumPicker.syncApply();
+                    return;
+                }
+                forums.forEach(function (f) {
+                    var label = document.createElement('label');
+                    label.className = 'flex items-center gap-2 cursor-pointer text-ink';
+                    var cb = document.createElement('input');
+                    cb.type = 'checkbox';
+                    cb.value = f.id;
+                    var idNum = Number(f.id);
+                    cb.checked = !forumPickerSelected || forumPickerSelected.length === 0 || forumPickerSelected.indexOf(idNum) !== -1;
+                    label.appendChild(cb);
+                    label.appendChild(document.createTextNode(f.label || f.id));
+                    list.appendChild(label);
+                });
+                forumPicker.syncApply();
+            })
+            .catch(function () {
+                if (req !== forumPickerReq) {
+                    return;
+                }
+                list.innerHTML = '<div class="text-bad">Failed to load forums</div>';
+                forumPicker.syncApply();
+            });
+    }
+
     /** A live mode-menu entry was picked: switch mode (frozen, except "auto"), then back to typing. */
     function chooseMenuMode(choice) {
+        if (choice === 'ask-all') {
+            if (features.ask) {
+                showAskForumPicker();
+            }
+            return;
+        }
         var mode = choice === 'auto' ? 'command' : (choice === 'web' ? 'search' : choice);
         if (MODE_ORDER.indexOf(mode) === -1) {
             return;
         }
+        forumPickerSelected = null;
         if (mode === 'search' && webOnly !== (choice === 'web')) {
             webOnly = choice === 'web';
             syncWebToggle();
@@ -807,7 +961,9 @@
         if (MODE_ORDER.indexOf(mode) === -1) {
             return; // a mode this app has not opted into
         }
-        if (currentMode === mode && frozen === isFrozen && !hasPrefill) {
+        var wasAllForums = forumPickerSelected !== null;
+        forumPickerSelected = null;
+        if (currentMode === mode && frozen === isFrozen && !hasPrefill && !wasAllForums) {
             return;
         }
         // Choosing a frozen mode that differs from auto mode's own verdict for this query is a
@@ -847,6 +1003,7 @@
     }
 
     function cycleMode() {
+        forumPickerSelected = null;
         var next = MODE_ORDER[(MODE_ORDER.indexOf(currentMode) + 1) % MODE_ORDER.length];
         if (isOpen) {
             setMode(next, true);
@@ -3266,6 +3423,7 @@
     }
 
     function chooseHeuresisTab(tabId) {
+        forumPickerSelected = null;
         var opts = heuresisTabOpts(tabId);
         if (isOpen) {
             if (opts.web) {
@@ -4233,7 +4391,7 @@
     }
 
     function askPayload(query) {
-        return { task: query, pageContext: askContext(document.body ? document.body.dataset : null, window.location.pathname) };
+        return buildAskBody(query, askContext(document.body ? document.body.dataset : null, window.location.pathname), forumPickerSelected);
     }
 
     /** Page mode: creates the session, then lands on its page, where the answer streams. A failure falls back to the panel to say why. */
@@ -4401,6 +4559,9 @@
         var mode = MODE_ORDER.indexOf(opts.mode) === -1 ? 'command' : opts.mode;
         var isFrozen = !!opts.frozen;
         var hasPrefill = typeof opts.prefill === 'string';
+        if (!opts.preserveQuery || mode !== 'ask' || !isFrozen) {
+            forumPickerSelected = null;
+        }
         // The tab's row filter: given by the caller, kept by a reopen that keeps the query, else cleared.
         var only = 'only' in opts ? (opts.only || null) : (opts.preserveQuery ? heuresisOnly : null);
         if ('web' in opts) {
@@ -4507,6 +4668,21 @@
         resumeEntry = buildResumeEntry();
         autoPlaceholder = input.getAttribute('placeholder');
         modeMenu = document.getElementById('command-palette-mode-menu');
+        if (modeMenu && features.ask) {
+            var askAllItem = modeMenu.querySelector('[data-omnibar-mode="ask-all"]');
+            if (askAllItem) {
+                askAllItem.removeAttribute('disabled');
+                askAllItem.removeAttribute('aria-disabled');
+                if (askAllItem.getAttribute('title')) {
+                    askAllItem.removeAttribute('title');
+                }
+                Array.prototype.slice.call(askAllItem.querySelectorAll('span')).forEach(function (span) {
+                    if (span.textContent.toLowerCase().indexOf('coming soon') !== -1) {
+                        span.remove();
+                    }
+                });
+            }
+        }
         heuresisOn = features.heuresis;
         if (heuresisOn) {
             // The header chip and its mode menu give way to the dialog's tab strip.
@@ -4546,6 +4722,12 @@
                 return;
             }
             if (heuresisDialog && heuresisDialog.contains(event.target)) {
+                return;
+            }
+            if (modeMenu && modeMenu.contains(event.target)) {
+                return;
+            }
+            if (forumPicker && forumPicker.el.contains(event.target)) {
                 return;
             }
             if (event.target.closest && event.target.closest('[data-command-palette-trigger]')) {

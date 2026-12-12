@@ -14,7 +14,7 @@ const src = fs.readFileSync(file, 'utf8');
 const m = src.match(/\/\/ BEGIN search[^\n]*\n([\s\S]*?)\/\/ END search/);
 assert.ok(m, 'BEGIN search / END search markers not found in command-palette.js');
 const ctx = {};
-vm.runInNewContext(m[1] + '\nthis.shouldAutoSearch = shouldAutoSearch; this.flattenSearchGroups = flattenSearchGroups; this.searchScope = searchScope; this.isModeOverride = isModeOverride; this.groupLabel = groupLabel; this.isQuestionShaped = isQuestionShaped; this.askContext = askContext; this.discoverAskUrl = discoverAskUrl; this.buildSearchBody = buildSearchBody; this.normalizeWebNotice = normalizeWebNotice; this.enterTarget = enterTarget; this.pickReport = pickReport;', ctx);
+vm.runInNewContext(m[1] + '\nthis.shouldAutoSearch = shouldAutoSearch; this.flattenSearchGroups = flattenSearchGroups; this.searchScope = searchScope; this.isModeOverride = isModeOverride; this.groupLabel = groupLabel; this.isQuestionShaped = isQuestionShaped; this.askContext = askContext; this.buildAskBody = buildAskBody; this.discoverAskUrl = discoverAskUrl; this.buildSearchBody = buildSearchBody; this.normalizeWebNotice = normalizeWebNotice; this.enterTarget = enterTarget; this.pickReport = pickReport;', ctx);
 
 const groups = [
   { key: 'content', label: 'Content', count: 8, capped: true, items: [
@@ -86,6 +86,38 @@ test('ask context carries the page path and only the explicitly chosen scope ids
 test('Open in Discover for an Ask ticks channel 3 and keeps the scope', () => {
   assert.equal(ctx.discoverAskUrl('why & how?', { forumId: 12 }), '/discover?q=why%20%26%20how%3F&channels=3&forumId=12');
   assert.equal(ctx.discoverAskUrl('x', null), '/discover?q=x&channels=3');
+});
+test('buildAskBody: single-forum Ask keeps pageContext.forumId and omits allForums/forumIds (issue #154)', () => {
+  const pageCtx = { forumId: 12, contextId: 3, path: '/forums/12' };
+  const body = JSON.parse(JSON.stringify(ctx.buildAskBody('what changed?', pageCtx, null)));
+  assert.deepEqual(body, { task: 'what changed?', pageContext: { forumId: 12, contextId: 3, path: '/forums/12' } });
+  assert.equal('allForums' in body, false);
+  assert.equal('forumIds' in body, false);
+  assert.equal('forumId' in body, false);
+});
+test('buildAskBody: all-forums Ask sets top-level allForums/forumIds and removes forumId without mutating inputs (issue #154)', () => {
+  const pageCtx = { forumId: 12, contextId: 3, path: '/forums/12' };
+  const allBody = JSON.parse(JSON.stringify(ctx.buildAskBody('what changed?', pageCtx, [])));
+  assert.deepEqual(allBody, {
+    task: 'what changed?',
+    pageContext: { contextId: 3, path: '/forums/12' },
+    allForums: true,
+    forumIds: [],
+  });
+  assert.equal('forumId' in allBody, false);
+  assert.equal('forumId' in allBody.pageContext, false);
+  assert.equal(pageCtx.forumId, 12, 'caller pageContext is not mutated');
+
+  const chosen = [10, 11];
+  const subsetBody = JSON.parse(JSON.stringify(ctx.buildAskBody('what changed?', pageCtx, chosen)));
+  assert.deepEqual(subsetBody, {
+    task: 'what changed?',
+    pageContext: { contextId: 3, path: '/forums/12' },
+    allForums: true,
+    forumIds: [10, 11],
+  });
+  chosen.push(99);
+  assert.deepEqual(subsetBody.forumIds, [10, 11], 'forumIds array is copied');
 });
 
 test('Web rows carry their source site through flattening; own-content rows carry none (issue #2303)', () => {
