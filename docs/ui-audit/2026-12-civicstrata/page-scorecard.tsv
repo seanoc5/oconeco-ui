@@ -68,7 +68,7 @@ admin/voters/snapshots/compare	page	0	4	0	0	0	1	9	4	0	0	0	0	5	0	-	not probed	-	-
 admin/voters/snapshots/create	page	0	0	0	0	0	0	2	0	0	1	0	0	2	0	-	not probed	-	-	-	-	-	-
 admin/voters/snapshots/fragments	fragment	0	3	54	0	0	0	0	0	0	0	0	0	9	0	-	not probed	-	-	-	-	-	-
 admin/voters/snapshots/list	page	0	1	0	0	0	0	5	2	0	1	3	0	11	0	-	not probed	-	-	-	-	-	-
-agent/byok	fragment	0	1	0	0	0	0	0	0	0	1	0	0	3	0	/agent/byok	200	n					
+agent/byok	fragment	0	1	0	0	0	0	0	0	0	1	0	0	3	0	/agent/byok	200	n	-	-	-	-	-
 agent/chat	page	1	0	0	0	0	0	2	0	0	0	0	1	8	0	/agent	200	y	0	19	21	🟡	empty You/Agent boxes; model label says Ollama unreachable
 analysis/briefing/fragments	fragment	0	1	0	0	0	0	1	0	0	0	1	0	12	0	-	not probed	-	-	-	-	-	-
 analysis/briefing/index	page	1	0	0	0	0	0	1	0	0	0	0	0	2	0	/analysis/briefing	403 not visible at ux-bot role	-	-	-	-	-	-
@@ -122,15 +122,15 @@ parcel/fragments	fragment	0	1	29	1	0	1	0	0	0	0	6	0	10	4	-	not probed	-	-	-	-	-	-
 parcel/investor-detail	fragment	1	1	0	0	0	0	6	6	0	0	0	1	7	0	-	not probed	-	-	-	-	-	-
 parcel/investors	page	0	2	64	3	0	2	6	2	0	0	6	1	27	24	-	not probed	-	-	-	-	-	-
 parcel/list	page	0	1	31	1	0	1	7	0	0	0	6	1	29	10	/parcels	200	y	50	69	69	🔴	raw county code 031; category shows ? 398,048; summary wall pushes search and results below fold
-public/district-insights	page	1	2	0	0	0	0	11	1	0	0	0	0	30	0	/district/insights	200	n				-	visible (200), not screenshotted
+public/district-insights	page	1	2	0	0	0	0	11	1	0	0	0	0	30	0	/district/insights	200	n	-	-	-	-	visible (200), not screenshotted
 public/find-representatives	page	1	0	0	0	0	1	5	1	0	0	3	1	19	0	/find-my-representatives	200	y	0	11	13	🔴	phone address box squeezed (F3), signed-in too
-registration/fragments	fragment	0	0	0	0	0	0	0	0	0	0	2	0	7	0	/registration/check-freshness	200	n					
+registration/fragments	fragment	0	0	0	0	0	0	0	0	0	0	2	0	7	0	/registration/check-freshness	200	n	-	-	-	-	-
 registration/intensity	page	0	1	0	0	0	1	7	3	0	0	0	1	14	0	/registration/intensity	200	y	1	21	24	🟡	COUNTY raw enum in select; county filter is free-text code
 registration/lean	page	0	2	72	0	0	1	6	7	0	0	5	1	38	0	/registration/lean	200	y	166	187	194	🔴	map errors HTTP 404 at default filter; county filter is free-text code
 registration/register	page	0	0	0	0	0	0	1	0	0	0	0	2	3	0	-	not probed	-	-	-	-	-	-
 registration/resend-verification	page	0	0	0	0	0	0	1	0	0	0	0	0	2	0	-	not probed	-	-	-	-	-	-
 registration/success	page	0	0	0	0	0	0	1	0	0	0	0	0	2	0	-	not probed	-	-	-	-	-	-
-registration/trends	page	0	0	0	0	0	0	2	1	0	0	0	0	8	0	/registration/trends	200	n					
+registration/trends	page	0	0	0	0	0	0	2	1	0	0	0	0	8	0	/registration/trends	200	n	-	-	-	-	-
 tokens/admin	page	1	1	0	0	0	0	0	0	0	1	0	0	2	0	-	not probed	-	-	-	-	-	-
 tokens/personal	page	1	1	0	0	0	0	1	0	0	1	0	0	2	0	/profile/tokens	200	y	0	18	18	🟢	phone menu overlap only
 turnout/analysis	page	0	1	0	0	0	1	6	0	0	0	0	0	9	0	/turnout/analysis	403 not visible at ux-bot role	-	-	-	-	-	-

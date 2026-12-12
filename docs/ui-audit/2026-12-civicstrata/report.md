@@ -37,7 +37,7 @@ Also noted: the repo's screenshot tool login fails for any app whose `/` is publ
 | Full-page templates inventoried | 121 pages, 25 fragments |
 | Pages using shared lib content fragments | 0 (1 uses `oconeco/theme-picker`) |
 | Pages screenshotted | 8 public pages x 2 widths x 2 schemes = 32 PNGs (`shots/<slug>--*`); 19 signed-in pages x 2 widths x 2 schemes = 76 PNGs (`shots/si-<slug>--*`); `shots/` is 7.4 MB |
-| Logged-in pages screenshotted | 19 pages (see "Signed-in pages"); 1 page returns 500, 4 visible pages not shot (`/agent/byok`, `/registration/data`, `/registration/check-freshness` are fragments; `/district/insights` returned 200 but was not shot) |
+| Logged-in pages screenshotted | 19 pages (see "Signed-in pages"); 1 of them is the 500 page. Visible (200) but not shot: `/registration/trends` and `/district/insights` (full pages, skipped for time and S9), `/agent/byok`, `/registration/data`, `/registration/check-freshness` (fragments) |
 | Dark mode | Inconclusive: live build is older than HEAD and has no theme CSS, so light and dark captures are byte-identical |
 
 Screenshots are in `shots/` named `<slug>--<width>-<scheme>.png`; phone shots are downsized to 585 px wide (390 CSS px at 1.5x). Measurements per capture are in `measurements.tsv`.
