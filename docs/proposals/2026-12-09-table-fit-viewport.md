@@ -1,6 +1,6 @@
 # Panels open at their optimal height (oconeco-ui#194)
 
-Status: prototype shipped, opt-in. Decision needed on the open questions at the end.
+Status: decided and on by default (2026-12-12, oconeco-ui#272; Q1 and Q2 closed).
 
 ## What was asked
 
@@ -22,14 +22,19 @@ A height the person drags or has saved always wins. Supported browsers: recent F
 the operator's wording: the page size stays the person's choice, and the table scrolls inside when
 it has more rows than fit.
 
-## How the prototype behaves
+## How it behaves
 
-- Opt-in: `oconeco/panel :: panelfit(..., true)` puts `data-fit-viewport` on the section. Existing
-  callers are unchanged (`panelhelp` is `panelfit` with `false`).
-- **Every opted-in panel:** inline `max-height` on the body = 95% of (window height minus pinned
+- **On by default (oconeco-ui#272):** `oconeco/panel` (`panel`, `panelx`, …, `panelhelp`) passes
+  `fit = true` to `panelfit`, putting `data-fit-viewport="true"` on the `<section>`, and applies
+  `resize-y overflow-auto` on `[data-panel-body]` unless `bodyClass` passes `resize-none` (for fixed
+  fact blocks or one-line forms such as `oconeco/filters`). Callers opt out of viewport-fit with
+  `oconeco/panel :: panelfit(..., false)` (or `data-fit-viewport="false"`). Hardcoded small
+  `boundedHeight(N)` caps (such as `28rem`) on main tables are discouraged in favor of `panelfit` +
+  `resize-y`.
+- **Every fitted panel:** inline `max-height` on the body = 95% of (window height minus pinned
   header) minus the band. Short content stays at its natural height, so no blank space.
   Long content scrolls inside the body.
-- **Primary table or tree** (the first opted-in panel holding a `data-fill` table): also at most 90%
+- **Primary table or tree** (the first fitted panel holding a `data-fill` table): also at most 90%
   of (window height minus its top edge) minus the band and an 8px gap. Rows scroll inside, header
   and pager stay in view. Later tables on the page get the 95% cap only.
 - **Viewer wins:** a saved height (rendered as an inline height) turns the fit off for that panel;
@@ -60,12 +65,19 @@ saved once; a window resize refits. Screenshots: `docs/evidence/iss-194/`.
   and `data-fill` tables from #181 (corpusminder-spring#4128, not yet deployed). Re-check it after
   that lands; this feature adds the window-based height on top.
 
-## Open questions for the operator
+## Decisions (2026-12-12, oconeco-ui#272; prompted by corpusminder `/corpora/61?content_view=table`)
 
-- **Q1. On by default?** Recommend: not yet. Try `panelfit` on the forum Content card first, then flip
-  the default for every panel. Default if silent: stays opt-in.
-- **Q2. Default page size 10 or 20?** The comment says to pick one. Recommend 20 (fills a 1080p
-  window with the 90% rule; 10 would leave the table short). Default if silent: unchanged here;
-  page size is #193's setting.
-- **Q3. Pinned header:** no app marks one yet. Recommend each app sets `--oc-header-h` on `<html>`
-  if its header is fixed. Default if silent: treated as 0.
+- **Q1. On by default? — Decided 2026-12-12: Yes (closed).** `panelfit` (`data-fit-viewport="true"`)
+  and vertical resize (`resize-y`) are both ON by default on `oconeco/panel` so a parent card holding
+  a 20-row table opens tall enough to show the full table and card controls without cramped internal
+  scrolling when the viewport allows (up to 90–95% of viewport; viewer vertical drag-resize always
+  wins and persists server-side in `PanelState.heightPx`). Fixed fact blocks and one-line forms opt
+  out via `resize-none` in `bodyClass` (and `panelfit(..., false)` when viewport-fit is unwanted).
+  Hardcoded small `boundedHeight(N)` values (such as `28rem`) on main tables are discouraged in favor
+  of `panelfit` + `resize-y`.
+- **Q2. Default page size 10 or 20? — Decided 2026-12-12: 20 for main tables, 10 for side-card /
+  right-rail tables (closed).** Main tables (index/list pages and main-column detail cards) default
+  to **20 items/page** (`PageSizePolicy.DEFAULT`); side-card / right-rail tables (`oconeco/mini-table`
+  and supporting-rail tables) default to **10 items/page** (`PageSizePolicy.RAIL_DEFAULT`).
+- **Q3. Pinned header (open):** no app marks one yet. Recommend each app sets `--oc-header-h` on
+  `<html>` if its header is fixed. Default if silent: treated as 0.

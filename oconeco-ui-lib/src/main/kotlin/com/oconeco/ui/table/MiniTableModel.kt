@@ -133,7 +133,7 @@ class MiniTableModelBuilder(private val tableId: String, private val baseUrl: St
     private var hiddenNote: String? = null
 
     companion object {
-        const val DEFAULT_PAGE_SIZE = 8
+        const val DEFAULT_PAGE_SIZE = PageSizePolicy.RAIL_DEFAULT
     }
 
     fun entityIcon(icon: String) = apply { this.entityIcon = icon }

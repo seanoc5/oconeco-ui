@@ -56,6 +56,9 @@ class FilterFragmentTest {
         assertContains(html, """>Filters</h2>""")
         assertContains(html, """aria-expanded="false"""")
         assertTrue(tag(html, "id=\"desk-filters-body\"").contains("hidden=\"hidden\""), html)
+        assertTrue(tag(html, "id=\"desk-filters-body\"").contains("resize-none"), html)
+        assertFalse(tag(html, "id=\"desk-filters-body\"").contains("resize-y"), html)
+        assertFalse(html.contains("data-fit-viewport"), html)
         assertTrue(tag(html, "data-filters-clear").contains("hidden=\"hidden\""), html)
     }
 

@@ -19,6 +19,15 @@
     <th:block th:replace="~{oconeco/panel :: panelfit('p20', 'Fit', null, null, null, ~{:: fit-body}, null, null, 'h2', true, false, null, null, null, null, true)}" />
     <p th:fragment="fit-body">fit body</p>
 </div>
+<div th:fragment="fit-off">
+    <th:block th:replace="~{oconeco/panel :: panelfit('p21', 'Unfitted', null, null, null, ~{:: fit-body}, null, null, 'h2', true, false, null, null, null, null, false)}" />
+</div>
+<div th:fragment="resize-optout">
+    <th:block th:replace="~{oconeco/panel :: panel('p22', 'Facts', null, 'resize-none px-3 py-2', ~{:: fit-body})}" />
+</div>
+<div th:fragment="resize-explicit">
+    <th:block th:replace="~{oconeco/panel :: panel('p23', 'Explicit', null, 'resize-y overflow-auto min-h-16', ~{:: fit-body})}" />
+</div>
 <div th:fragment="lvl-h4">
     <th:block th:replace="~{oconeco/panel :: panellevel('p8', 'Similar', null, null, null, ~{:: lvl-body}, null, null, 'h4')}" />
     <p th:fragment="lvl-body">lvl body</p>

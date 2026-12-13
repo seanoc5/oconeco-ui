@@ -87,6 +87,29 @@ for (const size of SIZES) {
       expect((await box(page, 'saved')).body).toBeGreaterThan(1400);
     });
 
+    test('data-fit-viewport="true" (panel.html default) fits, while data-fit-viewport="false" opts out', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      const optout = await page.evaluate(() => {
+        const b = document.querySelector('#optout [data-panel-body]');
+        return { body: b.offsetHeight, maxHeight: b.style.maxHeight };
+      });
+      expect(optout.maxHeight).toBe('');
+      expect(optout.body).toBeGreaterThan(size.height);
+
+      // Verify exact `data-fit-viewport="true"` markup (as rendered by oconeco/panel by default) fits on swap.
+      await page.evaluate(() => {
+        const host = document.createElement('div');
+        const paras = Array.from({ length: 80 }, (_, i) => '<p>Paragraph ' + i + '.</p>').join('');
+        host.innerHTML = '<section id="default-fit" data-panel data-fit-viewport="true">' +
+          '<div data-panel-band><button type="button" data-panel-toggle aria-expanded="true" aria-controls="default-fit-body">v</button><h2>Default</h2></div>' +
+          '<div id="default-fit-body" data-panel-body style="resize: vertical; overflow: auto">' + paras + '</div></section>';
+        document.querySelector('main').appendChild(host.firstChild);
+        window.htmx.trigger(document.getElementById('default-fit'), 'htmx:load');
+      });
+      await expect.poll(async () => (await box(page, 'default-fit')).section).toBeLessThanOrEqual(Math.floor(size.height * 0.95) + 1);
+      expect((await box(page, 'default-fit')).scrolls).toBe(true);
+    });
+
     test('a dragged height beats the cap and is saved, the automatic one is not', async ({ page }, testInfo) => {
       await open(page, testInfo, size);
       await page.evaluate(() => {

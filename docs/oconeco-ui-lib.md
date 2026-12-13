@@ -385,7 +385,7 @@ How it holds together: the header always keeps its slot in the page flow (it is 
 
 ## Panel resize, band click and help (oconeco-ui#181)
 
-- **Resize moves the content.** The panel body is a flex column. A table or list marks itself `data-fill` and takes the height the panel leaves (`oconeco/table` does, as a direct child of the body or of one `data-fill` wrapper); it scrolls inside, with its header row sticky and its pager in view. Opt in to the drag handle as before (`bodyClass` with `resize-y overflow-auto`). Dragging taller shows more rows and stops at the content's height (`panel.js` caps it at pointerdown; a saved height is not re-trimmed on load, since lazy content may not have arrived); shorter makes the table scroll. The height is saved with the other panel prefs. The body is `flex flex-col`: a `grid` in `bodyClass` overrides it (and opts out of fill); `block` does not, because Tailwind emits `.flex` after `.block`.
+- **Resize moves the content (and viewport-fit + vertical resize are on by default, oconeco-ui#272).** The panel body is a flex column with `resize-y overflow-auto` and `<section data-fit-viewport="true">` enabled by default in `oconeco/panel`. A table or list marks itself `data-fill` and takes the height the panel leaves (`oconeco/table` does, as a direct child of the body or of one `data-fill` wrapper); it scrolls inside, with its header row sticky and its pager in view. Avoid hardcoded small `boundedHeight(N)` values (such as `28`) on main tables. Opt out of vertical resize for fixed fact blocks or one-line forms by passing `resize-none` in `bodyClass` (and `panelfit(..., false)` when viewport-fit must be off). Dragging taller shows more rows and stops at the content's height (`panel.js` caps it at pointerdown; a saved height is not re-trimmed on load, since lazy content may not have arrived); shorter makes the table scroll. The height is saved with the other panel prefs (`PanelState.heightPx`). The body is `flex flex-col`: a `grid` in `bodyClass` overrides it (and opts out of fill); `block` does not, because Tailwind emits `.flex` after `.block`.
 - **Band click folds.** A click anywhere on the header band folds or unfolds, except on `a, button, input, select, textarea, label, summary, [role=button], [contenteditable], [data-no-fold]`, inside a hover card, or a click that ends a text selection. The band has a pointer cursor and a hover tint; `aria-expanded` stays on the chevron button.
 - **Help.** `panelhelp(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen, advanced, advancedCount, itemSingular, itemPlural, help)` is `panelnoun` plus a trailing `help`: a `com.oconeco.ui.panel.PanelHelp(text, keys, moreHref)` shown as a hover card on the title (hover, or focus and `i`; the title takes `tabindex=0`; never `title=`). `panelnoun` and everything above it keep their signatures and pass no help. Every panel should have one; there is no template lint in this repo yet, so a reviewer (or an app's own lint) checks for the gap.
 
@@ -707,16 +707,20 @@ First user: corpusminder's per-corpus lens page (`/admin/corpus-lenses/{corpusId
 
 Page order (narrow screens, below `xl` 80rem): **(1) attached-items table** in a panel · **(2) "Add a …" picker** in the panel directly under it · **(3) "Runs" status panel**, one column. One `<h1>` (the breadcrumb), one `oconeco/panel` per region, nothing else. From `xl` up the page is two columns, see "Wide-screen layout" below. Added 2026-12-10, oconeco-ui#238: at 1920px the one-column order left a one-row table stretched across the page above a 450px picker, about 60% of the screen blank.
 
-### 0. Wide-screen layout (`xl` and up)
+### 0. Wide-screen layout (`lg` and up, with `oconeco/split`)
 
-Table on the left (2/3), "Add a …" picker and Runs stacked on the right (1/3); below `xl` the three panels stack in the order above (DOM order is table, picker, runs, so no `order-*` classes). Plain Tailwind grid, **not** `oconeco/split`: that fragment's handle and column rule switch on at `lg` (64rem) and its start column is held to 30-80% as a resizable pair, while this page wants a fixed 2/3 : 1/3 that appears at `xl`. Two columns at `lg` would leave the table about 600px wide, too tight for five columns. (If an app wants a draggable boundary it may use `split` and accept `lg`; it must not mix the two.)
+Table on the left (default ~67%), "Add a …" picker and Runs stacked on the right (remaining width), separated by `oconeco/split :: handle` (required on all right-rail supporting-cards pages across all apps, oconeco-ui#272; saved in `PanelState.widthPct`); below `lg` the three panels stack in DOM order (table, picker, runs, so no `order-*` classes).
 
 ```html
-<div class="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
-  <div class="min-w-0 xl:col-span-2">
+<div data-oc-split="lenses-cols" data-oc-split-default="67"
+     th:with="splitPs=${panelStates != null ? panelStates.get('lenses-cols') : null}"
+     th:style="|--oc-split-start: ${splitPs != null and splitPs.widthPct != null ? splitPs.widthPct : 67}%|"
+     class="flex flex-wrap lg:flex-nowrap gap-2 items-start">
+  <div data-oc-split-start class="min-w-0 w-full lg:w-auto lg:flex-[0_0_var(--oc-split-start)]">
     <th:block th:replace="~{oconeco/panel :: panelx('lenses-panel', 'Lenses switched on', null, ~{:: lenses-count}, null, ~{:: lenses-table})}" />
   </div>
-  <div class="min-w-0 xl:col-span-1 flex flex-col gap-4">
+  <th:block th:replace="~{oconeco/split :: handle('lenses-cols', 67)}" />
+  <div class="min-w-0 w-full lg:w-auto lg:flex-1 flex flex-col gap-4">
     <th:block th:replace="~{oconeco/panel :: panel('lenses-add', 'Add a lens', null, null, ~{:: lenses-add-body})}" />
     <th:block th:replace="~{oconeco/panel :: panel('lenses-runs', 'Runs', null, null, ~{:: lenses-runs-body})}" />
   </div>

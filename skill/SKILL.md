@@ -26,10 +26,12 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
 - **Shared components live in `oconeco-ui-lib`** (this repo, a git submodule at
   `oconeco-ui/` in each app): fragments `oconeco/table`, `oconeco/mini-table`,
   `oconeco/column-chooser`, `oconeco/panel` (`panel`/`panelx`/`panellevel` for a non-h2 title; **every card is a panel**,
-  main column included, never hand-built; every panel collapses; height resize on by default via
-  `resize-y overflow-auto` in `bodyClass`, opt out with a comment only when content can't grow; never width:
-  multi-column layouts get `oconeco/split :: handle` between columns at `lg`+ (row markup in the fragment comment);
-  load `oconeco/js/panel.js` and `oconeco/js/split.js`), `oconeco/empty`,
+  main column included, never hand-built; every panel collapses; viewport-fit `data-fit-viewport="true"` and vertical
+  resize `resize-y overflow-auto` are **both on by default** in `panel.html` — opt out with `resize-none` in `bodyClass`
+  and a template comment only for fixed fact blocks / one-line forms whose content can't grow, or `panelfit(..., false)`
+  to disable viewport-fit; never resize panel width directly: **every page across every app with a right-hand
+  "supporting cards" rail layout must use `oconeco/split :: handle(id, defaultPct)`** between columns at `lg`+, saved in
+  `PanelState.widthPct`; load `oconeco/js/panel.js` and `oconeco/js/split.js`), `oconeco/empty`,
   `oconeco/button`, `oconeco/composer`, `oconeco/hover-card`, `oconeco/view-prefs-toolbar`,
   `oconeco/entity-icons`, `oconeco/taxonomy`, `oconeco/display-mode`, plus `keymap.js`, the omnibar
   (`command-palette.js`) and the toasts. See `docs/oconeco-ui-lib.md`.
@@ -66,8 +68,10 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
    `popover`, never `title=`.
 3. **Server-side paging with Spring's native params:** `page`, `size` and
    `sort=field,dir`. Bind them with `Pageable` + `@PageableDefault`/`@SortDefault`.
-   Don't add new `sortBy/sortDir/direction` variants. Page size defaults to **20**;
-   choices 10/20/50/100/200, plus 500/1000 for POWER_USER+ only. Enforce the role
+   Don't add new `sortBy/sortDir/direction` variants. **Default page sizes (decided 2026-12-12, #272):**
+   **20 items/page** (`PageSizePolicy.DEFAULT`) for main tables (index/list pages and main-column detail
+   cards) and **10 items/page** (`PageSizePolicy.RAIL_DEFAULT`, `MiniTableModelBuilder.DEFAULT_PAGE_SIZE`)
+   for side-card / right-rail tables; choices 10/20/50/100/200, plus 500/1000 for POWER_USER+ only. Enforce the role
    limit server-side (clamp an over-limit `size`, never trust the URL); a heavy page
    may cap lower with a stated reason, never higher (corpusminder #1329). The
    pager goes at the top **and** bottom and shows "Showing X–Y of Z". Never page in
@@ -107,19 +111,23 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
    2026-12-07): `3 h`, `2 d`, `3 wk`, `2 mo`, `1 y` (`Cell.agoCompact`), or an absolute
    `MM-dd` this year / `yyyy-MM-dd` earlier (`Cell.dateCompact`); the full form ("2 months
    ago — Tuesday 2026-10-03 15:15 EST") is in the hover. Empty (`—`) and zero cells render
-   muted (~25% opacity, `.cell-empty`; the lib does it). Column `title` is a header hover
-   card, never `title=`. Fading-green freshness tokens `--fresh-1`…`--fresh-4` on a
+   muted (~25% opacity, `.cell-empty`; the lib does it). **Column header hover cards (#272):** every
+   non-trivial column header — especially domain/pipeline columns (e.g. NLP, Embedded, Text, Fragments,
+   Type) — must provide a `col.title` explanation (rendered as `oconeco/hover-card`, never `title=`) so
+   new users understand what each metric means, its values, and why a cell may be blank. Fading-green freshness tokens `--fresh-1`…`--fresh-4` on a
    fast (days/weeks) or slow (months/years) scale, never red.
    **Row states (2026-12-08):** hover = light tint (`--row-hover`); selected = keyboard
    cursor row or last clicked/expanded row = heavy tint (`--row-selected`) plus a 3px accent
    left bar, kept when the pointer leaves, and unchanged by hovering it (`data-selected`, set by
    `table-expand.js`). The expand cue is a muted chevron `▸` (60% opacity until row hover, turns
    when open), never `↗`. The pop-out icon (below, 2026-12-09) is the one "open detail page" glyph; the lib draws it and the chevron.
-   **Glyph cells** (decided 2026-12-08): a categorical column with about 10 or fewer
-   values (content type, status, kind) uses `Cell.glyph(key, label, colorToken, icon)`, or
-   `Cell.contentType(type)` for the shared type map (`--type-*` tokens): a ~14px coloured
-   icon, label in a hover card (never `title=`), narrow column. More values keep the text
-   badge. Dates default to the stacked `Cell.dateStacked(instant)` (compact date over a
+   **Glyph cells & no distracting cell boxes** (decided 2026-12-08, strengthened 2026-12-12, #272):
+   never wrap plain numeric counts or doc-type labels in bordered `.badge` boxes inside tables. Use plain
+   `tabular-nums` numbers (`Cell.number`), prefer coloured doc-type icons with a plain-language hover-card
+   description (`Cell.contentType(type)` for the shared `--type-*` map or `Cell.glyph(key, label, colorToken, icon)`:
+   `oconeco/entity-icons` + `oconeco/hover-card`, never `title=`, narrow column), and reserve status colours
+   (`text-ok`, `text-warn`, `text-bad`, or a subtle status dot/pill) strictly for actual status states without
+   heavy rectangular borders around numeric cells. Dates default to the stacked `Cell.dateStacked(instant)` (compact date over a
    muted `today` / `yesterday` / `4 wk` / `2 y`, full form in the hover) where row height
    allows; one-line rows use `Cell.dateCompact`.
 10. An empty state that says why it's empty (filters active?).
@@ -216,7 +224,8 @@ and clear hierarchy beat looks. Phones only need to not break: follow the eight 
 - Long text: cut off; hover card up to ~a paragraph; full content in the expanded row
   (scrolls inside the panel past ~half its height). Density yields to importance only for named exceptions;
   today one: search/match tables may add **one** full-width snippet line (highlighted).
-- Header hover cards for any non-obvious or glyph column (what, values, why blank). A
+- Header hover cards (`col.title` → `oconeco/hover-card`, never `title=`) for **every** non-trivial,
+  glyph, domain or pipeline column (e.g. NLP, Embedded, Text, Fragments, Type: what it measures, values, why blank). A
   near-constant column (Active = Yes) is hidden and becomes a filter defaulting to it.
 - Future dates are compact like past ones: `in 3 d`, `in 2 wk`; absolute beyond a month either way. Deadlines: future green
   (`--due-open`), past brown + "closed" (`--due-closed`); never blue or red.
@@ -240,8 +249,9 @@ every list page). Hand-written tables must still meet rules 1–12.
 
 **Sub-tables** (a list inside a detail page): any list that can grow past its default size
 is a real table, never a silent "first N".
-- Default 10 rows. It scrolls inside its panel, with a bounded height, a sticky header and
-  a pager at the top and bottom.
+- **Default 20 rows for main-column tables, 10 rows for side-card / right-rail tables** (decided 2026-12-12, #272).
+  Scrolls inside its `oconeco/panel` via default `panelfit` + `resize-y` with a sticky header and a pager at the
+  top and bottom; **do not hardcode small `boundedHeight(N)` values (such as `28rem`) on main tables**.
 - Sortable headers, a search-as-you-type box on the panel header (`delay:300ms`), and filter
   chips only for columns with a few values.
 - Its URL params carry a prefix via `@Qualifier("x") Pageable` (`x_page`, `x_size`,
@@ -287,10 +297,9 @@ CSS `working.css`), never a small muted status line and never `job-progress`. Pu
 A page of "what is switched on for this owner" + add one + what is running (corpusminder's per-corpus
 lens page). Order: attached table, add picker, runs panel; one `oconeco/panel` each. Markup and
 Kotlin calls: `docs/oconeco-ui-lib.md` "Attached items, add one, run status".
-- **Layout:** one column (table, picker, runs) below `xl`; from `xl` up two columns, table 2/3 left,
-  picker + runs stacked 1/3 right: `grid grid-cols-1 xl:grid-cols-3 gap-4 items-start`, left
-  `min-w-0 xl:col-span-2`, right `min-w-0 xl:col-span-1 flex flex-col gap-4`. Not `oconeco/split`
-  (its handle starts at `lg`). Exact markup in the lib doc "Wide-screen layout".
+- **Layout:** one column (table, picker, runs) below `lg`; from `lg` up two columns with `oconeco/split :: handle(id, 67)`
+  (required on all right-rail supporting-cards pages across all apps, decided 2026-12-12, #272; saved in
+  `PanelState.widthPct`): table ~2/3 left (`data-oc-split-start`), picker + runs stacked ~1/3 right (`lg:flex-1`).
 - **Short table:** fills its column; only the name column takes slack (every other column has a
   `widthRem`); blank space below one row is fine, never pad or `min-h-*`.
 - **Never** a solid `btn-primary` per row.
@@ -316,21 +325,25 @@ reference pages):
   actions on the right (primary › secondary › quiet › danger › ☰). Below it go the title
   (16px; the breadcrumb ends with the id), the description (80ch) and **one label/value grid
   of every scalar fact**, two pairs per row when wide.
-- **A wide main column** (contents, threads, jobs) plus **a narrow rail** (settings,
-  sharing, links, launch actions), flex-wrap so they stack on narrow screens. A list-member
-  entity can add a `?layout=triage` toggle with a sibling column and `j`/`k`.
-- **Panels:** every card is an `oconeco/panel` (collapses, height-resizable), bordered, with the same thin `bg-band` header. Empty panels start collapsed
+- **A wide main column** (contents, threads, jobs) plus **a narrow supporting-cards rail** (settings,
+  sharing, links, launch actions), **always separated by `oconeco/split :: handle(id, defaultPct)`**
+  (required on all right-rail pages across all apps, #272; saved in `PanelState.widthPct`), stacking below `lg`.
+  A list-member entity can add a `?layout=triage` toggle with a sibling column and `j`/`k`.
+- **Panels:** every card is an `oconeco/panel` (collapses; viewport-fit and vertical `resize-y` both on by default), bordered, with the same thin `bg-band` header. Empty panels start collapsed
   (`panelopen` with `defaultOpen=false`); a saved open/closed state always wins. At most one composer is open by default.
 - **Panel behaviour** (2026-12-07): resizing a panel resizes its table/list (content fills the
   body, scrolls inside with a sticky header; never blank space below or clipped rows); a click
   anywhere on the header band folds it (controls in the band keep their own click); every
   panel title has a hover card (`help`) saying what the card is for, replacing the muted
   explanation line above it.
-- **Panel height** (2026-12-09, #194): a panel opens at its content's natural height, capped at
-  95% of the window (`100dvh`, minus a pinned header); taller content scrolls inside with the
-  sticky header and pagers. The first table/tree panel is also held to ~90% of the space below
-  its top. A dragged or saved height always wins; the automatic height is never saved. Opt-in:
-  `oconeco/panel :: panelfit(..., true)` / `data-fit-viewport`.
+- **Panel height & resize defaults** (2026-12-09 #194; ON by default 2026-12-12 #272): every `oconeco/panel`
+  enables `data-fit-viewport="true"` and `resize-y overflow-auto` by default, opening at its content's natural
+  height capped at 95% of the window (`100dvh`, minus a pinned header) while the first `data-fill` table/tree
+  panel stops at ~90% of the space below its top (so a 20-row table card opens tall enough without cramped
+  internal scrolling when the viewport allows). A dragged or saved height (`PanelState.heightPx`) always wins;
+  the automatic height is never saved. Opt out with `resize-none` in `bodyClass` for fixed fact blocks /
+  one-line forms (and `panelfit(..., false)` if viewport-fit must be off). Do not set small `boundedHeight(N)`
+  caps (such as `28rem`) on main tables.
 - **Supported browsers** (2026-12-09, #194): recent Firefox and Chrome only; test both.
 - **Tooltips** are always `oconeco/hover-card` popovers (hover ~400ms, focus, `i`), never
   `title=`: they show on keyboard and touch and can hold a heading, a paragraph and a link.
@@ -531,12 +544,13 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
 ## Checklist for any UI change
 
 - [ ] Primary field first and linked; no id column; hover card (or a follow-up noted)
-- [ ] `page`/`size`/`sort=field,dir` via `Pageable`; pager top + bottom; URL keeps state
+- [ ] `page`/`size`/`sort=field,dir` via `Pageable` (default **20** main tables, **10** side-card/rail tables); pager top + bottom; URL keeps state
 - [ ] Filtered item count at the bottom always ("0 items" when empty); at the top too on `xl`+ with 6+ content columns
 - [ ] Sortable headers; filter panel with count; debounced search; useful empty state
-- [ ] Every titled card is an `oconeco/panel` (collapses; height resize unless content cannot grow)
+- [ ] Every titled card is an `oconeco/panel` (`panelfit` + `resize-y` on by default; opt out with `resize-none` only when content cannot grow; no small `boundedHeight(28)` on main tables)
+- [ ] Every page with a right-hand supporting-cards rail uses `oconeco/split :: handle(id, defaultPct)` (saved in `PanelState.widthPct`)
 - [ ] Dragging a panel taller/shorter shows more/fewer rows; header band click folds it; title has a hover card
-- [ ] No `title=` tooltips; no "Show all" button; every column sorts
+- [ ] No `title=` tooltips; every non-trivial / domain / pipeline column header has a `col.title` hover card; no `.badge` boxes around numeric counts or doc-types (use coloured `oconeco/entity-icons` + hover card); no "Show all" button; every column sorts
 - [ ] Dense spacing; no cards on index pages; token colours only
 - [ ] A two-state value is one clickable state pill (`<button aria-pressed>`), not a pill plus a toggle link
 - [ ] A polled job shows `oconeco/job-progress` (n of N, rate, ETA, last checked, stall warning), not just a state word

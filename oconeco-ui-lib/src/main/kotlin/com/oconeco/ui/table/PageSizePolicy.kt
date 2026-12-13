@@ -7,7 +7,8 @@ import org.slf4j.LoggerFactory
  * sorting"; carved out of corpusminder in issue #1363 -- this generic, role-agnostic half moved
  * here, while the consuming app's own `PageSizePolicy` facade (same name, its own `web.table`
  * package) adapts its `User`/role type onto [elevated] so every pre-existing call site keeps its
- * original `User?`-based signature unchanged): default [DEFAULT] (20), [BASE_OPTIONS] for
+ * original `User?`-based signature unchanged): default [DEFAULT] (20) for main tables and
+ * [RAIL_DEFAULT] (10) for side-card / right-rail tables (oconeco-ui#272), [BASE_OPTIONS] for
  * everyone, [ELEVATED_OPTIONS] (adding 500/1000) for an [elevated] caller. [TableModelBuilder] and
  * a consuming app's own view-prefs defaulting both read this object rather than carrying their
  * own hard-coded sets.
@@ -24,7 +25,11 @@ import org.slf4j.LoggerFactory
 object PageSizePolicy {
     private val log = LoggerFactory.getLogger(PageSizePolicy::class.java)
 
+    /** Default page size for main tables (index/list pages and main-column detail cards). */
     const val DEFAULT = 20
+
+    /** Default page size for side-card / right-rail tables (oconeco-ui#272). */
+    const val RAIL_DEFAULT = 10
 
     /** Offered to every signed-in viewer, GUEST included. */
     val BASE_OPTIONS = listOf(10, 20, 50, 100, 200)

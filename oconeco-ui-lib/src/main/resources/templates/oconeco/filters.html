@@ -48,8 +48,9 @@
    - `f` toggles the panel (keymap id filters.toggle).
    - No script: the form is a plain GET and the <noscript> Apply button submits it.
 */-->
+<!-- One-line filter form: content does not grow, so opt out of vertical resize and viewport-fit (UI policy §3 ui/panel). -->
 <th:block th:fragment="panel(id, action, table, activeCount, fields)"
-          th:replace="~{oconeco/panel :: panelopen(${id}, ${activeCount != null and activeCount > 0 ? 'Filters (' + activeCount + ')' : 'Filters'}, null, null, null, ~{oconeco/filters :: form(${id}, ${action}, ${table}, ${activeCount}, ${fields})}, null, null, 'h2', ${activeCount != null and activeCount > 0})}"></th:block>
+          th:replace="~{oconeco/panel :: panelfit(${id}, ${activeCount != null and activeCount > 0 ? 'Filters (' + activeCount + ')' : 'Filters'}, null, null, 'resize-none', ~{oconeco/filters :: form(${id}, ${action}, ${table}, ${activeCount}, ${fields})}, null, null, 'h2', ${activeCount != null and activeCount > 0}, false, null, null, null, null, false)}"></th:block>
 
 <form th:fragment="form(id, action, table, activeCount, fields)"
       th:id="${id + '-form'}" method="get" th:action="${action}"

@@ -44,6 +44,11 @@ enum class ColumnAlign { LEFT, RIGHT }
  * field is set, since `table-layout:fixed`'s equal-split fallback for the remaining columns does
  * not reliably hold across browsers (issue #1201, Discussion tab: an unset "Linked To" column
  * measured 28-32% in Chrome despite only ever rendering "--").
+ *
+ * [title] provides the column header's hover-card explanation (`oconeco/hover-card`, never
+ * `title=`). Every non-trivial column header -- especially domain or pipeline columns such as NLP,
+ * Embedded, Text, Fragments, Type -- should supply a plain-English [title] explaining what the
+ * metric means, its values, and why a cell may be blank (UI policy §5, oconeco-ui#272).
  */
 data class TableColumn(
     val key: String,
@@ -129,8 +134,12 @@ enum class BadgeVariant(val cssClass: String?) {
  * - [Cell.text] for a plain, auto-escaped value.
  * - [Cell.html] for pre-rendered, already-escaped-or-trusted markup -- prefer [Cell.badge] over
  *   this for a status chip; reach for raw [Cell.html] only when no [BadgeVariant] fits.
- * - [Cell.badge] for a status chip or label, rendered with the shared `badge` classes rather than
- *   a literal Tailwind colour utility (issue #1103).
+ * - [Cell.badge] for an actual status chip, rendered with the shared `badge` classes rather than
+ *   a literal Tailwind colour utility (issue #1103). Never wrap plain numeric counts or doc-type
+ *   labels in bordered `.badge` boxes inside tables: use [Cell.number] / [Cell.text] for counts,
+ *   [Cell.contentType] / [Cell.glyph] for coloured doc-type icons with hover-card descriptions,
+ *   and reserve status colours (`text-ok`, `text-warn`, `text-bad` or a subtle status dot/pill)
+ *   for actual status states (UI policy §5, oconeco-ui#272).
  * - [Cell.fragment] for a Thymeleaf fragment expression string (e.g. an existing lazy-load
  *   fragment) to `th:replace` in place -- the escape hatch for a cell `ui/table` has no kind for
  *   yet. The expression is evaluated against the page's own model, so only pass a trusted,
@@ -845,10 +854,14 @@ data class TableModel(
      */
     val selectedSearchEngineKeysCsv: String? = null,
     /**
-     * A sub-table embedded in a detail page (issue #1497, UI policy §5 "Sub-tables") scrolls
-     * inside a bounded panel with a sticky header, rather than growing the whole page -- set to
-     * the panel's max height in rem (the issue's own example: 28). Null (the default) renders
-     * exactly as before this field existed: no height cap, no sticky header.
+     * Optional fixed `max-height` in rem on the table's scroll wrapper (issue #1497).
+     *
+     * **Discouraged on main tables inside an `oconeco/panel` (oconeco-ui#272):** `oconeco/panel`
+     * enables viewport-fit (`data-fit-viewport="true"`, up to 90-95% of the viewport) and vertical
+     * drag-resize (`resize-y`) by default, and `oconeco/table` marks itself `data-fill` so a
+     * 20-row table opens tall enough without cramped internal scrolling when the viewport allows.
+     * Avoid hardcoded small caps (such as `28`) on main tables; use [boundedHeightRem] only when a
+     * bare table outside a panel truly needs a fixed rem ceiling.
      */
     val boundedHeightRem: Int? = null,
     /**
@@ -1073,7 +1086,7 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     private var primarySortKey: String? = null
     private var rows: List<TableRow> = emptyList()
     private var sort = TableSort(null, "asc")
-    private var page = TablePage(0, 25, 0, 0, 0)
+    private var page = TablePage(0, PageSizePolicy.DEFAULT, 0, 0, 0)
     private var baseParams: Map<String, Any?> = emptyMap()
     private var pageSizeOptions = PageSizePolicy.BASE_OPTIONS
     private var activeFilterCount = 0
@@ -1187,7 +1200,12 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     /** Opts this table into the header compact/full number toggle (issue #1301); see [TableModel.numberToggle]. */
     fun numberToggle() = apply { this.numberToggle = true }
 
-    /** Opts this table into a bounded, internally-scrolling panel with a sticky header (issue #1497); see [TableModel.boundedHeightRem]. */
+    /**
+     * Sets an explicit `max-height` in rem on the table's scroll wrapper (issue #1497).
+     * Discouraged on main tables inside an `oconeco/panel`: let the panel's default `panelfit` +
+     * `resize-y` size the `data-fill` table to the viewport instead of hardcoding a small cap such
+     * as `boundedHeight(28)` (oconeco-ui#272); see [TableModel.boundedHeightRem].
+     */
     fun boundedHeight(rem: Int) = apply { this.boundedHeightRem = rem }
 
     /**

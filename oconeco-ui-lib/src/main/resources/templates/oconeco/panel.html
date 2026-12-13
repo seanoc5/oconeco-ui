@@ -8,12 +8,14 @@
  <section> with aria-labelledby pointing at the band's own <h2> (policy requirement).
 
  Covers every shape a caller needs today:
-   - plain body                      : bodyClass=null, body has its own px-3 py-2 padding
-   - a body with divide-y rows       : bodyClass=null, body is a `divide-y divide-hairline` list
+   - plain body                      : bodyClass=null, body gets `resize-y overflow-auto` by default
+   - a fixed fact block / 1-line form: bodyClass='resize-none px-3 py-2' (comment why it opts out)
+   - a body with divide-y rows       : bodyClass='divide-y divide-hairline'
    - a band with a count/toggle/etc. : headerRight=~{::someSpan}
-   - the sub-table scroll body       : bodyClass='max-h-96 overflow-y-auto p-2 [&_thead]:sticky
-                                        [&_thead]:top-0 [&_thead]:z-10' (matches corpus-detail's
-                                        pre-existing Jobs-panel table-mode markup)
+   - a table card                    : bodyClass=null, body holds `oconeco/table` (marks itself
+                                       `data-fill`; default `panelfit` + `resize-y` sizes the card up
+                                       to 90-95% of the viewport -- avoid hardcoded small caps such
+                                       as `max-h-96` or `boundedHeight(28)`)
 
  [id] becomes the <section>'s id. A caller whose own hx-swap="outerHTML" target must keep its
  existing id (and any other attribute, like a polling th:hx-get) puts that id/th:fragment/hx-*
@@ -31,9 +33,10 @@
  convention of explicit-null positional fragment params (e.g. attachments-section's trailing null).
  Collapse and height resize (forum redesign, Nov 2026): every panel can collapse. The
  band starts with a chevron <button data-panel-toggle aria-expanded aria-controls="{id}-body">;
- oconeco/js/panel.js flips the body's [hidden] and aria-expanded. Height resize is opt-in through
- bodyClass: add `resize-y overflow-auto` (plus a min-h-*) and the body gets the browser's own
- drag handle; panel.js notices the new height on pointerup. Neither needs a new parameter.
+ oconeco/js/panel.js flips the body's [hidden] and aria-expanded. Height resize (`resize-y
+ overflow-auto`) is ON by default on the body (oconeco-ui#272); opt out only for fixed fact blocks
+ or one-line forms whose content cannot grow by passing `resize-none` in bodyClass (with a template
+ comment saying why). panel.js notices the new height on pointerup. Neither needs a new parameter.
  Remembering state is the app's job, never localStorage (policy: view prefs live server-side):
    - render: put `panelStates` (Map<String, com.oconeco.ui.panel.PanelState>, keyed by panel id)
      in the model; a missing map or entry means open, natural height.
@@ -89,11 +92,12 @@
  itself data-fill (ui/table does, as a direct child of the body or of one data-fill wrapper) takes the
  height left, scrolling inside with its header row sticky and its pager in view. Dragging the handle
  shows more or fewer rows and cannot grow past the content (panel.js clamps it).
- panelfit (oconeco-ui#194) adds a trailing [fit]: true marks the section data-fit-viewport, and
- panel.js then opens it at its content's natural height, capped at 95% of the window (the first
- table or tree panel so marked also stops at ~90% of the space below its top); content taller than
- the cap scrolls inside the body. A dragged or saved height always wins and the automatic height is
- never saved. panelhelp is panelfit with false, so every existing caller is unchanged.
+ panelfit (oconeco-ui#194; on by default since oconeco-ui#272) adds a trailing [fit]: when not
+ false, marks the section data-fit-viewport="true", and panel.js opens it at its content's natural
+ height, capped at 95% of the window (the first table or tree panel so marked also stops at ~90%
+ of the space below its top); content taller than the cap scrolls inside the body. A dragged or
+ saved height always wins and the automatic height is never saved. panelhelp (and panel/panelx/...)
+ passes fit=true; pass panelfit(..., false) to opt out of viewport-fit.
  After each toggle panel.js fires a bubbling `oconeco:panel-toggle` CustomEvent on the section
  (detail {panelId, open}) so a panel's content can load on first open.
 -->
@@ -119,16 +123,21 @@
           th:replace="~{oconeco/panel :: panelhelp(${id}, ${title}, ${titleAside}, ${headerRight}, ${bodyClass}, ${body}, ${cueClass}, ${cues}, ${level}, ${defaultOpen}, ${advanced}, ${advancedCount}, ${itemSingular}, ${itemPlural}, null)}"></th:block>
 
 <th:block th:fragment="panelhelp(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen, advanced, advancedCount, itemSingular, itemPlural, help)"
-          th:replace="~{oconeco/panel :: panelfit(${id}, ${title}, ${titleAside}, ${headerRight}, ${bodyClass}, ${body}, ${cueClass}, ${cues}, ${level}, ${defaultOpen}, ${advanced}, ${advancedCount}, ${itemSingular}, ${itemPlural}, ${help}, false)}"></th:block>
+          th:replace="~{oconeco/panel :: panelfit(${id}, ${title}, ${titleAside}, ${headerRight}, ${bodyClass}, ${body}, ${cueClass}, ${cues}, ${level}, ${defaultOpen}, ${advanced}, ${advancedCount}, ${itemSingular}, ${itemPlural}, ${help}, true)}"></th:block>
 
 <section th:fragment="panelfit(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen, advanced, advancedCount, itemSingular, itemPlural, help, fit)"
           th:id="${id}"
           th:aria-labelledby="${id + '-title'}"
           th:with="ps=${panelStates != null ? panelStates.get(id) : null},
                    open=${ps != null and ps.open != null ? ps.open : defaultOpen != false},
-                   h=${ps != null ? ps.heightPx : null}"
+                   h=${ps != null ? ps.heightPx : null},
+                   hasResize=${bodyClass != null and #strings.contains(bodyClass, 'resize')},
+                   noResize=${bodyClass != null and #strings.contains(bodyClass, 'resize-none')},
+                   hasOverflow=${bodyClass != null and #strings.contains(bodyClass, 'overflow-')},
+                   autoClasses=${#strings.trim((hasResize ? '' : 'resize-y') + (!noResize and !hasOverflow ? ' overflow-auto' : ''))},
+                   mergedBodyClass=${#strings.trim(autoClasses + (bodyClass != null ? ' ' + bodyClass : ''))}"
           data-panel
-          th:attr="data-fit-viewport=${fit == true ? 'true' : null},data-oconeco-advanced=${advanced == true ? 'true' : null},data-oconeco-advanced-count=${advanced == true ? advancedCount : null},data-oconeco-advanced-singular=${advanced == true ? itemSingular : null},data-oconeco-advanced-plural=${advanced == true ? itemPlural : null}"
+          th:attr="data-fit-viewport=${fit != false ? 'true' : null},data-oconeco-advanced=${advanced == true ? 'true' : null},data-oconeco-advanced-count=${advanced == true ? advancedCount : null},data-oconeco-advanced-singular=${advanced == true ? itemSingular : null},data-oconeco-advanced-plural=${advanced == true ? itemPlural : null}"
           th:classappend="${cueClass}"
           class="rounded-lg border border-line-strong bg-surface overflow-hidden">
     <div data-panel-band class="flex flex-wrap items-center gap-2 px-3 py-1.5 bg-band cursor-pointer hover:bg-surface-2">
@@ -171,7 +180,7 @@
     <div th:id="${id + '-body'}" data-panel-body
          th:hidden="${!open}"
          th:style="${h != null} ? |height: ${h}px|"
-         class="border-t border-line-strong flex flex-col [&[hidden]]:hidden [&>[data-fill]]:flex [&>[data-fill]]:flex-col [&>[data-fill]]:flex-1 [&>[data-fill]]:min-h-0 [&>[data-fill]>[data-fill]]:flex [&>[data-fill]>[data-fill]]:flex-col [&>[data-fill]>[data-fill]]:flex-1 [&>[data-fill]>[data-fill]]:min-h-0" th:classappend="${bodyClass}">
+         class="border-t border-line-strong flex flex-col [&[hidden]]:hidden [&>[data-fill]]:flex [&>[data-fill]]:flex-col [&>[data-fill]]:flex-1 [&>[data-fill]]:min-h-0 [&>[data-fill]>[data-fill]]:flex [&>[data-fill]>[data-fill]]:flex-col [&>[data-fill]>[data-fill]]:flex-1 [&>[data-fill]>[data-fill]]:min-h-0" th:classappend="${#strings.isEmpty(mergedBodyClass) ? null : mergedBodyClass}">
         <th:block th:insert="${body}"></th:block>
     </div>
 </section>
