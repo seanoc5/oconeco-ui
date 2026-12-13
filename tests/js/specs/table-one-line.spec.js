@@ -152,7 +152,76 @@ test('oconeco/table.html keeps the leading-7 -my-1 max-h-[1lh] clip classes mirr
     expect(line).toContain('leading-7 -my-1 max-h-[1lh]');
     expect(line).toContain('[tr[data-expanded=true]_&]:leading-5 [tr[data-expanded=true]_&]:my-0');
   }
+  expect(tpl).toContain('[&>tbody>tr:not([data-detail])>td:nth-last-child(2)]:whitespace-nowrap');
+  expect(tpl).toContain('[&>tbody>tr:not([data-detail])>td:last-child]:whitespace-nowrap');
+  expect(tpl).not.toContain('[&>tbody>tr>td:last-child]:whitespace-nowrap');
+  expect(tpl).not.toContain('[&>tbody>tr>td:nth-last-child(2)]:whitespace-nowrap');
+  expect(tpl).toMatch(/<tr th:if="\$\{table\.detailRowFragment != null\}"[\s\S]*?\bdata-detail\b/);
 });
+
+for (const width of [1440, 1920]) {
+  test(`an expanded detail row with a long paragraph wraps inside the card with no horizontal page scroll at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.locator('#detail-t-row-1')).toHaveAttribute('data-table-expand-bound', 'true');
+
+    const beforeHeaders = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('#detail-t thead th')).map((th) => {
+        const r = th.getBoundingClientRect();
+        return { id: th.id, left: r.left, right: r.right, width: r.width };
+      })
+    );
+
+    await page.locator('#detail-toggle-1').click();
+    await expect(page.locator('#detail-t-detail-row-1')).toBeVisible();
+    // Wait briefly so smooth scrollIntoView in table-expand.js would settle if any horizontal scroll occurred.
+    await page.waitForTimeout(250);
+
+    const m = await page.evaluate(() => {
+      const cardEl = document.getElementById('detail-card');
+      const tableEl = document.getElementById('detail-t');
+      const tdEl = document.getElementById('detail-td-1');
+      const paraEl = document.getElementById('detail-para-1');
+      const actionsEl = document.getElementById('dt-actions-1');
+      const cardRect = cardEl.getBoundingClientRect();
+      const tableRect = tableEl.getBoundingClientRect();
+      const paraRect = paraEl.getBoundingClientRect();
+      const headers = Array.from(document.querySelectorAll('#detail-t thead th')).map((th) => {
+        const r = th.getBoundingClientRect();
+        return { id: th.id, left: r.left, right: r.right, width: r.width };
+      });
+      return {
+        viewportWidth: window.innerWidth,
+        docScrollWidth: document.documentElement.scrollWidth,
+        scrollX: window.scrollX,
+        cardClientWidth: cardEl.clientWidth,
+        cardScrollWidth: cardEl.scrollWidth,
+        cardScrollLeft: cardEl.scrollLeft,
+        cardRight: cardRect.right,
+        tableWidth: tableRect.width,
+        paraHeight: paraRect.height,
+        paraRight: paraRect.right,
+        lineHeight: parseFloat(getComputedStyle(paraEl).lineHeight) || 20,
+        detailWhiteSpace: getComputedStyle(tdEl).whiteSpace,
+        actionsWhiteSpace: getComputedStyle(actionsEl).whiteSpace,
+        headers,
+      };
+    });
+
+    expect(m.detailWhiteSpace).toBe('normal');
+    expect(m.actionsWhiteSpace).toBe('nowrap');
+    expect(m.paraHeight).toBeGreaterThan(m.lineHeight * 1.8);
+    expect(m.paraRight).toBeLessThanOrEqual(m.cardRight + 0.5);
+    expect(m.cardScrollWidth).toBeLessThanOrEqual(m.cardClientWidth + 1);
+    expect(m.cardScrollLeft).toBe(0);
+    expect(m.docScrollWidth).toBeLessThanOrEqual(m.viewportWidth);
+    expect(m.scrollX).toBe(0);
+
+    for (let i = 0; i < beforeHeaders.length; i++) {
+      expect(m.headers[i].right, `${m.headers[i].id} stays inside card`).toBeLessThanOrEqual(m.cardRight + 0.5);
+      expect(m.headers[i].left, `${m.headers[i].id} does not shift horizontally`).toBeCloseTo(beforeHeaders[i].left, 0);
+    }
+  });
+}
 
 test('the primary column takes the rest; an unsized column fits its content up to 16rem', async ({ page }) => {
   const primary = (await page.locator('#primary-th').boundingBox()).width;

@@ -79,7 +79,7 @@
          th:style="${table.boundedHeightRem == null} ? null : |max-height:${table.boundedHeightRem}rem;|">
         <div th:if="${table.error == null and not #lists.isEmpty(table.rows)}">
             <table class="min-w-full divide-y divide-hairline" th:id="${table.tableId}"
-                   th:classappend="${table.oneLineRows} ? (${table.hasPopout} ? 'w-full [&>tbody>tr>td:nth-last-child(2)]:whitespace-nowrap [&>tbody>tr>td:last-child]:whitespace-nowrap' : 'w-full [&>tbody>tr>td:last-child]:whitespace-nowrap') : (${table.primaryColumnWidthPercent == null} ? '' : 'w-full')"
+                   th:classappend="${table.oneLineRows} ? (${table.hasPopout} ? 'w-full [&>tbody>tr:not([data-detail])>td:nth-last-child(2)]:whitespace-nowrap [&>tbody>tr:not([data-detail])>td:last-child]:whitespace-nowrap' : 'w-full [&>tbody>tr:not([data-detail])>td:last-child]:whitespace-nowrap') : (${table.primaryColumnWidthPercent == null} ? '' : 'w-full')"
                    th:attr="data-table-expand=${table.expandMode},data-details-panel-target=${table.detailsPanelTarget},data-table-expand-lazy=${table.lazyDetail} ? 'true' : null,data-bulk-select=${table.selectable} ? 'kit' : null,data-one-line=${table.oneLineRows} ? 'true' : null,data-wrap-rows-reason=${table.wrapRowsReason},data-table-tree=${table.tree} ? 'true' : null,role=${table.tree} ? 'treegrid' : null"
                    th:style="${table.oneLineRows} ? 'width:100%;' : (${table.primaryColumnWidthPercent == null} ? null : 'table-layout:fixed;')">
                 <!-- One-line rows (UI policy §5) use auto layout: the primary column takes what is left
@@ -88,7 +88,8 @@
                      up to its maxWidthRem, else 16rem. Cells of sized columns carry max-width:0 so their one-line content
                      can't widen them (fixed layout would instead split unsized columns evenly with the
                      primary one). The actions cell (the app's own <td>, so it can't carry a class from here) doesn't wrap: it is the last
-                     cell, or the one before the pop-out cell when the table has one; the pop-out cell never wraps either. -->
+                     cell, or the one before the pop-out cell when the table has one; the pop-out cell never wraps either.
+                     Detail rows (data-detail) are skipped so their single <td colspan> wraps inside the card. -->
                 <!-- text-label/font-semibold (issue #1205): matches ui/mini-table's own header
                      styling, promoted here so every index page's column headers use it too. -->
                 <thead class="bg-surface-2 sticky top-0 z-10">
@@ -324,6 +325,7 @@
     <th:block th:replace="~{:: dataRow(${table}, ${row})}"></th:block>
     <tr th:if="${table.detailRowFragment != null}" class="hidden" th:classappend="${table.tableId + '-detail-row'}"
         th:id="${table.tableId + '-detail-row-' + row.id}"
+        data-detail
         th:attr="data-row-id=${row.id}"
         th:hx-swap-oob="${oob} ? 'true' : null">
         <td th:replace="~{__${table.detailRowFragment}__(row=${row.raw}, colspan=${table.columnCount})}"></td>
