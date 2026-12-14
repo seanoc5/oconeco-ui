@@ -84,8 +84,9 @@ class TableOneLineRowsTest {
             .page(0, 20, 1, 1, 1)
             .build()
         val html = engine.process("oconeco/table", setOf("table(table)"), Context().apply { setVariable("table", table) })
-        // the table-level rule reaches the second-to-last cell (the actions cell, now before the pop-out cell)
-        assertContains(html, "[&amp;&gt;tbody&gt;tr&gt;td:nth-last-child(2)]:whitespace-nowrap")
+        // the table-level rule reaches the second-to-last cell (the actions cell, now before the pop-out cell) while skipping detail rows
+        assertContains(html, "[&amp;&gt;tbody&gt;tr:not([data-detail])&gt;td:nth-last-child(2)]:whitespace-nowrap")
+        assertContains(html, "[&amp;&gt;tbody&gt;tr:not([data-detail])&gt;td:last-child]:whitespace-nowrap")
         // the actions cell is directly followed by the pop-out cell, which is itself nowrap
         assertTrue(Regex("data-cell=\"actions\"[^>]*>.*?</td>\\s*<td[^>]*whitespace-nowrap[^>]*data-cell=\"popout\"", RegexOption.DOT_MATCHES_ALL).containsMatchIn(html), html)
     }
@@ -99,8 +100,28 @@ class TableOneLineRowsTest {
             .page(0, 20, 1, 1, 1)
             .build()
         val html = engine.process("oconeco/table", setOf("table(table)"), Context().apply { setVariable("table", table) })
-        assertContains(html, "[&amp;&gt;tbody&gt;tr&gt;td:last-child]:whitespace-nowrap")
+        assertContains(html, "[&amp;&gt;tbody&gt;tr:not([data-detail])&gt;td:last-child]:whitespace-nowrap")
         assertFalse(html.contains("nth-last-child"), html)
+    }
+
+    @Test
+    fun `detail rows carry data-detail so the table's last-child nowrap rules skip them`() {
+        val table = TableModelBuilder("posts", "/posts")
+            .primaryColumn("Title")
+            .column("created", "Created", widthRem = 7)
+            .expandable()
+            .detailRowFragment("test/table-detail :: detail")
+            .rows(listOf(
+                TableRow(id = 1, primaryHref = "/posts/1", primaryLabel = "First", cells = mapOf("created" to Cell.text("2026-11-16"))),
+                TableRow(id = 2, primaryHref = null, primaryLabel = "Second", cells = mapOf("created" to Cell.text("2026-11-17"))),
+            ))
+            .page(0, 20, 2, 1, 2)
+            .build()
+        val html = engine.process("oconeco/table", setOf("table(table)"), Context().apply { setVariable("table", table) })
+        assertContains(html, "[&amp;&gt;tbody&gt;tr:not([data-detail])&gt;td:nth-last-child(2)]:whitespace-nowrap")
+        assertContains(html, "[&amp;&gt;tbody&gt;tr:not([data-detail])&gt;td:last-child]:whitespace-nowrap")
+        assertEquals(2, Regex("<tr[^>]*\\sid=\"posts-detail-row-\\d+\"[^>]*\\sdata-detail(?=\\s|\"|=|>)").findAll(html).count(), html)
+        assertEquals(0, Regex("<tr[^>]*\\sid=\"posts-row-\\d+\"[^>]*\\sdata-detail(?=\\s|\"|=|>)").findAll(html).count(), html)
     }
 
     @Test
