@@ -674,6 +674,86 @@ For the palette, put the same map on the input: `data-omnibar-kind-aliases='{"th
 - **Self-test** (CI job `templates`): `cd tests/templates && npm ci && npm test` runs the checker over `fixtures/bad.html` (must report each hit by line) and `fixtures/good.html` (must pass).
 - Wiring it into each app's CI is per-app work, not done here.
 
+## Template guardrails: edit-reminder hook and shared UI lint ratchets (oconeco-ui#282)
+
+Legacy pages still carry old markup beside migrated fragments, so workers editing a template tend to copy nearby violations unless reminded at edit time and ratcheted in CI.
+
+### 1. Claude Code template-edit reminder hook (`skill/hooks/template-edit-reminder.sh`)
+
+`scripts/sync-skill.sh` copies `skill/hooks/template-edit-reminder.sh` into `~/.claude/skills/oconeco-web-ui/hooks/template-edit-reminder.sh` alongside `reference/rules-index.md`, so the same hook is present on the host and inside swarm worker containers. When registered on `Edit|MultiEdit|Write`, it inspects `tool_input.file_path` (or `edits[].file_path`) and fires only on paths matching `templates/**/*.html` (e.g. `src/main/resources/templates/fragments/forum-inputs-table.html` or `templates/pages/home.html`). It emits `hookSpecificOutput.additionalContext` containing a 16-line card generated from the `<!-- card: ... -->` anchors in `reference/rules-index.md` (checked against `skill/SKILL.md`'s `## Top rules most often broken` block by `template-edit-reminder.sh --check` in CI).
+
+- **Runner / per-user registration (`~/.claude/settings.json`)** — use `$HOME` (never a hardcoded `/home/<user>` path) so both the host and swarm containers (`/home/sandbox/.claude/...`) resolve the copied skill directory:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x \"$HOME/.claude/skills/oconeco-web-ui/hooks/template-edit-reminder.sh\" ] && \"$HOME/.claude/skills/oconeco-web-ui/hooks/template-edit-reminder.sh\" || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+- **Per-app registration (`.claude/settings.json` in an app pinning the `oconeco-ui/` submodule):**
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x \"$CLAUDE_PROJECT_DIR/oconeco-ui/skill/hooks/template-edit-reminder.sh\" ] && \"$CLAUDE_PROJECT_DIR/oconeco-ui/skill/hooks/template-edit-reminder.sh\" || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+- **Opt out / diagnostics:** `OCONECO_UI_REMINDER=0` disables the hook; `--card` prints the plain-text card; `--check` verifies zero drift between `rules-index.md` and `SKILL.md`.
+
+### 2. Shared UI lint ratchet metrics (`scripts/ui-lint-metrics.sh`)
+
+`scripts/ui-lint-metrics.sh` counts six high-drift template metrics with zero npm dependencies (`bash` + `perl`), designed either to plug straight into an app's `scripts/ci/ui-lint.sh` (`--count <metric>`) or to run standalone against a baseline file (`--baseline scripts/ci/ui-lint-baseline.txt [--update-baseline]`). Counts are **ratchets only**: existing non-zero debt passes CI (`current <= baseline`), and CI fails only when a metric rises (`current > baseline`).
+
+| Metric | Rule | What it counts | Opt-out / exemptions |
+|---|---|---|---|
+| `filter_button` | `UI-FLT-04` (#191) | `<button>Filter</button>` or `<input type="submit" value="Filter">`, plus any submit button outside `<noscript>` inside a GET filter `<form>` | `<noscript>` Apply/Search (`oconeco/filters`, `oconeco/table-search`), `type="button\|reset"`, POST/PUT/PATCH/DELETE forms, `data-not-filter-form` |
+| `title_attr` | `UI-GEN-06` (#180, #213) | `title=` or `th:title=` on any element except `<title>` and `<abbr>` (quote-aware) | `<title>` and `<abbr>` only (use `oconeco/hover-card`) |
+| `gold_text` | `UI-COL-07`, `UI-COL-01` | Gold/amber/`text-accent` text on a light surface, parameterized per app palette via `--app` (table below) | `<input type="checkbox\|radio">` check fill, dark chrome fills (`bg-sidebar*`, `bg-header*`, `bg-ink*`), `text-accent-ink`, `data-allow-gold-text` |
+| `hand_filter_form` | `UI-FLT-01`, `UI-FLT-06` (#191, #192) | Explicit GET `<form>` (`method="get"` / `hx-get`) holding `<select>` or filter `<input>` controls outside `oconeco/filters` and `oconeco/table-search` (missing `data-filters-form`) | `data-filters-form`, `oconeco/mini-table.html` (`UI-TBL-51`), `<textarea>`/file/password forms, `th:replace` stubs, `data-not-filter-form="<reason>"` |
+| `page_size_select` | `UI-PGR-05` (#193) | Hand-written `<select name="size">` or prefixed `<select name="*_size">` | `oconeco/table`'s `<select data-pager-size>`, `data-not-page-size` |
+| `long_ago_date` | `UI-TBL-09`, `UI-TBL-17` (#176, #179) | Template lines formatting relative `"… ago"` dates (`3 hours ago`, `5m ago`, `${x} ago`, `+ ' ago'`, `</span> ago`) instead of `Cell.agoCompact` / `dateCompact` / `dateStacked` | `data-allow-long-ago` or `<!-- ui-lint:allow-long-ago -->` |
+
+**`gold_text` pattern per app palette (`--app <palette>`):**
+
+| `--app` value | Light-theme `--accent` | Exact `gold_text` pattern |
+|---|---|---|
+| `shared-themes` (default; apps on `oconeco-ui-lib/themes.css`) | Dark >=4.5:1 ink on every light theme (`charcoal` `#0D5BA6`, `ledger-green` `#2F6B12`, `public-record-blue` `#0057A3`, `federal-teal` `#1A6B6C`, `slate-indigo` `#4338CA`, `high-contrast` `#0033CC`, `honey-gold` `#0C2340`, `paper` `#2A2A26`); gold `#F2B33D` only on dark `night` | Literal Tailwind `([a-z0-9-]+:)*text-(amber\|yellow)-[0-9]{2,3}(/[0-9]+)?` + inline `style` `color: #f59e0b\|#fbbf24\|#eab308\|#d97706\|#ca8a04\|#fcb806\|#feb603\|#f7a21b\|#e9a21f\|#e8961a\|#f2a51f\|#f2b33d\|#ffd500` or `var(--brand-gold)` |
+| `corpusminder` (legacy `tailwind-input.css` until oconeco-ui#7 completes) | Gold `#E9A21F` / `#F59E0B` / `#E8961A` (~2.2:1 on `#FFFFFF`) in `cm-navy-amber` (default), `light`, `navy-gold`, `logo-split`, `cm-antique-gold`, `cm-sand` | `shared-themes` pattern **plus** `([a-z0-9-]+:)*text-accent(/[0-9]+)?` (not `text-accent-ink`) in app templates outside `oconeco-ui-lib/` |
+| `fand-app` (`ledger-green`, daisyUI -> `themes.css`) | Dark green `#2F6B12` (never gold) | `shared-themes` pattern **plus** daisyUI `([a-z0-9-]+:)*text-warning` |
+| `SAMlytics`, `civicstrata`, `spring-search-tempo` (Bootstrap 5 -> Tailwind 4 + `themes.css`) | Teal `#1A6B6C`, blue `#0057A3`, indigo `#4338CA` (never gold) | `shared-themes` pattern **plus** Bootstrap `([a-z0-9-]+:)*text-warning(-emphasis)?` |
+
+- **Adopting in an app's `scripts/ci/ui-lint.sh`:**
+  - Per-metric call: `"$REPO_ROOT/oconeco-ui/scripts/ui-lint-metrics.sh" --app corpusminder --count "$metric" "${TEMPLATES_DIRS[@]}"`
+  - Standalone ratchet: `"$REPO_ROOT/oconeco-ui/scripts/ui-lint-metrics.sh" --app corpusminder --baseline "$BASELINE_FILE" "${TEMPLATES_DIRS[@]}"` (add `--update-baseline` to refresh/merge the six keys).
+  - Inspect offending lines: `"$REPO_ROOT/oconeco-ui/scripts/ui-lint-metrics.sh" --app corpusminder --list <metric> "${TEMPLATES_DIRS[@]}"`
+- **Self-tests** (CI job `templates`): `cd tests/templates && npm test` runs `ui-lint-metrics.test.mjs` and `template-edit-reminder.test.mjs` alongside `selftest.test.mjs`.
+
 ## Filters panel (oconeco-ui#191, UI policy §5 "Filters")
 
 `oconeco/filters :: panel(id, action, table, activeCount, fields)` is the one filter panel: filters apply on change, no "Filter" button. It is `oconeco/panel :: panelopen` (collapsed unless `activeCount > 0`, then open; a saved open/closed state still wins) around a GET form that htmx sends to `action` and swaps into `table.swapTarget` (`outerHTML`, `hx-push-url`, `hx-indicator` = `table.loadingSelector`, `hx-sync="this:replace"`).

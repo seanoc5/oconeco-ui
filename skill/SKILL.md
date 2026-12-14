@@ -21,6 +21,25 @@ discussion belongs in corpusminder's OconEco › IT/Apps forum, not here.
 **Audience:** one keyboard-first power user on a desktop browser. Information density
 and clear hierarchy beat looks. Phones only need to not break: follow the eight mobile-safe rules in policy P1 (`docs/mobile-baseline.md`).
 
+## Top rules most often broken
+
+OconEco UI — top rules most often broken in templates (do not copy legacy markup nearby):
+- UI-FLT-01, UI-FLT-04: Filters live in `oconeco/filters :: panel` and apply on change — never add a `>Filter</button>` or submit button (only `<noscript>` Apply).
+- UI-FLT-06: Table search is `oconeco/table-search` (`box` or `field`), never a hand-written filter/search `<form>` or raw input listener.
+- UI-PGR-02, UI-PGR-05: Page sizes default to 20 (main) / 10 (rail); `oconeco/table` renders the pager's `Rows` select — never hand-write `<select name="size">`.
+- UI-GEN-06, UI-TBL-11: Never use `title=` or `th:title=` (except `<abbr>`/`<title>`); tooltips and non-trivial column headers (`col.title`) use `oconeco/hover-card`.
+- UI-COL-01, UI-COL-07: Theme tokens only (`bg-surface`, `text-ink`, `border-line`) — never literal Tailwind colours (`bg-white`, `text-gray-*`) or gold/amber/`text-accent` text on light surfaces.
+- UI-GEN-12: Table cells, values and statuses use full `text-ink`; `text-ink-muted` is strictly for secondary metadata, never to dim content or "off" rows.
+- UI-PNL-01, UI-GEN-03: Every titled card is `oconeco/panel` (`panelfit` + `resize-y` on by default) — never hand-build `rounded border` cards or `p-6` slabs; index tables have no card wrapper.
+- UI-PNL-04, UI-DET-08: Every page with a right-hand supporting-cards rail uses `oconeco/split :: handle(id, defaultPct)`, saved in `PanelState.widthPct`.
+- UI-TBL-09, UI-TBL-17: Dates use compact helpers (`Cell.agoCompact` / `dateCompact` / `dateStacked`: `3 h`, `10-03`) with full timestamp in hover — never `"3 hours ago"` in templates.
+- UI-TBL-27, UI-TBL-33, UI-TBL-45: Use `oconeco/table` (no raw `<table>`); one-line `truncate` rows; plain `tabular-nums` counts and `oconeco/entity-icons` (no bordered `.badge` boxes on counts/types).
+- UI-DET-07, UI-TBL-63: Every button is `oconeco/button`; never repeat solid `btn-primary` per table row.
+- UI-FRS-03, UI-FRS-12: Never use `hx-confirm` (use soft delete + Undo or shared `<dialog>`); two-state values are one clickable `<button aria-pressed>` state pill.
+- UI-KEY-01, UI-TPL-07, UI-TBL-23: Register shortcuts in `keymap.js` (no raw `keydown`), init JS in `htmx.onLoad` (no inline `<script>`/CDN), and store view/panel prefs server-side (no `localStorage`).
+- UI-DET-15: Put `whitespace-pre*` on the text leaf, never on a container element with child tags.
+Load the oconeco-web-ui skill before writing markup.
+
 ## Where each app stands (check before writing markup)
 
 - **Shared components live in `oconeco-ui-lib`** (this repo, a git submodule at
@@ -537,9 +556,17 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
 - Each app has an **`/admin/ui-kit`** page rendering every component in every state
   (including the state pill: on, off, busy and destructive-confirm).
   Copy markup from it, and render-test it.
-- **A CI grep lint flags** a raw `<table>` outside `oconeco/table`,
-  `hx-confirm`, inline `<script>`, `p-6` in templates, literal colour classes, stray
-  `keydown` listeners and CDN script tags.
+- **A CI grep lint flags** (ratchet only: existing counts never hard-fail CI, but no metric may rise)
+  a raw `<table>` outside `oconeco/table`, `hx-confirm`, inline `<script>`, `p-6` in templates,
+  literal colour classes, stray `keydown` listeners, CDN script tags, hand-built cards, plus the six
+  shared template metrics in `scripts/ui-lint-metrics.sh` (oconeco-ui#282): `filter_button`
+  (`>Filter</button>` or filter-form submit buttons), `title_attr` (`title=` / `th:title=` outside
+  `<abbr>`/`<title>`), `gold_text` (palette-specific gold/amber/`text-accent` text on light surfaces),
+  `hand_filter_form` (GET filter `<form>` outside `oconeco/filters` / `oconeco/table-search`),
+  `page_size_select` (`<select name="size">` / `name="*_size"`), and `long_ago_date` (`"... ago"`
+  formatting in templates instead of `Cell.agoCompact` / `dateCompact`). A Claude Code
+  `PostToolUse` reminder hook (`skill/hooks/template-edit-reminder.sh`) also prints the top-rules
+  card whenever `templates/**/*.html` is edited; see `docs/oconeco-ui-lib.md` "Template guardrails".
 
 ## Checklist for any UI change
 
