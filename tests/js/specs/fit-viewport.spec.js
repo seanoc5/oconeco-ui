@@ -280,6 +280,73 @@ for (const size of SIZES) {
       await expect(page.locator('#wrapped tbody tr').last()).toBeVisible();
       await expect(page.locator('#wrapped .pager')).toBeVisible();
     });
+
+    test('an opted-out nested panel (panelfit false, no data-fit-viewport) inside a fitted outer panel is not treated as fitted (#280)', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      const outer = await box(page, 'outer-fit');
+      expect(outer.section).toBeLessThanOrEqual(Math.floor(size.height * 0.95) + 1);
+      expect(outer.scrolls).toBe(true);
+
+      const initialInner = await page.evaluate(() => {
+        const b = document.getElementById('nested-optout-body');
+        return { body: b.offsetHeight, maxHeight: b.style.maxHeight };
+      });
+      expect(initialInner.maxHeight).toBe('');
+      expect(initialInner.body).toBeGreaterThan(size.height);
+
+      const drag = await page.evaluate(() => {
+        window.__saves = [];
+        window.fetch = (u, o) => { window.__saves.push(JSON.parse(o.body)); return Promise.resolve({}); };
+        const m = document.createElement('meta'); m.name = 'oconeco-panel-prefs-url'; m.content = '/p'; document.head.appendChild(m);
+        const b = document.getElementById('nested-optout-body');
+        // An opted-out caller with its own inline max-height must not lose it or get pinned/fitUser
+        // when dragged inside a fitted outer panel.
+        b.style.maxHeight = '320px';
+        const r = b.getBoundingClientRect();
+        b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.right - 4, clientY: r.bottom - 4 }));
+        const pinnedHeightOnDown = b.style.height;
+        b.style.height = '260px';
+        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+        return {
+          pinnedHeightOnDown,
+          fitUser: b.dataset.fitUser,
+          maxHeightAfter: b.style.maxHeight,
+          saves: window.__saves,
+        };
+      });
+      expect(drag.pinnedHeightOnDown).toBe('');
+      expect(drag.fitUser).toBeUndefined();
+      expect(drag.maxHeightAfter).toBe('320px');
+      expect(drag.saves).toEqual([{ panelId: 'nested-optout', heightPx: 261 }]);
+    });
+
+    test('a non-table fitted wrapper panel does not steal the 90% primary-table cap from its nested fitted table panel (#280)', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      await page.evaluate(() => {
+        document.querySelector('main').prepend(document.getElementById('nested-wrap'));
+        document.dispatchEvent(new CustomEvent('oconeco:panel-toggle'));
+      });
+      await expect.poll(async () => (await box(page, 'nested-wrap')).section).toBeGreaterThan(size.height * 0.91);
+      const wrap = await box(page, 'nested-wrap');
+      expect(wrap.section).toBeLessThanOrEqual(Math.floor(size.height * 0.95) + 1);
+      expect(wrap.scrolls).toBe(true);
+
+      const nested = await page.evaluate(() => {
+        const s = document.getElementById('nested-table');
+        const rect = s.getBoundingClientRect();
+        const scroll = s.querySelector('[data-oc-scroll]');
+        return {
+          top: rect.top + window.scrollY,
+          height: rect.height,
+          vh: window.innerHeight,
+          innerScrolls: scroll.scrollHeight > scroll.clientHeight,
+        };
+      });
+      const free = nested.vh - nested.top;
+      expect(nested.height / free).toBeGreaterThan(0.8);
+      expect(nested.height / free).toBeLessThanOrEqual(0.9);
+      expect(nested.innerScrolls).toBe(true);
+    });
   });
 }
 
