@@ -77,16 +77,18 @@
             </tr>
             </thead>
             <tbody class="divide-y divide-hairline">
-            <tr th:each="row : ${table.rows}" class="hover:bg-surface-2">
+            <tr th:each="row, rowStat : ${table.rows}" class="hover:bg-surface-2">
                 <td class="px-2 py-1 align-top">
-                    <a th:if="${row.primaryHref != null}" th:href="${row.primaryHref}" class="font-medium text-ink hover:text-accent truncate block"
-                       th:hx-get="${row.primaryHxGet}" th:hx-target="${row.primaryHxTarget}" th:hx-swap="${row.primaryHxGet == null} ? null : 'outerHTML'"
-                       th:attr="data-hover-card-trigger=${row.primaryHoverCardMeta == null ? null : ('hover-card-' + row.primaryHoverCardMeta.id)},data-switch-tab=${row.primarySwitchTab}"
-                       th:title="${row.primaryLabel}" th:text="${row.primaryLabel}">Label</a>
-                    <span th:unless="${row.primaryHref != null}" class="font-medium text-ink truncate block" th:text="${row.primaryLabel}">Label</span>
-                    <th:block th:if="${row.primaryHoverCardMeta != null}">
-                        <div th:replace="~{oconeco/hover-card :: card(${row.primaryHoverCardMeta})}"></div>
-                    </th:block>
+                    <div class="truncate" data-hover-card-clip th:attr="data-hover-card-trigger=${table.tableId + '-clip-card'}">
+                        <a th:if="${row.primaryHref != null}" th:href="${row.primaryHref}" class="font-medium text-ink hover:text-accent"
+                           th:hx-get="${row.primaryHxGet}" th:hx-target="${row.primaryHxTarget}" th:hx-swap="${row.primaryHxGet == null} ? null : 'outerHTML'"
+                           th:attr="data-hover-card-trigger=${row.primaryHoverCardMeta == null ? null : ('hover-card-' + row.primaryHoverCardMeta.id)},data-switch-tab=${row.primarySwitchTab}"
+                           th:text="${row.primaryLabel}">Label</a>
+                        <span th:unless="${row.primaryHref != null}" class="font-medium text-ink" th:text="${row.primaryLabel}">Label</span>
+                        <th:block th:if="${row.primaryHoverCardMeta != null}">
+                            <div th:replace="~{oconeco/hover-card :: card(${row.primaryHoverCardMeta})}"></div>
+                        </th:block>
+                    </div>
                 </td>
                 <td th:each="col : ${table.columns}"
                     th:class="${col.align.name() == 'RIGHT'} ? 'px-2 py-1 align-top text-ink text-right tabular-nums truncate' : 'px-2 py-1 align-top text-ink truncate'"
@@ -101,19 +103,26 @@
                     </span>
                 </td>
                 <td class="px-2 py-1 align-top text-right whitespace-nowrap" th:if="${table.hasRowActions}">
-                    <th:block th:each="action : ${row.actions}">
-                        <a th:if="${action.href != null}" th:href="${action.href}" th:attr="aria-label=${action.ariaLabel}"
-                           class="inline-flex p-0.5 text-ink-muted hover:text-accent" th:title="${action.ariaLabel}">
+                    <th:block th:each="action, actionStat : ${row.actions}"
+                              th:with="actionCardId=${table.tableId + '-row-' + rowStat.index + '-action-' + actionStat.index + '-card'}">
+                        <a th:if="${action.href != null}" th:href="${action.href}"
+                           th:attr="aria-label=${action.ariaLabel},data-hover-card-trigger=${actionCardId}"
+                           class="inline-flex p-0.5 text-ink-muted hover:text-accent">
                             <span th:replace="~{oconeco/entity-icons :: icon(${action.icon})}"></span>
                         </a>
                         <form th:if="${action.href == null}" style="display:inline"
                               th:hx-delete="${action.method == 'delete'} ? ${action.url} : null"
                               th:hx-post="${action.method == 'post'} ? ${action.url} : null"
                               th:hx-target="${'#' + table.tableId + '-card'}" hx-swap="outerHTML">
-                            <button type="submit" th:attr="aria-label=${action.ariaLabel}" class="inline-flex p-0.5 text-ink-muted hover:text-bad" th:title="${action.ariaLabel}">
+                            <button type="submit"
+                                    th:attr="aria-label=${action.ariaLabel},data-hover-card-trigger=${actionCardId}"
+                                    class="inline-flex p-0.5 text-ink-muted hover:text-bad">
                                 <span th:replace="~{oconeco/entity-icons :: icon(${action.icon})}"></span>
                             </button>
                         </form>
+                        <div th:id="${actionCardId}"
+                             class="hidden fixed z-50 max-w-xs rounded-md border border-line-strong bg-surface px-2 py-1 text-left text-xs font-normal text-ink shadow-lg whitespace-normal break-words"
+                             popover="auto" role="tooltip" th:text="${action.ariaLabel}"></div>
                     </th:block>
                 </td>
             </tr>
@@ -143,6 +152,10 @@
             <p class="text-xs text-ink-muted">No matches.</p>
         </div>
     </div>
+
+    <div th:if="${not #lists.isEmpty(table.rows)}" th:id="${table.tableId + '-clip-card'}" data-hover-card-clip-card
+         class="hidden fixed z-50 max-w-md rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs text-ink shadow-lg whitespace-normal break-words"
+         popover="auto" role="tooltip"></div>
 
     <div th:if="${table.page.totalElements > 0 and table.page.totalPages > 1}"
          class="flex items-center justify-between px-3 py-1 text-xs bg-surface-2 border-t border-line-strong text-ink-muted sticky bottom-0">

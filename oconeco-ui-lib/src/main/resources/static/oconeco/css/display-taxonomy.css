@@ -120,6 +120,30 @@
     border-radius: 9999px;
 }
 .oc-chip > svg { width: 0.75rem; height: 0.75rem; flex: none; }
+.oc-chip:focus-visible {
+    outline: 2px solid var(--accent, currentColor);
+    outline-offset: 2px;
+}
+
+/* Hover card beside a taxonomy chip (UI-GEN-06: never title=); fallback rules keep it hidden and
+   styled even in apps or fixtures that load display-taxonomy.css without Tailwind utilities. */
+.oc-chip-card {
+    position: fixed;
+    z-index: 50;
+    max-width: 20rem;
+    padding: 0.375rem 0.5rem;
+    font-size: 12px;
+    line-height: 1rem;
+    font-weight: 400;
+    white-space: normal;
+    overflow-wrap: break-word;
+    color: var(--ink, CanvasText);
+    background: var(--surface, Canvas);
+    border: 1px solid var(--line-strong, currentColor);
+    border-radius: 0.375rem;
+    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+}
+.oc-chip-card.hidden { display: none; }
 
 /* Exploratory chip repeats the dashed border at chip scale, so the word and the shape agree. */
 .oc-chip-exploratory { border-style: dashed; }
@@ -144,7 +168,8 @@
 @media (forced-colors: active) {
     .oc-standing-exploratory,
     .fand-standing-exploratory { border-color: CanvasText; }
-    .oc-chip { border-color: CanvasText; background: Canvas; color: CanvasText; }
+    .oc-chip,
+    .oc-chip-card { border-color: CanvasText; background: Canvas; color: CanvasText; }
     .oc-chip-power { background: CanvasText; color: Canvas; }
 }
 
