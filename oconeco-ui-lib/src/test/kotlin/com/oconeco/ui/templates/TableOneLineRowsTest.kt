@@ -143,15 +143,36 @@ class TableOneLineRowsTest {
             .page(0, 20, 1, 1, 1)
             .build()
         val html = engine.process("oconeco/table", setOf("table(table)"), Context().apply { setVariable("table", table) })
-        // primary label/badge clip box + two data-column clip boxes all carry leading-7 -my-1 max-h-[1lh]
-        // and restore leading-5 my-0 when expanded
+        // primary label/badge clip box + two data-column clip boxes all carry leading-7 -my-1 max-h-[1lh],
+        // enforce leading-7 on collapsed descendant blocks, and restore leading-5 my-0 when expanded
         assertEquals(
             3,
-            Regex("class=\"truncate min-w-0 (?:flex-1 )?leading-7 -my-1 max-h-\\[1lh\\] \\[!*&_\\*\\]:min-w-0 \\[tr\\[data-expanded=true\\]_&\\]:whitespace-normal \\[tr\\[data-expanded=true\\]_&\\]:max-h-\\[var\\(--oc-row-max,50vh\\)\\] \\[tr\\[data-expanded=true\\]_&\\]:overflow-y-auto \\[tr\\[data-expanded=true\\]_&\\]:leading-5 \\[tr\\[data-expanded=true\\]_&\\]:my-0\"")
+            Regex("class=\"truncate min-w-0 (?:flex-1 )?leading-7 -my-1 max-h-\\[1lh\\] \\[!*&_\\*\\]:min-w-0 \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:whitespace-normal \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:max-h-\\[var\\(--oc-row-max,50vh\\)\\] \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:overflow-y-auto \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:leading-5 \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:my-0 \\[tr:not\\(\\[data-expanded=true\\]\\)_(?:&|&amp;)_:is\\(div,p,ul,ol,li,dl,dt,dd,pre,blockquote,\\.block,\\.flex-col(?:>|&gt;)\\*\\):not\\(\\.badge\\):not\\(\\.ui-badge\\):not\\(\\.type-chip\\):not\\(\\[popover\\]\\):not\\(\\[popover\\]_\\*\\)\\]:leading-7\"")
                 .findAll(html).count(),
             html
         )
         assertContains(html, "class=\"type-chip\"")
         assertContains(html, "class=\"badge badge-ok\"")
+    }
+
+    @Test
+    fun `custom HTML cells stacking text-sm and text-xs child blocks render inside the collapsed leading-7 clip box`() {
+        val table = TableModelBuilder("items", "/items")
+            .primaryColumn("Title")
+            .column("summary", "Summary")
+            .rows(listOf(TableRow(
+                id = 7,
+                primaryHref = "/items/7",
+                primaryLabel = "Item 7",
+                cells = mapOf(
+                    "summary" to Cell.html("<div class=\"text-sm font-medium\">Line one</div><div class=\"text-xs text-ink-muted\">Line two</div>"),
+                ),
+            )))
+            .page(0, 20, 1, 1, 1)
+            .build()
+        val html = engine.process("oconeco/table", setOf("table(table)"), Context().apply { setVariable("table", table) })
+        assertContains(html, "<div class=\"text-sm font-medium\">Line one</div><div class=\"text-xs text-ink-muted\">Line two</div>")
+        assertContains(html, ":leading-7")
+        assertContains(html, "max-w-64")
     }
 }

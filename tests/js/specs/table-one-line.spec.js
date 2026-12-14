@@ -87,6 +87,102 @@ test('a cell with stacked block children stays one line without showing the seco
   await expect(card(page)).toHaveText('First block Second block');
 });
 
+test('stacked child blocks with explicit text-sm and text-xs utilities hide line 2 when collapsed and restore line-height when expanded', async ({ page }) => {
+  const rowH = (await page.locator('#t-row-6').boundingBox()).height;
+  const plainRowH = (await page.locator('#t-row-2').boundingBox()).height;
+  expect(rowH).toBeCloseTo(plainRowH, 0);
+
+  const cases = [
+    { wrapId: 'stacked-sized-sm', firstId: 'sized-sm-1', secondId: 'sized-sm-2', hoverText: 'Primary title NEW Secondary subtitle' },
+    { wrapId: 'stacked-sized-xs', firstId: 'sized-xs-1', secondId: 'sized-xs-2', hoverText: 'Compact line 1 Compact line 2' },
+    { wrapId: 'stacked-flex-col', firstId: 'flex-col-1', secondId: 'flex-col-2', hoverText: '2026-12-13 yesterday' },
+  ];
+
+  for (const c of cases) {
+    const m = await page.evaluate(({ wrapId, firstId, secondId }) => {
+      const wrap = document.getElementById(wrapId);
+      const first = document.getElementById(firstId);
+      const second = document.getElementById(secondId);
+      const wrapRect = wrap.getBoundingClientRect();
+      const secondRect = second.getBoundingClientRect();
+      return {
+        firstLineHeight: parseFloat(getComputedStyle(first).lineHeight),
+        secondTop: secondRect.top,
+        wrapBottom: wrapRect.bottom,
+        scrollHeight: wrap.scrollHeight,
+        clientHeight: wrap.clientHeight,
+      };
+    }, c);
+
+    expect(m.firstLineHeight, `${c.firstId} collapsed line-height`).toBeCloseTo(28, 0);
+    expect(m.secondTop, `${c.secondId} hidden below clip box`).toBeGreaterThanOrEqual(m.wrapBottom);
+    expect(m.scrollHeight, `${c.wrapId} detected as vertically clipped`).toBeGreaterThan(m.clientHeight + 1);
+
+    await page.locator(`#${c.wrapId}`).hover();
+    await expect(card(page)).toBeVisible();
+    await expect(card(page)).toHaveText(c.hoverText);
+    await page.mouse.move(890, 400);
+    await expect(card(page)).toBeHidden();
+  }
+
+  // An inline badge inside the first text-sm block still keeps all four borders unclipped,
+  // and a [popover] card inside the clip box keeps its own text-xs (16px) line-height.
+  const nested = await page.evaluate(() => {
+    const wrapRect = document.getElementById('stacked-sized-sm').getBoundingClientRect();
+    const badge = document.getElementById('sized-sm-badge');
+    const badgeRect = badge.getBoundingClientRect();
+    const badgeCs = getComputedStyle(badge);
+    const pop = document.getElementById('in-clip-popover');
+    pop.classList.remove('hidden');
+    const popLineHeight = parseFloat(getComputedStyle(document.getElementById('in-clip-popover-row')).lineHeight);
+    pop.classList.add('hidden');
+    return {
+      badgeTop: badgeRect.top,
+      badgeBottom: badgeRect.bottom,
+      wrapTop: wrapRect.top,
+      wrapBottom: wrapRect.bottom,
+      badgeLineHeight: parseFloat(badgeCs.lineHeight),
+      borderTop: parseFloat(badgeCs.borderTopWidth),
+      borderBottom: parseFloat(badgeCs.borderBottomWidth),
+      popLineHeight,
+    };
+  });
+  expect(nested.badgeLineHeight).toBeCloseTo(16, 0);
+  expect(nested.borderTop).toBeGreaterThanOrEqual(1);
+  expect(nested.borderBottom).toBeGreaterThanOrEqual(1);
+  expect(nested.badgeTop).toBeGreaterThanOrEqual(nested.wrapTop);
+  expect(nested.badgeBottom).toBeLessThanOrEqual(nested.wrapBottom);
+  expect(nested.popLineHeight).toBeCloseTo(16, 0);
+
+  // Expanding a row lifts the clip and restores the child blocks' own text-sm (20px) / text-xs (16px) line-heights.
+  await expect(page.locator('#detail-t-row-2')).toHaveAttribute('data-table-expand-bound', 'true');
+  const beforeExpand = await page.evaluate(() => {
+    const wrap = document.getElementById('expandable-stacked-sized').getBoundingClientRect();
+    const second = document.getElementById('exp-sized-2').getBoundingClientRect();
+    return { secondTop: second.top, wrapBottom: wrap.bottom };
+  });
+  expect(beforeExpand.secondTop).toBeGreaterThanOrEqual(beforeExpand.wrapBottom);
+
+  await page.locator('#detail-toggle-2').click();
+  await expect(page.locator('#detail-t-row-2')).toHaveAttribute('data-expanded', 'true');
+
+  const afterExpand = await page.evaluate(() => {
+    const wrap = document.getElementById('expandable-stacked-sized').getBoundingClientRect();
+    const first = document.getElementById('exp-sized-1');
+    const second = document.getElementById('exp-sized-2');
+    const secondRect = second.getBoundingClientRect();
+    return {
+      firstLineHeight: parseFloat(getComputedStyle(first).lineHeight),
+      secondLineHeight: parseFloat(getComputedStyle(second).lineHeight),
+      secondBottom: secondRect.bottom,
+      wrapBottom: wrap.bottom,
+    };
+  });
+  expect(afterExpand.firstLineHeight).toBeCloseTo(20, 0);
+  expect(afterExpand.secondLineHeight).toBeCloseTo(16, 0);
+  expect(afterExpand.secondBottom).toBeLessThanOrEqual(afterExpand.wrapBottom + 0.5);
+});
+
 test('inline badges (.badge, .ui-badge) and .type-chip chips keep all four borders unclipped in one-line cells', async ({ page }) => {
   const badgeRowH = (await page.locator('#t-row-4').boundingBox()).height;
   const plainRowH = (await page.locator('#t-row-2').boundingBox()).height;
@@ -146,12 +242,22 @@ test('oconeco/table.html keeps the leading-7 -my-1 max-h-[1lh] clip classes mirr
     path.resolve(__dirname, '../../../oconeco-ui-lib/src/main/resources/templates/oconeco/table.html'),
     'utf8'
   );
+  const fixture = fs.readFileSync(
+    path.resolve(__dirname, '../fixtures/table-one-line.html'),
+    'utf8'
+  );
+  const collapsedDescendantClass =
+    '[tr:not([data-expanded=true])_&_:is(div,p,ul,ol,li,dl,dt,dd,pre,blockquote,.block,.flex-col>*):not(.badge):not(.ui-badge):not(.type-chip):not([popover]):not([popover]_*)]:leading-7';
   const clips = tpl.split('\n').filter((l) => /\sdata-hover-card-clip(?![=-])/.test(l));
   expect(clips.length).toBe(2);
   for (const line of clips) {
     expect(line).toContain('leading-7 -my-1 max-h-[1lh]');
+    expect(line).toContain(collapsedDescendantClass);
     expect(line).toContain('[tr[data-expanded=true]_&]:leading-5 [tr[data-expanded=true]_&]:my-0');
   }
+  expect(fixture).toContain(
+    'tr:not([data-expanded=true]) .clip :is(div,p,ul,ol,li,dl,dt,dd,pre,blockquote,.block,.flex-col>*):not(.badge):not(.ui-badge):not(.type-chip):not([popover]):not([popover] *){line-height:1.75rem}'
+  );
   expect(tpl).toContain('[&>tbody>tr:not([data-detail])>td:nth-last-child(2)]:whitespace-nowrap');
   expect(tpl).toContain('[&>tbody>tr:not([data-detail])>td:last-child]:whitespace-nowrap');
   expect(tpl).not.toContain('[&>tbody>tr>td:last-child]:whitespace-nowrap');
