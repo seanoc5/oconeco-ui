@@ -60,7 +60,7 @@ class ThemesCssContrastTest {
     private val requiredTokens = listOf(
         "page", "surface", "surface-2", "band", "line", "line-strong", "hairline",
         "ink", "ink-muted", "label", "link",
-        "accent", "accent-ink", "accent-soft",
+        "accent", "accent-ink", "accent-soft", "accent-text",
         "row-hover", "row-selected",
         "ok", "warn", "bad", "ok-soft", "warn-soft", "bad-soft", "vis-private",
         "type-webpage", "type-article", "type-pdf", "type-video", "type-email", "type-github", "type-note", "type-other",
@@ -76,7 +76,7 @@ class ThemesCssContrastTest {
      * their own soft fill (and only their own: "ok on warn-soft" never occurs); the menu and
      * header have their own text/background groups.
      */
-    private val contentText = listOf("ink", "ink-muted", "label", "link", "accent", "ok", "warn", "bad", "vis-private",
+    private val contentText = listOf("ink", "ink-muted", "label", "link", "accent", "accent-text", "ok", "warn", "bad", "vis-private",
         "type-webpage", "type-article", "type-pdf", "type-video", "type-email", "type-github", "type-note", "type-other",
         "type-document", "type-blog", "type-forum", "type-social", "type-image", "type-data", "type-code") +
         RecordKinds.MAP.keys.map { "kind-$it" }

@@ -62,6 +62,7 @@ submodule sits.
   --color-hairline: var(--hairline);                 /* row dividers inside tables only: divide-hairline (#207) */
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
+  --color-accent-text: var(--accent-text);
   --color-accent-soft: var(--accent-soft);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
