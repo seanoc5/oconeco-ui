@@ -714,7 +714,7 @@ Legacy pages still carry old markup beside migrated fragments, so workers editin
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR/oconeco-ui/skill/hooks/template-edit-reminder.sh\"",
+            "command": "[ -x \"$CLAUDE_PROJECT_DIR/oconeco-ui/skill/hooks/template-edit-reminder.sh\" ] && \"$CLAUDE_PROJECT_DIR/oconeco-ui/skill/hooks/template-edit-reminder.sh\" || true",
             "timeout": 5
           }
         ]

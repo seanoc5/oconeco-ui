@@ -144,20 +144,19 @@ if [ "${1:-}" = "--check" ]; then
   exit 0
 fi
 
-# Hook mode: drain stdin first so Claude Code never sees EPIPE.
-INPUT="$(cat || true)"
-[ "${OCONECO_UI_REMINDER:-1}" = "0" ] && exit 0
-[ -n "$INPUT" ] || exit 0
+# Hook mode: read STDIN directly inside Perl (avoiding shell/env MAX_ARG_STRLEN 128 KiB E2BIG
+# on large Write/Edit payloads) and filter file_path before rendering the card.
+if [ "${OCONECO_UI_REMINDER:-1}" = "0" ]; then
+  cat >/dev/null 2>&1 || true
+  exit 0
+fi
 
-INDEX_FILE="$(resolve_rules_index 2>/dev/null)" || exit 0
-CARD_TEXT="$(render_card "$INDEX_FILE" 2>/dev/null)" || exit 0
-
-HOOK_JSON="$INPUT" CARD_ENV="$CARD_TEXT" perl -MJSON::PP -MEncode=decode_utf8 -e '
+MATCHED_EVENT="$(perl -MJSON::PP -e '
   use strict;
   use warnings;
-  my $raw = $ENV{HOOK_JSON} // "";
-  my $card = decode_utf8($ENV{CARD_ENV} // "");
-  exit 0 unless length($raw) && length($card);
+  local $/;
+  my $raw = <STDIN>;
+  exit 0 unless defined($raw) && length($raw);
 
   my $data = eval { JSON::PP->new->utf8->decode($raw) };
   exit 0 unless ref($data) eq "HASH";
@@ -179,23 +178,32 @@ HOOK_JSON="$INPUT" CARD_ENV="$CARD_TEXT" perl -MJSON::PP -MEncode=decode_utf8 -e
     }
   }
 
-  my $matched = 0;
   for my $p (@paths) {
     (my $norm = $p) =~ s{\\}{/}g;
     $norm =~ s{^\./+}{};
     if ($norm =~ m{(?:^|/)templates/(?:.+/)?[^/]+\.html$}i) {
-      $matched = 1;
-      last;
+      print $event;
+      exit 0;
     }
   }
-  exit 0 unless $matched;
+' 2>/dev/null || true)"
 
-  my $out = {
+[ -n "$MATCHED_EVENT" ] || exit 0
+
+INDEX_FILE="$(resolve_rules_index 2>/dev/null)" || exit 0
+CARD_TEXT="$(render_card "$INDEX_FILE" 2>/dev/null)" || exit 0
+
+HOOK_EVENT="$MATCHED_EVENT" CARD_ENV="$CARD_TEXT" perl -MJSON::PP -MEncode=decode_utf8 -e '
+  use strict;
+  use warnings;
+  my $event = $ENV{HOOK_EVENT} // "PostToolUse";
+  my $card  = decode_utf8($ENV{CARD_ENV} // "");
+  exit 0 unless length($card);
+  print JSON::PP->new->utf8->encode({
     hookSpecificOutput => {
       hookEventName => $event,
       additionalContext => $card,
     }
-  };
-  print JSON::PP->new->utf8->encode($out);
+  });
 '
 exit 0

@@ -138,6 +138,30 @@ test('Claude Code hook mode fires on Edit/Write/MultiEdit of templates/**/*.html
   });
   assert.equal(optedOut.status, 0);
   assert.equal(optedOut.stdout, '');
+
+  // Payloads larger than Linux MAX_ARG_STRLEN (128 KiB) must not fail with E2BIG
+  const largeHtml = '<div>' + 'x'.repeat(200_000) + '</div>';
+  const largeTemplate = runHook([], {
+    input: JSON.stringify({
+      session_id: 'test-session',
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Write',
+      tool_input: { file_path: 'src/main/resources/templates/pages/large.html', content: largeHtml },
+    }),
+  });
+  assert.equal(largeTemplate.status, 0, largeTemplate.stderr);
+  assert.equal(JSON.parse(largeTemplate.stdout).hookSpecificOutput.additionalContext, card);
+
+  const largeNonTemplate = runHook([], {
+    input: JSON.stringify({
+      session_id: 'test-session',
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Write',
+      tool_input: { file_path: 'src/main/kotlin/LargeService.kt', content: largeHtml },
+    }),
+  });
+  assert.equal(largeNonTemplate.status, 0, largeNonTemplate.stderr);
+  assert.equal(largeNonTemplate.stdout, '');
 });
 
 test('sync-skill.sh copies the hook and reference/rules-index.md so the installed copy runs standalone', () => {
