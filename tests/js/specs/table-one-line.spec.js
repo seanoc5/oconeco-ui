@@ -183,6 +183,34 @@ test('stacked child blocks with explicit text-sm and text-xs utilities hide line
   expect(afterExpand.secondBottom).toBeLessThanOrEqual(afterExpand.wrapBottom + 0.5);
 });
 
+test('zero-whitespace stacked spans inside .flex-col and .block (plus dt/dd/blockquote) stay space-separated in the cut-off hover card', async ({ page }) => {
+  const rowH = (await page.locator('#t-row-7').boundingBox()).height;
+  const plainRowH = (await page.locator('#t-row-2').boundingBox()).height;
+  expect(rowH).toBeCloseTo(plainRowH, 0);
+
+  // Cell.dateStacked markup: zero inter-tag whitespace between .flex-col child spans plus an inner [popover] card.
+  await page.locator('#t-row-7').focus();
+  await page.keyboard.press('i');
+  await expect(card(page)).toBeVisible();
+  await expect(card(page)).toHaveText('12-08 today');
+  await page.keyboard.press('Escape');
+  await expect(card(page)).toBeHidden();
+
+  // Stacked .block spans with zero inter-tag whitespace.
+  await page.locator('#stacked-block-spans').hover();
+  await expect(card(page)).toBeVisible();
+  await expect(card(page)).toHaveText('12-08 today');
+  await page.mouse.move(890, 400);
+  await expect(card(page)).toBeHidden();
+
+  // Stacked dt/dd and blockquote elements with zero inter-tag whitespace.
+  await page.locator('#stacked-dl-blockquote').hover();
+  await expect(card(page)).toBeVisible();
+  await expect(card(page)).toHaveText('Term Definition Quoted note');
+  await page.mouse.move(890, 400);
+  await expect(card(page)).toBeHidden();
+});
+
 test('inline badges (.badge, .ui-badge) and .type-chip chips keep all four borders unclipped in one-line cells', async ({ page }) => {
   const badgeRowH = (await page.locator('#t-row-4').boundingBox()).height;
   const plainRowH = (await page.locator('#t-row-2').boundingBox()).height;
