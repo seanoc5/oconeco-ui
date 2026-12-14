@@ -27,4 +27,13 @@ class MiniTableModelBuilderTest {
         val table = builder().addCandidates(candidates).build()
         assertEquals(candidates, table.addCandidates)
     }
+
+    @Test
+    fun `default page sizes are 20 for main tables and 10 for side-card rail mini-tables`() {
+        assertEquals(20, PageSizePolicy.DEFAULT)
+        assertEquals(10, PageSizePolicy.RAIL_DEFAULT)
+        assertEquals(10, MiniTableModelBuilder.DEFAULT_PAGE_SIZE)
+        assertEquals(10, builder().build().page.size)
+        assertEquals(20, TableModelBuilder("main", "/main").build().page.size)
+    }
 }

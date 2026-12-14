@@ -11,7 +11,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PanelFragmentTest {
-    private val BODY = "border-t border-line-strong flex flex-col [&[hidden]]:hidden [&>[data-fill]]:flex [&>[data-fill]]:flex-col [&>[data-fill]]:flex-1 [&>[data-fill]]:min-h-0 [&>[data-fill]>[data-fill]]:flex [&>[data-fill]>[data-fill]]:flex-col [&>[data-fill]>[data-fill]]:flex-1 [&>[data-fill]>[data-fill]]:min-h-0"
+    private val BASE_BODY = "border-t border-line-strong flex flex-col [&[hidden]]:hidden [&>[data-fill]]:flex [&>[data-fill]]:flex-col [&>[data-fill]]:flex-1 [&>[data-fill]]:min-h-0 [&>[data-fill]>[data-fill]]:flex [&>[data-fill]>[data-fill]]:flex-col [&>[data-fill]>[data-fill]]:flex-1 [&>[data-fill]>[data-fill]]:min-h-0"
+    private val BODY = "$BASE_BODY resize-y overflow-auto"
 
     private val engine = TemplateEngine().apply {
         setTemplateResolver(ClassLoaderTemplateResolver().apply {
@@ -38,7 +39,7 @@ class PanelFragmentTest {
     @Test
     fun `panelcue appends cue classes to the section and renders chips after the title`() {
         val html = render("cue")
-        assertContains(html, """<section id="p7" aria-labelledby="p7-title" data-panel class="rounded-lg border border-line-strong bg-surface overflow-hidden oc-standing-exploratory oc-origin-calculated">""")
+        assertContains(html, """<section id="p7" aria-labelledby="p7-title" data-panel class="rounded-lg border border-line-strong bg-surface overflow-hidden oc-standing-exploratory oc-origin-calculated" data-fit-viewport="true">""")
         assertContains(html, """Candidate</h2> <span class="oc-chip oc-chip-exploratory"""")
         assertContains(html, "Power users")
         assertContains(html, "OconEco calculated")
@@ -55,12 +56,26 @@ class PanelFragmentTest {
     }
 
     @Test
-    fun `panelfit marks the section data-fit-viewport and panelx does not`() {
-        val on = render("fit-on")
-        assertContains(on, """<section id="p20"""")
-        assertContains(on, """data-fit-viewport="true"""")
-        assertFalse(on.contains("th:"), on)
-        assertFalse(render("five").contains("data-fit-viewport"))
+    fun `panels enable data-fit-viewport and vertical resize by default while preserving explicit opt-outs`() {
+        val defaultPanel = render("five")
+        assertContains(defaultPanel, """data-fit-viewport="true"""")
+        assertContains(defaultPanel, """class="${BODY}">""")
+
+        val explicitOn = render("fit-on")
+        assertContains(explicitOn, """<section id="p20"""")
+        assertContains(explicitOn, """data-fit-viewport="true"""")
+        assertFalse(explicitOn.contains("th:"), explicitOn)
+
+        val optedOutFit = render("fit-off")
+        assertFalse(optedOutFit.contains("data-fit-viewport"), optedOutFit)
+
+        val optedOutResize = render("resize-optout")
+        assertContains(optedOutResize, """class="${BASE_BODY} resize-none px-3 py-2">""")
+        assertFalse(optedOutResize.contains("resize-y"), optedOutResize)
+        assertFalse(optedOutResize.contains("overflow-auto"), optedOutResize)
+
+        val explicitResize = render("resize-explicit")
+        assertContains(explicitResize, """class="${BASE_BODY} resize-y overflow-auto min-h-16">""")
     }
 
     @Test

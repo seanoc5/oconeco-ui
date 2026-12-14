@@ -1,9 +1,9 @@
 /**
  * panel.js -- collapse and height resize for every oconeco/panel :: panel/panelx on the page.
  * DOM contract (see that fragment's comment): section[data-panel] holds a
- * button[data-panel-toggle][aria-controls] and a div[data-panel-body]. A body whose bodyClass
- * includes `resize-y overflow-auto` has the browser's own drag handle; this file only records the
- * height the viewer settles on.
+ * button[data-panel-toggle][aria-controls] and a div[data-panel-body]. Vertical resize (`resize-y
+ * overflow-auto`) is on by default on panel bodies unless opted out with `resize-none` (oconeco-ui#272);
+ * this file records the height the viewer settles on.
  *
  * Band click (oconeco-ui#181): a click anywhere on the header band ([data-panel-band]) folds or
  * unfolds, except on a link, button, field, [role=button], [data-no-fold] or inside a hover card, and
@@ -14,7 +14,8 @@
  * pointerdown the body's max-height is set to its natural (content) height. A saved height is not
  * re-trimmed on load: content that arrives later (a lazy cloud panel) would be measured while empty.
  *
- * Optimal height (oconeco-ui#194, opt-in): a section[data-fit-viewport] opens at its content's natural
+ * Optimal height (oconeco-ui#194; on by default since oconeco-ui#272): a section[data-fit-viewport]
+ * (unless data-fit-viewport="false") opens at its content's natural
  * height, capped so the panel never exceeds 95% of the window (100dvh minus a pinned header, found as
  * the first `[data-pinned-header]` or the `--oc-header-h` custom property). Taller content scrolls
  * inside the body. The FIRST such panel on the page that holds a data-fill table or tree is the
@@ -108,9 +109,14 @@
         return isNaN(v) ? 0 : v;
     }
 
+    function isFitSection(section) {
+        return !!section && section.hasAttribute('data-fit-viewport') && section.getAttribute('data-fit-viewport') !== 'false';
+    }
+
     function fitPanels() {
         var primaryTaken = false;
         document.querySelectorAll('section[data-fit-viewport]').forEach(function (section) {
+            if (!isFitSection(section)) return;
             var body = section.querySelector('[data-panel-body]');
             if (!body) return;
             var isTable = !!body.querySelector('[data-fill]');
@@ -195,13 +201,14 @@
             // A fitted body has no inline height (it is auto, held by the cap). Raising the cap alone
             // would grow it to the content at once, so pin the current height for the duration of the
             // drag and give it back if nothing moved (oconeco-ui#194).
+            var fitSection = isFitSection(body.closest('section[data-fit-viewport]'));
             var priorHeight = body.style.height;
-            var pinned = priorHeight === '' && body.closest('[data-fit-viewport]') !== null;
+            var pinned = priorHeight === '' && fitSection;
             if (pinned) body.style.height = before + 'px';
             document.addEventListener('pointerup', function () {
                 // A dragged height beats the automatic fit (oconeco-ui#194): measure it while the drag's
                 // own max-height is still on, and if the person moved it, drop the fit's cap for good.
-                if (body.closest('[data-fit-viewport]') !== null && Math.abs(body.offsetHeight - before) > 2) {
+                if (fitSection && Math.abs(body.offsetHeight - before) > 2) {
                     body.dataset.fitUser = '1';
                     priorMax = '';
                 }
