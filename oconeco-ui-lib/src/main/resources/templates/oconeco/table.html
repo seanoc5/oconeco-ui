@@ -219,7 +219,10 @@
              rest shows in the hover card). leading-7 -my-1 borrows the cell's py-1 vertical padding
              into 1lh (1.75rem) so bordered inline badges/chips (.badge, .ui-badge, .type-chip) fit
              whole without growing the 28px row or tripping vertical-clip detection, while a second
-             line still starts at >= 1lh. th:remove="tag" drops the wrapper in wrapRows rendering.
+             line still starts at >= 1lh. While collapsed (tr:not([data-expanded=true])), descendant
+             block and flex-col items (excluding [popover] cards and inline badges/chips) also inherit
+             leading-7 so explicit text-sm/text-xs utilities on a first block cannot shrink it below
+             1lh and expose line 2. th:remove="tag" drops the wrapper in wrapRows rendering.
              An expanded row (data-expanded="true", table-expand.js) lifts the clip and restores
              leading-5 my-0. -->
         <!-- Leading glyph = the expand button, label = a link (the pop-out icon, last column, is the other; UI policy §5, issues #107, #195): the
@@ -255,7 +258,7 @@
               class="inline-flex shrink-0 align-middle p-0.5 text-ink-muted">
             <svg th:replace="~{oconeco/entity-icons :: icon(${row.entityIcon} ?: ${table.entityIcon})}"></svg>
         </span>
-        <div th:remove="${table.oneLineRows} ? none : tag" class="truncate min-w-0 flex-1 leading-7 -my-1 max-h-[1lh] [&_*]:min-w-0 [tr[data-expanded=true]_&]:whitespace-normal [tr[data-expanded=true]_&]:max-h-[var(--oc-row-max,50vh)] [tr[data-expanded=true]_&]:overflow-y-auto [tr[data-expanded=true]_&]:leading-5 [tr[data-expanded=true]_&]:my-0" data-hover-card-clip
+        <div th:remove="${table.oneLineRows} ? none : tag" class="truncate min-w-0 flex-1 leading-7 -my-1 max-h-[1lh] [&_*]:min-w-0 [tr[data-expanded=true]_&]:whitespace-normal [tr[data-expanded=true]_&]:max-h-[var(--oc-row-max,50vh)] [tr[data-expanded=true]_&]:overflow-y-auto [tr[data-expanded=true]_&]:leading-5 [tr[data-expanded=true]_&]:my-0 [tr:not([data-expanded=true])_&_:is(div,p,ul,ol,li,dl,dt,dd,pre,blockquote,.block,.flex-col>*):not(.badge):not(.ui-badge):not(.type-chip):not([popover]):not([popover]_*)]:leading-7" data-hover-card-clip
              th:attr="data-hover-card-trigger=${table.tableId + '-clip-card'}">
         <span class="font-medium text-ink" data-row-label
               th:attr="data-hover-card-trigger=${row.primaryHoverCardMeta == null ? null : ('hover-card-' + row.primaryHoverCardMeta.id)}">
@@ -288,7 +291,7 @@
         th:classappend="${table.oneLineRows} ? 'overflow-hidden' : ''"
         th:style="${table.oneLineRows} ? (${col.widthPercent != null or col.widthRem != null} ? 'max-width:0;' : null) : (${col.maxWidthRem == null} ? null : |max-width:${col.maxWidthRem}rem;overflow-wrap:anywhere;|)"
         th:with="cell=${row.cells.get(col.key)}">
-        <div th:remove="${table.oneLineRows} ? none : tag" class="truncate min-w-0 leading-7 -my-1 max-h-[1lh] [&_*]:min-w-0 [tr[data-expanded=true]_&]:whitespace-normal [tr[data-expanded=true]_&]:max-h-[var(--oc-row-max,50vh)] [tr[data-expanded=true]_&]:overflow-y-auto [tr[data-expanded=true]_&]:leading-5 [tr[data-expanded=true]_&]:my-0" data-hover-card-clip
+        <div th:remove="${table.oneLineRows} ? none : tag" class="truncate min-w-0 leading-7 -my-1 max-h-[1lh] [&_*]:min-w-0 [tr[data-expanded=true]_&]:whitespace-normal [tr[data-expanded=true]_&]:max-h-[var(--oc-row-max,50vh)] [tr[data-expanded=true]_&]:overflow-y-auto [tr[data-expanded=true]_&]:leading-5 [tr[data-expanded=true]_&]:my-0 [tr:not([data-expanded=true])_&_:is(div,p,ul,ol,li,dl,dt,dd,pre,blockquote,.block,.flex-col>*):not(.badge):not(.ui-badge):not(.type-chip):not([popover]):not([popover]_*)]:leading-7" data-hover-card-clip
              th:classappend="${col.widthPercent == null and col.widthRem == null and col.maxWidthRem == null} ? 'max-w-64' : ''"
              th:style="${table.oneLineRows and col.widthPercent == null and col.widthRem == null and col.maxWidthRem != null} ? |max-width:${col.maxWidthRem}rem;| : null"
              th:attr="data-hover-card-trigger=${table.tableId + '-clip-card'}">

@@ -45,6 +45,12 @@
           <td class="overflow-hidden"><div class="truncate clip max-w-64" data-hover-card-clip data-hover-card-trigger="t-clip-card">ok</div></td>
           <td></td>
         </tr>
+        <tr id="t-row-6" tabindex="0">
+          <td class="overflow-hidden" style="max-width:0"><div id="stacked-sized-sm" class="truncate clip" data-hover-card-clip data-hover-card-trigger="t-clip-card"><span><div id="sized-sm-1" class="text-sm">Primary title <span id="sized-sm-badge" class="badge">NEW</span></div><div id="sized-sm-2" class="text-xs">Secondary subtitle</div></span></div></td>
+          <td class="overflow-hidden" style="max-width:0"><div id="stacked-sized-xs" class="truncate clip" data-hover-card-clip data-hover-card-trigger="t-clip-card"><span><div><p id="sized-xs-1" class="text-xs" style="margin:0">Compact line 1</p><p id="sized-xs-2" class="text-xs" style="margin:0">Compact line 2</p></div></span></div></td>
+          <td class="overflow-hidden"><div id="stacked-flex-col" class="truncate clip max-w-64" data-hover-card-clip data-hover-card-trigger="t-clip-card"><span><span class="inline-flex flex-col"><span id="flex-col-1" class="text-sm">2026-12-13</span> <span id="flex-col-2" class="text-xs">yesterday</span></span><div id="in-clip-popover" class="hidden card text-xs" popover="auto" role="tooltip"><div id="in-clip-popover-row">Popover detail</div></div></span></div></td>
+          <td></td>
+        </tr>
       </tbody>
     </table>
   </div>
@@ -83,6 +89,18 @@
                 <p id="detail-para-1" style="margin:0"></p>
               </td>
             </tr>
+            <tr id="detail-t-row-2" tabindex="-1" data-expanded="false" data-row-id="2">
+              <td class="overflow-hidden" style="max-width:0"><div class="truncate clip" data-hover-card-clip data-hover-card-trigger="detail-t-clip-card"><button id="detail-toggle-2" type="button" data-table-expand-toggle aria-expanded="false" aria-controls="detail-t-detail-row-2" aria-label="Details: Stacked row">▸</button> <a href="#doc-2" data-row-link>Stacked row</a></div></td>
+              <td class="overflow-hidden"><div id="expandable-stacked-sized" class="truncate clip max-w-64" data-hover-card-clip data-hover-card-trigger="detail-t-clip-card"><span><div id="exp-sized-1" class="text-sm">Expanded line 1</div><div id="exp-sized-2" class="text-xs">Expanded line 2</div></span></div></td>
+              <td class="overflow-hidden" style="max-width:0"><div class="truncate clip" data-hover-card-clip data-hover-card-trigger="detail-t-clip-card">PDF</div></td>
+              <td class="overflow-hidden" style="max-width:0"><div class="truncate clip" data-hover-card-clip data-hover-card-trigger="detail-t-clip-card">+1 / 0</div></td>
+              <td class="overflow-hidden" style="max-width:0"><div class="truncate clip" data-hover-card-clip data-hover-card-trigger="detail-t-clip-card">2026-12-13</div></td>
+              <td id="dt-actions-2"><button type="button">Edit</button></td>
+              <td style="width:2rem;white-space:nowrap"><a href="#doc-2" data-row-popout aria-label="Open detail page">↗</a></td>
+            </tr>
+            <tr id="detail-t-detail-row-2" class="hidden detail-t-detail-row" data-detail data-row-id="2">
+              <td id="detail-td-2" colspan="7">Detail 2</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -101,7 +119,14 @@
     .hidden{display:none}
     .overflow-hidden{overflow:hidden}
     .truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .text-sm{font-size:0.875rem;line-height:1.25rem}
+    .text-xs{font-size:0.75rem;line-height:1rem}
+    .block{display:block}
+    .inline-flex{display:inline-flex}
+    .flex-col{flex-direction:column}
     .clip{line-height:1.75rem;margin-top:-0.25rem;margin-bottom:-0.25rem;max-height:1lh}
+    tr:not([data-expanded=true]) .clip :is(div,p,ul,ol,li,dl,dt,dd,pre,blockquote,.block,.flex-col>*):not(.badge):not(.ui-badge):not(.type-chip):not([popover]):not([popover] *){line-height:1.75rem}
+    tr[data-expanded=true] .clip{white-space:normal;max-height:var(--oc-row-max,50vh);overflow-y:auto;line-height:1.25rem;margin-top:0;margin-bottom:0}
     .max-w-64{max-width:16rem}
     #t>tbody>tr:not([data-detail])>td:last-child{white-space:nowrap}
     #detail-t>tbody>tr:not([data-detail])>td:nth-last-child(2),
