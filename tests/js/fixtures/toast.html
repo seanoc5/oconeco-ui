@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>toast fixture</title>
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css">
+<style>
+  .hidden { display: none !important; }
+</style>
+<script>document.documentElement.setAttribute('data-theme', 'charcoal');</script>
+<script src="load.js" data-widgets="toast"></script>
+<body>
+  <button id="toast-history-btn" type="button" onclick="window.toast.showHistoryPanel()">Notifications</button>
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var btn = document.getElementById('toast-history-btn');
+      if (q.get('hours')) {
+        btn.setAttribute('data-toast-retention-hours', q.get('hours'));
+      }
+      if (q.get('customBadge') === '1') {
+        var b = document.createElement('span');
+        b.setAttribute('data-toast-unread-badge', '');
+        b.className = 'custom-badge hidden';
+        btn.appendChild(b);
+      }
+      if (window.toast && window.toast.updateUnreadBadge) {
+        window.toast.updateUnreadBadge();
+      }
+    })();
+  </script>
+</body>
