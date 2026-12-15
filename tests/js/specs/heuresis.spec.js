@@ -60,6 +60,9 @@ async function open(page, testInfo, opts = {}) {
       saves.push(JSON.parse(req.postData()));
       return route.fulfill({ status: 204, body: '' });
     }
+    if (opts.recentHandler && p === (opts.recentUrl || '/api/nav/recent')) {
+      return opts.recentHandler(route, new URL(req.url()));
+    }
     return route.fulfill({ status: 404, body: '' });
   });
   const features = opts.features || 'ask heuresis';
@@ -67,13 +70,19 @@ async function open(page, testInfo, opts = {}) {
   if (opts.state) {
     q += '&state=' + encodeURIComponent(JSON.stringify(opts.state));
   }
+  if (opts.recentUrl) {
+    q += '&recentUrl=' + encodeURIComponent(opts.recentUrl);
+  }
+  if (opts.launcherTab) {
+    q += '&launcherTab=' + encodeURIComponent(opts.launcherTab);
+  }
   await page.goto(fixtureUrl('omnibar.html', testInfo) + q);
   await expect(page.locator('#heuresis-dialog')).toHaveCount(1); // built at init, just before the keys are registered
   return { saves, calls, bodies };
 }
 
 const dialog = (page) => page.locator('#heuresis-dialog');
-const tab = (page, id) => page.locator('[data-heuresis-tab="' + id + '"]');
+const tab = (page, id) => page.locator('#heuresis-dialog [role="tab"][data-heuresis-tab="' + id + '"]');
 
 test('Ctrl+K opens a floating dialog on All the first time, with the results inside it', async ({ page }, testInfo) => {
   await open(page, testInfo);
@@ -549,4 +558,121 @@ test('Content tab row click opens the exact clicked search-group row after pinne
   const clickNav = page.waitForRequest((r) => r.isNavigationRequest() && r.url().includes('/concepts/851'));
   await rows.nth(1).click();
   expect(new URL((await clickNav).url()).pathname).toBe('/concepts/851');
+});
+
+// ---- Recent tab & direct tab launcher ([data-command-palette-trigger][data-heuresis-tab]) ----
+
+test('Recent tab is opt-in: absent without the recent feature word and never fetches /api/nav/recent', async ({ page }, testInfo) => {
+  const { calls } = await open(page, testInfo, { features: 'search ask jump heuresis' });
+  await expect(page.locator('#heuresis-dialog [role="tab"]')).toHaveText(['All', 'Places', 'Content', 'Web', 'Ask']);
+  await page.keyboard.press('Control+K');
+  expect(calls.filter((c) => c.includes('/api/nav/recent'))).toEqual([]);
+});
+
+test('Recent tab fetches recent/most_used items, filters live as you type, and navigates via ArrowDown/ArrowUp/Enter', async ({ page }, testInfo) => {
+  const recentRequests = [];
+  const recentItems = [
+    { entityType: 'FORUM', entityId: 11, label: 'Architecture', url: '/forums/11', meta: 'Engineering desk', lastVisitedLabel: '4m ago', visitCount: 9 },
+    { entityType: 'QUESTION', entityId: 22, label: 'Solr indexing lag', url: '/questions/22', meta: 'Search ops', lastVisitedLabel: '1h ago', visitCount: 3 },
+    { entityType: 'DOCUMENT', entityId: 33, label: 'Deployment Runbook', url: '/documents/33', meta: 'Production checklist', lastVisitedLabel: 'Yesterday', visitCount: 15 },
+  ];
+  const mostUsedItems = [
+    { entityType: 'DOCUMENT', entityId: 33, label: 'Deployment Runbook', url: '/documents/33', meta: 'Production checklist', lastVisitedLabel: 'Yesterday', visitCount: 15 },
+    { entityType: 'FORUM', entityId: 11, label: 'Architecture', url: '/forums/11', meta: 'Engineering desk', lastVisitedLabel: '4m ago', visitCount: 9 },
+  ];
+
+  await open(page, testInfo, {
+    features: 'search ask jump heuresis recent',
+    recentUrl: '/api/custom/recent',
+    recentHandler: (route, url) => {
+      const mode = url.searchParams.get('mode');
+      const limit = url.searchParams.get('limit');
+      recentRequests.push({ path: url.pathname, mode, limit });
+      if (mode === 'most_used') {
+        // Test bare array payload shape as well as envelope shape
+        return route.fulfill({ json: mostUsedItems });
+      }
+      return route.fulfill({ json: { mode: 'recent', items: recentItems } });
+    },
+  });
+
+  await expect(page.locator('#heuresis-dialog [role="tab"]')).toHaveText(['All', 'Places', 'Content', 'Web', 'Ask', 'Recent']);
+  await page.keyboard.press('Control+K');
+  await tab(page, 'recent').click();
+  await expect(tab(page, 'recent')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-heuresis-recent-bar]')).toBeVisible();
+  await expect(page.locator('#heuresis-recent-mode-recent')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#heuresis-recent-mode-most_used')).toHaveAttribute('aria-pressed', 'false');
+
+  const rows = page.locator('#command-palette-results li[role="option"]');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText('Architecture');
+  await expect(rows.nth(0)).toContainText('4m ago');
+  await expect(rows.nth(0)).toContainText('FORUM');
+  expect(recentRequests).toEqual([{ path: '/api/custom/recent', mode: 'recent', limit: '50' }]);
+
+  // Live filter across meta, entityType, and label without extra network calls.
+  await page.locator('#heuresis-input').fill('search ops');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.nth(0)).toContainText('Solr indexing lag');
+  await expect(page.locator('[data-heuresis-recent-count]')).toHaveText('1 of 3');
+  expect(recentRequests).toHaveLength(1);
+
+  await page.locator('#heuresis-input').fill('document');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.nth(0)).toContainText('Deployment Runbook');
+
+  // Switch to Most used toggle: fetches ?mode=most_used&limit=50, preserves focus in #heuresis-input, re-applies filter.
+  await page.locator('#heuresis-input').fill('');
+  await page.locator('#heuresis-recent-mode-most_used').click();
+  await expect(page.locator('#heuresis-recent-mode-most_used')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#heuresis-input')).toBeFocused();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('Deployment Runbook');
+  await expect(rows.nth(0)).toContainText('15 visits');
+  expect(recentRequests).toEqual([
+    { path: '/api/custom/recent', mode: 'recent', limit: '50' },
+    { path: '/api/custom/recent', mode: 'most_used', limit: '50' },
+  ]);
+
+  // ArrowDown -> ArrowUp -> ArrowDown -> Enter navigates directly to item.url (/forums/11).
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#heuresis-input')).toHaveAttribute('aria-activedescendant', 'command-palette-row-1');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#heuresis-input')).toHaveAttribute('aria-activedescendant', 'command-palette-row-0');
+  await page.keyboard.press('ArrowDown');
+  const nav = page.waitForRequest((r) => r.isNavigationRequest() && r.url().includes('/forums/11'));
+  await page.keyboard.press('Enter');
+  const navUrl = new URL((await nav).url());
+  expect(navUrl.pathname).toBe('/forums/11');
+  expect(navUrl.search).toBe('');
+});
+
+test('[data-command-palette-trigger][data-heuresis-tab="recent"] opens Heuresis directly on the Recent tab', async ({ page }, testInfo) => {
+  await open(page, testInfo, {
+    features: 'search ask jump heuresis recent',
+    launcherTab: 'recent',
+    recentHandler: (route) => route.fulfill({
+      json: { mode: 'recent', items: [{ entityType: 'FORUM', entityId: 5, label: 'Platform', url: '/forums/5', meta: 'Core', lastVisitedLabel: '2m ago', visitCount: 4 }] },
+    }),
+  });
+
+  await expect(dialog(page)).not.toHaveAttribute('open', '');
+  await page.locator('#tab-launcher').click();
+  await expect(dialog(page)).toHaveAttribute('open', '');
+  await expect(tab(page, 'recent')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#heuresis-input')).toBeFocused();
+  await expect(page.locator('#command-palette-results li[role="option"]')).toHaveCount(1);
+  await expect(page.locator('#command-palette-results li[role="option"]').first()).toContainText('Platform');
+});
+
+test('[data-command-palette-trigger][data-heuresis-tab] falls back to Command mode when requested tab is not enabled', async ({ page }, testInfo) => {
+  await open(page, testInfo, {
+    features: 'ask heuresis',
+    launcherTab: 'recent',
+  });
+
+  await page.locator('#tab-launcher').click();
+  await expect(dialog(page)).toHaveAttribute('open', '');
+  await expect(tab(page, 'places')).toHaveAttribute('aria-selected', 'true');
 });

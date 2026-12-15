@@ -26,13 +26,21 @@
  *
  * Opt-in modes (oconeco-ui issue: SAMlytics#904): Command mode is always on. Search, Ask and the record-jump
  * shorthand need server endpoints only some apps have, so each is off unless the input says so with
- * `data-omnibar-features="search ask glossary jump browse"` (any subset, space or comma separated; absent = none).
+ * `data-omnibar-features="search ask glossary jump browse heuresis recent"` (any subset, space or comma separated; absent = none).
  * An app that leaves one off gets no chip entry, `#`/`?` prefix, Tab stop, Ctrl-J / Ctrl-Shift-F /
  * `g f` shortcut or auto-mode verdict for it, and never calls its endpoint. `browse` is the odd one
  * out: it adds behaviour, not a mode -- a blank query lists every screen after Resume and recent
  * picks (policy section 8 rule 5), for an app with no recent-picks endpoint to fill that list. The sessionStorage key
  * of the payload cache is `data-omnibar-storage-key` on the same input (default
  * `corpusminder.nav.palette.v1`, the key corpusminder always used).
+ *
+ * Heuresis `Recent` tab (opt-in via `recent` in `data-omnibar-features`, plus `heuresis`):
+ * Reads the endpoint from `data-recent-url` on `#command-palette-input` (default `/api/nav/recent`).
+ * Fetches `GET <recentUrl>?mode=<recent|most_used>&limit=50` accepting either `{ mode, items: [...] }`
+ * or a bare JSON array `[...]`, where each item is:
+ *   `{ entityType, entityId, label, url, meta, lastVisitedLabel, visitCount }`.
+ * Any `[data-command-palette-trigger][data-heuresis-tab="<tabId>"]` opens Heuresis directly on that tab
+ * (when `heuresis` is active and `<tabId>` is enabled; otherwise falls back to frozen Command mode).
  *
  * Mode rules (docs/design/oconeco-ui-policy.md section 7): `/` opens the omnibar unfrozen in Command
  * mode (auto mode, processAutoQuery: a question-shaped query picks Ask; otherwise Command until the query matches no screen, then the Discover router decides Search); Ctrl-K/Ctrl-J open it frozen to
@@ -118,7 +126,8 @@
             glossary: words.indexOf('glossary') !== -1,
             jump: words.indexOf('jump') !== -1,
             browse: words.indexOf('browse') !== -1,
-            heuresis: words.indexOf('heuresis') !== -1
+            heuresis: words.indexOf('heuresis') !== -1,
+            recent: words.indexOf('recent') !== -1
         };
     }
 
@@ -194,7 +203,9 @@
         { id: 'web', label: 'Web', mode: 'search', frozen: true, web: true, needs: 'search' },
         { id: 'ask', label: 'Ask', mode: 'ask', frozen: true, needs: 'ask' },
         // Glossary: "what does X mean here?" from the concept descriptions the viewer can see (GET /api/v1/glossary, issue #158).
-        { id: 'glossary', label: 'Glossary', mode: 'glossary', frozen: true, needs: 'glossary' }
+        { id: 'glossary', label: 'Glossary', mode: 'glossary', frozen: true, needs: 'glossary' },
+        // Recent: viewer's recent & most-used navigation history (GET <data-recent-url>?mode=recent|most_used&limit=50).
+        { id: 'recent', label: 'Recent', mode: 'recent', frozen: true, needs: 'recent' }
     ];
 
     /** The tabs this app shows: the ones whose endpoints it opted into. */
@@ -209,6 +220,9 @@
         }
         if (mode === 'glossary') {
             return 'glossary';
+        }
+        if (mode === 'recent') {
+            return 'recent';
         }
         if (!isFrozen) {
             return 'all';
@@ -624,14 +638,107 @@
         command: { icon: '⌘', label: 'Command' },
         search: { icon: '⌕', label: 'Search' },
         ask: { icon: '✦', label: 'Ask' },
-        glossary: { icon: '≡', label: 'Glossary' }
+        glossary: { icon: '≡', label: 'Glossary' },
+        recent: { icon: '↺', label: 'Recent' }
     };
     var MODE_PLACEHOLDER = {
         command: 'Go to a page or action…',
         search: 'Search your content…',
         ask: 'Ask a question, then press Enter…',
-        glossary: 'What does this term mean here? Press Enter…'
+        glossary: 'What does this term mean here? Press Enter…',
+        recent: 'Filter recent & most-used items…'
     };
+
+    // BEGIN recent (pure: tests/js/heuresis-recent.test.js runs this block alone; keep it free of DOM and page globals)
+    var DEFAULT_RECENT_TAB_URL = '/api/nav/recent';
+    var RECENT_TAB_LIMIT = 50;
+
+    function buildRecentTabUrl(baseUrl, mode, limit) {
+        var base = String(baseUrl || DEFAULT_RECENT_TAB_URL).trim() || DEFAULT_RECENT_TAB_URL;
+        var m = mode === 'most_used' ? 'most_used' : 'recent';
+        var lim = typeof limit === 'number' && isFinite(limit) && limit > 0 ? Math.floor(limit) : RECENT_TAB_LIMIT;
+        var sep = base.indexOf('?') === -1 ? '?' : '&';
+        return base + sep + 'mode=' + encodeURIComponent(m) + '&limit=' + encodeURIComponent(String(lim));
+    }
+
+    /**
+     * Normalizes either `{ mode, items: [...] }` or a bare `[...]` response from `<data-recent-url>`.
+     * Each returned item has `{ entityType, entityId, label, url, meta, lastVisitedLabel, visitCount }`.
+     */
+    function normalizeRecentPayload(raw) {
+        var list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.items) ? raw.items : []);
+        var out = [];
+        for (var i = 0; i < list.length; i++) {
+            var item = list[i];
+            if (!item || typeof item !== 'object') {
+                continue;
+            }
+            var label = item.label != null ? String(item.label).trim() : (item.title != null ? String(item.title).trim() : (item.name != null ? String(item.name).trim() : ''));
+            var url = item.url != null ? String(item.url).trim() : (item.route != null ? String(item.route).trim() : '');
+            if (!label || !url) {
+                continue;
+            }
+            var visitCount = typeof item.visitCount === 'number' && isFinite(item.visitCount) && item.visitCount >= 0 ? item.visitCount : null;
+            out.push({
+                entityType: item.entityType != null ? String(item.entityType).trim() : '',
+                entityId: item.entityId != null ? item.entityId : null,
+                label: label,
+                url: url,
+                meta: item.meta != null ? String(item.meta).trim() : '',
+                lastVisitedLabel: item.lastVisitedLabel != null ? String(item.lastVisitedLabel).trim() : '',
+                visitCount: visitCount
+            });
+        }
+        return out;
+    }
+
+    /** Case-insensitive substring filter across `label`, `entityType`, and `meta`. */
+    function filterRecentItems(items, query) {
+        var list = Array.isArray(items) ? items : [];
+        var q = String(query || '').trim().toLowerCase();
+        if (!q) {
+            return list.slice();
+        }
+        return list.filter(function (item) {
+            if (!item) {
+                return false;
+            }
+            var label = String(item.label || '').toLowerCase();
+            var type = String(item.entityType || '').toLowerCase();
+            var meta = String(item.meta || '').toLowerCase();
+            return label.indexOf(q) !== -1 || type.indexOf(q) !== -1 || meta.indexOf(q) !== -1;
+        });
+    }
+
+    /** Formats right-hand visit/recency text for one Recent-tab row. */
+    function formatRecentBadgeText(item, mode) {
+        if (!item) {
+            return '';
+        }
+        var visits = item.visitCount != null && item.visitCount > 0
+            ? item.visitCount + (item.visitCount === 1 ? ' visit' : ' visits')
+            : '';
+        var when = item.lastVisitedLabel || '';
+        if (mode === 'most_used') {
+            if (visits && when) {
+                return visits + ' · ' + when;
+            }
+            return visits || when;
+        }
+        return when || visits;
+    }
+    // END recent
+
+    var recentTabUrl = DEFAULT_RECENT_TAB_URL;
+    var recentTabMode = 'recent'; // 'recent' | 'most_used'
+    var recentTabItems = [];
+    var recentTabStatus = 'idle'; // idle | pending | ok | error
+    var recentTabAbort = null;
+    var recentTabSeq = 0;
+
+    function isModeAllowed(mode) {
+        return MODE_ORDER.indexOf(mode) !== -1 || (mode === 'recent' && features.recent && heuresisOn);
+    }
     var PREFIX_MODES = enabledPrefixes(features);
     var currentMode = 'command';
     var frozen = false;
@@ -1186,7 +1293,7 @@
      */
     function setMode(mode, isFrozen, prefill) {
         var hasPrefill = typeof prefill === 'string';
-        if (MODE_ORDER.indexOf(mode) === -1) {
+        if (!isModeAllowed(mode)) {
             return; // a mode this app has not opted into
         }
         var wasAllForums = forumPickerSelected !== null;
@@ -1204,6 +1311,7 @@
         heuresisOnly = null; // a mode change (prefix, Ctrl+J, another tab) leaves the Records tab
         cancelRecordRequest();
         cancelSearch();
+        cancelRecentTab();
         resetGlossary();
         updateModeChip();
         if (hasPrefill) {
@@ -1225,9 +1333,13 @@
             searchFragmentId = null;
             searchNote = null;
             searchWebNotice = null;
-            renderResults();
-            if (mode === 'search') {
-                scheduleSearch();
+            if (mode === 'recent') {
+                fetchRecentTab();
+            } else {
+                renderResults();
+                if (mode === 'search') {
+                    scheduleSearch();
+                }
             }
         }
     }
@@ -2497,6 +2609,170 @@
             });
     }
 
+    // --- Heuresis Recent tab (opt-in: data-omnibar-features="... heuresis recent") ---
+
+    function cancelRecentTab() {
+        if (recentTabAbort !== null) {
+            recentTabAbort.abort();
+            recentTabAbort = null;
+        }
+        recentTabSeq++;
+    }
+
+    function fetchRecentTab() {
+        cancelRecentTab();
+        var mine = recentTabSeq;
+        recentTabStatus = 'pending';
+        recentTabItems = [];
+        syncRecentBar();
+        renderResults();
+        var url = buildRecentTabUrl(recentTabUrl, recentTabMode, RECENT_TAB_LIMIT);
+        var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        recentTabAbort = controller;
+        var init = { method: 'GET', headers: { 'Accept': 'application/json' }, credentials: 'same-origin' };
+        if (controller) {
+            init.signal = controller.signal;
+        }
+        fetch(url, init)
+            .then(function (response) {
+                if (!response.ok) {
+                    throw requestError('recent ', recentTabUrl, response.status);
+                }
+                return response.json();
+            })
+            .then(function (data) {
+                if (mine !== recentTabSeq || !isOpen || currentMode !== 'recent') {
+                    return;
+                }
+                recentTabAbort = null;
+                recentTabItems = normalizeRecentPayload(data);
+                recentTabStatus = 'ok';
+                autoActive = true;
+                renderResults();
+            })
+            .catch(function (e) {
+                if (!(e && e.name === 'AbortError')) {
+                    noteFailure(recentTabUrl, failureStatus(e));
+                }
+                if (mine !== recentTabSeq || !isOpen || currentMode !== 'recent') {
+                    return;
+                }
+                recentTabAbort = null;
+                console.warn('omnibar recent failed', e);
+                recentTabStatus = 'error';
+                renderResults();
+            });
+    }
+
+    function createRecentRow(item, index) {
+        var li = document.createElement('li');
+        li.id = 'command-palette-row-' + index;
+        li.setAttribute('role', 'option');
+        li.dataset.index = String(index);
+
+        var query = currentQueryText();
+        var left = document.createElement('div');
+        left.className = 'min-w-0';
+        var nameRow = document.createElement('div');
+        nameRow.className = 'flex items-center gap-2 text-ink font-medium truncate';
+        var nameSpan = document.createElement('span');
+        appendHighlighted(nameSpan, item.label, query, TITLE_WINDOW);
+        nameRow.appendChild(nameSpan);
+        if (item.meta) {
+            var inlineMeta = document.createElement('span');
+            inlineMeta.className = 'heuresis-summary';
+            appendHighlighted(inlineMeta, item.meta, query, 120);
+            nameRow.appendChild(inlineMeta);
+        }
+        left.appendChild(nameRow);
+        li.appendChild(left);
+
+        var right = document.createElement('div');
+        right.className = 'flex items-center gap-2 flex-shrink-0';
+        var badgeText = formatRecentBadgeText(item, recentTabMode);
+        if (badgeText) {
+            var metaBadge = document.createElement('span');
+            metaBadge.className = 'heuresis-recent-meta';
+            metaBadge.textContent = badgeText;
+            right.appendChild(metaBadge);
+        }
+        if (item.entityType) {
+            var typeBadge = document.createElement('span');
+            typeBadge.className = 'text-[11px] uppercase tracking-wide text-ink-muted flex-shrink-0';
+            typeBadge.textContent = item.entityType;
+            heuresisChip(typeBadge);
+            right.appendChild(typeBadge);
+        }
+        li.appendChild(right);
+        decorateKindRow(li, { type: item.entityType }, !!item.entityType);
+        return li;
+    }
+
+    function renderRecent() {
+        emptyState.classList.add('hidden');
+        var query = input.value.trim();
+        currentResults = [];
+        activeIndex = -1;
+        if (signedOut) {
+            appendSignedOutNotice();
+        }
+        if (recentTabStatus === 'pending') {
+            appendSearchMessage('Loading…');
+        } else if (recentTabStatus === 'error') {
+            if (!signedOut) {
+                appendSearchMessage('Recent history is unavailable right now.');
+            }
+        } else {
+            var filtered = filterRecentItems(recentTabItems, query);
+            if (filtered.length === 0) {
+                appendSearchMessage(query
+                    ? 'No matching recent items.'
+                    : (recentTabMode === 'most_used' ? 'No frequently visited items yet.' : 'No recent items yet.'));
+            } else {
+                filtered.forEach(function (item, i) {
+                    var summaryParts = [];
+                    if (item.meta) { summaryParts.push(item.meta); }
+                    if (item.lastVisitedLabel) { summaryParts.push(item.lastVisitedLabel); }
+                    if (item.visitCount != null && item.visitCount > 0) {
+                        summaryParts.push(item.visitCount + (item.visitCount === 1 ? ' visit' : ' visits'));
+                    }
+                    var result = {
+                        kind: 'recent',
+                        item: {
+                            title: item.label,
+                            route: item.url,
+                            summary: summaryParts.join(' · '),
+                            type: item.entityType,
+                            entityId: item.entityId,
+                            meta: item.meta,
+                            lastVisitedLabel: item.lastVisitedLabel,
+                            visitCount: item.visitCount
+                        }
+                    };
+                    currentResults.push(result);
+                    var li = createRecentRow(item, i);
+                    bindRow(li, result, i);
+                    resultsList.appendChild(li);
+                });
+                activeIndex = 0;
+                updateActiveHighlight();
+            }
+            if (heuresisRecentCount) {
+                heuresisRecentCount.textContent = recentTabItems.length === 0
+                    ? ''
+                    : (query ? filtered.length + ' of ' + recentTabItems.length : String(recentTabItems.length) + (recentTabItems.length === 1 ? ' item' : ' items'));
+            }
+        }
+        if (recentTabStatus !== 'ok' && heuresisRecentCount) {
+            heuresisRecentCount.textContent = '';
+        }
+        syncRecentBar();
+        syncActiveDescendant();
+        if (statusEl) {
+            statusEl.textContent = '';
+        }
+    }
+
     function renderResults() {
         resultsList.innerHTML = '';
         syncSearchIn();
@@ -2508,6 +2784,11 @@
 
         if (currentMode === 'glossary') {
             renderGlossary();
+            return;
+        }
+
+        if (currentMode === 'recent') {
+            renderRecent();
             return;
         }
 
@@ -2720,7 +3001,7 @@
                 window.ocHighlight.rememberHint(result.item.highlight, result.item.requires);
             }
         }
-        var url = result.kind === 'search' || result.kind === 'discover' || result.kind === 'glossary' || result.kind === 'web'
+        var url = result.kind === 'search' || result.kind === 'discover' || result.kind === 'glossary' || result.kind === 'web' || result.kind === 'recent'
             ? route
             : withVia(route, result.kind === 'record' ? 'PALETTE_ENTITY' : 'PALETTE');
         if (inNewTab) {
@@ -3405,6 +3686,9 @@
                 resetGlossary();
             }
             renderResults();
+        } else if (currentMode === 'recent') {
+            autoActive = true;
+            renderResults();
         } else {
             renderResults();
         }
@@ -3596,6 +3880,9 @@
     var heuresisLayoutBox = null; // the Flat / Grouped result layout toggle (every list tab; issue #232)
     var heuresisLayoutButtons = {};
     var heuresisSemanticBox = null; // the "Meaning, not just words" label (Content tab only)
+    var heuresisRecentBar = null; // the Recent / Most used mode toggle bar (Recent tab only)
+    var heuresisRecentButtons = {};
+    var heuresisRecentCount = null;
     var heuresisReturnFocus = null;
     var heuresisSizeTimer = null;
 
@@ -3659,7 +3946,13 @@
             heuresisAskInBox.hidden = current !== 'ask';
         }
         if (heuresisLayoutBox) {
-            heuresisLayoutBox.hidden = current === 'ask' || current === 'glossary' || current === 'web';
+            heuresisLayoutBox.hidden = current === 'ask' || current === 'glossary' || current === 'web' || current === 'recent';
+        }
+        if (heuresisRecentBar) {
+            heuresisRecentBar.hidden = current !== 'recent';
+            if (!heuresisRecentBar.hidden) {
+                syncRecentBar();
+            }
         }
         if (isOpen) {
             heuresisSave('tab', current);
@@ -3905,6 +4198,9 @@
         if (features.jump) { // the kinds are the record kinds, so an app without record search has nothing to toggle
             heuresisDialog.appendChild(buildSearchIn());
         }
+        if (features.recent) {
+            heuresisDialog.appendChild(buildRecentBar());
+        }
 
         overlay.className = 'heuresis-results';
         resultsList.classList.remove('max-h-80');
@@ -3945,6 +4241,59 @@
             }
         });
         input = dialogInput;
+    }
+
+    // --- Recent / Most used toggle bar (Heuresis Recent tab) ---
+
+    function syncRecentBar() {
+        Object.keys(heuresisRecentButtons).forEach(function (mode) {
+            heuresisRecentButtons[mode].setAttribute('aria-pressed', mode === recentTabMode ? 'true' : 'false');
+        });
+    }
+
+    function chooseRecentMode(mode) {
+        var next = mode === 'most_used' ? 'most_used' : 'recent';
+        if (recentTabMode === next) {
+            return;
+        }
+        recentTabMode = next;
+        syncRecentBar();
+        if (isOpen && currentMode === 'recent') {
+            fetchRecentTab();
+        }
+    }
+
+    function buildRecentBar() {
+        heuresisRecentBar = document.createElement('div');
+        heuresisRecentBar.className = 'heuresis-searchin';
+        heuresisRecentBar.setAttribute('data-heuresis-recent-bar', '');
+        heuresisRecentBar.setAttribute('role', 'group');
+        heuresisRecentBar.setAttribute('aria-label', 'Recent items sort');
+        heuresisRecentBar.hidden = true;
+
+        var buttonsWrap = document.createElement('span');
+        buttonsWrap.className = 'heuresis-searchin-kinds';
+        [['recent', 'Recent'], ['most_used', 'Most used']].forEach(function (pair) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'heuresis-searchin-kind';
+            b.id = 'heuresis-recent-mode-' + pair[0];
+            b.setAttribute('data-recent-mode', pair[0]);
+            b.textContent = pair[1];
+            b.addEventListener('mousedown', function (event) { event.preventDefault(); }); // keep typing focus in #heuresis-input
+            b.addEventListener('click', function () { chooseRecentMode(pair[0]); });
+            heuresisRecentButtons[pair[0]] = b;
+            buttonsWrap.appendChild(b);
+        });
+        heuresisRecentBar.appendChild(buttonsWrap);
+
+        heuresisRecentCount = document.createElement('span');
+        heuresisRecentCount.className = 'heuresis-recent-count';
+        heuresisRecentCount.setAttribute('data-heuresis-recent-count', '');
+        heuresisRecentBar.appendChild(heuresisRecentCount);
+
+        syncRecentBar();
+        return heuresisRecentBar;
     }
 
     // --- Flat / Grouped layout toggle (issue #232) ---
@@ -4812,7 +5161,7 @@
      */
     function openOmnibar(opts) {
         opts = opts || {};
-        var mode = MODE_ORDER.indexOf(opts.mode) === -1 ? 'command' : opts.mode;
+        var mode = !isModeAllowed(opts.mode) ? 'command' : opts.mode;
         var isFrozen = !!opts.frozen;
         var hasPrefill = typeof opts.prefill === 'string';
         if (!opts.preserveQuery || mode !== 'ask' || !isFrozen) {
@@ -4853,7 +5202,9 @@
         currentResults = [];
         activeIndex = -1;
         autoActive = true;
-        if (opts.preserveQuery || hasPrefill) {
+        if (currentMode === 'recent') {
+            fetchRecentTab();
+        } else if (opts.preserveQuery || hasPrefill) {
             processQueryChange();
         } else {
             renderResults();
@@ -4883,6 +5234,7 @@
         isOpen = false;
         cancelRecordRequest(); // Esc/close also aborts the in-flight record request (design 4.6)
         cancelSearch(); // ... and the pending or in-flight search (issue #2150)
+        cancelRecentTab();
         input.setAttribute('aria-expanded', 'false');
         input.removeAttribute('aria-activedescendant');
         if (heuresisOn) {
@@ -4924,6 +5276,7 @@
         MODE_ORDER = enabledModes(features);
         PREFIX_MODES = enabledPrefixes(features);
         storageKey = input.getAttribute('data-omnibar-storage-key') || DEFAULT_STORAGE_KEY;
+        recentTabUrl = input.getAttribute('data-recent-url') || DEFAULT_RECENT_TAB_URL;
 
         resumeEntry = buildResumeEntry();
         autoPlaceholder = input.getAttribute('placeholder');
@@ -4963,9 +5316,20 @@
         // would be thrown away with it, and htmx.onLoad's one-time `paletteInitialized` guard
         // above means nothing would ever re-bind it (self-review, issue #1099).
         document.addEventListener('click', function (event) {
-            if (event.target.closest('[data-command-palette-trigger]')) {
-                openOmnibar({ mode: 'command', frozen: true });
+            var trigger = event.target.closest('[data-command-palette-trigger]');
+            if (!trigger) {
+                return;
             }
+            var requestedTab = heuresisOn ? trigger.getAttribute('data-heuresis-tab') : null;
+            if (requestedTab) {
+                var validTab = heuresisTabs(features).filter(function (t) { return t.id === requestedTab; })[0];
+                if (validTab) {
+                    chooseHeuresisTab(validTab.id);
+                    input.focus();
+                    return;
+                }
+            }
+            openOmnibar({ mode: 'command', frozen: true });
         });
 
         // The omnibar is always visible now, not a backdrop-covered modal (issue #1350): a click

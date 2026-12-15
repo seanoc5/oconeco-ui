@@ -21,7 +21,7 @@ const ALL = 'search ask jump';
 
 test('modes on (corpusminder): all three features, Tab cycles command, search, ask', () => {
     const f = ctx.parseFeatures(ALL);
-    assert.deepEqual(plain(f), { search: true, ask: true, glossary: false, jump: true, browse: false, heuresis: false });
+    assert.deepEqual(plain(f), { search: true, ask: true, glossary: false, jump: true, browse: false, heuresis: false, recent: false });
     assert.deepEqual(plain(ctx.enabledModes(f)), ['command', 'search', 'ask']);
     assert.deepEqual(plain(ctx.enabledPrefixes(f)), { '>': 'command', '?': 'ask', '#': 'search' });
 });
@@ -29,7 +29,7 @@ test('modes on (corpusminder): all three features, Tab cycles command, search, a
 test('modes off (an app with no attribute): Command only, only the ">" prefix', () => {
     for (const attr of [undefined, null, '', '   ']) {
         const f = ctx.parseFeatures(attr);
-        assert.deepEqual(plain(f), { search: false, ask: false, glossary: false, jump: false, browse: false, heuresis: false });
+        assert.deepEqual(plain(f), { search: false, ask: false, glossary: false, jump: false, browse: false, heuresis: false, recent: false });
         assert.deepEqual(plain(ctx.enabledModes(f)), ['command']);
         assert.deepEqual(plain(ctx.enabledPrefixes(f)), { '>': 'command' });
     }
@@ -53,18 +53,19 @@ test('mode order is fixed whatever order the attribute lists them in', () => {
 
 test('commas, case and unknown words are tolerated', () => {
     const f = ctx.parseFeatures('Search,ASK  bogus');
-    assert.deepEqual(plain(f), { search: true, ask: true, glossary: false, jump: false, browse: false, heuresis: false });
+    assert.deepEqual(plain(f), { search: true, ask: true, glossary: false, jump: false, browse: false, heuresis: false, recent: false });
 });
 
 test('jump is independent of the two modes', () => {
     const f = ctx.parseFeatures('jump');
-    assert.deepEqual(plain(f), { search: false, ask: false, glossary: false, jump: true, browse: false, heuresis: false });
+    assert.deepEqual(plain(f), { search: false, ask: false, glossary: false, jump: true, browse: false, heuresis: false, recent: false });
     assert.deepEqual(plain(ctx.enabledModes(f)), ['command']);
 });
 
 test('the source reads the attributes it documents', () => {
     assert.match(src, /getAttribute\('data-omnibar-features'\)/);
     assert.match(src, /getAttribute\('data-omnibar-storage-key'\)/);
+    assert.match(src, /getAttribute\('data-recent-url'\)/);
 });
 
 const E = (id) => ({ id, name: id });
@@ -84,7 +85,7 @@ test('blank query with browse lists Resume, recents, then every other screen in 
 
 test('browse is parsed and independent of the modes', () => {
     const f = ctx.parseFeatures('browse');
-    assert.deepEqual(plain(f), { search: false, ask: false, glossary: false, jump: false, browse: true, heuresis: false });
+    assert.deepEqual(plain(f), { search: false, ask: false, glossary: false, jump: false, browse: true, heuresis: false, recent: false });
     assert.deepEqual(plain(ctx.enabledModes(f)), ['command']);
 });
 
@@ -154,4 +155,16 @@ test('glossary: opt-in word adds the mode last, the "=" prefix and a Glossary ta
     const off = ctx.parseFeatures(ALL);
     assert.equal(ctx.enabledPrefixes(off)['='], undefined);
     assert.ok(!plain(ctx.heuresisTabs(off)).some((t) => t.id === 'glossary'));
+});
+
+test('recent: opt-in word adds the Recent tab to Heuresis without changing non-Heuresis modes/prefixes; off by default', () => {
+    const f = ctx.parseFeatures('search ask jump heuresis recent');
+    assert.equal(f.recent, true);
+    assert.deepEqual(plain(ctx.enabledModes(f)), ['command', 'search', 'ask']);
+    assert.deepEqual(plain(ctx.enabledPrefixes(f)), { '>': 'command', '?': 'ask', '#': 'search' });
+    assert.deepEqual(plain(ctx.heuresisTabs(f)).map((t) => t.id), ['all', 'places', 'content', 'web', 'ask', 'recent']);
+    assert.equal(ctx.heuresisTabFor('recent', true, null, false), 'recent');
+    const off = ctx.parseFeatures('search ask jump heuresis');
+    assert.equal(off.recent, false);
+    assert.ok(!plain(ctx.heuresisTabs(off)).some((t) => t.id === 'recent'));
 });

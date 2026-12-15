@@ -33,6 +33,16 @@
       // oconeco-ui#249: ?askmd=on|off renders <meta name="oconeco-ask-markdown"> (the saved choice, as the app renders it).
       if (q.get('askmd')) { var md = document.createElement('meta'); md.name = 'oconeco-ask-markdown'; md.content = q.get('askmd'); document.head.appendChild(md); }
       if (q.get('key')) { input.setAttribute('data-omnibar-storage-key', q.get('key')); }
+      if (q.get('recentUrl')) { input.setAttribute('data-recent-url', q.get('recentUrl')); }
+      if (q.get('launcherTab')) {
+        var launcher = document.createElement('button');
+        launcher.id = 'tab-launcher';
+        launcher.type = 'button';
+        launcher.setAttribute('data-command-palette-trigger', '');
+        launcher.setAttribute('data-heuresis-tab', q.get('launcherTab'));
+        launcher.textContent = 'Expand';
+        document.body.appendChild(launcher);
+      }
       if (q.get('forumId')) { document.body.setAttribute('data-forum-id', q.get('forumId')); }
       if (q.get('modemenu')) {
         var oldChip = document.getElementById('command-palette-mode-chip');
