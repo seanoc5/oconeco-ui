@@ -21,7 +21,9 @@
  *                   a table (utilities `divide-hairline`, `border-hairline`): >= 1.5:1. --line-strong is the
  *                   firmer outline (chips, segments, popovers). Issue #207; tests/colour/theme-borders.test.mjs.
  *   text            --ink --ink-muted --label --link
- *   accent          --accent --accent-ink --accent-soft
+ *   accent          --accent --accent-ink --accent-soft --accent-text
+ *                   --accent-ink is ONLY for text on a solid bg-accent fill; accent-coloured text on
+ *                   the page, surface or accent-soft uses --accent-text (utility text-accent-text, issue #4477)
  *   table rows      --row-hover (light tint under the pointer) --row-selected (heavy tint for the
  *                   cursor / last-clicked row, paired with a 3px accent bar; issue #178)
  *   status          --ok --warn --bad (text colours) and --ok-soft --warn-soft --bad-soft (fills)
@@ -68,6 +70,7 @@
   --color-link: var(--link);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
+  --color-accent-text: var(--accent-text);
   --color-accent-soft: var(--accent-soft);
   --color-row-hover: var(--row-hover);
   --color-row-selected: var(--row-selected);
@@ -219,6 +222,7 @@
   --line-strong: #7A7A70;
   --link: #0D5BA6;
   --accent: #0D5BA6;
+  --accent-text: #0D5BA6;
   --accent-soft: #DCE8F4;
   --row-hover: #F0F5FA;
   --row-selected: #CFDEED;
@@ -245,6 +249,7 @@
   --line-strong: #748A63;
   --link: #2F6B12;
   --accent: #2F6B12;
+  --accent-text: #2F6B12;
   --accent-soft: #DCEACF;
   --row-hover: #F3F6F1;
   --row-selected: #D5E1D0;
@@ -274,6 +279,7 @@
   --line-strong: #6C819A;
   --link: #0057A3;
   --accent: #0057A3;
+  --accent-text: #0057A3;
   --accent-soft: #D6E3F0;
   --row-hover: #F0F5F9;
   --row-selected: #CCDDED;
@@ -300,6 +306,7 @@
   --line-strong: #6A8A8A;
   --link: #1A6B6C;
   --accent: #1A6B6C;
+  --accent-text: #1A6B6C;
   --accent-soft: #D3E9E9;
   --row-hover: #F1F6F6;
   --row-selected: #D1E1E2;
@@ -328,6 +335,7 @@
   --line-strong: #747C9C;
   --link: #4338CA;
   --accent: #4338CA;
+  --accent-text: #4338CA;
   --accent-soft: #E0E3F8;
   --row-hover: #F4F3FC;
   --row-selected: #D9D7F4;
@@ -358,6 +366,7 @@
   --label: #9AA4B0;
   --link: #7DB6F0;
   --accent: #F2B33D;
+  --accent-text: #F2B33D;
   --accent-ink: #1C1203;
   --accent-soft: #3A2D12;
   --row-hover: #292723;
@@ -444,6 +453,7 @@
   --label: #2E2E2E;
   --link: #0033CC;
   --accent: #0033CC;
+  --accent-text: #0033CC;
   --accent-ink: #FFFFFF;
   --accent-soft: #E3E9FF;
   --row-hover: #F0F3FC;
@@ -528,6 +538,7 @@
   --line-strong: #9C8559;
   --link: #0B4C8C;
   --accent: #0C2340;
+  --accent-text: #0C2340;
   --accent-soft: #F2E2BC;
   --row-hover: #F0F2F4;
   --row-selected: #D9DDE2;
@@ -555,6 +566,7 @@
   --line-strong: #8A8679;
   --link: #1F5FA8;
   --accent: #2A2A26;
+  --accent-text: #2A2A26;
   --accent-soft: #EEEBE2;
   --row-hover: #F2F2F2;
   --row-selected: #E1E1E0;
