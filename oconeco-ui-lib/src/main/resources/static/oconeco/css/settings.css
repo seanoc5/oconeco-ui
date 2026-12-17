@@ -1,0 +1,187 @@
+/*
+ * oconeco/settings styles (UI policy §6 "Settings pages", UI-FRS-16).
+ * Pure token CSS with fallbacks so the shared operator-settings layout renders identically across
+ * Tailwind 4 (preflight on or off), Tailwind 3 and Bootstrap apps. Load after field.css.
+ */
+.oc-settings-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.oc-settings-filter {
+  width: min(20rem, 100%);
+}
+
+.oc-settings-meta {
+  font-size: 0.75rem;
+  color: var(--ink-muted, var(--dim, #5b6470));
+}
+
+.oc-settings-jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+}
+
+.oc-settings-jump a {
+  color: var(--link, var(--accent-text, var(--accent, #1f5fa8)));
+  text-decoration: none;
+}
+
+.oc-settings-jump a:hover {
+  text-decoration: underline;
+}
+
+.oc-settings-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem;
+}
+
+@media (min-width: 80rem) {
+  .oc-settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.oc-settings-rows > .oc-setting-row + .oc-setting-row {
+  border-top: 1px solid var(--hairline, var(--line, #dde2e7));
+}
+
+.oc-setting-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.oc-setting-row[hidden] {
+  display: none;
+}
+
+.oc-setting-info {
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+
+.oc-setting-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.5rem;
+}
+
+.oc-setting-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink, #1a1f26);
+  margin: 0;
+}
+
+.oc-setting-key {
+  font-size: 0.6875rem;
+  color: var(--ink-muted, var(--dim, #5b6470));
+  word-break: break-all;
+}
+
+.oc-setting-desc {
+  margin: 0.125rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--ink-muted, var(--dim, #5b6470));
+}
+
+.oc-setting-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex: 0 0 auto;
+}
+
+.oc-setting-form {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+}
+
+.oc-setting-pill {
+  cursor: pointer;
+  min-width: 2.75rem;
+  text-align: center;
+  font-family: inherit;
+  transition: filter 120ms ease-out;
+}
+
+.oc-setting-pill:hover {
+  filter: brightness(0.95);
+}
+
+.oc-setting-pill:focus-visible {
+  outline: 2px solid var(--accent, #1f5fa8);
+  outline-offset: 2px;
+}
+
+.oc-setting-number {
+  width: 6.5rem;
+  text-align: right;
+}
+
+.oc-setting-select {
+  width: auto;
+  min-width: 8rem;
+}
+
+.oc-setting-text {
+  width: 14rem;
+  max-width: 100%;
+}
+
+.oc-setting-saved {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ok, #1a7f4b);
+}
+
+.oc-setting-error {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--bad, #b42318);
+}
+
+.oc-setting-reset {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--ink, #1a1f26);
+  background: var(--surface, #fff);
+  border: 1px solid var(--line-strong, #9aa3ad);
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+
+.oc-setting-reset:hover {
+  background: var(--surface-2, var(--band, #eef1f4));
+}
+
+.oc-setting-reset:focus-visible {
+  outline: 2px solid var(--accent, #1f5fa8);
+  outline-offset: 2px;
+}
+
+.oc-setting-reset:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

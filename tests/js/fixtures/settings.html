@@ -1,0 +1,64 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>settings fixture</title>
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/field.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/settings.css">
+<script src="load.js" data-widgets="panel,hover-card,settings"></script>
+<style>
+  [hidden]{display:none!important}
+  .hidden{display:none}
+</style>
+</head><body>
+<div data-settings-root class="oc-settings">
+  <div class="oc-settings-toolbar">
+    <input id="filter" type="text" class="ui-control oc-settings-filter" data-settings-filter autocomplete="off"
+           placeholder="Filter settings by name or key..." aria-label="Filter settings by name or key...">
+    <span class="oc-settings-meta">
+      <strong id="override-count" data-settings-override-count>1</strong>
+      <span>set in the database</span>
+    </span>
+    <span id="empty-note" class="oc-settings-meta" data-settings-empty hidden>No setting matches.</span>
+  </div>
+
+  <div class="oc-settings-grid">
+    <section id="settings-chain" data-panel>
+      <div data-panel-band>
+        <button type="button" data-panel-toggle aria-expanded="true" aria-controls="settings-chain-body">v</button>
+        <h2 id="settings-chain-title">Daily chain</h2>
+      </div>
+      <div id="settings-chain-body" data-panel-body class="oc-settings-rows">
+        <div data-setting-row data-setting-key="samgov.extract.enabled" data-setting-overridden="true" class="oc-setting-row">
+          <div class="oc-setting-info">
+            <div class="oc-setting-head">
+              <label class="oc-setting-label" for="setting-v-extract">Daily extract</label>
+              <code class="oc-setting-key">samgov.extract.enabled</code>
+            </div>
+          </div>
+          <div class="oc-setting-controls">
+            <button id="pill-extract" type="button" class="ui-badge ui-badge-ok oc-setting-pill"
+                    aria-pressed="true" aria-label="Daily extract"
+                    data-hover-card-trigger="tip-extract">On</button>
+            <div id="tip-extract" class="hidden" popover="auto" role="tooltip">Click to turn off Daily extract</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="settings-attachments" data-panel>
+      <div data-panel-band>
+        <button type="button" data-panel-toggle aria-expanded="true" aria-controls="settings-attachments-body">v</button>
+        <h2 id="settings-attachments-title">Attachments</h2>
+      </div>
+      <div id="settings-attachments-body" data-panel-body class="oc-settings-rows">
+        <div data-setting-row data-setting-key="samgov.attachments.max-age-days" class="oc-setting-row">
+          <div class="oc-setting-info">
+            <div class="oc-setting-head">
+              <label class="oc-setting-label" for="setting-v-age">Max age days</label>
+              <code class="oc-setting-key">samgov.attachments.max-age-days</code>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+</body></html>
