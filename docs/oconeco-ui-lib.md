@@ -27,6 +27,7 @@ seanoc5/corpusminder-spring#1339 phase 5, with its git history.
 | Working indicator (#204) | fragment `templates/oconeco/working.html` (`indicator(id)`), JS `static/oconeco/js/working.js`, CSS `static/oconeco/css/working.css`; see "Working indicator" below | which calls are cancellable (`onStop`), the step wording, the one tag pair in the layout |
 | Header pinning (#197, experiment) | CSS `static/oconeco/css/header-pin.css`, JS `static/oconeco/js/header-pin.js`, fragment `templates/oconeco/header-pin.html` (`picker(id, options, current, persistUrl)`), `com.oconeco.ui.header.HeaderPin`; see "Header pinning" below | `data-site-header` on the header, `data-header` on `<html>`, the stored choice and its POST endpoint |
 | Click feedback (#189) | JS `static/oconeco/js/click-feedback.js`, CSS `static/oconeco/css/click-feedback.css`; see "Click feedback" below | the two tags in the layout, once; nothing per template |
+| Busy spinner dialog | JS `static/oconeco/js/busy-dialog.js`, CSS `static/oconeco/css/busy-dialog.css`; see "Busy spinner dialog" below | load once in the layout; add `data-busy-dialog="..."` on remote/blocking forms, buttons or `hx-*` triggers (or `OconecoBusyDialog.track(...)` for `fetch`) |
 | Text annotations (Boost / Bury / Note) | fragment `templates/oconeco/text-annotate.html` (`popover`), JS `static/oconeco/js/text-annotate.js`, CSS `static/oconeco/css/text-annotate.css`, pure Kotlin `com.oconeco.ui.annotate.{AnnotatableText,TextAnchor,Reanchorer}`; see "Text annotations" below | the `text_annotation` table and service, the endpoints and roles, per-document caps, what search does with the signals |
 | Word / concept cloud (#85) | fragment `templates/oconeco/cloud-panel.html` (`cloudPanel`, built on `panel :: panelopen`), JS `static/oconeco/js/cloud.js`, vendored d3-cloud 1.2.7 under `static/oconeco/vendor/d3-cloud/` (BSD-3, lazy-loaded); see "Word cloud" below | fetching, caching and the JSON-to-rows mapping (`toRows`), what a click does |
 
@@ -332,6 +333,16 @@ progress bar at the top and a busy state on the clicked element. One delegated l
 - **Colour:** `--accent` and `--accent-soft` from `themes.css`, with a plain fallback.
 - **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add a "Click feedback" section with a link to a deliberately slow route (a `/admin/ui-kit/slow?ms=3000` that sleeps), a form posting to it, and an `hx-get` button to it, so the bar, the busy state and the reduced-motion strip can be looked at. `tests/js/fixtures/click-feedback.html` shows the markup and `tests/js/specs/click-feedback.spec.js` the slow endpoint.
 - **Test:** `tests/js/specs/click-feedback.spec.js` runs against the three htmx builds. On an idle machine the bar shows at about 152 ms; the spec allows 400 ms because the rest of the suite runs in parallel.
+
+## Busy spinner dialog
+
+Immediate modal working feedback for remote calls (GitHub, LLM/AI, IMAP, Keycloak/Cloudflare, Brave, CorpusMinder, Hamilton, Solr) and blocking server actions where the subtle 3px top bar from `click-feedback` is not enough.
+
+- **Load once in the layout:** `<link rel="stylesheet" href="/oconeco/css/busy-dialog.css">` and `<script src="/oconeco/js/busy-dialog.js" defer></script>`.
+- **Declarative attributes:** put `data-busy-dialog="Approving & merging PR on GitHub…"` (plus optional `data-busy-detail="…"`) on a `<form>`, submit `<button>` (including `formaction` buttons), `<a href>`, or any `hx-*` element. Opens a themed native `<dialog>` immediately, shows elapsed seconds, disables the submit button after submission (preserving submitter `name`/`value`), reveals "Still working…" + Dismiss after 15 s, and closes automatically on HTMX completion/error or `pageshow`.
+- **Downloads:** use `data-busy-download="Building workbook…"` on file-download forms/links so a non-modal corner notice appears instead of a blocking dialog.
+- **Programmatic `fetch()` API:** `OconecoBusyDialog.open(message, { detail, slowMs })` and `OconecoBusyDialog.track(promise, message, options)`.
+- **Test:** `tests/js/specs/busy-dialog.spec.js` (fixture `tests/js/fixtures/busy-dialog.html`).
 
 ## Working indicator (oconeco-ui#204, policy §5 "Waiting on an agent or an LLM")
 
