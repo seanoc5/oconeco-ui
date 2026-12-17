@@ -1,0 +1,210 @@
+/* Busy spinner dialog & inline working indicator (oconeco-ui):
+ * Styles for js/busy-dialog.js. Load once in the layout alongside click-feedback.css.
+ *
+ * Uses OconEco theme tokens (--surface, --ink, --ink-muted, --line-strong, --accent, --warn)
+ * with daisyUI / plain CSS fallbacks so both OconEco-themed apps (corpusminder) and daisyUI
+ * apps (fand-app, plus standalone pages) render with proper light/dark contrast.
+ *
+ * prefers-reduced-motion: replaces spinning ring animation with a static glyph; elapsed seconds
+ * keep counting.
+ */
+.oc-busy-dialog {
+  --_bg: var(--surface, oklch(var(--b1, 1 0 0)));
+  --_fg: var(--ink, oklch(var(--bc, 0.2 0 0)));
+  --_muted: var(--ink-muted, color-mix(in srgb, var(--_fg) 68%, transparent));
+  --_border: var(--line-strong, color-mix(in srgb, var(--_fg) 22%, transparent));
+  --_accent: var(--accent, oklch(var(--p, 0.55 0.2 255)));
+  --_warn: var(--warn, oklch(var(--wa, 0.65 0.17 70)));
+
+  margin: auto;
+  padding: 1rem 1.25rem;
+  min-width: min(19rem, calc(100vw - 2rem));
+  max-width: min(28rem, calc(100vw - 2rem));
+  border: 1px solid var(--_border);
+  border-radius: 0.5rem;
+  background: var(--_bg);
+  color: var(--_fg);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
+  font-family: inherit;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.oc-busy-dialog::backdrop {
+  background: rgb(0 0 0 / 0.35);
+  backdrop-filter: blur(1px);
+}
+
+.oc-busy-dialog__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+}
+
+.oc-busy-dialog__spinner {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: 0.125rem;
+  box-sizing: border-box;
+  border: 2.5px solid color-mix(in srgb, var(--_accent) 24%, transparent);
+  border-top-color: var(--_accent);
+  border-radius: 50%;
+  animation: oc-busy-spin 0.75s linear infinite;
+}
+
+.oc-busy-dialog__static-glyph {
+  display: none;
+  flex: none;
+  width: 1.5rem;
+  font-size: 1.25rem;
+  line-height: 1.5rem;
+  text-align: center;
+  color: var(--_accent);
+}
+
+.oc-busy-dialog__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.oc-busy-dialog__title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--_fg);
+  overflow-wrap: anywhere;
+}
+
+.oc-busy-dialog__detail {
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--_muted);
+  overflow-wrap: anywhere;
+}
+.oc-busy-dialog__detail[hidden] { display: none; }
+
+.oc-busy-dialog__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--_muted);
+}
+
+.oc-busy-dialog__elapsed {
+  font-variant-numeric: tabular-nums;
+}
+
+.oc-busy-dialog__slow {
+  color: var(--_warn);
+  font-weight: 600;
+}
+.oc-busy-dialog__slow[hidden] { display: none; }
+
+.oc-busy-dialog__dismiss {
+  margin-inline-start: auto;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--_fg);
+  background: transparent;
+  border: 1px solid var(--_border);
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+.oc-busy-dialog__dismiss[hidden] { display: none; }
+.oc-busy-dialog__dismiss:hover {
+  background: color-mix(in srgb, var(--_fg) 8%, transparent);
+}
+.oc-busy-dialog__dismiss:focus-visible {
+  outline: 2px solid var(--_accent);
+  outline-offset: 1px;
+}
+
+/* Non-modal corner notice for file downloads (which do not unload the page). */
+.oc-busy-notice {
+  --_bg: var(--surface, oklch(var(--b1, 1 0 0)));
+  --_fg: var(--ink, oklch(var(--bc, 0.2 0 0)));
+  --_border: var(--line-strong, color-mix(in srgb, var(--_fg) 22%, transparent));
+  --_accent: var(--accent, oklch(var(--p, 0.55 0.2 255)));
+
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 2147482900;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  max-width: min(24rem, calc(100vw - 2rem));
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--_border);
+  border-radius: 0.5rem;
+  background: var(--_bg);
+  color: var(--_fg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+.oc-busy-notice[hidden] { display: none; }
+
+.oc-busy-notice__spinner {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  box-sizing: border-box;
+  border: 2px solid color-mix(in srgb, var(--_accent) 24%, transparent);
+  border-top-color: var(--_accent);
+  border-radius: 50%;
+  animation: oc-busy-spin 0.75s linear infinite;
+}
+
+.oc-busy-notice__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.oc-busy-notice__dismiss {
+  flex: none;
+  padding: 0.125rem 0.4rem;
+  font-size: 0.75rem;
+  color: var(--_fg);
+  background: transparent;
+  border: 1px solid var(--_border);
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+
+/* Reusable inline spinner (for non-blocking search/filter/chart/panel loading states). */
+.oc-busy-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--ink-muted, currentColor);
+}
+.oc-busy-inline[hidden] { display: none; }
+
+.oc-busy-inline__spinner {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: oc-busy-spin 0.7s linear infinite;
+}
+
+@keyframes oc-busy-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oc-busy-dialog__spinner { display: none; }
+  .oc-busy-dialog__static-glyph { display: inline-block; }
+  .oc-busy-notice__spinner,
+  .oc-busy-inline__spinner { animation: none; border-inline-end-color: currentColor; opacity: 0.65; }
+}

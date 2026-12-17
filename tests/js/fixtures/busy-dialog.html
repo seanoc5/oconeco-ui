@@ -1,0 +1,46 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>busy-dialog fixture</title>
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/busy-dialog.css">
+<script src="load.js" data-widgets="busy-dialog"></script>
+<style>
+  :root { --surface: #ffffff; --ink: #111827; --ink-muted: #52585f; --line-strong: #8b929a; --accent: #2563eb; --warn: #8a4a00; }
+  body { margin: 16px; font: 14px sans-serif; color: var(--ink); background: var(--surface); }
+  button, a { margin: 4px; }
+</style>
+</head><body>
+<form id="plain-form" method="post" action="/slow?ms=1500"
+      data-busy-dialog="Approving &amp; merging PR on GitHub…"
+      data-busy-detail="Checking live PR head commit.">
+  <button id="plain-submit" type="submit" name="choice" value="merge">Approve / merge</button>
+</form>
+
+<form id="multi-form" method="post" action="/slow?ms=1500">
+  <button id="btn-dispatch" type="submit" data-busy-dialog="Dispatching to swarm…">Dispatch</button>
+  <button id="btn-rethink" type="submit" formaction="/slow?ms=1500" data-busy-dialog="Asking swarm to rethink…">Rethink</button>
+</form>
+
+<form id="dialog-form" method="dialog" data-busy-dialog="Should never open">
+  <button id="dialog-submit" type="submit">Close</button>
+</form>
+
+<button id="hx-btn" hx-post="/frag?ms=400" hx-target="#out"
+        data-busy-dialog="Testing GitHub token…" data-busy-detail="Calling /rate_limit">Test token</button>
+
+<button id="hx-fail" hx-post="/fail?ms=200" hx-target="#out"
+        data-busy-dialog="Failing remote call…">Fail call</button>
+
+<form id="hx-multi-form" hx-post="/frag?ms=400" hx-target="#out">
+  <button id="hx-sub-a" type="submit" data-busy-dialog="Running action A…">Action A</button>
+  <button id="hx-sub-b" type="submit" data-busy-dialog="Running action B…">Action B</button>
+</form>
+
+<div id="poll-wrap" data-busy-dialog="Should never open on poll">
+  <div id="poll" hx-get="/frag?ms=100" hx-trigger="every 150ms" hx-target="#poll-out"></div>
+</div>
+
+<a id="download-link" href="#downloaded" data-busy-download="Building Excel workbook…">Download xlsx</a>
+<a id="plain-link" href="/slow?ms=1500" data-busy-dialog="Loading remote report…">Remote report</a>
+
+<div id="out"></div>
+<div id="poll-out"></div>
+</body></html>
