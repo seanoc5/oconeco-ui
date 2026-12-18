@@ -2,10 +2,10 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 <!--
- oconeco/frame (oconeco-ui#196, UI policy section 8 "The frame"): collapse the left menu to an icon
- rail, and focus mode (menu and details panel hidden, main content full width). Every app opts in
- with data attributes; no app copies CSS logic. Desktop only (lg, 64rem and up): below that the menu
- stays the drawer and these controls are not shown.
+ oconeco/frame (oconeco-ui#196, #273, UI policy section 8 "The frame"): collapse the left menu to
+ an icon rail, and focus mode (menu and right helper/details rail hidden, marked auxiliary panels
+ folded, main content full width). Every app opts in with data attributes; no app copies CSS logic.
+ Desktop only (lg, 64rem and up): below that the menu stays the drawer and these controls are hidden.
 
  LOAD (once, in the layout, after keymap.js):
    <link rel="stylesheet" href="/oconeco/css/frame.css">
@@ -14,59 +14,46 @@
 
  STATE, rendered by the server on <html> so there is no flash (written without SpEL's ?. so it also
  works under plain OGNL; panelStates is the same map the panel fragments read):
-   <html th:classappend="${(panelStates != null and panelStates.get('frame.sidebar') != null and panelStates.get('frame.sidebar').open == false ? ' oc-frame-collapsed' : '')
-                         + (panelStates != null and panelStates.get('frame.focus') != null and panelStates.get('frame.focus').open == true ? ' oc-frame-focus' : '')
-                         + (panelStates != null and panelStates.get('frame.focus') != null and panelStates.get('frame.focus').open == true and panelStates.get('frame.autoentered') != null and panelStates.get('frame.autoentered').open == true ? ' oc-frame-auto' : '')}">
- Kotlin callers can use com.oconeco.ui.frame.FrameState.htmlClass(panelStates) instead. The four ids
- live in the existing panel-prefs store, each using only PanelState.open:
-   frame.sidebar   open=false -> menu collapsed          (nothing saved = expanded)
-   frame.focus     open=true  -> focus mode on           (nothing saved = off)
-   frame.autofocus open=false -> auto focus off          (nothing saved = on)
-   frame.autoentered open=true -> the focus mode now on was entered by a drill click (nothing saved
-                                  = by hand); renders oc-frame-auto so the NEXT page, loaded by that
-                                  click, still knows. An app without the oc-frame-auto part of the
-                                  expression still works; it just forgets after a page load.
+   <html th:classappend="${panelStates != null and panelStates.get('frame.sidebar') != null and panelStates.get('frame.sidebar').open == false ? ' oc-frame-collapsed' : ''}">
+ Kotlin callers can use com.oconeco.ui.frame.FrameState.htmlClass(panelStates) instead. Pages always
+ load in full view; only the user's preferences live in the panel-prefs store (each uses PanelState.open):
+   frame.sidebar          open=false -> menu collapsed to icons     (nothing saved = expanded)
+   frame.autofocus        open=false -> auto focus off              (nothing saved = on)
+   frame.autofocus.always open=true  -> auto focus at any lg+ width (nothing saved = narrow main < 1100px)
  The app's panel-prefs save endpoint must accept these ids as it does any panel id.
 
  MARKUP CONTRACT (attributes only; the lib owns the behaviour):
-   data-frame="sidebar"   the left menu element. Collapsed width 4rem (override --oc-frame-rail).
-   data-frame="details"   the right details panel / any right rail. Hidden in focus mode; its own
-                          open state is never touched, so leaving focus restores it.
-   data-frame="main"      optional: the main column, measured for auto focus (default: <main>).
-   data-frame-item        on each menu link/button. Collapsed: icon centred, hover card with the label.
-   data-frame-label       on the visible text inside an item (and on the command button's text and
-                          Ctrl K hint). Collapsed: removed from layout but kept for screen readers.
-   data-frame-group-title on a group heading (hidden when collapsed).
-   data-frame-children    on a group's list of items (always shown as icons when collapsed, even
-                          if the group is a closed <details>).
-   data-frame-tip="..."   optional: hover card text when it should differ from the label.
-   data-frame-focus-on="drill"  on an element whose click may enter focus mode (see AUTO FOCUS).
+   data-frame="sidebar"     the left menu element. Collapsed width 4rem (override --oc-frame-rail).
+   data-frame="details"     the right details / helper-cards rail. Hidden in focus mode; its own
+                            state is untouched so leaving focus restores it. Inside an oconeco/split
+                            row or CSS Grid, the main column expands to 100% automatically.
+   data-frame="main"        optional: the main column, measured for auto focus (default: <main>).
+   data-frame-item          on each menu link/button. Collapsed: icon centred, hover card with label.
+   data-frame-label         on the visible text inside an item (and on the command button's text and
+                            Ctrl K hint). Collapsed: removed from layout, kept for screen readers.
+   data-frame-group-title   on a group heading (hidden when collapsed).
+   data-frame-children      on a group's list of items (shown as icons when collapsed, even if the
+                            group is a closed <details>).
+   data-frame-tip="..."     optional: hover card text when it should differ from the label.
+   data-focus-collapse      on an auxiliary oconeco/panel (or <details>) that should fold while focus
+                            mode is active and restore its prior open/closed state on exit, without
+                            overwriting the user's saved non-focus panel state.
+   data-frame-no-focus      on any inline control (checkbox, sort button, pager, delete button) inside
+                            a focus trigger container that should never activate focus mode.
+   data-frame-focus-on="..."  auto-focus triggers (honouring the user's Auto focus preference):
+     "drill"   full-page navigation link into a detail page (carries focus to the target page once
+               via sessionStorage; htmx hx-get links prevented in place never trigger drill, #223).
+     "select"  in-page / HTMX work selection (row click, tree node click, detail loader — works on
+               either the clicked element or a container like <tbody>; works with hx-get/hx-post).
+     "work"    optional workspace/editor container: activates when focusing an editable field or
+               clicking an interactive control inside it.
  Controls: call collapseButton(sidebarId) as the last item at the bottom of the menu (above or below
  the command button), and focusControls() in the header bar.
 
  KEYS (registered in keymap.js by frame.js):
-   Ctrl+\   collapse or expand the menu (Notion and Slack precedent). Ignored in focus mode.
-   Ctrl+Shift+\   focus mode on/off.
- Checked against the keymap registry (no clash; Ctrl+K is the palette, Ctrl+B is left alone because
- Firefox binds it to the bookmarks sidebar). Neither combination is bound by Chrome or Firefox on
- Linux or Windows. On a layout where \ needs AltGr (German, Nordic) Ctrl+\ is not typeable; the
- buttons still work, and the app can rebind both ids (frame.sidebar, frame.focus) in its keymap catalog.
- Esc never leaves focus mode (Esc closes layers only): use Exit focus or the key.
-
- FOCUS MODE: one action hides the menu and the details panel; the second restores exactly what was
- there, because it is an overlay and never rewrites the menu's own collapsed choice. The header shows
- Exit focus (and the Auto focus switch) only while it is on, so it is never a trap.
-
- AUTO FOCUS (rules only, no learning; tune the numbers in frame.js): a click on an element marked
- data-frame-focus-on="drill" enters focus mode when auto focus is on (default on), focus mode is off,
- the screen is lg+, the main area is narrower than 1100 px (data-frame-auto-max on <html> overrides),
- and the person has not just left auto focus from this list this session. Wide screens stay manual.
- Leaving focus while it is still the auto entry stops auto entry from the list it started on, for the
- browser session (sessionStorage in frame.js: transient UI state, an allowed exception to the saved-
- prefs rule; the saved Auto focus switch is untouched and keeps showing the truth).
- Exiting restores exactly the prior frame, same as manual.
- Only full-page drills enter auto focus: an htmx link (hx-get) is handled in place, the page does not
- navigate, so it never enters auto focus even if marked drill (oconeco-ui#223). Enter focus by hand there.
+   Ctrl+\        collapse or expand the menu (Notion and Slack precedent). Ignored in focus mode.
+   Ctrl+Shift+\  focus mode on/off.
+ Esc never leaves focus mode (Esc closes layers only): use Exit focus or Ctrl+Shift+\.
 -->
 
 <!-- The collapse button. sidebarId: the id of the data-frame="sidebar" element (for aria-controls). -->
@@ -79,23 +66,30 @@
     <span data-frame-label>Collapse</span>
 </button>
 
-<!-- Header controls: Focus (shown when off), Exit focus + Auto focus switch (shown only while on). -->
-<th:block th:fragment="focusControls">
+<!-- Header controls: Focus (shown when off), Exit focus + Auto-focus mode selector (shown while on). -->
+<th:block th:fragment="focusControls"
+          th:with="afOff=${panelStates != null and panelStates.get('frame.autofocus') != null and panelStates.get('frame.autofocus').open == false},
+                   afAlways=${!afOff and panelStates != null and panelStates.get('frame.autofocus.always') != null and panelStates.get('frame.autofocus.always').open == true},
+                   afMode=${afOff ? 'off' : (afAlways ? 'always' : 'narrow')}">
     <button type="button" data-frame="focus-toggle" aria-pressed="false"
             data-frame-tip="Focus mode: hide the menu and details (Ctrl+Shift+\)"
-            class="items-center gap-1.5 px-2 py-1 text-sm rounded-md border border-line-strong hover:bg-band focus-visible:outline-2 focus-visible:outline-accent">
+            class="items-center gap-1.5 px-2 py-1 text-sm rounded-md hover:bg-band focus-visible:outline-2 focus-visible:outline-accent">
         <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg>
         <span>Focus</span>
     </button>
     <button type="button" data-frame="focus-exit"
-            class="items-center gap-1.5 px-2 py-1 text-sm rounded-md border border-line-strong bg-band hover:bg-band focus-visible:outline-2 focus-visible:outline-accent">
+            class="items-center gap-1.5 px-2 py-1 text-sm rounded-md bg-band hover:bg-band focus-visible:outline-2 focus-visible:outline-accent">
         <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v4H3M17 7h-4V3M13 17v-4h4M3 13h4v4"/></svg>
         <span>Exit focus</span>
     </button>
     <label data-frame="autofocus-wrap" class="items-center gap-1.5 text-sm">
-        <input type="checkbox" data-frame="autofocus"
-               th:checked="${panelStates == null or panelStates.get('frame.autofocus') == null or panelStates.get('frame.autofocus').open != false}">
-        <span>Auto focus</span>
+        <span class="sr-only">Auto focus</span>
+        <select data-frame="autofocus-mode" aria-label="Auto focus"
+                class="rounded-md bg-surface text-ink text-xs px-1.5 py-1 focus-visible:outline-2 focus-visible:outline-accent">
+            <option value="narrow" th:selected="${afMode == 'narrow'}">Auto: narrow</option>
+            <option value="always" th:selected="${afMode == 'always'}">Auto: always</option>
+            <option value="off" th:selected="${afMode == 'off'}">Auto: off</option>
+        </select>
     </label>
 </th:block>
 </body>

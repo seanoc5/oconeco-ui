@@ -1,21 +1,32 @@
-/* frame.css -- left-menu collapse and focus mode (oconeco-ui#196, UI policy section 8 "The frame").
+/* frame.css -- left-menu collapse and focus mode (oconeco-ui#196, #273, UI policy section 8).
  *
  * Markup contract and rules: see templates/oconeco/frame.html (fragment comment) and
- * static/oconeco/js/frame.js. Two classes on <html>, rendered by the server before first paint:
- *   oc-frame-collapsed  the left menu is an icon rail (the viewer's own saved choice, frame.sidebar)
- *   oc-frame-focus      focus mode: menu and details panel are hidden (frame.focus)
- *   oc-frame-auto       with oc-frame-focus: it was entered by a drill click (frame.autoentered); no styling
- * Focus mode is an overlay: it never rewrites the menu's own collapsed choice or the details panel's
- * own state, so leaving it restores exactly what was there before.
+ * static/oconeco/js/frame.js. Classes on <html>:
+ *   oc-frame-collapsed  the left menu is an icon rail (rendered server-side from frame.sidebar)
+ *   oc-frame-focus      focus mode: menu and right details/helper rail hidden (per-page / on work)
+ *   oc-frame-auto       with oc-frame-focus: entered automatically by a work trigger (no styling)
+ * Focus mode is an overlay: it never rewrites the menu's own collapsed choice or any panel's
+ * saved state, so leaving it restores exactly what was there before.
  *
  * Everything that changes layout sits inside the lg media query (64rem, Tailwind's lg). Below lg the
  * menu is the drawer (UI policy, mobile baseline rule 3) and neither collapse nor focus applies.
  */
 
-/* The three controls only make sense on a screen wide enough for a fixed menu. */
+/* The controls only make sense on a screen wide enough for a fixed menu. */
 /* `html` in front raises specificity above an app's own `[data-frame-item] { display: flex }`. */
-html [data-frame="toggle"], html [data-frame="focus-toggle"], html [data-frame="focus-exit"], html [data-frame="autofocus-wrap"] {
+html [data-frame="toggle"],
+html [data-frame="focus-toggle"],
+html [data-frame="focus-exit"],
+html [data-frame="autofocus-wrap"] {
   display: none;
+}
+
+/* Explicit borders + cursor so focus controls stay crisp even in apps with Tailwind preflight off. */
+html [data-frame="focus-toggle"],
+html [data-frame="focus-exit"],
+html [data-frame="autofocus-mode"] {
+  border: 1px solid var(--line-strong, var(--line, #9ca3af));
+  cursor: pointer;
 }
 
 @media (min-width: 64rem) {
@@ -71,6 +82,20 @@ html [data-frame="toggle"], html [data-frame="focus-toggle"], html [data-frame="
   /* ---- focus mode ----------------------------------------------------------------------- */
   html.oc-frame-focus [data-frame="sidebar"],
   html.oc-frame-focus [data-frame="details"] { display: none !important; }
+
+  /* Expand oconeco/split rows whose right rail is hidden in focus mode, and hide the drag handle. */
+  html.oc-frame-focus [data-oc-split]:has(> [data-frame="details"]) > [data-oc-split-handle] {
+    display: none !important;
+  }
+  html.oc-frame-focus [data-oc-split]:has(> [data-frame="details"]) > [data-oc-split-start] {
+    flex: 1 1 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* Collapse 2-column CSS Grid layouts whose right helper rail is hidden so main claims full width. */
+  html.oc-frame-focus :has(> [data-frame="details"]):not([data-oc-split]) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
 
   html.oc-frame-focus [data-frame="focus-toggle"] { display: none; }
   html.oc-frame-focus [data-frame="focus-exit"] { display: inline-flex; }
