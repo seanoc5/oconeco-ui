@@ -3,49 +3,72 @@ package com.oconeco.ui.frame
 import com.oconeco.ui.panel.PanelState
 
 /**
- * The viewer's frame state (oconeco-ui#196): whether the left menu is an icon rail, whether focus
- * mode is on, whether drilling in may turn focus mode on by itself, and whether the current focus
- * mode was entered that way. Stored in the same per-user panel-prefs store as panel fold state,
- * under four fixed ids, each using only [PanelState.open]:
+ * The viewer's frame preferences (oconeco-ui#196, #273): whether the left menu is collapsed to an
+ * icon rail, and whether work actions in the main area automatically enter focus mode. Stored in
+ * the same per-user panel-prefs store as panel fold state, using only [PanelState.open] (zero new
+ * columns needed in consuming apps):
  *
- * - [SIDEBAR_ID] `open=false` -> the menu is collapsed to icons (nothing saved = expanded)
- * - [FOCUS_ID] `open=true` -> focus mode is on (nothing saved = off)
+ * - [SIDEBAR_ID] `open=false` -> left menu collapsed to an icon rail (nothing saved = expanded)
  * - [AUTOFOCUS_ID] `open=false` -> auto focus is off (nothing saved = on)
- * - [AUTOENTERED_ID] `open=true` -> the focus mode that is on was entered by a drill click, so the
- *   next page still treats leaving it as "stop auto focus here" (nothing saved = entered by hand).
- *   Only meaningful while [FOCUS_ID] is on; a drill click loads a new page, and page memory is gone.
+ * - [AUTOFOCUS_ALWAYS_ID] `open=true` -> auto focus on any desktop width (`lg+`), not only narrow
+ *   main areas (`< 1100px`) (nothing saved = narrow main areas only)
  *
- * "The viewer left an auto entry, so drills from that list stop entering focus" is deliberately NOT
- * saved here: it is transient UI state, kept per browser session in sessionStorage by frame.js.
+ * Pages always load in full view (with the saved sidebar rail state and any right helper rail
+ * visible), and focus mode activates on demand — either manually (`Focus` / `Ctrl+Shift+\`) or
+ * automatically when the viewer clicks a work trigger (`data-frame-focus-on="drill" | "select" | "work"`).
+ * A full-page `drill` click carries focus across that single navigation via transient `sessionStorage`;
+ * reloading or navigating via the menu always loads full view.
  *
- * The templates read the same map (`panelStates`) directly; see `templates/oconeco/frame.html`.
- * This object is for Kotlin callers (a controller or advice that wants the root classes as a model
- * attribute) and keeps the rule in one tested place.
+ * [FOCUS_ID] and [AUTOENTERED_ID] are retained as constants for source compatibility with callers
+ * written against the earlier sticky-focus draft, but [htmlClass] no longer emits `oc-frame-focus`
+ * on initial render.
  */
 object FrameState {
     const val SIDEBAR_ID = "frame.sidebar"
-    const val FOCUS_ID = "frame.focus"
     const val AUTOFOCUS_ID = "frame.autofocus"
+    const val AUTOFOCUS_ALWAYS_ID = "frame.autofocus.always"
+
+    /** Legacy id from the sticky-focus draft; focus mode is now per-page (load full view). */
+    const val FOCUS_ID = "frame.focus"
+
+    /** Legacy id from the sticky-focus draft; drill handoff now uses one-shot sessionStorage. */
     const val AUTOENTERED_ID = "frame.autoentered"
 
     const val CLASS_COLLAPSED = "oc-frame-collapsed"
     const val CLASS_FOCUS = "oc-frame-focus"
     const val CLASS_AUTO = "oc-frame-auto"
 
-    fun isCollapsed(states: Map<String, PanelState>?): Boolean = states?.get(SIDEBAR_ID)?.open == false
+    enum class AutoFocusMode(val id: String) {
+        OFF("off"),
+        NARROW("narrow"),
+        ALWAYS("always"),
+    }
 
-    fun isFocus(states: Map<String, PanelState>?): Boolean = states?.get(FOCUS_ID)?.open == true
+    fun isCollapsed(states: Map<String, PanelState>?): Boolean = states?.get(SIDEBAR_ID)?.open == false
 
     fun isAutoFocus(states: Map<String, PanelState>?): Boolean = states?.get(AUTOFOCUS_ID)?.open != false
 
+    fun isAutoFocusAlways(states: Map<String, PanelState>?): Boolean =
+        isAutoFocus(states) && states?.get(AUTOFOCUS_ALWAYS_ID)?.open == true
+
+    fun autoFocusMode(states: Map<String, PanelState>?): AutoFocusMode =
+        when {
+            !isAutoFocus(states) -> AutoFocusMode.OFF
+            states?.get(AUTOFOCUS_ALWAYS_ID)?.open == true -> AutoFocusMode.ALWAYS
+            else -> AutoFocusMode.NARROW
+        }
+
+    /** Legacy helper retained for compatibility; always false for new callers that load full view. */
+    fun isFocus(states: Map<String, PanelState>?): Boolean = states?.get(FOCUS_ID)?.open == true
+
+    /** Legacy helper retained for compatibility. */
     fun isAutoEntered(states: Map<String, PanelState>?): Boolean =
         isFocus(states) && states?.get(AUTOENTERED_ID)?.open == true
 
-    /** The classes for the `<html>` element, space separated; empty when the frame is as shipped. */
+    /**
+     * The classes for the `<html>` element on first paint. Emits [CLASS_COLLAPSED] when the user
+     * collapsed the left menu; pages always load in full view (never sticky focus mode).
+     */
     fun htmlClass(states: Map<String, PanelState>?): String =
-        listOfNotNull(
-            CLASS_COLLAPSED.takeIf { isCollapsed(states) },
-            CLASS_FOCUS.takeIf { isFocus(states) },
-            CLASS_AUTO.takeIf { isAutoEntered(states) },
-        ).joinToString(" ")
+        if (isCollapsed(states)) CLASS_COLLAPSED else ""
 }
