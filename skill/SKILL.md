@@ -194,8 +194,8 @@ Load the oconeco-web-ui skill before writing markup.
 - Keyboard: Tab to it, Space or Enter flips it; no registry entry unless the row already
   has one.
 - Three or more states are not a pill toggle: use a menu or a select.
-- **Settings pages** (decided 2026-12-09): one `oconeco/panel` per settings group, label/control rows,
-  autosave per setting. Booleans are toggles or state pills, never a select plus Save. A Save button
+- **Settings pages** (decided 2026-12-09): use the shared `oconeco/settings :: page(${settings})` / `row(${row})` fragments (`com.oconeco.ui.settings`, `settings.css`, `settings.js`, `SettingUndoTrigger`) — one `oconeco/panel` per settings group, label/control rows,
+  autosave per setting, Undo toast via `undo-toast.js`. Booleans are toggles or state pills, never a select plus Save. A Save button
   only for dependent multi-field settings (values valid only together), once per group.
 - Markup (the `/admin/ui-kit` page renders it in each state, with and without confirm):
 

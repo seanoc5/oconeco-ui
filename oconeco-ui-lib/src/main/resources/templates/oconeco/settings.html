@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/settings (UI policy §6 "Settings pages", UI-FRS-16): shared operator-settings page and row
+ fragments. Renders:
+   - `page(settings)`: quick filter (type="text", never type="search"), live DB-override counter,
+     group jump links, and a responsive 2-column grid of collapsible `oconeco/panel` groups.
+   - `row(row)`: one dense horizontal setting line (label + monospace key + description on the left;
+     quiet status slot + autosaving control + source badge + Reset button on the right). Used both
+     in the page loop and as the HTMX response fragment for every save / toggle / reset.
+
+ Load in the page or layout:
+   <link rel="stylesheet" href="/oconeco/css/field.css">
+   <link rel="stylesheet" href="/oconeco/css/settings.css">
+   <script src="/oconeco/js/hover-card.js"></script>
+   <script src="/oconeco/js/panel.js" defer></script>
+   <script src="/oconeco/js/toast.js" defer></script>
+   <script src="/oconeco/js/undo-toast.js" defer></script>
+   <script src="/oconeco/js/settings.js" defer></script>
+
+ Model types: com.oconeco.ui.settings.{SettingsPageModel, SettingGroupModel, SettingRowModel, SettingKind}.
+ Undo toast: emit SettingUndoTrigger.build(...) in the `HX-Trigger` response header on non-undo saves/resets.
+ Without JS, every form still posts normally and the controller can redirect with a flash message.
+-->
+<div th:fragment="page(settings)" data-settings-root class="oc-settings">
+    <div class="oc-settings-toolbar">
+        <input type="text" class="ui-control oc-settings-filter" data-settings-filter autocomplete="off"
+               th:placeholder="${settings.filterPlaceholder}"
+               th:attr="aria-label=${settings.filterPlaceholder}"/>
+        <span class="oc-settings-meta">
+            <strong class="tabular-nums" data-settings-override-count th:text="${settings.overrideCount}">0</strong>
+            <span th:text="${settings.overrideCountLabel}">set in the database</span>
+        </span>
+        <nav th:if="${not #lists.isEmpty(settings.groups)}" class="oc-settings-jump" aria-label="Jump to a settings group">
+            <a th:each="group : ${settings.groups}" th:href="'#' + ${group.id}" th:text="${group.name}">Group</a>
+        </nav>
+        <span class="oc-settings-meta" data-settings-empty hidden>No setting matches.</span>
+    </div>
+
+    <div class="oc-settings-grid">
+        <th:block th:each="group : ${settings.groups}">
+            <!-- Settings groups are fixed lists of controls (do not grow dynamically), so opt out of vertical resize and viewport-fit. -->
+            <th:block th:replace="~{oconeco/panel :: panelfit(${group.id}, ${group.name}, null, ~{:: settings-group-count}, 'resize-none', ~{:: settings-group-body}, null, null, 'h2', true, false, null, null, null, ${group.help}, false)}"></th:block>
+            <th:block th:remove="all">
+                <span th:fragment="settings-group-count" class="ui-hint tabular-nums" th:text="${#lists.size(group.rows)}">0</span>
+                <div th:fragment="settings-group-body" class="oc-settings-rows">
+                    <th:block th:each="row : ${group.rows}">
+                        <th:block th:replace="~{oconeco/settings :: row(${row})}"></th:block>
+                    </th:block>
+                </div>
+            </th:block>
+        </th:block>
+    </div>
+</div>
+
+<div th:fragment="row(row)" data-setting-row
+     th:attr="data-setting-key=${row.key}, data-setting-overridden=${row.overridden ? 'true' : null}"
+     class="oc-setting-row">
+    <div class="oc-setting-info">
+        <div class="oc-setting-head">
+            <label class="oc-setting-label" th:for="${row.readOnly ? null : row.inputId}" th:text="${row.label}">Label</label>
+            <code class="oc-setting-key" th:text="${row.key}">key</code>
+        </div>
+        <p class="oc-setting-desc">
+            <span th:text="${row.description}">Description</span>
+            <span th:if="${row.overridden and row.fallback != null}">
+                &middot; env/default: <strong th:text="${row.fallback}">x</strong>
+                <span th:if="${row.updatedBy != null}">&middot; set by <span th:text="${row.updatedBy}">who</span></span>
+            </span>
+            <span th:if="${row.readOnly and row.readOnlyReason != null}" class="oc-setting-readonly-note">
+                &middot; <span th:text="${row.readOnlyReason}">Pinned by environment</span>
+            </span>
+        </p>
+    </div>
+
+    <div class="oc-setting-controls">
+        <span th:if="${row.error != null}" class="oc-setting-error" role="alert" th:text="${row.error}">Error</span>
+        <span th:if="${row.saved}" class="oc-setting-saved" role="status">Saved</span>
+
+        <!-- Read-only (e.g. pinned by env/yml override) -->
+        <span th:if="${row.readOnly}" class="ui-badge"
+              th:classappend="${row.isOn} ? 'ui-badge-ok' : 'ui-badge-neutral'"
+              th:text="${row.kind.name() == 'BOOLEAN' ? row.booleanLabel : row.value}">Off</span>
+
+        <!-- Boolean: one clickable state pill (UI-FRS-12 / UI-FRS-16); Off is neutral, never red. -->
+        <form th:if="${!row.readOnly and row.kind.name() == 'BOOLEAN'}" method="post" th:action="${row.saveUrl}" class="oc-setting-form"
+              th:attr="hx-post=${row.saveUrl}" hx-target="closest [data-setting-key]" hx-swap="outerHTML" hx-sync="this:replace">
+            <input type="hidden" name="key" th:value="${row.key}"/>
+            <input type="hidden" name="value" th:value="${row.nextBooleanValue}"/>
+            <button type="submit" th:id="${row.inputId}"
+                    class="ui-badge oc-setting-pill"
+                    th:classappend="${row.isOn} ? 'ui-badge-ok' : 'ui-badge-neutral'"
+                    th:attr="aria-pressed=${row.isOn}, aria-label=${row.label}, data-hover-card-trigger=${row.pillTipId}"
+                    hx-disabled-elt="this"
+                    th:text="${row.booleanLabel}">Off</button>
+            <div th:id="${row.pillTipId}"
+                 class="hidden fixed z-50 max-w-xs rounded-md border border-line-strong bg-surface px-2.5 py-1.5 text-xs text-ink shadow-lg"
+                 popover="auto" role="tooltip" th:text="${row.booleanHoverText}">Click to toggle</div>
+        </form>
+
+        <!-- Number: autosaves on change or Enter; hx-sync="this:drop" prevents Enter firing duplicate saves. -->
+        <form th:if="${!row.readOnly and row.kind.name() == 'NUMBER'}" method="post" th:action="${row.saveUrl}" class="oc-setting-form"
+              th:attr="hx-post=${row.saveUrl}" hx-trigger="submit, change" hx-target="closest [data-setting-key]"
+              hx-swap="outerHTML" hx-sync="this:drop">
+            <input type="hidden" name="key" th:value="${row.key}"/>
+            <input class="ui-control oc-setting-number tabular-nums" type="number" name="value"
+                   th:id="${row.inputId}" th:value="${row.value}"
+                   th:attr="min=${row.min}, max=${row.max}, step=${row.step}" required/>
+        </form>
+
+        <!-- Select (3+ discrete choices): autosaves on change. -->
+        <form th:if="${!row.readOnly and row.kind.name() == 'SELECT'}" method="post" th:action="${row.saveUrl}" class="oc-setting-form"
+              th:attr="hx-post=${row.saveUrl}" hx-trigger="change" hx-target="closest [data-setting-key]"
+              hx-swap="outerHTML" hx-sync="this:replace">
+            <input type="hidden" name="key" th:value="${row.key}"/>
+            <select class="ui-control oc-setting-select" name="value" th:id="${row.inputId}">
+                <option th:each="choice : ${row.choices}" th:value="${choice}" th:text="${choice}" th:selected="${choice == row.value}">choice</option>
+            </select>
+        </form>
+
+        <!-- Text: autosaves on change (blur) or Enter. -->
+        <form th:if="${!row.readOnly and row.kind.name() == 'TEXT'}" method="post" th:action="${row.saveUrl}" class="oc-setting-form"
+              th:attr="hx-post=${row.saveUrl}" hx-trigger="submit, change" hx-target="closest [data-setting-key]"
+              hx-swap="outerHTML" hx-sync="this:drop">
+            <input type="hidden" name="key" th:value="${row.key}"/>
+            <input class="ui-control oc-setting-text" type="text" name="value"
+                   th:id="${row.inputId}" th:value="${row.value}" th:placeholder="${row.placeholder}"/>
+        </form>
+
+        <span class="ui-badge" th:classappend="${row.overridden} ? 'ui-badge-info' : 'ui-badge-neutral'" th:text="${row.sourceLabel}">Default</span>
+
+        <form th:if="${row.overridden and !row.readOnly}" method="post" th:action="${row.resetUrl}" class="oc-setting-form"
+              th:attr="hx-post=${row.resetUrl}" hx-target="closest [data-setting-key]" hx-swap="outerHTML">
+            <input type="hidden" name="key" th:value="${row.key}"/>
+            <button type="submit" class="oc-setting-reset" formnovalidate hx-disabled-elt="this">Reset</button>
+        </form>
+    </div>
+</div>
+</body>
+</html>

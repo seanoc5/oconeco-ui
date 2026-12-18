@@ -879,3 +879,17 @@ Replaces a column of per-row "Activate" buttons. One search box in its own panel
 - **B. Compact job row.** `jobProgress` is a 4-5 line block; three concurrent runs are tall. A `jobProgress :: row` variant (one line: stage, bar, `n of N`, elapsed, stall mark) for panels.
 
 - **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add an "Attached items" section there: the table panel with one on row, one off row and one stalled-run row, the picker with three candidates, the Runs panel with one running and two finished runs. Corpusminder's `/admin/corpus-lenses/{corpusId}` is the first live copy.
+
+## Operator settings (`oconeco/settings`, UI-FRS-16)
+
+Shared operator-settings page and row fragments for every Spring Boot app (`templates/oconeco/settings.html`, `static/oconeco/css/settings.css`, `static/oconeco/js/settings.js`, Kotlin models in `com.oconeco.ui.settings`).
+
+```html
+<th:block th:replace="~{oconeco/settings :: page(${settings})}"></th:block>
+```
+
+- **Models:** `SettingsPageModel(groups)` → `SettingGroupModel(name, rows, id, help)` → `SettingRowModel(key, label, description, kind, value, ...)` where `kind` is `SettingKind.BOOLEAN`, `NUMBER`, `SELECT`, or `TEXT`. Read-only env/yml pins set `readOnly = true` and `readOnlyReason`.
+- **Layout:** quick filter (`type="text"`, never `type="search"`), live override counter, group jump links, and a responsive 2-column grid (`xl`+) of collapsible `oconeco/panel` cards (`resize-none`, `fit=false`).
+- **Controls:** booleans render as a single clickable state pill (`ui-badge-ok` / `ui-badge-neutral`, `aria-pressed`, hover card popover — never a `<select>` + Save); numbers, selects, and text autosave via HTMX and swap `closest [data-setting-key]` (`oconeco/settings :: row(${row})`).
+- **Undo toast:** controllers emit `SettingUndoTrigger.build(key, message, undoUrl, undoValue)` in `HX-Trigger`, handled automatically by `oconeco/js/toast.js` + `oconeco/js/undo-toast.js` (no `hx-confirm`).
+- **Tests:** `SettingsFragmentTest` and `tests/js/specs/settings.spec.js`.
