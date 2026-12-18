@@ -383,6 +383,7 @@ Word size must visibly follow occurrence count, in compact cards too. Corpusmind
 - **Scope:** tiers are the default for `view: 'chips'`; a caller opts out with `tiers: false` (continuous scale, 12 to 26 px). The full-size `view: 'cloud'` keeps the continuous square-root scale (11 to 33 px, top quarter semibold).
 - **Counts:** the tooltip always reads `text (count)`. `showCount: true` adds a small muted count after each chip, for cards where the number matters.
 - **Contrast:** words keep the theme accent (`--oc-cloud-fill`), the count and the bottom step use `--ink-muted`; both must stay at 4.5:1 on every theme.
+- **Item separation:** multi-word concepts must read as separate items, never one sentence. Both `view: 'chips'` and `view: 'cloud'` draw each item as a bordered pill (`--surface` on a faint `--page` well by default, or `chipStyle: 'tinted'` for tinted pills on a `--surface` card).
 
 ### Also standard
 

@@ -11,7 +11,10 @@
  * file copies rows into private word objects and never lets d3 touch the caller's rows.
  *
  * options (all optional):
- *   view         'cloud' (default) or 'chips' (a plain wrapped list, no d3)
+ *   view         'cloud' (default) or 'chips' (a wrapped pill list, no d3)
+ *   chipStyle    'well' (default: faint --page well with crisp --surface pills + --hairline border) or
+ *                'tinted' (transparent/white container with --accent-soft / --surface-2 pills)
+ *   padding      10    (view 'cloud') px clearance between placed words so multi-word phrases stay distinct
  *   height       160   px height of the cloud's coordinate space
  *   minPx/maxPx  font size of the lightest / heaviest word (sqrt scale). Defaults: cloud 11/33, chips 12/26. Used by view 'cloud'
  *                and by chips with tiers:false; chips with tiers (the default) ignore them.
@@ -53,7 +56,7 @@
     var CHIP_RANGE = { minPx: 12, maxPx: 26 };    // chips with tiers:false: continuous scale default
     var TOP_SHARE = 0.75;                         // continuous scale: words at >= this share of the range go bold
     var DEFAULTS = {
-        view: 'cloud', height: 160, minPx: 11, maxPx: 33, maxWords: 50,
+        view: 'cloud', chipStyle: 'well', padding: 10, height: 160, minPx: 11, maxPx: 33, maxWords: 50,
         label: 'Term cloud', emptyMessage: 'Nothing to show yet.',
         loadingMessage: 'Loading...', errorMessage: 'Could not load.'
     };
@@ -72,20 +75,30 @@
         var st = document.createElement('style');
         st.setAttribute('data-oconeco-cloud', '');
         st.textContent =
-            '.oc-cloud{display:block;width:100%;height:auto;font-family:inherit}' +
+            '.oc-cloud{display:block;width:100%;height:auto;font-family:inherit;background:var(--oc-cloud-well,var(--page,var(--canvas,var(--surface-2,#f3f4f6))));border:1px solid var(--oc-cloud-well-border,var(--hairline,var(--line,#cbd5e1)));border-radius:.375rem}' +
+            '.oc-cloud[data-cloud-style=tinted]{background:transparent;border-color:transparent}' +
+            '.oc-cloud-pill{fill:var(--oc-cloud-chip-bg,var(--surface,#ffffff));stroke:var(--oc-cloud-chip-border,var(--hairline,var(--line,#cbd5e1)));stroke-width:1}' +
+            '.oc-cloud-pill.oc-cloud-pill-top{stroke:var(--oc-cloud-chip-top-border,var(--line,#94a3b8))}' +
+            '.oc-cloud[data-cloud-style=tinted] .oc-cloud-pill{fill:var(--accent-soft,var(--surface-2,#eef2ff))}' +
+            '.oc-cloud-pill[data-clickable=true]{cursor:pointer}' +
             '.oc-cloud text{fill:var(--oc-cloud-fill,var(--accent,#4338ca));font-family:inherit}' +
             '.oc-cloud text[role=button],button.oc-cloud-chip{cursor:pointer}' +
-            'button.oc-cloud-chip{font:inherit;background:none;border:0;padding:0;margin:0;text-align:inherit}' +
             '.oc-cloud text[role=button]:hover{text-decoration:underline}' +
             '.oc-cloud text[role=button]:focus,.oc-cloud text[role=button]:focus-visible{outline:2px solid var(--oc-cloud-fill,var(--accent,#4338ca));outline-offset:2px;text-decoration:underline}' +
-            '.oc-cloud-chips{display:flex;flex-wrap:wrap;gap:.25rem .5rem;margin:0;padding:0;list-style:none}' +
-            '.oc-cloud-chip.oc-cloud-top{font-weight:600}' +
-            '.oc-cloud-count{font-size:.7rem;font-weight:400;color:var(--ink-muted,inherit);margin-left:.2em}' +
-            '.oc-cloud-chip{color:var(--oc-cloud-fill,var(--accent,#4338ca));line-height:1.3}' +
+            '.oc-cloud-chips{display:flex;flex-wrap:wrap;align-items:center;gap:.375rem .45rem;margin:0;padding:.5rem;list-style:none;background:var(--oc-cloud-well,var(--page,var(--canvas,var(--surface-2,#f3f4f6))));border:1px solid var(--oc-cloud-well-border,var(--hairline,var(--line,#cbd5e1)));border-radius:.375rem}' +
+            '.oc-cloud-chips[data-cloud-style=tinted]{background:transparent;border-color:transparent;padding:.125rem 0}' +
+            '.oc-cloud-chips>li{display:inline-flex;max-width:100%}' +
+            'button.oc-cloud-chip{appearance:none;font:inherit;margin:0}' +
+            '.oc-cloud-chip{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:.2em;padding:.15em .52em;border-radius:.375rem;background:var(--oc-cloud-chip-bg,var(--surface,#ffffff));border:1px solid var(--oc-cloud-chip-border,var(--hairline,var(--line,#cbd5e1)));color:var(--oc-cloud-fill,var(--accent,#4338ca));line-height:1.25;max-width:100%;text-align:left;transition:background-color 120ms ease,border-color 120ms ease}' +
+            '.oc-cloud-chip.oc-cloud-top{font-weight:600;border-color:var(--oc-cloud-chip-top-border,var(--line,#94a3b8))}' +
+            '.oc-cloud-count{font-size:.7rem;font-weight:400;color:var(--ink-muted,inherit);margin-left:.1em}' +
             '.oc-cloud-chip.oc-cloud-low{color:var(--ink-muted,inherit)}' + // token, not opacity: 4.5:1 holds per theme
-            'button.oc-cloud-chip:hover{text-decoration:underline}' +
-            'button.oc-cloud-chip:focus-visible{outline:2px solid var(--oc-cloud-fill,var(--accent,#4338ca));outline-offset:2px}' +
-            '.oc-cloud-msg{margin:0;font-size:.875em;opacity:.75}';
+            '.oc-cloud-chips[data-cloud-style=tinted] .oc-cloud-chip{background:var(--accent-soft,var(--surface-2,#eef2ff))}' +
+            '.oc-cloud-chips[data-cloud-style=tinted] .oc-cloud-chip.oc-cloud-low{background:var(--surface-2,var(--page,#f3f4f6))}' +
+            'button.oc-cloud-chip:hover{background:var(--row-hover,var(--accent-soft,#eef2ff));border-color:var(--oc-cloud-fill,var(--accent,#4338ca));text-decoration:underline}' +
+            'button.oc-cloud-chip:focus-visible{outline:2px solid var(--oc-cloud-fill,var(--accent,#4338ca));outline-offset:2px;border-color:var(--oc-cloud-fill,var(--accent,#4338ca))}' +
+            '.oc-cloud-msg{margin:0;font-size:.875em;opacity:.75}' +
+            '@media (forced-colors:active){.oc-cloud,.oc-cloud-chips{background:Canvas;border-color:CanvasText}.oc-cloud-chip{background:Canvas;color:CanvasText;border-color:ButtonText}.oc-cloud-pill{fill:Canvas;stroke:CanvasText}}';
         (document.head || document.documentElement).appendChild(st);
     }
 
@@ -117,6 +130,8 @@
         o.tiers = o.view === 'chips' && given.tiers !== false ? (validTiers(given.tiers) || TIER_SIZES) : false;
         var lo = Math.max(1, Number(o.minPx) || 1), hi = Math.max(lo, Number(o.maxPx) || lo);
         o.minPx = lo; o.maxPx = hi;
+        o.chipStyle = o.chipStyle === 'tinted' ? 'tinted' : 'well';
+        o.padding = Math.max(2, Number(o.padding) || DEFAULTS.padding);
         return o;
     }
 
@@ -199,6 +214,7 @@
         var ul = document.createElement('ul');
         ul.className = 'oc-cloud-chips';
         ul.setAttribute('aria-label', o.label);
+        if (o.chipStyle === 'tinted') ul.setAttribute('data-cloud-style', 'tinted');
         words.forEach(function (w) {
             var li = document.createElement('li');
             // Clickable words are native buttons: Enter and Space work with no key listener at all.
@@ -234,10 +250,12 @@
         svg.setAttribute('class', 'oc-cloud');
         svg.setAttribute('role', 'group');
         svg.setAttribute('aria-label', o.label);
-        svg.setAttribute('viewBox', '0 0 ' + width + ' ' + o.height);
+        if (o.chipStyle === 'tinted') svg.setAttribute('data-cloud-style', 'tinted');
+        svg.setAttribute('viewBox', '-8 -6 ' + (width + 16) + ' ' + (o.height + 12));
         svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
         var g = document.createElementNS(SVGNS, 'g');
         g.setAttribute('transform', 'translate(' + width / 2 + ',' + o.height / 2 + ')');
+        var texts = [];
         placed.forEach(function (w) {
             var t = document.createElementNS(SVGNS, 'text');
             t.setAttribute('text-anchor', 'middle');
@@ -250,9 +268,37 @@
             t.appendChild(title);
             decorate(t, w.row, o);
             g.appendChild(t);
+            texts.push(t);
         });
         svg.appendChild(g);
         box.appendChild(svg);
+        // Draw pill boxes behind all text in one back layer so no pill ever paints over a neighbouring word.
+        var firstText = texts[0] || null;
+        placed.forEach(function (w, idx) {
+            var t = texts[idx];
+            try {
+                if (typeof t.getBBox !== 'function') return;
+                var bb = t.getBBox();
+                if (!bb || !(bb.width > 0) || !(bb.height > 0)) return;
+                var padX = 5, padY = 0.5;
+                var r = document.createElementNS(SVGNS, 'rect');
+                r.setAttribute('class', 'oc-cloud-pill' + (w.top ? ' oc-cloud-pill-top' : ''));
+                r.setAttribute('x', (bb.x - padX).toFixed(1));
+                r.setAttribute('y', (bb.y - padY).toFixed(1));
+                r.setAttribute('width', (bb.width + padX * 2).toFixed(1));
+                r.setAttribute('height', (bb.height + padY * 2).toFixed(1));
+                r.setAttribute('rx', '5');
+                r.setAttribute('ry', '5');
+                r.setAttribute('transform', t.getAttribute('transform') || '');
+                if (o.onClick) {
+                    r.setAttribute('data-clickable', 'true');
+                    r.addEventListener('click', function () { o.onClick(w.row); });
+                }
+                g.insertBefore(r, firstText);
+            } catch (_) {
+                // Hidden/detached SVG or jsdom without getBBox: keep plain text without throwing.
+            }
+        });
         return svg;
     }
 
@@ -308,7 +354,7 @@
                 var layout = window.d3.layout.cloud()
                     .size([width, o.height])
                     .words(words)
-                    .padding(2)
+                    .padding(o.padding)
                     .rotate(0)
                     .font(font)
                     .fontSize(function (d) { return d.size; })

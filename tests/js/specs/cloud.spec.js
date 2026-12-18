@@ -378,3 +378,65 @@ test('showCount adds a muted (count) after each chip; the tooltip stays (#168)',
   expect(out.counts).toEqual(['(40)', '(20)', '(10)', '(5)', '(2)']);
   expect(out.title).toBe('alpha (40)');
 });
+
+test('chips draw distinct pill cards inside a tinted well by default, and support chipStyle tinted', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  const phrases = [
+    { text: 'Named operators', weight: 100, count: 100 },
+    { text: 'Large load tariffs', weight: 90, count: 90 },
+    { text: 'Moratoriums and pauses', weight: 40, count: 40 },
+    { text: 'Florida PSC rulemaking', weight: 10, count: 10 },
+  ];
+  const well = await page.evaluate(async (rows) => {
+    const box = document.getElementById('box');
+    await window.OconecoCloud.render(box, rows, { view: 'chips', onClick: () => {} });
+    const ul = box.querySelector('ul.oc-cloud-chips');
+    const chips = [...box.querySelectorAll('.oc-cloud-chip')];
+    const ucs = getComputedStyle(ul);
+    const c0 = getComputedStyle(chips[0]);
+    const r0 = chips[0].getBoundingClientRect();
+    const r1 = chips[1].getBoundingClientRect();
+    return {
+      wellBg: ucs.backgroundColor,
+      chipBg: c0.backgroundColor,
+      borderWidth: parseFloat(c0.borderTopWidth),
+      padLeft: parseFloat(c0.paddingLeft),
+      separated: r1.left > r0.right || r1.top >= r0.bottom,
+    };
+  }, phrases);
+  expect(well.wellBg).not.toBe('rgba(0, 0, 0, 0)');
+  expect(well.chipBg).not.toBe('rgba(0, 0, 0, 0)');
+  expect(well.wellBg).not.toBe(well.chipBg);
+  expect(well.borderWidth).toBeGreaterThanOrEqual(1);
+  expect(well.padLeft).toBeGreaterThan(0);
+  expect(well.separated).toBe(true);
+
+  const tinted = await page.evaluate(async (rows) => {
+    const box = document.getElementById('box');
+    await window.OconecoCloud.render(box, rows, { view: 'chips', chipStyle: 'tinted' });
+    const ul = box.querySelector('ul.oc-cloud-chips');
+    const c0 = getComputedStyle(box.querySelector('.oc-cloud-chip'));
+    return { attr: ul.getAttribute('data-cloud-style'), wellBg: getComputedStyle(ul).backgroundColor, chipBg: c0.backgroundColor };
+  }, phrases);
+  expect(tinted.attr).toBe('tinted');
+  expect(tinted.wellBg).toBe('rgba(0, 0, 0, 0)');
+  expect(tinted.chipBg).not.toBe('rgba(0, 0, 0, 0)');
+});
+
+test('view cloud draws a pill rect behind each placed phrase and forwards pill clicks', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  await page.evaluate(async (rows) => {
+    window.__clicks = [];
+    await window.OconecoCloud.render(document.getElementById('box'), rows, { onClick: (r) => window.__clicks.push(r.text) });
+  }, ROWS);
+  const counts = await page.evaluate(() => ({
+    texts: document.querySelectorAll('#box svg text').length,
+    pills: document.querySelectorAll('#box svg rect.oc-cloud-pill').length,
+  }));
+  expect(counts.pills).toBe(counts.texts);
+  expect(counts.pills).toBe(5);
+  await page.evaluate(() => {
+    document.querySelector('#box svg rect.oc-cloud-pill').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  expect(await page.evaluate(() => window.__clicks.length)).toBe(1);
+});
