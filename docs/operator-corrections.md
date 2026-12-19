@@ -23,6 +23,7 @@ These were requested on 2026-12-09 and are open issues; they are **not** rules y
 
 | Date | Correction or request | Rule ids | From |
 |---|---|---|---|
+| 2026-12-18 | Corpora page density & clarity review (`/corpora`): blank cells instead of `—`/`--`/`not analyzed` filler (reverses 2026-12-07 `—` rule), explanatory formatted HTML tooltips via native `oconeco/hover-card` (never echo the label; header help on primary column too; optional Key/Legend; no cross-app Tippy dependency), compact Owner glyph distinguishing human vs. bot/API client vs. shared with identity in hover, and exposing all reasonable filter-friendly fields in the filter card. | UI-TBL-10, UI-TBL-11, UI-TBL-64, UI-GEN-06, UI-COL-11, UI-FLT-09 | operator 2026-12-18 |
 | 2026-12-09 | A smart search box: search-as-you-type over title and description with suggestions. | UI-FLT-06, UI-FLT-07, UI-FLT-08 | #192 |
 | 2026-12-09 | Pager: an editable page number, a page-size selector in the pager, `[` / `]` wired in the lib. Reverses "never a separate page-size select". | UI-PGR-05, UI-KEY-19 | #193 |
 | 2026-12-08 | Click feedback. On kdeyoga clicks often take several seconds, and "I can't tell if the app 'saw' it and is processing, or if I mis-clicked." Became a global progress bar and busy state. | UI-TPL-10 | #189 |
