@@ -97,7 +97,7 @@
                         <th:block th:case="'FRAGMENT'">
                             <span th:replace="~{__${cell.fragment}__}"></span>
                         </th:block>
-                        <th:block th:case="*">&mdash;</th:block>
+                        <th:block th:case="*"></th:block>
                     </span>
                 </td>
                 <td class="px-2 py-1 align-top text-right whitespace-nowrap" th:if="${table.hasRowActions}">

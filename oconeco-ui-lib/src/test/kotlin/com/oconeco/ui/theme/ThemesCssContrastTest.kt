@@ -63,6 +63,7 @@ class ThemesCssContrastTest {
         "accent", "accent-ink", "accent-soft", "accent-text",
         "row-hover", "row-selected",
         "ok", "warn", "bad", "ok-soft", "warn-soft", "bad-soft", "vis-private",
+        "owner-human", "owner-bot", "owner-shared",
         "type-webpage", "type-article", "type-pdf", "type-video", "type-email", "type-github", "type-note", "type-other",
         "type-document", "type-blog", "type-forum", "type-social", "type-image", "type-data", "type-code",
         "sidebar-bg", "sidebar-hover", "sidebar-ink", "sidebar-muted", "sidebar-active-bg", "sidebar-active-ink",
@@ -77,6 +78,7 @@ class ThemesCssContrastTest {
      * header have their own text/background groups.
      */
     private val contentText = listOf("ink", "ink-muted", "label", "link", "accent", "accent-text", "ok", "warn", "bad", "vis-private",
+        "owner-human", "owner-bot", "owner-shared",
         "type-webpage", "type-article", "type-pdf", "type-video", "type-email", "type-github", "type-note", "type-other",
         "type-document", "type-blog", "type-forum", "type-social", "type-image", "type-data", "type-code") +
         RecordKinds.MAP.keys.map { "kind-$it" }
@@ -159,6 +161,14 @@ class ThemesCssContrastTest {
         for ((id, tokens) in themes) {
             val missing = com.oconeco.ui.table.ContentTypeGlyphs.TOKENS.filter { it !in tokens }
             assertTrue(missing.isEmpty(), "theme $id lacks content-type tokens: $missing")
+        }
+    }
+
+    @Test
+    fun `every theme defines every token the owner glyph enum uses (issue 305)`() {
+        for ((id, tokens) in themes) {
+            val missing = com.oconeco.ui.table.OwnerKind.TOKENS.filter { it !in tokens }
+            assertTrue(missing.isEmpty(), "theme $id lacks owner tokens: $missing")
         }
     }
 }

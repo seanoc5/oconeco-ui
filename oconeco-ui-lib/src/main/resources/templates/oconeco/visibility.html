@@ -17,7 +17,7 @@
  oconeco/entity-icons name). The colour must be a token-backed utility (text-ink, text-warn, ...),
  never a literal colour; a new token goes through themes.css and its contrast test. A state with no
  case shows its raw name in text-ink-muted, so a new enum value never renders blank or throws.
- A null/blank state renders a muted dash.
+ A null/blank state renders blank (UI-TBL-10).
 -->
 <span th:fragment="glyph(state)"
       th:with="key=${state == null ? '' : #strings.toUpperCase(#strings.trim(state))}"
@@ -25,7 +25,7 @@
     <!--/* One line per state: _render(key, label, colour utility, entity-icons name). */-->
     <th:block th:case="'PRIVATE'"><th:block th:insert="~{:: _render('PRIVATE', 'Private', 'text-vis-private', 'lock')}"></th:block></th:block>
     <th:block th:case="'PUBLIC'"><th:block th:insert="~{:: _render('PUBLIC', 'Public', 'text-ink', 'globe')}"></th:block></th:block>
-    <span th:case="''" class="text-ink-muted" data-visibility-glyph data-visibility="none">&mdash;</span>
+    <span th:case="''" data-visibility-glyph data-visibility="none"></span>
     <span th:case="*" class="text-xs text-ink-muted" data-visibility-glyph data-visibility="unknown"
           th:text="${state}">UNLISTED</span>
 </span>

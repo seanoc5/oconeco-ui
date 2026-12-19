@@ -81,6 +81,9 @@
   --color-warn-soft: var(--warn-soft);
   --color-bad-soft: var(--bad-soft);
   --color-vis-private: var(--vis-private);
+  --color-owner-human: var(--owner-human);
+  --color-owner-bot: var(--owner-bot);
+  --color-owner-shared: var(--owner-shared);
   --color-type-webpage: var(--type-webpage);
   --color-type-article: var(--type-article);
   --color-type-pdf: var(--type-pdf);
@@ -162,6 +165,9 @@
   --warn-soft: #FBEBD0;
   --bad-soft: #FBE1E1;
   --vis-private: #6A2C9C;
+  --owner-human: #1D4E89;
+  --owner-bot: #0B5D60;
+  --owner-shared: #52585F;
   --type-webpage: #14598F;
   --type-article: #1F6B5A;
   --type-pdf: #9C2A5E;
@@ -378,6 +384,9 @@
   --warn-soft: #3A2A10;
   --bad-soft: #3D1A1A;
   --vis-private: #C9A6F5;
+  --owner-human: #8CC2FF;
+  --owner-bot: #6FD6DA;
+  --owner-shared: #9AA4B0;
   --type-webpage: #7DB6F0;
   --type-article: #7FD6C0;
   --type-pdf: #F29BC4;
@@ -465,6 +474,9 @@
   --warn-soft: #FFF0D6;
   --bad-soft: #FFE3E3;
   --vis-private: #5A1A8A;
+  --owner-human: #0033CC;
+  --owner-bot: #004A5A;
+  --owner-shared: #2E2E2E;
   --type-webpage: #0033CC;
   --type-article: #005A46;
   --type-pdf: #8A0040;

@@ -250,7 +250,77 @@ class TableTreeTest {
         assertContains(html, "Documents in this forum")
         assertContains(html, "hover]:bg-row-hover")
         assertFalse(html.contains("hover:bg-accent/10"), "row hover now uses the --row-hover token")
-        assertContains(html, "cell-empty") // rows lack a 'docs' cell -> muted dash
+        assertFalse(html.contains("&mdash;") || html.contains("—"), "empty cells render blank (issue #305, UI-TBL-10)")
+        assertFalse(html.contains("cell-empty"), "empty cells render blank without muted dash (issue #305)")
+    }
+
+    @Test
+    fun `primary column header supports plain title and formatted helpHtml hover cards (issue 305)`() {
+        val helpHtml = com.oconeco.ui.table.HoverCardHtml.of(
+            heading = "Label & access badges",
+            body = "Corpus name and how you can access it.",
+            items = listOf("Key-linked" to "Owned by an API client key linked to your account."),
+        )
+        val sortableHtml = render(
+            TableModelBuilder("corpora", "/corpora")
+                .primaryColumn("Label", sortKey = "label", helpHtml = helpHtml)
+                .column("docs", "Docs", helpHtml = com.oconeco.ui.table.HoverCardHtml.of(heading = "Docs", body = "Blank when uncounted."))
+                .rows(listOf(TableRow(id = 1, primaryLabel = "firefox", primaryHref = "/corpora/1")))
+                .page(0, 20, 1, 1, 1)
+                .build()
+        )
+        assertFalse(Regex("<th[^>]*data-hover-card-trigger").containsMatchIn(sortableHtml), sortableHtml)
+        assertTrue(Regex("<a[^>]*data-hover-card-trigger=\"corpora-colhelp-primary\"").containsMatchIn(sortableHtml), sortableHtml)
+        assertContains(sortableHtml, "id=\"corpora-colhelp-primary\"")
+        assertContains(sortableHtml, "<dt class=\"font-medium text-ink\">Key-linked</dt>")
+        assertContains(sortableHtml, "Owned by an API client key linked to your account.")
+        assertContains(sortableHtml, "id=\"corpora-colhelp-docs\"")
+        assertContains(sortableHtml, "Blank when uncounted.")
+
+        val unsortableHtml = render(
+            TableModelBuilder("plain", "/plain")
+                .primaryColumn("Name", title = "Primary display label")
+                .rows(listOf(TableRow(id = 1, primaryLabel = "Row", primaryHref = null)))
+                .page(0, 20, 1, 1, 1)
+                .build()
+        )
+        assertTrue(
+            Regex("<span[^>]*tabindex=\"0\"[^>]*data-hover-card-trigger=\"plain-colhelp-primary\"|<span[^>]*data-hover-card-trigger=\"plain-colhelp-primary\"[^>]*tabindex=\"0\"")
+                .containsMatchIn(unsortableHtml), unsortableHtml
+        )
+        assertContains(unsortableHtml, "Primary display label")
+    }
+
+    @Test
+    fun `owner glyph cells render formatted hover cards inside a table and blank when empty (issue 305)`() {
+        val html = render(
+            TableModelBuilder("corpora", "/corpora")
+                .primaryColumn("Label")
+                .column("owner", "Owner", widthRem = 4)
+                .rows(
+                    listOf(
+                        TableRow(id = 1, primaryLabel = "Mine", primaryHref = "/corpora/1", cells = mapOf("owner" to com.oconeco.ui.table.Cell.owner(com.oconeco.ui.table.OwnerKind.HUMAN, "sean"))),
+                        TableRow(id = 2, primaryLabel = "Crawler", primaryHref = "/corpora/2", cells = mapOf("owner" to com.oconeco.ui.table.Cell.owner("api_client", "api-client-9", "Nightly import key"))),
+                        TableRow(id = 3, primaryLabel = "Shared", primaryHref = "/corpora/3", cells = mapOf("owner" to com.oconeco.ui.table.Cell.owner(com.oconeco.ui.table.OwnerKind.SHARED))),
+                        TableRow(id = 4, primaryLabel = "None", primaryHref = "/corpora/4", cells = mapOf("owner" to com.oconeco.ui.table.Cell.owner(null as com.oconeco.ui.table.OwnerKind?))),
+                    )
+                )
+                .page(0, 20, 4, 1, 4)
+                .build()
+        )
+        assertContains(html, "color:var(--owner-human)")
+        assertContains(html, "color:var(--owner-bot)")
+        assertContains(html, "color:var(--owner-shared)")
+        assertContains(html, "data-glyph=\"human\"")
+        assertContains(html, "data-glyph=\"bot\"")
+        assertContains(html, "data-glyph=\"shared\"")
+        assertContains(html, "api-client-9")
+        assertContains(html, "Nightly import key")
+        assertContains(html, "Bot / API client")
+        assertContains(html, "Shared or unowned across users.")
+        assertFalse(html.contains("&mdash;") || html.contains("—"), html)
+        val noComments = html.replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
+        assertFalse(Regex("\\bth:[a-z-]+=").containsMatchIn(noComments), noComments)
     }
 
     @Test

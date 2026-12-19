@@ -93,6 +93,13 @@ data class TableColumn(
      * When both are set, [widthPercent] wins. Null (the default) leaves the header unsized.
      */
     val widthRem: Int? = null,
+    /**
+     * Pre-rendered, trusted formatted HTML for the column header's `oconeco/hover-card` popover
+     * (issue #305, UI-GEN-06, UI-TBL-11). Build with [HoverCardHtml.of] so headings, short
+     * paragraphs, `<dl>` definitions, `<kbd>` hints and links are escaped and styled consistently.
+     * When non-null, takes precedence over plain-text [title].
+     */
+    val helpHtml: String? = null,
 )
 
 /**
@@ -144,9 +151,16 @@ enum class BadgeVariant(val cssClass: String?) {
  *   fragment) to `th:replace` in place -- the escape hatch for a cell `ui/table` has no kind for
  *   yet. The expression is evaluated against the page's own model, so only pass a trusted,
  *   controller-built string, never one built from request input.
- * - [Cell.empty] for "nothing to show here" (renders a dash).
+ * - [Cell.empty] for "nothing to show here" (renders genuinely blank, UI-TBL-10).
  */
-data class Cell(val kind: CellKind, val text: String? = null, val html: String? = null, val fragment: String? = null) {
+data class Cell(
+    val kind: CellKind,
+    val text: String? = null,
+    val html: String? = null,
+    val fragment: String? = null,
+    /** Optional pre-rendered, trusted formatted HTML for a fragment cell's `oconeco/hover-card` popover (issue #305). */
+    val hoverHtml: String? = null,
+) {
     companion object {
         fun text(value: String?) = if (value.isNullOrEmpty()) empty() else Cell(CellKind.TEXT, text = value)
         fun html(markup: String) = Cell(CellKind.HTML, html = markup)
@@ -156,7 +170,7 @@ data class Cell(val kind: CellKind, val text: String? = null, val html: String? 
         /**
          * Compact visibility glyph (issue #166, policy section 5 "Visibility glyph"): a lock in the
          * purple `--vis-private` token for `PRIVATE`, a globe in plain ink for `PUBLIC`, the raw
-         * name in muted text for any other state, a dash for null/blank. Pass the enum's `name`
+         * name in muted text for any other state, blank for null/blank (UI-TBL-10). Pass the enum's `name`
          * (or any string); the shared `oconeco/visibility` fragment owns the state map, so a new
          * state is one line there. Declare the column narrow, e.g.
          * `.column("vis", "Vis", title = "Visibility", widthRem = 4, chooserLabel = "Visibility")`.
@@ -173,20 +187,37 @@ data class Cell(val kind: CellKind, val text: String? = null, val html: String? 
 
         /**
          * One badge/chip, auto-escaped, with an optional extra class (e.g. `ml-1`/`mr-1 mb-1` for
-         * spacing between adjacent badges or chips) and `title` tooltip. [extraClass] is for
-         * layout only -- never pass a colour utility there, or this defeats the point of having
-         * this factory at all.
+         * spacing between adjacent badges or chips). Prefer [hoverHtml] (built with [HoverCardHtml.of])
+         * over legacy [title] so the explanation renders as an `oconeco/hover-card` popover (never
+         * `title=`, UI-GEN-06). [extraClass] is for layout only -- never pass a colour utility there,
+         * or this defeats the point of having this factory at all.
          */
-        fun badge(text: String, variant: BadgeVariant = BadgeVariant.NEUTRAL, extraClass: String? = null, title: String? = null): Cell {
+        @JvmOverloads
+        fun badge(
+            text: String,
+            variant: BadgeVariant = BadgeVariant.NEUTRAL,
+            extraClass: String? = null,
+            title: String? = null,
+            hoverHtml: String? = null,
+        ): Cell {
             val classes = listOfNotNull("badge", variant.cssClass, extraClass).joinToString(" ")
+            val escaped = HtmlUtils.htmlEscape(text)
+            if (!hoverHtml.isNullOrBlank()) {
+                val id = "glyph-card-${GLYPH_IDS.incrementAndGet()}"
+                return html(
+                    "<span class=\"$classes\" tabindex=\"0\" data-hover-card-trigger=\"$id\">$escaped</span>" +
+                        "<div id=\"$id\" class=\"hidden fixed z-50 max-w-sm rounded-md border border-line-strong bg-surface px-3 py-2 text-xs font-normal normal-case text-ink shadow-lg whitespace-normal break-words\" " +
+                        "popover=\"auto\" role=\"tooltip\">$hoverHtml</div>"
+                )
+            }
             val titleAttr = title?.let { " title=\"${HtmlUtils.htmlEscape(it)}\"" } ?: ""
-            return html("<span class=\"$classes\"$titleAttr>${HtmlUtils.htmlEscape(text)}</span>")
+            return html("<span class=\"$classes\"$titleAttr>$escaped</span>")
         }
 
         /**
          * Compact relative time (issue #176): `3 h`, `2 d`, `3 wk`, `2 mo`, `1 y` ([RelativeTime.agoCompact]),
          * with the full form ("2 months ago -- Tuesday 2026-10-03 15:15 EST", [RelativeTime.full]) as the
-         * span's tooltip. Null renders the muted dash. [zone] defaults to the server zone.
+         * span's tooltip. Null renders blank (UI-TBL-10). [zone] defaults to the server zone.
          */
         @JvmOverloads
         fun agoCompact(instant: Instant?, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): Cell {
@@ -197,7 +228,7 @@ data class Cell(val kind: CellKind, val text: String? = null, val html: String? 
         /**
          * Compact absolute date (issue #176): `MM-dd` in the current year, `yyyy-MM-dd` for older
          * (or future-year) dates -- a bare `09-30` on a 2024 row would read as this year. Same
-         * full-form tooltip as [agoCompact]. Null renders the muted dash.
+         * full-form tooltip as [agoCompact]. Null renders blank (UI-TBL-10).
          */
         @JvmOverloads
         fun dateCompact(instant: Instant?, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): Cell {
@@ -208,22 +239,102 @@ data class Cell(val kind: CellKind, val text: String? = null, val html: String? 
         /**
          * Glyph cell for a small categorical set (issue #179, policy section 5 "Glyph cells"): a ~14px
          * icon from the lib icon set ([icon] = an `oconeco/entity-icons` name), coloured by the theme
-         * token `--[colorToken]` (e.g. `type-pdf`), with a hover card carrying [label] -- never `title=`.
+         * token `--[colorToken]` (e.g. `type-pdf`), with a hover card carrying [label] (or formatted
+         * [hoverHtml], built via [HoverCardHtml.of], issue #305) -- never `title=`.
          * The cell also carries the label as screen-reader text and [key] as `data-glyph`, so
          * sorting and filtering keep using the text value. Declare the column narrow
-         * (`widthRem = 3`). For a content type use [contentType], which owns the shared map.
+         * (`widthRem = 3`). For a content type use [contentType], which owns the shared map; for an
+         * owner column use [owner].
          *
          * [key], [label], [icon] and [colorToken] go inside a Thymeleaf string literal, so only letters,
          * digits, space, `_` and `-` survive (40 chars max; a token keeps only `a-z0-9-`).
+         * [hoverHtml] is stored on [Cell.hoverHtml] and referenced as `${cell.hoverHtml}` rather than
+         * inlined into the fragment expression, so quotes and special characters never break SpEL.
          */
-        fun glyph(key: String?, label: String?, colorToken: String?, icon: String = "dot"): Cell {
+        @JvmOverloads
+        fun glyph(
+            key: String?,
+            label: String?,
+            colorToken: String?,
+            icon: String = "dot",
+            hoverHtml: String? = null,
+        ): Cell {
             val k = literalSafe(key)
             val l = literalSafe(label).ifEmpty { k }
             if (k.isEmpty() && l.isEmpty()) return empty()
             val token = colorToken.orEmpty().lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it == '-' }.take(40)
             val ic = icon.lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it == '-' }.take(40)
             val id = "glyph-card-${GLYPH_IDS.incrementAndGet()}"
-            return fragment("oconeco/glyph :: cell('$k', '$l', '$token', '$ic', '$id')")
+            if (hoverHtml.isNullOrBlank()) {
+                return fragment("oconeco/glyph :: cell('$k', '$l', '$token', '$ic', '$id')")
+            }
+            return Cell(
+                kind = CellKind.FRAGMENT,
+                fragment = "oconeco/glyph :: rich('$k', '$l', '$token', '$ic', '$id', \${cell.hoverHtml})",
+                hoverHtml = hoverHtml,
+            )
+        }
+
+        /**
+         * Compact Owner glyph (issue #305, UI-TBL-64): renders a colour-coded icon distinguishing
+         * [OwnerKind.HUMAN] (`user` in `--owner-human`), [OwnerKind.BOT] (`bot` in `--owner-bot`),
+         * and [OwnerKind.SHARED] (`member` in `--owner-shared`), with the owner's display name,
+         * handle or id and kind in a formatted `oconeco/hover-card` popover (never `title=`).
+         * Null [kind] with blank [name] renders blank (UI-TBL-10).
+         */
+        @JvmOverloads
+        fun owner(
+            kind: OwnerKind?,
+            name: String? = null,
+            detail: String? = null,
+            hoverHtml: String? = null,
+        ): Cell {
+            val cleanName = name?.trim()?.takeIf { it.isNotEmpty() }
+            if (kind == null) {
+                if (cleanName == null) return empty()
+                val html = hoverHtml?.takeIf { it.isNotBlank() }
+                    ?: HoverCardHtml.of(heading = cleanName, body = detail?.trim()?.takeIf { it.isNotEmpty() } ?: "Owner")
+                return glyph("unknown", cleanName, "type-other", "dot", html)
+            }
+            val srLabel = if (cleanName != null) "${kind.label} - $cleanName" else kind.label
+            val cleanDetail = detail?.trim()?.takeIf { it.isNotEmpty() }
+            val html = hoverHtml?.takeIf { it.isNotBlank() } ?: when {
+                cleanName != null && cleanDetail != null -> HoverCardHtml.of(
+                    heading = cleanName,
+                    body = cleanDetail,
+                    items = listOf("Owner type" to kind.label),
+                )
+                cleanName != null -> HoverCardHtml.of(
+                    heading = cleanName,
+                    body = kind.label,
+                )
+                else -> HoverCardHtml.of(
+                    heading = kind.label,
+                    body = cleanDetail ?: kind.defaultExplanation,
+                )
+            }
+            return glyph(kind.key, srLabel, kind.colorToken, kind.icon, html)
+        }
+
+        /**
+         * String-key convenience overload of [owner]: maps `"human"`/`"user"` -> [OwnerKind.HUMAN],
+         * `"bot"`/`"system"`/`"api_client"`/`"api-client"`/`"service"` -> [OwnerKind.BOT],
+         * `"shared"`/`"unowned"` -> [OwnerKind.SHARED]; an unknown non-blank key falls back to a
+         * neutral dot labelled with [name] (or the raw key).
+         */
+        @JvmOverloads
+        fun owner(
+            kindKey: String?,
+            name: String? = null,
+            detail: String? = null,
+            hoverHtml: String? = null,
+        ): Cell {
+            val parsed = OwnerKind.fromKey(kindKey)
+            if (parsed != null) return owner(parsed, name, detail, hoverHtml)
+            val fallbackName = name?.trim()?.takeIf { it.isNotEmpty() }
+                ?: kindKey?.trim()?.takeIf { it.isNotEmpty() }
+                ?: return empty()
+            return owner(null as OwnerKind?, fallbackName, detail, hoverHtml)
         }
 
         /** Content-type glyph via [ContentTypeGlyphs]: a known key gets its icon, colour and label; an unknown one a neutral dot and its raw name. */
@@ -751,6 +862,10 @@ data class TableModel(
      * as before this field existed.
      */
     val emptyMessageHtml: String? = null,
+    /** Plain-text header hover-card help for the primary column (issue #305, UI-TBL-11). */
+    val primaryColumnTitle: String? = null,
+    /** Pre-rendered, trusted formatted HTML header hover card for the primary column (issue #305, UI-TBL-11); takes precedence over [primaryColumnTitle]. */
+    val primaryColumnHelpHtml: String? = null,
     val error: String? = null,
     val actionsColumnLabel: String = "Actions",
     val actionsFragment: String? = null,
@@ -1084,6 +1199,8 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     private val columns = mutableListOf<TableColumn>()
     private var primaryColumnLabel = "Name"
     private var primarySortKey: String? = null
+    private var primaryColumnTitle: String? = null
+    private var primaryColumnHelpHtml: String? = null
     private var rows: List<TableRow> = emptyList()
     private var sort = TableSort(null, "asc")
     private var page = TablePage(0, PageSizePolicy.DEFAULT, 0, 0, 0)
@@ -1134,9 +1251,16 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     private var sortParamName = "sort"
     private var colsParamName = "cols"
 
-    fun primaryColumn(label: String, sortKey: String? = null) = apply {
+    fun primaryColumn(
+        label: String,
+        sortKey: String? = null,
+        title: String? = null,
+        helpHtml: String? = null,
+    ) = apply {
         primaryColumnLabel = label
         primarySortKey = sortKey
+        primaryColumnTitle = title
+        primaryColumnHelpHtml = helpHtml
     }
 
     fun column(
@@ -1151,7 +1275,8 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         chooserLabel: String? = null,
         pinned: Boolean = false,
         widthRem: Int? = null,
-    ) = apply { columns.add(TableColumn(key, label, sortable, align, title, maxWidthRem, widthPercent, hiddenByDefault = hiddenByDefault, chooserLabel = chooserLabel, pinned = pinned, widthRem = widthRem)) }
+        helpHtml: String? = null,
+    ) = apply { columns.add(TableColumn(key, label, sortable, align, title, maxWidthRem, widthPercent, hiddenByDefault = hiddenByDefault, chooserLabel = chooserLabel, pinned = pinned, widthRem = widthRem, helpHtml = helpHtml)) }
 
     fun rows(rows: List<TableRow>) = apply { this.rows = rows }
 
@@ -1475,6 +1600,8 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
             activeFilterCount = activeFilterCount,
             emptyMessage = emptyMessage,
             emptyMessageHtml = emptyMessageHtml,
+            primaryColumnTitle = primaryColumnTitle,
+            primaryColumnHelpHtml = primaryColumnHelpHtml,
             error = error,
             actionsColumnLabel = actionsColumnLabel,
             actionsFragment = actionsFragment,
@@ -1620,5 +1747,33 @@ object ContentTypeGlyphs {
     fun forKey(key: String?): Glyph {
         val raw = key.orEmpty().trim()
         return MAP[normalize(raw)] ?: Glyph(raw, "dot", "type-other")
+    }
+}
+
+/**
+ * Shared Owner glyph kinds (issue #305, UI-TBL-64): compact colour-coded icons distinguishing
+ * human users, bots/API clients/system processes, and shared/unowned records. Each token is
+ * defined in every theme of `themes.css` and contrast-checked at >= 4.5:1 by `ThemesCssContrastTest`.
+ */
+enum class OwnerKind(
+    val key: String,
+    val label: String,
+    val icon: String,
+    val colorToken: String,
+    val defaultExplanation: String,
+) {
+    HUMAN("human", "Human", "user", "owner-human", "Owned by a human user."),
+    BOT("bot", "Bot / API client", "bot", "owner-bot", "Owned by a system process or API client key."),
+    SHARED("shared", "Shared", "member", "owner-shared", "Shared or unowned across users.");
+
+    companion object {
+        val TOKENS: Set<String> = entries.map { it.colorToken }.toSet()
+
+        fun fromKey(raw: String?): OwnerKind? = when (raw.orEmpty().trim().lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')) {
+            "human", "user", "person" -> HUMAN
+            "bot", "system", "api_client", "apiclient", "service", "key" -> BOT
+            "shared", "unowned", "group", "team" -> SHARED
+            else -> null
+        }
     }
 }

@@ -106,4 +106,66 @@ class CellTest {
         assertTrue(older.contains("<span>2024-12-08</span>") && older.contains(">2 y<"), older)
         assertEquals(CellKind.EMPTY, Cell.dateStacked(null).kind)
     }
+
+    @Test
+    fun `HoverCardHtml escapes text, renders structured items, and drops unsafe hrefs (issue 305)`() {
+        val safe = HoverCardHtml.of(
+            heading = "Key-linked <tag>",
+            body = "Owned by an API client & linked to you.",
+            items = listOf("Owner" to "api-client-9"),
+            shortcut = "o",
+            linkText = "Guide",
+            linkHref = "/help#corpora",
+        )
+        assertTrue(safe.contains("Key-linked &lt;tag&gt;"), safe)
+        assertTrue(safe.contains("API client &amp; linked"), safe)
+        assertTrue(safe.contains("<dt class=\"font-medium text-ink\">Owner</dt>"), safe)
+        assertTrue(safe.contains("<dd class=\"text-ink-muted\">api-client-9</dd>"), safe)
+        assertTrue(safe.contains("<kbd"), safe)
+        assertTrue(safe.contains("href=\"/help#corpora\""), safe)
+
+        val unsafe = HoverCardHtml.of(heading = "X", linkText = "Bad", linkHref = "javascript:alert(1)")
+        assertFalse(unsafe.contains("javascript:"), unsafe)
+        assertFalse(unsafe.contains("<a "), unsafe)
+    }
+
+    @Test
+    fun `Cell badge with hoverHtml renders a hover card popover and no title attribute (issue 305)`() {
+        val badge = Cell.badge(
+            "Key-linked",
+            BadgeVariant.ACCENT,
+            extraClass = "ml-1",
+            hoverHtml = HoverCardHtml.of(heading = "Key-linked", body = "Owned by an API client key linked to your account."),
+        ).html!!
+        assertTrue(badge.contains("badge badge-accent ml-1"), badge)
+        assertTrue(badge.contains("data-hover-card-trigger="), badge)
+        assertTrue(badge.contains("popover=\"auto\""), badge)
+        assertTrue(badge.contains("Owned by an API client key linked to your account."), badge)
+        assertFalse(badge.contains("title="), badge)
+    }
+
+    @Test
+    fun `Cell owner maps known keys, falls back cleanly, and returns empty when blank (issue 305)`() {
+        assertEquals(OwnerKind.HUMAN, OwnerKind.fromKey("USER"))
+        assertEquals(OwnerKind.BOT, OwnerKind.fromKey("api-client"))
+        assertEquals(OwnerKind.BOT, OwnerKind.fromKey("system"))
+        assertEquals(OwnerKind.SHARED, OwnerKind.fromKey("unowned"))
+        assertNull(OwnerKind.fromKey("custom"))
+
+        assertEquals(CellKind.EMPTY, Cell.owner(null as OwnerKind?).kind)
+        assertEquals(CellKind.EMPTY, Cell.owner(null as String?).kind)
+        assertEquals(CellKind.EMPTY, Cell.owner("   ", "   ").kind)
+
+        val bot = Cell.owner(OwnerKind.BOT, "api-client-9")
+        assertEquals(CellKind.FRAGMENT, bot.kind)
+        assertTrue(bot.fragment!!.contains("oconeco/glyph :: rich('bot'"), bot.fragment)
+        val botHover = requireNotNull(bot.hoverHtml)
+        assertTrue(botHover.contains("api-client-9") && botHover.contains("Bot / API client"), botHover)
+
+        val unknown = Cell.owner("partner", "Acme")
+        assertEquals(CellKind.FRAGMENT, unknown.kind)
+        val unknownFrag = requireNotNull(unknown.fragment)
+        assertTrue(unknownFrag.contains("'unknown'") && unknownFrag.contains("'dot'"), unknownFrag)
+        assertTrue(requireNotNull(unknown.hoverHtml).contains("Acme"), unknown.hoverHtml)
+    }
 }

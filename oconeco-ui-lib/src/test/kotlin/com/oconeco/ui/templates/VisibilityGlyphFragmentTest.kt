@@ -74,11 +74,12 @@ class VisibilityGlyphFragmentTest {
     }
 
     @Test
-    fun `null and blank render a muted dash`() {
+    fun `null and blank render blank (UI-TBL-10)`() {
         for (s in listOf(null, "", "  ")) {
             val html = render(s)
             assertContains(html, """data-visibility="none"""")
             assertFalse(html.contains("<svg"), html)
+            assertFalse(html.contains("&mdash;") || html.contains("—"), html)
         }
     }
 

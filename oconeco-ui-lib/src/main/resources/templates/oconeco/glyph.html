@@ -21,5 +21,20 @@
     <div th:id="${cardId}" class="hidden fixed z-50 rounded-md border border-line-strong bg-surface px-2 py-1 text-xs shadow-lg"
          popover="auto" role="tooltip" th:text="${label}">Webpage</div>
 </span>
+
+<!-- Formatted HTML variant (issue #305, UI-GEN-06): accepts trusted pre-rendered hoverHtml (e.g. HoverCardHtml.of(...)). -->
+<span th:fragment="rich(key, label, tone, icon, cardId, hoverHtml)" class="inline-flex items-center align-middle">
+    <span class="inline-flex items-center [&>svg]:w-3.5 [&>svg]:h-3.5" tabindex="0" role="img" data-glyph-cell
+          th:style="${#strings.isEmpty(tone)} ? null : ('color:var(--' + ${tone} + ')')"
+          th:attr="data-glyph=${key},aria-label=${label},data-hover-card-trigger=${cardId}">
+        <th:block th:insert="~{oconeco/entity-icons :: icon(${icon})}"></th:block>
+        <span class="sr-only" th:text="${label}">Webpage</span>
+    </span>
+    <div th:id="${cardId}" class="hidden fixed z-50 max-w-sm rounded-md border border-line-strong bg-surface px-3 py-2 text-xs font-normal normal-case text-ink shadow-lg whitespace-normal break-words"
+         popover="auto" role="tooltip">
+        <th:block th:if="${hoverHtml != null}" th:utext="${hoverHtml}"></th:block>
+        <th:block th:if="${hoverHtml == null}" th:text="${label}"></th:block>
+    </div>
+</span>
 </body>
 </html>
