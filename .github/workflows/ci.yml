@@ -32,9 +32,11 @@ jobs:
   # Node unit suites (*.test.js) and headless-browser Playwright specs (specs/*.spec.js) for client JS
   # (tests/js). Separate job so a JS failure and a Gradle failure show up as two distinct red checks.
   # Uses the runner's preinstalled Google Chrome; Firefox is installed for the cross-browser specs.
+  # 20-minute cap matches `build`: green runs take ~8m18s-9m19s across three Chrome htmx projects +
+  # Firefox (~53-58% headroom), and `playwright install --with-deps firefox` can stall ~9m on apt mirrors.
   js:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: tests/js
