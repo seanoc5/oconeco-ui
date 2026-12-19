@@ -117,9 +117,13 @@
         var primaryTaken = false;
         document.querySelectorAll('section[data-fit-viewport]').forEach(function (section) {
             if (!isFitSection(section)) return;
-            var body = section.querySelector('[data-panel-body]');
+            var body = Array.prototype.filter.call(section.querySelectorAll('[data-panel-body]'), function (el) {
+                return el.closest('[data-panel]') === section;
+            })[0];
             if (!body) return;
-            var isTable = !!body.querySelector('[data-fill]');
+            var isTable = Array.prototype.some.call(body.querySelectorAll('[data-fill]'), function (el) {
+                return el.closest('[data-panel]') === section;
+            });
             var primary = isTable && !primaryTaken && body.getClientRects().length > 0;
             if (primary) primaryTaken = true;
             fitOne(section, body, primary);
@@ -201,7 +205,8 @@
             // A fitted body has no inline height (it is auto, held by the cap). Raising the cap alone
             // would grow it to the content at once, so pin the current height for the duration of the
             // drag and give it back if nothing moved (oconeco-ui#194).
-            var fitSection = isFitSection(body.closest('section[data-fit-viewport]'));
+            var section = body.closest('[data-panel]');
+            var fitSection = isFitSection(section);
             var priorHeight = body.style.height;
             var pinned = priorHeight === '' && fitSection;
             if (pinned) body.style.height = before + 'px';
@@ -221,7 +226,6 @@
                 }
                 var changed = Math.abs(after - before) > 2;
                 if (changed) {
-                    var section = body.closest('[data-panel]');
                     save({ panelId: section ? section.id : null, heightPx: Math.round(after) });
                 }
             }, { once: true });
