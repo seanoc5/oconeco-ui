@@ -1,7 +1,9 @@
 package com.oconeco.ui.templates
 
 import com.oconeco.ui.panel.PanelState
+import com.oconeco.ui.table.HoverCardMeta
 import com.oconeco.ui.table.MiniRow
+import com.oconeco.ui.table.MiniRowAction
 import com.oconeco.ui.table.MiniTableModelBuilder
 import org.thymeleaf.TemplateEngine
 import org.thymeleaf.context.Context
@@ -83,5 +85,39 @@ class MiniTablePanelTest {
         assertContains(html, """<span class="text-ink-muted tabular-nums">1</span>""")
         assertContains(html, "Hello")
         assertContains(html, """id="topics-card-body" data-panel-body""")
+    }
+
+    @Test
+    fun `primary labels and row actions use hover cards instead of browser title attributes`() {
+        val rows = listOf(
+            MiniRow(
+                id = 10,
+                primaryLabel = "Long linked topic label",
+                primaryHref = "/topics/10",
+                primaryHoverCardMeta = HoverCardMeta(id = 10L),
+                actions = listOf(
+                    MiniRowAction(icon = "popout", ariaLabel = "Open topic", href = "/topics/10"),
+                    MiniRowAction(icon = "trash", ariaLabel = "Unlink topic", method = "delete", url = "/forums/1/topics/10"),
+                ),
+            ),
+            MiniRow(
+                id = 11,
+                primaryLabel = "Linked without meta",
+                primaryHref = "/topics/11",
+            ),
+        )
+        val html = render(rows, 2)
+        val noComments = html.replace(Regex("<!--.*?-->"), "")
+        assertFalse(noComments.contains("title="), noComments)
+        assertFalse(noComments.contains(" th:"), noComments)
+        assertContains(html, """id="topics-clip-card" data-hover-card-clip-card""")
+        assertEquals(2, Regex("""data-hover-card-clip data-hover-card-trigger="topics-clip-card"""").findAll(html).count(), html)
+        assertContains(html, """data-hover-card-trigger="hover-card-10"""")
+        assertContains(html, """aria-label="Open topic" data-hover-card-trigger="topics-row-0-action-0-card"""")
+        assertContains(html, """id="topics-row-0-action-0-card"""")
+        assertContains(html, """>Open topic</div>""")
+        assertContains(html, """aria-label="Unlink topic" data-hover-card-trigger="topics-row-0-action-1-card"""")
+        assertContains(html, """id="topics-row-0-action-1-card"""")
+        assertContains(html, """>Unlink topic</div>""")
     }
 }

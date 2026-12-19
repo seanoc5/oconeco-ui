@@ -274,3 +274,16 @@ test('ratchet baseline: existing counts pass, lower counts pass, rising counts f
     assert.match(fell.stdout, /fell below baseline/);
   });
 });
+
+test('oconeco-ui-lib shared templates stay at zero across all six lint metrics (including title_attr, #284)', () => {
+  const libTemplates = join(here, '..', '..', 'oconeco-ui-lib', 'src', 'main', 'resources', 'templates');
+  const titleCount = run('--count', 'title_attr', libTemplates);
+  assert.equal(titleCount.status, 0, titleCount.stderr);
+  assert.equal(titleCount.stdout.trim(), '0', run('--list', 'title_attr', libTemplates).stdout);
+
+  const summary = run(libTemplates);
+  assert.equal(summary.status, 0, summary.stderr);
+  for (const line of summary.stdout.trim().split('\n')) {
+    assert.match(line, /^[a-z0-9_]+=0$/, `expected zero shared-lib debt, got: ${summary.stdout}\n${run('--list', libTemplates).stdout}`);
+  }
+});

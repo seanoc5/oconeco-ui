@@ -37,13 +37,25 @@ class PanelFragmentTest {
     }
 
     @Test
-    fun `panelcue appends cue classes to the section and renders chips after the title`() {
+    fun `panelcue appends cue classes to the section and renders chips with hover cards, never title attributes`() {
         val html = render("cue")
         assertContains(html, """<section id="p7" aria-labelledby="p7-title" data-panel class="rounded-lg border border-line-strong bg-surface overflow-hidden oc-standing-exploratory oc-origin-calculated" data-fit-viewport="true">""")
         assertContains(html, """Candidate</h2> <span class="oc-chip oc-chip-exploratory"""")
         assertContains(html, "Power users")
         assertContains(html, "OconEco calculated")
-        assertFalse(html.contains("th:"), html)
+        assertContains(html, "Not the settled, official value: a candidate, scenario or alternative")
+        assertContains(html, "Visible to power users only")
+        assertContains(html, "Calculated by OconEco")
+        val triggers = Regex("""data-hover-card-trigger="([^"]+)"""").findAll(html).map { it.groupValues[1] }.toList()
+        kotlin.test.assertEquals(3, triggers.size, html)
+        for (id in triggers) {
+            assertContains(html, """aria-describedby="$id"""")
+            assertContains(html, """id="$id"""")
+        }
+        assertContains(html, """popover="auto" role="tooltip"""")
+        val noComments = html.replace(Regex("<!--.*?-->"), "")
+        assertFalse(noComments.contains("title="), noComments)
+        assertFalse(noComments.contains("th:"), noComments)
     }
 
     @Test
@@ -89,10 +101,16 @@ class PanelFragmentTest {
     }
 
     @Test
-    fun `origin chip is always in the markup, CSS decides when it shows`() {
+    fun `origin chip is always in the markup with its own hover card and distinct ids across renders`() {
         val html = render("source-chip")
         assertContains(html, "oc-chip-origin oc-chip-origin-source")
         assertContains(html, "Published source")
+        assertContains(html, "Published by the source agency")
+        assertFalse(html.contains("title="), html)
+        val firstId = Regex("""data-hover-card-trigger="([^"]+)"""").find(html)!!.groupValues[1]
+        assertContains(html, """id="$firstId"""")
+        val secondId = Regex("""data-hover-card-trigger="([^"]+)"""").find(render("source-chip"))!!.groupValues[1]
+        assertTrue(firstId != secondId, "expected unique hover-card ids per invocation: $firstId")
     }
 
     @Test

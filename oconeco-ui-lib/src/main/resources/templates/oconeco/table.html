@@ -53,15 +53,20 @@
          th:with="includeSel=${'#' + table.tableId + ' [data-bulk-row-checkbox]:checked' + (table.bulkIncludeSelector == null ? '' : (', ' + table.bulkIncludeSelector))}"
          class="hidden items-center gap-3 px-4 py-2 mb-2 rounded-lg border border-line-strong bg-accent-soft text-sm">
         <span data-bulk-count class="font-medium text-ink">0 selected</span>
-        <button type="button" th:each="action : ${table.bulkActions}"
-                th:text="${action.label}"
-                th:title="${action.title}"
-                th:hx-post="${action.href}"
-                th:hx-include="${includeSel}"
-                th:attr="data-bulk-undoable=${action.undoable}"
-                th:hx-target="${'#' + table.tableId + '-wrap'}"
-                hx-swap="outerHTML"
-                class="btn-secondary">Action</button>
+        <th:block th:each="action, actionStat : ${table.bulkActions}"
+                  th:with="bulkCardId=${table.tableId + '-bulk-action-' + actionStat.index + '-card'}">
+            <button type="button"
+                    th:text="${action.label}"
+                    th:hx-post="${action.href}"
+                    th:hx-include="${includeSel}"
+                    th:attr="data-bulk-undoable=${action.undoable},data-hover-card-trigger=${action.title != null} ? ${bulkCardId} : null,aria-describedby=${action.title != null} ? ${bulkCardId} : null"
+                    th:hx-target="${'#' + table.tableId + '-wrap'}"
+                    hx-swap="outerHTML"
+                    class="btn-secondary">Action</button>
+            <div th:if="${action.title != null}" th:id="${bulkCardId}"
+                 class="hidden fixed z-50 max-w-xs rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs font-normal text-ink shadow-lg whitespace-normal break-words"
+                 popover="auto" role="tooltip" th:text="${action.title}"></div>
+        </th:block>
         <button type="button" data-bulk-clear th:attr="data-bulk-table=${table.tableId}" class="btn-quiet ml-auto">Clear</button>
     </div>
 

@@ -17,29 +17,52 @@
 
  Container classes the caller adds alongside:
    exploratory -> oc-standing-exploratory   source -> oc-origin-source   calculated -> oc-origin-calculated
- Every chip carries a glyph and a word, so no cue depends on colour alone.
+ Every chip carries a glyph and a word, so no cue depends on colour alone. Longer explanations live in
+ hover-card popovers (hover ~400ms, or focus + i via hover-card.js), never title= (UI-GEN-06).
 -->
 <th:block th:fragment="chips(standing, audience, origin)">
-    <span th:if="${standing == 'exploratory'}" class="oc-chip oc-chip-exploratory"
-          title="Not the settled, official value: a candidate, scenario or alternative">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2"/></svg>
-        Exploratory
-    </span>
-    <span th:if="${audience == 'power'}" class="oc-chip oc-chip-power"
-          title="Visible to power users only">
-        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2h1v7H4V7h1Zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2Z"/></svg>
-        Power users
-    </span>
-    <span th:if="${origin == 'source'}" class="oc-chip oc-chip-origin oc-chip-origin-source"
-          title="Published by the source agency">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 2h5l3 3v9H4V2Zm5 0v3h3"/></svg>
-        Published source
-    </span>
-    <span th:if="${origin == 'calculated'}" class="oc-chip oc-chip-origin oc-chip-origin-calculated"
-          title="Calculated by OconEco">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="2" width="10" height="12" rx="1.5"/><path d="M5.5 5h5M5.5 8h1M9.5 8h1M5.5 11h1M9.5 11h1"/></svg>
-        OconEco calculated
-    </span>
+    <th:block th:with="cardBase=${'tax-card-' + #strings.randomAlphanumeric(10)}">
+        <th:block th:if="${standing == 'exploratory'}">
+            <span class="oc-chip oc-chip-exploratory" tabindex="0"
+                  th:attr="data-hover-card-trigger=${cardBase + '-standing'},aria-describedby=${cardBase + '-standing'}">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2"/></svg>
+                Exploratory
+            </span>
+            <div th:id="${cardBase + '-standing'}"
+                 class="oc-chip-card hidden fixed z-50 max-w-xs rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs font-normal text-ink shadow-lg whitespace-normal break-words"
+                 popover="auto" role="tooltip">Not the settled, official value: a candidate, scenario or alternative</div>
+        </th:block>
+        <th:block th:if="${audience == 'power'}">
+            <span class="oc-chip oc-chip-power" tabindex="0"
+                  th:attr="data-hover-card-trigger=${cardBase + '-audience'},aria-describedby=${cardBase + '-audience'}">
+                <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2h1v7H4V7h1Zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2Z"/></svg>
+                Power users
+            </span>
+            <div th:id="${cardBase + '-audience'}"
+                 class="oc-chip-card hidden fixed z-50 max-w-xs rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs font-normal text-ink shadow-lg whitespace-normal break-words"
+                 popover="auto" role="tooltip">Visible to power users only</div>
+        </th:block>
+        <th:block th:if="${origin == 'source'}">
+            <span class="oc-chip oc-chip-origin oc-chip-origin-source" tabindex="0"
+                  th:attr="data-hover-card-trigger=${cardBase + '-origin'},aria-describedby=${cardBase + '-origin'}">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 2h5l3 3v9H4V2Zm5 0v3h3"/></svg>
+                Published source
+            </span>
+            <div th:id="${cardBase + '-origin'}"
+                 class="oc-chip-card hidden fixed z-50 max-w-xs rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs font-normal text-ink shadow-lg whitespace-normal break-words"
+                 popover="auto" role="tooltip">Published by the source agency</div>
+        </th:block>
+        <th:block th:if="${origin == 'calculated'}">
+            <span class="oc-chip oc-chip-origin oc-chip-origin-calculated" tabindex="0"
+                  th:attr="data-hover-card-trigger=${cardBase + '-origin'},aria-describedby=${cardBase + '-origin'}">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="2" width="10" height="12" rx="1.5"/><path d="M5.5 5h5M5.5 8h1M9.5 8h1M5.5 11h1M9.5 11h1"/></svg>
+                OconEco calculated
+            </span>
+            <div th:id="${cardBase + '-origin'}"
+                 class="oc-chip-card hidden fixed z-50 max-w-xs rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs font-normal text-ink shadow-lg whitespace-normal break-words"
+                 popover="auto" role="tooltip">Calculated by OconEco</div>
+        </th:block>
+    </th:block>
 </th:block>
 </body>
 </html>
