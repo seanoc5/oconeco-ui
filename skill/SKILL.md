@@ -27,7 +27,7 @@ OconEco UI — top rules most often broken in templates (do not copy legacy mark
 - UI-FLT-01, UI-FLT-04: Filters live in `oconeco/filters :: panel` and apply on change — never add a `>Filter</button>` or submit button (only `<noscript>` Apply).
 - UI-FLT-06: Table search is `oconeco/table-search` (`box` or `field`), never a hand-written filter/search `<form>` or raw input listener.
 - UI-PGR-02, UI-PGR-05: Page sizes default to 20 (main) / 10 (rail); `oconeco/table` renders the pager's `Rows` select — never hand-write `<select name="size">`.
-- UI-GEN-06, UI-TBL-11: Never use `title=` or `th:title=` (except `<abbr>`/`<title>`); tooltips and non-trivial column headers (`col.title`) use `oconeco/hover-card`.
+- UI-GEN-06, UI-TBL-11: Never use `title=`/`th:title=` (except `<abbr>`/`<title>`); tooltips and column headers (including primary) use formatted `oconeco/hover-card` that explain meaning (never echo the label).
 - UI-COL-01, UI-COL-07: Theme tokens only (`bg-surface`, `text-ink`, `border-line`) — never literal Tailwind colours (`bg-white`, `text-gray-*`) or gold/amber/`text-accent` text on light surfaces.
 - UI-GEN-12: Table cells, values and statuses use full `text-ink`; `text-ink-muted` is strictly for secondary metadata, never to dim content or "off" rows.
 - UI-PNL-01, UI-GEN-03: Every titled card is `oconeco/panel` (`panelfit` + `resize-y` on by default) — never hand-build `rounded border` cards or `p-6` slabs; index tables have no card wrapper.
@@ -38,6 +38,7 @@ OconEco UI — top rules most often broken in templates (do not copy legacy mark
 - UI-FRS-03, UI-FRS-12: Never use `hx-confirm` (use soft delete + Undo or shared `<dialog>`); two-state values are one clickable `<button aria-pressed>` state pill.
 - UI-KEY-01, UI-TPL-07, UI-TBL-23: Register shortcuts in `keymap.js` (no raw `keydown`), init JS in `htmx.onLoad` (no inline `<script>`/CDN), and store view/panel prefs server-side (no `localStorage`).
 - UI-DET-15: Put `whitespace-pre*` on the text leaf, never on a container element with child tags.
+- UI-TBL-10, UI-TBL-64: Leave absent/unanalyzed table cells genuinely blank (no `—`, `--`, or `not analyzed` filler); render Owner as a human/bot/shared glyph with details in hover.
 Load the oconeco-web-ui skill before writing markup.
 
 ## Where each app stands (check before writing markup)
@@ -110,7 +111,10 @@ Load the oconeco-web-ui skill before writing markup.
    change: no "Filter" button.** Selects, checkboxes, radios and dates apply at once;
    text applies after `delay:300ms` or on Enter. Collapsed by default unless a filter
    is active; the band shows the count ("Filters (2)"); a real "Clear filters" button
-   shows while one is active. **The table's search box is `oconeco/table-search`**
+   shows while one is active. **Expose all reasonable filter-friendly fields** (decided
+   2026-12-18, `UI-FLT-09`): include practical filterable columns/attributes (categoricals,
+   status/processing, owner/access type, analyzed/empty state, date ranges), not just a bare
+   subset. **The table's search box is `oconeco/table-search`**
    (`box(...)` on its own, `field(...)` inside the filters panel): search as you type
    over title and description, the table filters in place, and up to 8 suggestions
    (title with the match highlighted, a muted snippet) drop under the box from the app's
@@ -129,11 +133,17 @@ Load the oconeco-web-ui skill before writing markup.
    no `p-6` slabs. Numbers `tabular-nums` and right-aligned. Dates are compact (decided
    2026-12-07): `3 h`, `2 d`, `3 wk`, `2 mo`, `1 y` (`Cell.agoCompact`), or an absolute
    `MM-dd` this year / `yyyy-MM-dd` earlier (`Cell.dateCompact`); the full form ("2 months
-   ago — Tuesday 2026-10-03 15:15 EST") is in the hover. Empty (`—`) and zero cells render
-   muted (~25% opacity, `.cell-empty`; the lib does it). **Column header hover cards (#272):** every
-   non-trivial column header — especially domain/pipeline columns (e.g. NLP, Embedded, Text, Fragments,
-   Type) — must provide a `col.title` explanation (rendered as `oconeco/hover-card`, never `title=`) so
-   new users understand what each metric means, its values, and why a cell may be blank. Fading-green freshness tokens `--fresh-1`…`--fresh-4` on a
+   ago — Tuesday 2026-10-03 15:15 EST") is in the hover. **Empty cells stay blank; no filler
+   (reverses 2026-12-07 `—` rule; decided 2026-12-18, `UI-TBL-10`):** leave absent, not-applicable
+   and unanalyzed cells genuinely blank — no `—`, `--`, `N/A`, `none`, or `not analyzed` text;
+   explain blankness in the column header hover card. Keep muted `.cell-empty` (~25% opacity) only
+   for real numeric `0` when zero is meaningful. **Column header hover cards (#272; expanded 2026-12-18):**
+   every non-trivial column header — including the primary column when rows carry access/state badges
+   (e.g. `Key-linked`, `Shared`) and every domain/pipeline column (e.g. NLP, Embedded, Text, Fragments,
+   Type) — must provide a `col.title` explanation (rendered as a formatted `oconeco/hover-card`, never
+   `title=`, never echoing the label) so new users understand what each column or badge means, its
+   values, and why a cell may be blank; dense tables with several badges/glyphs may add a collapsible
+   Key/Legend. Fading-green freshness tokens `--fresh-1`…`--fresh-4` on a
    fast (days/weeks) or slow (months/years) scale, never red.
    **Row states (2026-12-08):** hover = light tint (`--row-hover`); selected = keyboard
    cursor row or last clicked/expanded row = heavy tint (`--row-selected`) plus a 3px accent
@@ -146,7 +156,10 @@ Load the oconeco-web-ui skill before writing markup.
    description (`Cell.contentType(type)` for the shared `--type-*` map or `Cell.glyph(key, label, colorToken, icon)`:
    `oconeco/entity-icons` + `oconeco/hover-card`, never `title=`, narrow column), and reserve status colours
    (`text-ok`, `text-warn`, `text-bad`, or a subtle status dot/pill) strictly for actual status states without
-   heavy rectangular borders around numeric cells. Dates default to the stacked `Cell.dateStacked(instant)` (compact date over a
+   heavy rectangular borders around numeric cells. **Owner glyph (decided 2026-12-18, `UI-TBL-64`):**
+   render Owner as a compact colour-coded glyph distinguishing human user vs. bot/system/API client vs.
+   shared/unowned, with the full display name/handle/id in the hover card (`aria-label` + sr-only text,
+   narrow column) instead of raw id strings (`user-28`, `api-client-9`). Dates default to the stacked `Cell.dateStacked(instant)` (compact date over a
    muted `today` / `yesterday` / `4 wk` / `2 y`, full form in the hover) where row height
    allows; one-line rows use `Cell.dateCompact`.
 10. An empty state that says why it's empty (filters active?).
@@ -243,8 +256,10 @@ Load the oconeco-web-ui skill before writing markup.
 - Long text: cut off; hover card up to ~a paragraph; full content in the expanded row
   (scrolls inside the panel past ~half its height). Density yields to importance only for named exceptions;
   today one: search/match tables may add **one** full-width snippet line (highlighted).
-- Header hover cards (`col.title` → `oconeco/hover-card`, never `title=`) for **every** non-trivial,
-  glyph, domain or pipeline column (e.g. NLP, Embedded, Text, Fragments, Type: what it measures, values, why blank). A
+- Header hover cards (`col.title` → formatted `oconeco/hover-card`, never `title=`, never echoing the
+  label) for **every** non-trivial, glyph, domain or pipeline column — including the primary column
+  when it carries badges (e.g. `Key-linked`, `Shared`) — explaining what it measures, values, and why
+  a cell may be blank; optional collapsible Key/Legend on dense tables with multiple badges/glyphs. A
   near-constant column (Active = Yes) is hidden and becomes a filter defaulting to it.
 - Future dates are compact like past ones: `in 3 d`, `in 2 wk`; absolute beyond a month either way. Deadlines: future green
   (`--due-open`), past brown + "closed" (`--due-closed`); never blue or red.
@@ -364,8 +379,9 @@ reference pages):
   one-line forms (and `panelfit(..., false)` if viewport-fit must be off). Do not set small `boundedHeight(N)`
   caps (such as `28rem`) on main tables.
 - **Supported browsers** (2026-12-09, #194): recent Firefox and Chrome only; test both.
-- **Tooltips** are always `oconeco/hover-card` popovers (hover ~400ms, focus, `i`), never
-  `title=`: they show on keyboard and touch and can hold a heading, a paragraph and a link.
+- **Tooltips** are always explanatory, formatted HTML `oconeco/hover-card` popovers (hover ~400ms,
+  focus, `i`), never `title=`: they show on keyboard and touch, support headings, short paragraphs,
+  `<dl>`/bullet lists, `<kbd>` and links, and must explain meaning (never merely echo the visible label).
 - **Fact grid uses the width:** 2–4 pairs per row, only the label column tinted, no coloured
   box around the grid. **Delete** is the quiet last action in the header band (muted `--bad`
   glyph or ghost button, Undo toast), never a filled red button at the foot of the page.
@@ -523,7 +539,7 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
   by buttons, links, focus rings and the selected row.
 - **Type scale:** 11 / 12.5 / 14 / 16 / 20px. Nothing larger on working pages.
 - **Reading mode** (public site, forum, briefs, About pages) uses a different scale: `reference/reading-mode.md`.
-- Native `<dialog>` and `popover` for modals and menus. No Alpine.
+- Native `<dialog>` and `popover` (`oconeco/hover-card`) for modals, menus and formatted HTML tooltips. No Alpine and no cross-app JS tooltip library (Tippy stays out of `oconeco-ui-lib`).
 - **No `dark:` variant**: themes swap tokens, templates never branch on dark mode. Opacity
   modifiers on tokens (`bg-ink/10`) work in Tailwind 4; in a v3 app they silently do nothing.
 
