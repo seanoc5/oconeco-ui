@@ -30,3 +30,15 @@ test('the stacked date opens a card with the full date', async ({ page }) => {
   await page.keyboard.press('i');
   await expect(page.locator('#glyph-card-2')).toContainText('Tuesday 2026-12-08');
 });
+
+test('an owner glyph opens a formatted HTML hover card with heading, body, and definition list (issue #305)', async ({ page }) => {
+  await page.locator('#owner-bot').focus();
+  await page.keyboard.press('i');
+  const card = page.locator('#glyph-card-3');
+  await expect(card).toBeVisible();
+  await expect(card.locator('.font-semibold')).toHaveText('api-client-9');
+  await expect(card.locator('dt')).toHaveText('Owner type');
+  await expect(card.locator('dd')).toHaveText('Bot / API client');
+  await page.keyboard.press('Escape');
+  await expect(card).toBeHidden();
+});

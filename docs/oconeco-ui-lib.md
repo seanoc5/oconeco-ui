@@ -637,8 +637,27 @@ cells = mapOf("vis" to Cell.visibility(forum.visibility.name))
 ```
 
 - **Colour:** `--vis-private` is defined in every theme in `themes.css` and mapped as `--color-vis-private`; an app that copies the `@theme inline` block adds the one line `--color-vis-private: var(--vis-private);`. `ThemesCssContrastTest` checks it at 4.5:1 on every surface.
-- **New state:** add one `th:case` line in `visibility.html` (key, label, colour utility, an `entity-icons` name; add the icon there if needed). An unknown or new enum value shows its raw name in muted text; null/blank shows a dash.
+- **New state:** add one `th:case` line in `visibility.html` (key, label, colour utility, an `entity-icons` name; add the icon there if needed). An unknown or new enum value shows its raw name in muted text; null/blank renders blank (UI-TBL-10).
 - **ui-kit:** the lib has no ui-kit page. Add a "Visibility" row to each app's `/admin/ui-kit` that calls `oconeco/visibility :: glyph('PRIVATE')`, `'PUBLIC'` and `'UNLISTED'` (the unknown case). `VisibilityGlyphFragmentTest` and `test/visibility-callers.html` show the exact calls.
+
+## Blank empty cells, formatted hover cards, primary-column help & Owner glyph (oconeco-ui#305)
+
+Follow-up to `oconeco-ui#304` (`UI-TBL-10`, `UI-TBL-11`, `UI-TBL-64`, `UI-GEN-06`, `UI-COL-11`):
+
+- **Blank `EMPTY` cells (`UI-TBL-10`):** `oconeco/table.html` and `oconeco/mini-table.html` render `Cell.empty()` genuinely blank (no `&mdash;` filler). Keep muted `.cell-empty` (~25% opacity) only on real numeric `0` via `Cell.number(0)`.
+- **Formatted hover cards (`HoverCardHtml.of(...)`, `UI-GEN-06`):** `com.oconeco.ui.table.HoverCardHtml.of(heading, body, items, shortcut, linkText, linkHref)` escapes all text, filters unsafe hrefs, and outputs token-styled HTML for native `popover` hover cards:
+  - **Primary-column header help (`UI-TBL-11`):** `.primaryColumn(label, sortKey, title = ..., helpHtml = HoverCardHtml.of(...))` renders a header hover card (`<tableId>-colhelp-primary`) on the focusable sort link or `tabindex="0"` span (never `<th>`).
+  - **Column headers:** `.column(..., title = ..., helpHtml = HoverCardHtml.of(...))` renders `helpHtml` when set, else plain escaped `title`.
+  - **Glyph cells & badges:** `Cell.glyph(key, label, colorToken, icon, hoverHtml = ...)` routes through `oconeco/glyph :: rich(..., ${cell.hoverHtml})` so arbitrary HTML never enters a Thymeleaf string literal; `Cell.badge(..., hoverHtml = ...)` renders a native `popover` hover card with no `title=`.
+- **Owner glyph (`Cell.owner`, `OwnerKind`, `UI-TBL-64`):**
+  ```kotlin
+  .column("owner", "Owner", sortable = true, widthRem = 4)
+  // per row:
+  cells = mapOf("owner" to Cell.owner(OwnerKind.BOT, "api-client-9", "Nightly crawl key"))
+  ```
+  - Kinds: `OwnerKind.HUMAN` (`user` icon, `--owner-human`), `OwnerKind.BOT` (`bot` icon, `--owner-bot`), `OwnerKind.SHARED` (`member` icon, `--owner-shared`); string overload `Cell.owner(kindKey, name, detail)` maps `"human"`/`"user"`, `"bot"`/`"system"`/`"api_client"`/`"service"`, `"shared"`/`"unowned"`. Also adds `key` (`key-round`) to `oconeco/entity-icons.html`.
+  - Tokens `--owner-human`, `--owner-bot`, `--owner-shared` are defined in every theme of `themes.css`, mapped as `--color-owner-*` in `@theme inline`, and contrast-tested at ≥ 4.5:1 on every surface by `ThemesCssContrastTest`.
+  - **ui-kit:** add an "Owner glyphs & formatted hover cards" row to each app's `/admin/ui-kit` calling `Cell.owner(OwnerKind.HUMAN, "sean")`, `Cell.owner(OwnerKind.BOT, "api-client-9", "Scheduled crawl key")`, `Cell.owner(OwnerKind.SHARED)`, and a `Cell.badge(..., hoverHtml = HoverCardHtml.of(...))` example.
 
 ## Record kinds: one colour and one icon per kind of record (oconeco-ui#234)
 

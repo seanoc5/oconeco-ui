@@ -100,31 +100,45 @@
                     </th>
                     <th class="px-3 py-1 text-left text-xs font-semibold text-label uppercase"
                         th:style="${table.primaryColumnWidthPercent != null and !table.oneLineRows} ? |width:${table.primaryColumnWidthPercent}%;| : (${table.oneLineRows} ? |width:${table.oneLinePrimaryWidthPercent}%;| : (${table.primaryColumnMinWidthRem != null} ? |min-width:${table.primaryColumnMinWidthRem}rem;| : null))"
-                        th:attr="aria-sort=${table.primarySortHref == null ? null : (table.primarySortDirection == 'asc' ? 'ascending' : (table.primarySortDirection == 'desc' ? 'descending' : 'none'))}">
-                        <a th:if="${table.primarySortHref != null}" th:href="${table.primarySortHref}" th:attr="hx-get=${table.inPlace} ? ${table.primarySortHref} : null,hx-target=${table.inPlace} ? ${table.swapTarget} : null,hx-swap=${table.inPlace} ? 'outerHTML' : null,hx-push-url=${table.inPlace} ? 'true' : null,hx-indicator=${table.inPlace} ? ${table.loadingSelector} : null" class="hover:text-ink">
+                        th:attr="aria-sort=${table.primarySortHref == null ? null : (table.primarySortDirection == 'asc' ? 'ascending' : (table.primarySortDirection == 'desc' ? 'descending' : 'none'))}"
+                        th:with="hasPrimaryHelp=${table.primaryColumnHelpHtml != null or table.primaryColumnTitle != null}">
+                        <a th:if="${table.primarySortHref != null}" th:href="${table.primarySortHref}"
+                           th:attr="data-hover-card-trigger=${hasPrimaryHelp} ? ${table.tableId + '-colhelp-primary'} : null,hx-get=${table.inPlace} ? ${table.primarySortHref} : null,hx-target=${table.inPlace} ? ${table.swapTarget} : null,hx-swap=${table.inPlace} ? 'outerHTML' : null,hx-push-url=${table.inPlace} ? 'true' : null,hx-indicator=${table.inPlace} ? ${table.loadingSelector} : null" class="hover:text-ink">
                             <span th:text="${table.primaryColumnLabel}">Name</span>
                             <span th:if="${table.primarySortDirection != null}" th:text="${table.primarySortDirection == 'asc' ? '▲' : '▼'}"> </span>
                         </a>
-                        <span th:if="${table.primarySortHref == null}" th:text="${table.primaryColumnLabel}">Name</span>
+                        <span th:if="${table.primarySortHref == null}" th:text="${table.primaryColumnLabel}"
+                              th:attr="tabindex=${hasPrimaryHelp} ? '0' : null,data-hover-card-trigger=${hasPrimaryHelp} ? ${table.tableId + '-colhelp-primary'} : null"
+                              th:classappend="${hasPrimaryHelp} ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent' : ''">Name</span>
+                        <div th:if="${hasPrimaryHelp}" th:id="${table.tableId + '-colhelp-primary'}" data-column-help
+                             th:class="${table.primaryColumnHelpHtml != null} ? 'hidden fixed z-50 max-w-sm rounded-md border border-line-strong bg-surface px-3 py-2 text-xs font-normal normal-case text-ink shadow-lg whitespace-normal break-words' : 'hidden fixed z-50 max-w-xs rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs font-normal normal-case text-ink shadow-lg whitespace-normal break-words'"
+                             popover="auto" role="tooltip">
+                            <th:block th:if="${table.primaryColumnHelpHtml != null}" th:utext="${table.primaryColumnHelpHtml}"></th:block>
+                            <th:block th:if="${table.primaryColumnHelpHtml == null}" th:text="${table.primaryColumnTitle}"></th:block>
+                        </div>
                     </th>
                     <th th:each="col : ${table.columns}"
                         th:class="'px-3 py-1 text-xs font-semibold text-label uppercase ' + (${col.align.name() == 'RIGHT'} ? 'text-right' : 'text-left')"
                         th:style="${col.widthPercent != null} ? |width:${col.widthPercent}%;| : (${col.widthRem != null} ? |width:${col.widthRem}rem;min-width:${col.widthRem}rem;| : null)"
-                        th:attr="aria-sort=${col.sortHref == null ? null : (col.sortDirection == 'asc' ? 'ascending' : (col.sortDirection == 'desc' ? 'descending' : 'none'))}">
-                        <a th:if="${col.sortHref != null}" th:href="${col.sortHref}" th:attr="data-hover-card-trigger=${col.title != null} ? ${table.tableId + '-colhelp-' + col.key} : null,hx-get=${table.inPlace} ? ${col.sortHref} : null,hx-target=${table.inPlace} ? ${table.swapTarget} : null,hx-swap=${table.inPlace} ? 'outerHTML' : null,hx-push-url=${table.inPlace} ? 'true' : null,hx-indicator=${table.inPlace} ? ${table.loadingSelector} : null" class="hover:text-ink">
+                        th:attr="aria-sort=${col.sortHref == null ? null : (col.sortDirection == 'asc' ? 'ascending' : (col.sortDirection == 'desc' ? 'descending' : 'none'))}"
+                        th:with="hasColHelp=${col.helpHtml != null or col.title != null}">
+                        <a th:if="${col.sortHref != null}" th:href="${col.sortHref}" th:attr="data-hover-card-trigger=${hasColHelp} ? ${table.tableId + '-colhelp-' + col.key} : null,hx-get=${table.inPlace} ? ${col.sortHref} : null,hx-target=${table.inPlace} ? ${table.swapTarget} : null,hx-swap=${table.inPlace} ? 'outerHTML' : null,hx-push-url=${table.inPlace} ? 'true' : null,hx-indicator=${table.inPlace} ? ${table.loadingSelector} : null" class="hover:text-ink">
                             <span th:text="${col.label}">Column</span>
                             <span th:if="${col.sortDirection != null}" th:text="${col.sortDirection == 'asc' ? '▲' : '▼'}"> </span>
                         </a>
                         <span th:if="${col.sortHref == null}" th:text="${col.label}"
-                              th:attr="tabindex=${col.title != null} ? '0' : null,data-hover-card-trigger=${col.title != null} ? ${table.tableId + '-colhelp-' + col.key} : null"
-                              th:classappend="${col.title != null} ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent' : ''">Column</span>
-                        <!-- Header help (issue #176, policy: hover cards, never title=): the column's
-                             `title` as a hover card. The trigger sits on the focusable element (the sort
-                             link, or a tabindex=0 label span when not sortable) so hover AND focus + 'i'
-                             open it; the <th> itself never takes focus. -->
-                        <div th:if="${col.title != null}" th:id="${table.tableId + '-colhelp-' + col.key}" data-column-help
-                             class="hidden fixed z-50 max-w-xs rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs font-normal normal-case text-ink shadow-lg whitespace-normal break-words"
-                             popover="auto" role="tooltip" th:text="${col.title}"></div>
+                              th:attr="tabindex=${hasColHelp} ? '0' : null,data-hover-card-trigger=${hasColHelp} ? ${table.tableId + '-colhelp-' + col.key} : null"
+                              th:classappend="${hasColHelp} ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent' : ''">Column</span>
+                        <!-- Header help (issue #176, formatted HTML issue #305, policy: hover cards, never title=):
+                             the column's `helpHtml` or `title` as a hover card. The trigger sits on the focusable
+                             element (the sort link, or a tabindex=0 label span when not sortable) so hover AND
+                             focus + 'i' open it; the <th> itself never takes focus. -->
+                        <div th:if="${hasColHelp}" th:id="${table.tableId + '-colhelp-' + col.key}" data-column-help
+                             th:class="${col.helpHtml != null} ? 'hidden fixed z-50 max-w-sm rounded-md border border-line-strong bg-surface px-3 py-2 text-xs font-normal normal-case text-ink shadow-lg whitespace-normal break-words' : 'hidden fixed z-50 max-w-xs rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs font-normal normal-case text-ink shadow-lg whitespace-normal break-words'"
+                             popover="auto" role="tooltip">
+                            <th:block th:if="${col.helpHtml != null}" th:utext="${col.helpHtml}"></th:block>
+                            <th:block th:if="${col.helpHtml == null}" th:text="${col.title}"></th:block>
+                        </div>
                     </th>
                     <th th:if="${table.actionsFragment != null}" class="px-3 py-1 text-xs font-semibold text-label uppercase" th:text="${table.actionsColumnLabel}"
                         th:style="${table.actionsColumnWidthRem == null} ? null : |width:${table.actionsColumnWidthRem}rem;min-width:${table.actionsColumnWidthRem}rem;|"></th>
@@ -301,7 +315,7 @@
             <th:block th:case="'FRAGMENT'">
                 <span th:replace="~{__${cell.fragment}__}"></span>
             </th:block>
-            <th:block th:case="*"><span class="cell-empty">&mdash;</span></th:block>
+            <th:block th:case="*"></th:block>
         </span>
         </div>
     </td>

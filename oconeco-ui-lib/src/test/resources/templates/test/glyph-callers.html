@@ -2,5 +2,6 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 <div th:fragment="one"><th:block th:insert="~{__${expr}__}"></th:block></div>
+<div th:fragment="cellOne"><th:block th:insert="~{__${cell.fragment}__}"></th:block></div>
 </body>
 </html>
