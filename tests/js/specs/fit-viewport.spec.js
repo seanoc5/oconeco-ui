@@ -322,12 +322,15 @@ for (const size of SIZES) {
 
     test('a non-table fitted wrapper panel does not steal the 90% primary-table cap from its nested fitted table panel (#280)', async ({ page }, testInfo) => {
       await open(page, testInfo, size);
+      // Both #nested-wrap and #nested-table start below #primary with the 95% non-primary cap, so
+      // wait two animation frames after oconeco:panel-toggle's queueFit() rAF before reading layout.
       await page.evaluate(() => {
         document.querySelector('main').prepend(document.getElementById('nested-wrap'));
         document.dispatchEvent(new CustomEvent('oconeco:panel-toggle'));
+        return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       });
-      await expect.poll(async () => (await box(page, 'nested-wrap')).section).toBeGreaterThan(size.height * 0.91);
       const wrap = await box(page, 'nested-wrap');
+      expect(wrap.section).toBeGreaterThan(size.height * 0.91);
       expect(wrap.section).toBeLessThanOrEqual(Math.floor(size.height * 0.95) + 1);
       expect(wrap.scrolls).toBe(true);
 
