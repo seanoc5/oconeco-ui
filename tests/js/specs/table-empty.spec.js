@@ -20,4 +20,5 @@ test('an empty cell is blank and a zero renders muted at about 25% opacity', asy
 test('a real number is not muted', async ({ page }) => {
   await expect(page.locator('#real .cell-empty')).toHaveCount(0);
   expect(await opacity(page, '#real span')).toBe(1);
+  expect(await page.locator('[title]').count()).toBe(0);
 });

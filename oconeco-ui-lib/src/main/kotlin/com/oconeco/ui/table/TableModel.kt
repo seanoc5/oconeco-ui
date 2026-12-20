@@ -188,9 +188,9 @@ data class Cell(
         /**
          * One badge/chip, auto-escaped, with an optional extra class (e.g. `ml-1`/`mr-1 mb-1` for
          * spacing between adjacent badges or chips). Prefer [hoverHtml] (built with [HoverCardHtml.of])
-         * over legacy [title] so the explanation renders as an `oconeco/hover-card` popover (never
-         * `title=`, UI-GEN-06). [extraClass] is for layout only -- never pass a colour utility there,
-         * or this defeats the point of having this factory at all.
+         * over plain-text [title]; when either is non-blank, the explanation renders as an
+         * `oconeco/hover-card` popover (never `title=`, UI-GEN-06). [extraClass] is for layout only --
+         * never pass a colour utility there, or this defeats the point of having this factory at all.
          */
         @JvmOverloads
         fun badge(
@@ -203,21 +203,27 @@ data class Cell(
             val classes = listOfNotNull("badge", variant.cssClass, extraClass).joinToString(" ")
             val escaped = HtmlUtils.htmlEscape(text)
             if (!hoverHtml.isNullOrBlank()) {
-                val id = "glyph-card-${GLYPH_IDS.incrementAndGet()}"
+                val id = nextCardId()
                 return html(
-                    "<span class=\"$classes\" tabindex=\"0\" data-hover-card-trigger=\"$id\">$escaped</span>" +
-                        "<div id=\"$id\" class=\"hidden fixed z-50 max-w-sm rounded-md border border-line-strong bg-surface px-3 py-2 text-xs font-normal normal-case text-ink shadow-lg whitespace-normal break-words\" " +
+                    "<span class=\"$classes\" tabindex=\"0\" data-hover-card-trigger=\"$id\" aria-describedby=\"$id\">$escaped</span>" +
+                        "<div id=\"$id\" class=\"hidden fixed z-50 max-w-sm rounded-md border border-line-strong bg-surface px-3 py-2 text-left text-xs font-normal normal-case text-ink shadow-lg whitespace-normal break-words\" " +
                         "popover=\"auto\" role=\"tooltip\">$hoverHtml</div>"
                 )
             }
-            val titleAttr = title?.let { " title=\"${HtmlUtils.htmlEscape(it)}\"" } ?: ""
-            return html("<span class=\"$classes\"$titleAttr>$escaped</span>")
+            if (!title.isNullOrBlank()) {
+                val id = nextCardId()
+                return html(
+                    "<span class=\"$classes\" tabindex=\"0\" data-hover-card-trigger=\"$id\" aria-describedby=\"$id\">$escaped</span>" +
+                        hoverCardDiv(id, HtmlUtils.htmlEscape(title))
+                )
+            }
+            return html("<span class=\"$classes\">$escaped</span>")
         }
 
         /**
          * Compact relative time (issue #176): `3 h`, `2 d`, `3 wk`, `2 mo`, `1 y` ([RelativeTime.agoCompact]),
-         * with the full form ("2 months ago -- Tuesday 2026-10-03 15:15 EST", [RelativeTime.full]) as the
-         * span's tooltip. Null renders blank (UI-TBL-10). [zone] defaults to the server zone.
+         * with the full form ("2 months ago -- Tuesday 2026-10-03 15:15 EST", [RelativeTime.full]) in an
+         * `oconeco/hover-card` popover (never `title=`). Null renders blank (UI-TBL-10). [zone] defaults to the server zone.
          */
         @JvmOverloads
         fun agoCompact(instant: Instant?, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): Cell {
@@ -264,7 +270,7 @@ data class Cell(
             if (k.isEmpty() && l.isEmpty()) return empty()
             val token = colorToken.orEmpty().lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it == '-' }.take(40)
             val ic = icon.lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it == '-' }.take(40)
-            val id = "glyph-card-${GLYPH_IDS.incrementAndGet()}"
+            val id = nextCardId()
             if (hoverHtml.isNullOrBlank()) {
                 return fragment("oconeco/glyph :: cell('$k', '$l', '$token', '$ic', '$id')")
             }
@@ -371,7 +377,7 @@ data class Cell(
         @JvmOverloads
         fun dateStacked(instant: Instant?, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): Cell {
             if (instant == null) return empty()
-            val id = "glyph-card-${GLYPH_IDS.incrementAndGet()}"
+            val id = nextCardId()
             val line1 = HtmlUtils.htmlEscape(RelativeTime.dateCompact(instant, now, zone))
             val line2 = HtmlUtils.htmlEscape(RelativeTime.dayRelative(instant, now, zone))
             val full = HtmlUtils.htmlEscape(RelativeTime.full(instant, now, zone))
@@ -385,17 +391,27 @@ data class Cell(
 
         private val GLYPH_IDS = AtomicLong()
 
+        private fun nextCardId(): String = "glyph-card-${GLYPH_IDS.incrementAndGet()}"
+
+        private fun hoverCardDiv(id: String, escapedText: String): String =
+            "<div id=\"$id\" class=\"hidden fixed z-50 max-w-xs rounded-md border border-line-strong bg-surface px-2 py-1.5 text-left text-xs font-normal normal-case text-ink shadow-lg whitespace-normal break-words\" " +
+                "popover=\"auto\" role=\"tooltip\">$escapedText</div>"
+
         private fun literalSafe(value: String?): String =
             value.orEmpty().trim().filter { it.isLetterOrDigit() || it == ' ' || it == '_' || it == '-' }
                 .replace(Regex("_{2,}"), "_").take(40)
 
-        private fun dateSpan(shown: String, full: String) =
-            "<span class=\"tabular-nums\" title=\"${HtmlUtils.htmlEscape(full)}\">${HtmlUtils.htmlEscape(shown)}</span>"
+        private fun dateSpan(shown: String, full: String): String {
+            val id = nextCardId()
+            return "<span class=\"tabular-nums\" tabindex=\"0\" data-hover-card-trigger=\"$id\" aria-describedby=\"$id\">${HtmlUtils.htmlEscape(shown)}</span>" +
+                hoverCardDiv(id, HtmlUtils.htmlEscape(full))
+        }
 
         /**
          * Compact/full-toggle numeric cell (issue #1301): renders both of [CompactNumber]'s two
          * pre-formatted strings for [value] -- the compact one (`12.3k`) visible by default, with
-         * the full one (`12,345`) as its `title` tooltip, and the full one hidden alongside it.
+         * the full one (`12,345`) in its `oconeco/hover-card` popover (never `title=`), and the
+         * full one hidden alongside it.
          * [TableModelBuilder.numberToggle] renders a header button that `number-toggle.js` (loaded
          * globally) wires up to flip a `data-number-mode` attribute on the table wrapper, which the
          * `.cell-number-compact`/`.cell-number-full` CSS rules (`tailwind-input.css`) key off of to
@@ -406,9 +422,9 @@ data class Cell(
         /**
          * [lowerBound] (issue #1301 round 3) flags [value] as an undercount -- e.g. the forums
          * list's Words total when a contributing document has no `word_count` yet -- by folding
-         * [CompactNumber.lowerBoundNote] into the compact span's tooltip and adding it as the full
-         * span's own `title` (the full span otherwise carries none, so a plain count's markup is
-         * unchanged from before this param existed).
+         * [CompactNumber.lowerBoundNote] into the compact span's hover card and giving the full
+         * span its own hover card with its own unique popover id (the full span otherwise carries
+         * no hover card, since it already displays the unrounded count).
          */
         fun number(value: Long, lowerBound: Boolean = false): Cell =
             numberToggleCell(CompactNumber.compact(value), CompactNumber.full(value), lowerBound, value == 0L)
@@ -423,14 +439,22 @@ data class Cell(
             numberToggleCell(CompactNumber.compactDecimal(value), CompactNumber.fullDecimal(value), lowerBound, value.signum() == 0)
 
         private fun numberToggleCell(compact: String, full: String, lowerBound: Boolean, isZero: Boolean): Cell {
+            val compactId = nextCardId()
             val compactTitle = if (lowerBound) "$full (${CompactNumber.lowerBoundNote()})" else full
-            val fullTitleAttr = if (lowerBound) " title=\"${HtmlUtils.htmlEscape(CompactNumber.lowerBoundNote())}\"" else ""
             // A zero is muted (issue #176): visible, but it stops competing with real numbers.
             val muted = if (isZero) " cell-empty" else ""
-            return html(
-                "<span class=\"cell-number-compact$muted\" title=\"${HtmlUtils.htmlEscape(compactTitle)}\">${HtmlUtils.htmlEscape(compact)}</span>" +
-                    "<span class=\"cell-number-full$muted\"$fullTitleAttr>${HtmlUtils.htmlEscape(full)}</span>"
-            )
+            val compactSpan =
+                "<span class=\"cell-number-compact$muted\" tabindex=\"0\" data-hover-card-trigger=\"$compactId\" aria-describedby=\"$compactId\">${HtmlUtils.htmlEscape(compact)}</span>"
+            val compactCard = hoverCardDiv(compactId, HtmlUtils.htmlEscape(compactTitle))
+            if (!lowerBound) {
+                val fullSpan = "<span class=\"cell-number-full$muted\">${HtmlUtils.htmlEscape(full)}</span>"
+                return html(compactSpan + fullSpan + compactCard)
+            }
+            val fullId = nextCardId()
+            val fullSpan =
+                "<span class=\"cell-number-full$muted\" tabindex=\"0\" data-hover-card-trigger=\"$fullId\" aria-describedby=\"$fullId\">${HtmlUtils.htmlEscape(full)}</span>"
+            val fullCard = hoverCardDiv(fullId, HtmlUtils.htmlEscape(CompactNumber.lowerBoundNote()))
+            return html(compactSpan + fullSpan + compactCard + fullCard)
         }
 
         /**
@@ -446,11 +470,14 @@ data class Cell(
          */
         fun textIcon(hasText: Boolean): Cell {
             if (!hasText) return empty()
+            val id = nextCardId()
             return html(
-                "<span class=\"inline-flex\" title=\"Description and notes\">" +
-                    "<svg class=\"w-4 h-4 text-ink-muted\" fill=\"none\" stroke=\"currentColor\" viewBox=\"0 0 24 24\">" +
+                "<span class=\"inline-flex\" tabindex=\"0\" role=\"img\" aria-label=\"Description and notes\" " +
+                    "data-hover-card-trigger=\"$id\" aria-describedby=\"$id\">" +
+                    "<svg class=\"w-4 h-4 text-ink-muted\" fill=\"none\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" aria-hidden=\"true\">" +
                     "<path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z\"/>" +
-                    "</svg></span>"
+                    "</svg></span>" +
+                    hoverCardDiv(id, "Description and notes")
             )
         }
     }

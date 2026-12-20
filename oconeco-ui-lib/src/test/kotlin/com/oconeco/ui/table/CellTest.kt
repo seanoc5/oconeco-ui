@@ -2,15 +2,25 @@ package com.oconeco.ui.table
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.thymeleaf.TemplateEngine
+import org.thymeleaf.context.Context
+import org.thymeleaf.templatemode.TemplateMode
+import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver
+import java.math.BigDecimal
 
 /**
- * [Cell.textIcon] unit tests (issue #1303 round 2) -- promoted into the kit from two identical
- * per-controller copies (`ForumController.forumTextIconCell`, `CorpusController.corpusTextIconCell`).
+ * [Cell] factory unit tests -- including hover-card popover markup (never `title=`, issue #291).
  */
 class CellTest {
+
+    private val triggerRegex = Regex("""data-hover-card-trigger="([^"]+)"""")
+
+    private fun extractTriggerIds(html: String): List<String> =
+        triggerRegex.findAll(html).map { it.groupValues[1] }.toList()
 
     @Test
     fun `textIcon with no text renders nothing, not a hidden element`() {
@@ -20,31 +30,76 @@ class CellTest {
     }
 
     @Test
-    fun `textIcon with text renders the icon span, visible`() {
-        val cell = Cell.textIcon(true)
-        assertEquals(CellKind.HTML, cell.kind)
-        val html = requireNotNull(cell.html)
-        assert("<svg" in html) { "expected an icon; got: $html" }
-        assert("title=\"Description and notes\"" in html) { "expected the tooltip; got: $html" }
-        assert("hidden" !in html) { "a visible icon should carry no hidden class/attribute; got: $html" }
+    fun `textIcon with text renders a visible icon span and hover card popover without title attribute`() {
+        val first = requireNotNull(Cell.textIcon(true).html)
+        val second = requireNotNull(Cell.textIcon(true).html)
+        val triggerSpan = first.substringBefore("<div")
+        assertTrue("<svg" in triggerSpan, first)
+        assertFalse(
+            Regex("""(?<!aria-)\bhidden\b""").containsMatchIn(triggerSpan),
+            "the visible trigger span should carry no hidden class/attribute; got: $triggerSpan",
+        )
+        assertFalse("title=" in first, first)
+        assertTrue("aria-label=\"Description and notes\"" in triggerSpan, first)
+        assertTrue("popover=\"auto\" role=\"tooltip\">Description and notes</div>" in first, first)
+        val firstId = extractTriggerIds(first).single()
+        val secondId = extractTriggerIds(second).single()
+        assertTrue("id=\"$firstId\"" in first, first)
+        assertNotEquals(firstId, secondId, "each textIcon cell needs its own popover id")
     }
 
     @Test
     fun `zero numbers carry cell-empty, real numbers do not (issue 176)`() {
         assertTrue(Cell.number(0L).html!!.contains("cell-empty"))
-        assertTrue(Cell.number(java.math.BigDecimal.ZERO).html!!.contains("cell-empty"))
+        assertTrue(Cell.number(BigDecimal.ZERO).html!!.contains("cell-empty"))
         assertFalse(Cell.number(7L).html!!.contains("cell-empty"))
     }
 
     @Test
-    fun `agoCompact and dateCompact carry the full form as tooltip, null is empty`() {
+    fun `Cell number emits hover card popovers with unique per-element ids and no title attributes (issue 291)`() {
+        val plain = Cell.number(12_345L).html!!
+        assertFalse(plain.contains("title="), plain)
+        assertTrue(plain.contains(">12.3k</span>"), plain)
+        assertTrue(plain.contains(">12,345</span>"), plain)
+        val plainIds = extractTriggerIds(plain)
+        assertEquals(1, plainIds.size, "plain count needs a hover card only on the compact span: $plain")
+        assertTrue(plain.contains("id=\"${plainIds[0]}\"") && plain.contains("role=\"tooltip\">12,345</div>"), plain)
+
+        val lower = Cell.number(12_345L, lowerBound = true).html!!
+        assertFalse(lower.contains("title="), lower)
+        val lowerIds = extractTriggerIds(lower)
+        assertEquals(2, lowerIds.size, "lowerBound count needs distinct cards on compact and full spans: $lower")
+        assertNotEquals(lowerIds[0], lowerIds[1], "compact and full spans must not share a popover id")
+        assertTrue(lower.contains("id=\"${lowerIds[0]}\"") && lower.contains("12,345 (${CompactNumber.lowerBoundNote()})</div>"), lower)
+        assertTrue(lower.contains("id=\"${lowerIds[1]}\"") && lower.contains("role=\"tooltip\">${CompactNumber.lowerBoundNote()}</div>"), lower)
+        assertNotEquals(plainIds[0], lowerIds[0], "popover ids must be unique across cells")
+
+        val decimal = Cell.number(BigDecimal("1234.5"), lowerBound = true).html!!
+        assertFalse(decimal.contains("title="), decimal)
+        val decimalIds = extractTriggerIds(decimal)
+        assertEquals(2, decimalIds.size, decimal)
+        assertEquals(2, decimalIds.toSet().size, decimal)
+        assertTrue(decimal.contains("1,234.5 (${CompactNumber.lowerBoundNote()})</div>"), decimal)
+    }
+
+    @Test
+    fun `agoCompact and dateCompact carry the full form in a hover card popover without title attribute, null is empty`() {
         val now = java.time.Instant.parse("2026-12-07T12:00:00Z")
         val at = java.time.Instant.parse("2026-10-03T19:15:00Z")
         val utc = java.time.ZoneOffset.UTC
         val ago = Cell.agoCompact(at, now, utc).html!!
         assertTrue(ago.contains(">2 mo<") && ago.contains("2 months ago"), ago)
+        assertFalse(ago.contains("title="), ago)
+        val agoId = extractTriggerIds(ago).single()
+        assertTrue(ago.contains("id=\"$agoId\"") && ago.contains("popover=\"auto\" role=\"tooltip\""), ago)
+
         val date = Cell.dateCompact(at, now, utc).html!!
         assertTrue(date.contains(">10-03<") && date.contains("Saturday 2026-10-03 19:15 Z"), date)
+        assertFalse(date.contains("title="), date)
+        val dateId = extractTriggerIds(date).single()
+        assertTrue(date.contains("id=\"$dateId\"") && date.contains("popover=\"auto\" role=\"tooltip\""), date)
+        assertNotEquals(agoId, dateId, "each date span needs its own popover id")
+
         assertEquals(CellKind.EMPTY, Cell.agoCompact(null).kind)
         assertEquals(CellKind.EMPTY, Cell.dateCompact(null).kind)
     }
@@ -130,18 +185,92 @@ class CellTest {
     }
 
     @Test
-    fun `Cell badge with hoverHtml renders a hover card popover and no title attribute (issue 305)`() {
-        val badge = Cell.badge(
+    fun `Cell badge with hoverHtml or plain title renders a hover card popover and never a title attribute (issues 305, 291)`() {
+        val richBadge = Cell.badge(
             "Key-linked",
             BadgeVariant.ACCENT,
             extraClass = "ml-1",
             hoverHtml = HoverCardHtml.of(heading = "Key-linked", body = "Owned by an API client key linked to your account."),
         ).html!!
-        assertTrue(badge.contains("badge badge-accent ml-1"), badge)
-        assertTrue(badge.contains("data-hover-card-trigger="), badge)
-        assertTrue(badge.contains("popover=\"auto\""), badge)
-        assertTrue(badge.contains("Owned by an API client key linked to your account."), badge)
-        assertFalse(badge.contains("title="), badge)
+        assertTrue(richBadge.contains("badge badge-accent ml-1"), richBadge)
+        assertTrue(richBadge.contains("data-hover-card-trigger="), richBadge)
+        assertTrue(richBadge.contains("popover=\"auto\""), richBadge)
+        assertTrue(richBadge.contains("Owned by an API client key linked to your account."), richBadge)
+        assertFalse(richBadge.contains("title="), richBadge)
+
+        val titledBadge = Cell.badge(
+            "Queued",
+            BadgeVariant.WARN,
+            title = "Waiting on <worker> & queue",
+        ).html!!
+        assertFalse(titledBadge.contains("title="), titledBadge)
+        assertTrue(titledBadge.contains("badge badge-warn"), titledBadge)
+        assertTrue(titledBadge.contains("Waiting on &lt;worker&gt; &amp; queue</div>"), titledBadge)
+        val richId = extractTriggerIds(richBadge).single()
+        val titledId = extractTriggerIds(titledBadge).single()
+        assertTrue(titledBadge.contains("id=\"$titledId\""), titledBadge)
+        assertNotEquals(richId, titledId)
+
+        val bareBadge = Cell.badge("OK", BadgeVariant.OK).html!!
+        assertFalse(bareBadge.contains("title="), bareBadge)
+        assertFalse(bareBadge.contains("data-hover-card-trigger="), bareBadge)
+        assertFalse(bareBadge.contains("popover="), bareBadge)
+
+        val blankTitleBadge = Cell.badge("OK", BadgeVariant.OK, title = "   ").html!!
+        assertFalse(blankTitleBadge.contains("title="), blankTitleBadge)
+        assertFalse(blankTitleBadge.contains("data-hover-card-trigger="), blankTitleBadge)
+    }
+
+    @Test
+    fun `oconeco table renders all migrated Cell helpers with unique hover card popovers and zero title attributes (issue 291)`() {
+        val engine = TemplateEngine().apply {
+            setTemplateResolver(ClassLoaderTemplateResolver().apply {
+                prefix = "templates/"
+                suffix = ".html"
+                templateMode = TemplateMode.HTML
+            })
+        }
+        val at = java.time.Instant.parse("2026-10-03T19:15:00Z")
+        val table = TableModelBuilder("items", "/items")
+            .primaryColumn("Name")
+            .column("status", "Status", widthRem = 6)
+            .column("ago", "Updated", widthRem = 6)
+            .column("date", "Created", widthRem = 6)
+            .column("words", "Words", align = ColumnAlign.RIGHT, widthRem = 6)
+            .column("notes", "", chooserLabel = "Notes", widthRem = 3)
+            .numberToggle()
+            .rows(
+                listOf(
+                    TableRow(
+                        id = 1,
+                        primaryHref = "/items/1",
+                        primaryLabel = "First item",
+                        cells = mapOf(
+                            "status" to Cell.badge("Partial", BadgeVariant.WARN, title = "Some stages pending"),
+                            "ago" to Cell.agoCompact(at, nowI, utc),
+                            "date" to Cell.dateCompact(at, nowI, utc),
+                            "words" to Cell.number(12_345L, lowerBound = true),
+                            "notes" to Cell.textIcon(true),
+                        ),
+                    )
+                )
+            )
+            .page(0, 20, 1, 1, 1)
+            .build()
+
+        val rendered = engine.process("oconeco/table", setOf("table(table)"), Context().apply { setVariable("table", table) })
+        val noComments = rendered.replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
+        assertFalse(noComments.contains("title="), noComments)
+
+        val glyphIds = Regex("""data-hover-card-trigger="(glyph-card-\d+)"""").findAll(noComments)
+            .map { it.groupValues[1] }
+            .toList()
+        // badge (1) + agoCompact (1) + dateCompact (1) + number lowerBound compact+full (2) + textIcon (1) = 6
+        assertEquals(6, glyphIds.size, "expected 6 unique cell hover-card triggers, got: $glyphIds")
+        assertEquals(6, glyphIds.toSet().size, "every cell hover-card trigger must have a unique popover id: $glyphIds")
+        for (id in glyphIds) {
+            assertTrue(noComments.contains("id=\"$id\""), "missing popover div for $id")
+        }
     }
 
     @Test
