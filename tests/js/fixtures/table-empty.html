@@ -3,14 +3,14 @@
 <title>table-empty fixture</title>
 <link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css">
 <body>
-  <!-- Mirrors what oconeco/table.html and Cell.number(0) render (UI-TBL-10, issue #305):
-       an empty cell is genuinely blank, while a numeric zero keeps its compact/full spans plus cell-empty. -->
+  <!-- Mirrors what oconeco/table.html and Cell.number(0) render (UI-TBL-10, issues #305, #291):
+       an empty cell is genuinely blank, while a numeric zero keeps its compact span plus cell-empty and a hover-card popover (never title=). -->
   <table id="t">
     <tbody>
       <tr>
         <td id="empty"></td>
-        <td id="zero"><span class="cell-number-compact cell-empty" title="0">0</span></td>
-        <td id="real"><span class="cell-number-compact" title="12">12</span></td>
+        <td id="zero"><span class="cell-number-compact cell-empty" tabindex="0" data-hover-card-trigger="num-card-1" aria-describedby="num-card-1">0</span><div id="num-card-1" class="hidden" popover="auto" role="tooltip">0</div></td>
+        <td id="real"><span class="cell-number-compact" tabindex="0" data-hover-card-trigger="num-card-2" aria-describedby="num-card-2">12</span><div id="num-card-2" class="hidden" popover="auto" role="tooltip">12</div></td>
       </tr>
     </tbody>
   </table>

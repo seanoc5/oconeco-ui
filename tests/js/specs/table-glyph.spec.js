@@ -42,3 +42,23 @@ test('an owner glyph opens a formatted HTML hover card with heading, body, and d
   await page.keyboard.press('Escape');
   await expect(card).toBeHidden();
 });
+
+test('Cell.badge(title), Cell.dateCompact, Cell.number(lowerBound), and Cell.textIcon open distinct hover cards with zero title attributes (issue #291)', async ({ page }) => {
+  expect(await page.locator('[title]').count()).toBe(0);
+
+  for (const [triggerSel, cardSel, expectedText] of [
+    ['#badge-titled', '#glyph-card-4', 'Some pipeline stages pending'],
+    ['#date-compact', '#glyph-card-5', 'Saturday 2026-10-03 19:15 UTC'],
+    ['#num-compact', '#glyph-card-6', '12,345 (lower bound -- some documents have no word count yet)'],
+    ['#num-full', '#glyph-card-7', 'lower bound -- some documents have no word count yet'],
+    ['#text-icon', '#glyph-card-8', 'Description and notes'],
+  ]) {
+    await expect(page.locator(cardSel)).toBeHidden();
+    await page.locator(triggerSel).focus();
+    await page.keyboard.press('i');
+    await expect(page.locator(cardSel)).toBeVisible();
+    await expect(page.locator(cardSel)).toContainText(expectedText);
+    await page.keyboard.press('Escape');
+    await expect(page.locator(cardSel)).toBeHidden();
+  }
+});
