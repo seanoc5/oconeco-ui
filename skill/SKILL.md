@@ -39,6 +39,7 @@ OconEco UI — top rules most often broken in templates (do not copy legacy mark
 - UI-KEY-01, UI-TPL-07, UI-TBL-23: Register shortcuts in `keymap.js` (no raw `keydown`), init JS in `htmx.onLoad` (no inline `<script>`/CDN), and store view/panel prefs server-side (no `localStorage`).
 - UI-DET-15: Put `whitespace-pre*` on the text leaf, never on a container element with child tags.
 - UI-TBL-10, UI-TBL-64: Leave absent/unanalyzed table cells genuinely blank (no `—`, `--`, or `not analyzed` filler); render Owner as a human/bot/shared glyph with details in hover.
+- UI-GEN-13: Active tabs/segmented toggles use solid fill (`bg-accent text-accent-ink font-semibold`, ≥3:1 vs strip) and full `text-ink` on inactive tabs — never `bg-surface` vs `bg-surface-2` + hairline; `?tab=` overrides saved tab.
 Load the oconeco-web-ui skill before writing markup.
 
 ## Where each app stands (check before writing markup)
@@ -382,6 +383,12 @@ reference pages):
 - **Tooltips** are always explanatory, formatted HTML `oconeco/hover-card` popovers (hover ~400ms,
   focus, `i`), never `title=`: they show on keyboard and touch, support headings, short paragraphs,
   `<dl>`/bullet lists, `<kbd>` and links, and must explain meaning (never merely echo the visible label).
+- **Active tabs & segmented controls** (decided 2026-12-20, `UI-GEN-13`): active tabs use a solid
+  high-contrast fill (`bg-accent text-accent-ink font-semibold`, ≥ 3:1 contrast against the tab strip)
+  and clickable inactive tabs use full `text-ink` — never `bg-surface` vs `bg-surface-2` + a thin
+  border hairline, and never `text-ink-muted` on clickable tabs. Multi-tab pages support `?tab=<key>`
+  (shareable URL deep-link) which always wins over the viewer's server-side remembered last tab on load
+  (P7), with `role="tablist"`/`role="tab"`/`aria-selected` and `←`/`→` keyboard navigation.
 - **Fact grid uses the width:** 2–4 pairs per row, only the label column tinted, no coloured
   box around the grid. **Delete** is the quiet last action in the header band (muted `--bad`
   glyph or ghost button, Undo toast), never a filled red button at the foot of the page.

@@ -14,7 +14,7 @@
 
 ## Counts
 
-246 rules in 16 areas (GEN 12, FRM 14, TBL 64, PGR 5, FLT 9, PNL 13, DET 15, FRS 16, JOB 12, KEY 24, OMN 14, NAV 8, COL 12, VIZ 4, MOB 10, TPL 14); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
+247 rules in 16 areas (GEN 13, FRM 14, TBL 64, PGR 5, FLT 9, PNL 13, DET 15, FRS 16, JOB 12, KEY 24, OMN 14, NAV 8, COL 12, VIZ 4, MOB 10, TPL 14); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
 
 ## General (GEN)
 
@@ -32,6 +32,7 @@
 | UI-GEN-10 | Edit the skill only in this repo's `skill/` directory (never `~/.claude/skills/oconeco-web-ui`, a copy the git hooks overwrite); record a decided rule in the skill **and** the policy decision log; discussion belongs in corpusminder's OconEco › IT/Apps forum, not here. | SK intro; POL §10 | 2026-10-15 | guidance move |
 | UI-GEN-11 | The UI-change checklist applies to every change: render at least one affected page (and a keyboard pass for anything interactive), and list smells you saw but did not fix as follow-ups in the PR. | SK Checklist | 2026-10-07 | skill v1 |
 | UI-GEN-12 | Content is full ink; `text-ink-muted` is only for secondary metadata (created date, id, footnote, hint), never for content, status or "off". Table cells, panel titles (`text-base font-bold`) and tinted fills follow P3: a tint sits behind a region that keeps its `--line` border, carries `--ink`, never stacks on another pale tint and is never a literal palette colour. CI renders a table and a panel in every theme and fails on content text < 7:1, muted or status text < 4.5:1, panel edge < 3:1, or a title not bold and 1.1x body size. <!-- card: 06 | UI-GEN-12: Table cells, values and statuses use full `text-ink`; `text-ink-muted` is strictly for secondary metadata, never to dim content or "off" rows. --> | POL P3 "Washed-out check"; SK Colour | 2026-12-10 | #242 |
+| UI-GEN-13 | Active tabs and segmented controls use a high-contrast solid fill (`bg-accent text-accent-ink font-semibold`, ≥ 3:1 contrast against the tab strip) and clickable inactive tabs use full `text-ink` — never `bg-surface` vs `bg-surface-2` + thin hairline, never `text-ink-muted` on clickable tabs. Multi-tab pages support a shareable `?tab=<key>` URL param that overrides the viewer's server-side remembered last tab on load (P7), with `role="tablist"`/`role="tab"`/`aria-selected` and `←`/`→` keyboard support. <!-- card: 16 | UI-GEN-13: Active tabs/segmented toggles use solid fill (`bg-accent text-accent-ink font-semibold`, ≥3:1 vs strip) and full `text-ink` on inactive tabs — never `bg-surface` vs `bg-surface-2` + hairline; `?tab=` overrides saved tab. --> | POL §3 Components; SK Detail pages | 2026-12-20 | operator 2026-12-20 |
 
 ## App frame and chrome (FRM)
 
