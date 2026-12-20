@@ -7,6 +7,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    # Nightly run adds htmx-1.9.10 coverage without burning a third Chrome pass on every PR (#294).
+    - cron: '0 7 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -29,10 +33,52 @@ jobs:
       - name: Build and test oconeco-ui-lib
         run: ./gradlew :oconeco-ui-lib:build
 
-  # Node unit suites (*.test.js) and headless-browser Playwright specs (specs/*.spec.js) for client JS
-  # (tests/js). Separate job so a JS failure and a Gradle failure show up as two distinct red checks.
-  # Uses the runner's preinstalled Google Chrome; Firefox is installed for the cross-browser specs.
-  js:
+  # Node unit suites (*.test.js) for client JS (tests/js). Dependency-free node:test (~1s).
+  js-unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: tests/js
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test client JS unit suites
+        run: npm run test:unit
+
+  # Headless-browser Playwright specs (specs/*.spec.js) sharded by project (#294): each leg runs
+  # in parallel (~1-3 min instead of ~9.3 min serially) with a tight 10-minute hang guard.
+  # Chrome legs reuse the runner's preinstalled Google Chrome; only the firefox leg installs
+  # Firefox, without --with-deps (#298) since ubuntu-latest already ships GTK/X11 libs.
+  js-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [htmx-2.0.11, htmx-2.0.7, firefox]
+    defaults:
+      run:
+        working-directory: tests/js
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tests/js/package-lock.json
+      - run: npm ci
+      - name: Install Firefox for the cross-browser specs
+        if: matrix.project == 'firefox'
+        run: npx playwright install firefox
+      - name: Test client JS browser specs (${{ matrix.project }})
+        run: npm run test:browser -- --project=${{ matrix.project }}
+
+  # Legacy HTMX 1.9.10 guard (no app uses 1.x today): runs nightly and on manual dispatch (#294).
+  js-browser-htmx1:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -45,13 +91,9 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: tests/js/package-lock.json
-      - name: Test client JS unit suites
-        run: npm run test:unit
       - run: npm ci
-      - name: Install Firefox for the cross-browser specs
-        run: npx playwright install --with-deps firefox
-      - name: Test client JS browser specs
-        run: npm run test:browser
+      - name: Test client JS browser specs (htmx-1.9.10)
+        run: npm run test:browser -- --project=htmx-1.9.10
 
   # Colour-precedence rule (policy section 3, issue #53): status colours must stay readable on
   # each app's page tint and distinct from frame/accent. Dependency-free node:test, so no install.
