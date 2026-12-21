@@ -66,6 +66,11 @@
                 if (!response.ok || !html) return;
                 const el = target ? document.querySelector(target) : null;
                 if (!el) return;
+                if (window.htmx && typeof window.htmx.trigger === 'function') {
+                    window.htmx.trigger(el, 'htmx:beforeCleanupElement');
+                } else {
+                    el.dispatchEvent(new CustomEvent('htmx:beforeCleanupElement', { bubbles: true }));
+                }
                 el.outerHTML = html;
                 // outerHTML assignment bypasses htmx's own swap path, so a plain DOM write never
                 // wires up the replacement's hx-* attributes (remove buttons, role selects,

@@ -369,8 +369,12 @@
         if (trigger && /(^|[\s,])every\s/.test(trigger)) return; // background poll
 
         var submitter = null;
-        if (elt.tagName === 'FORM' && lastClickedSubmitter && lastClickedSubmitter.form === elt && (Date.now() - lastClickedAt) < 1000) {
+        if (lastClickedSubmitter && (Date.now() - lastClickedAt) >= 1000) {
+            lastClickedSubmitter = null;
+        }
+        if (elt.tagName === 'FORM' && lastClickedSubmitter && lastClickedSubmitter.form === elt) {
             submitter = lastClickedSubmitter;
+            lastClickedSubmitter = null;
         }
         var spec = readBusySpec(submitter || elt, elt);
         if (!spec) return;
@@ -390,6 +394,13 @@
 
     document.addEventListener('htmx:xhr:abort', function (e) {
         closeToken(requestKey(e));
+    });
+
+    document.addEventListener('htmx:beforeCleanupElement', function (e) {
+        var el = (e.detail && e.detail.elt) || e.target;
+        if (lastClickedSubmitter && el && el.contains && el.contains(lastClickedSubmitter)) {
+            lastClickedSubmitter = null;
+        }
     });
 
     window.addEventListener('pageshow', function () {

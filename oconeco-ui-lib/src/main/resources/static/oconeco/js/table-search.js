@@ -229,6 +229,13 @@
         document.querySelectorAll(INPUT).forEach(close);
     });
 
+    document.addEventListener('htmx:beforeCleanupElement', function (event) {
+        var el = (event.detail && event.detail.elt) || event.target;
+        if (!el) return;
+        if (el.matches && el.matches(INPUT)) close(el);
+        if (el.querySelectorAll) el.querySelectorAll(INPUT).forEach(close);
+    });
+
     // ---- keys, through keymap.js --------------------------------------------------------------------
     function firstVisibleInput() {
         var all = document.querySelectorAll(INPUT);
