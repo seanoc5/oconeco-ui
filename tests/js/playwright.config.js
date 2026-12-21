@@ -29,7 +29,7 @@ module.exports = defineConfig({
     {
       name: 'firefox',
       metadata: { htmxDir: 'htmx-2' },
-      testMatch: /(fit-viewport|panel|table-one-line|table-pager)\.spec\.js/,
+      testMatch: /(fit-viewport|panel|table-cleanup|table-one-line|table-pager)\.spec\.js/,
       use: { browserName: 'firefox' },
     },
   ],

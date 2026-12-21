@@ -119,12 +119,17 @@
         }
     }
 
-    // Tracks the one trigger whose card is currently open, so an htmx swap that removes it (an
-    // inline-edit PATCH re-rendering its row) can be caught and closed properly -- see the
-    // `htmx:beforeCleanupElement` listener below. At most one card is ever open at a time.
+    // Tracks the one trigger and card currently open, so an htmx swap that removes either (an
+    // inline-edit PATCH or a polling outerHTML table swap) can close and pop its keymap layer even
+    // when HTMX has already inserted a hidden replacement card with the same id before running
+    // `htmx:beforeCleanupElement` (oconeco-ui#303). At most one card is ever open at a time.
     var openTrigger = null;
+    var openCardEl = null;
 
     function openCard(trigger) {
+        if (!trigger || trigger.isConnected === false) {
+            return;
+        }
         var card = cardFor(trigger);
         if (!card) {
             return;
@@ -145,9 +150,12 @@
             card.textContent = clipText(trigger);
         } else if (!card.classList.contains('hidden')) {
             return;
+        } else if (openTrigger && openTrigger !== trigger) {
+            closeCard(openTrigger);
         }
         card.classList.remove('hidden');
         openTrigger = trigger;
+        openCardEl = card;
         positionCard(card, trigger);
         if (typeof card.showPopover === 'function') {
             try {
@@ -164,8 +172,15 @@
     }
 
     function closeCard(trigger) {
-        var card = cardFor(trigger);
+        var card = (trigger === openTrigger && openCardEl) ? openCardEl : cardFor(trigger);
         if (!card || card.classList.contains('hidden')) {
+            if (openTrigger === trigger) {
+                if (openCardEl && window.keymap) {
+                    window.keymap.popLayer(layerId(openCardEl));
+                }
+                openTrigger = null;
+                openCardEl = null;
+            }
             return;
         }
         // A shared clip card belongs to whichever cell opened it last.
@@ -174,6 +189,7 @@
         }
         if (openTrigger === trigger) {
             openTrigger = null;
+            openCardEl = null;
         }
         card.classList.add('hidden');
         if (typeof card.hidePopover === 'function') {
@@ -354,7 +370,11 @@
         // the DOM with its keymap layer still pushed, and a later Escape press calls a handler
         // whose trigger/card no longer exist instead of reaching whatever's really on top.
         document.addEventListener('htmx:beforeCleanupElement', function (event) {
-            if (openTrigger && event.target.contains && event.target.contains(openTrigger)) {
+            var el = (event.detail && event.detail.elt) || event.target;
+            if (!el || !el.contains) return;
+            if (openTrigger && (el.contains(openTrigger) || (openCardEl && el.contains(openCardEl)))) {
+                clearOpenTimer(openTrigger);
+                clearCloseTimer(openTrigger);
                 closeCard(openTrigger);
             }
         });
