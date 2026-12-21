@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en" data-theme="charcoal">
+<head>
+  <meta charset="utf-8">
+  <title>tabs fixture</title>
+  <link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css">
+  <script>
+    (function () {
+      var t = new URLSearchParams(location.search).get('theme');
+      if (t) document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <script src="load.js" data-widgets="hover-card,tabs"></script>
+  <style>
+    [hidden] { display: none !important; }
+    .hidden { display: none !important; }
+    body { margin: 16px; font: 14px/1.4 system-ui, sans-serif; background: var(--page); color: var(--ink); }
+    .bg-band { background-color: var(--band); }
+    .bg-surface { background-color: var(--surface); }
+    .bg-surface-2 { background-color: var(--surface-2); }
+    .bg-accent { background-color: var(--accent); }
+    .text-ink { color: var(--ink); }
+    .text-ink-muted { color: var(--ink-muted); }
+    .text-accent-ink { color: var(--accent-ink); }
+    .border-line-strong { border-color: var(--line-strong); }
+    .border { border-width: 1px; border-style: solid; }
+    .border-b-0 { border-bottom-width: 0; }
+    .rounded-md { border-radius: 6px; }
+    .rounded-t-md { border-radius: 6px 6px 0 0; }
+    .rounded { border-radius: 4px; }
+    .flex { display: flex; }
+    .inline-flex { display: inline-flex; }
+    .flex-wrap { flex-wrap: wrap; }
+    .items-center { align-items: center; }
+    .gap-1 { gap: 4px; }
+    .gap-1\.5 { gap: 6px; }
+    .gap-0\.5 { gap: 2px; }
+    .p-1 { padding: 4px; }
+    .p-0\.5 { padding: 2px; }
+    .px-3 { padding-left: 12px; padding-right: 12px; }
+    .py-1\.5 { padding-top: 6px; padding-bottom: 6px; }
+    .px-2\.5 { padding-left: 10px; padding-right: 10px; }
+    .py-1 { padding-top: 4px; padding-bottom: 4px; }
+    .font-semibold { font-weight: 600; }
+    .font-normal { font-weight: 400; }
+    .text-sm { font-size: 14px; }
+    .text-xs { font-size: 12px; }
+    .ml-auto { margin-left: auto; }
+    button { font: inherit; border: 0; background: transparent; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <!-- Mirrors oconeco/tabs :: stripAside (BAR variant, attached) -->
+  <div id="forum-main-tabs"
+       role="tablist"
+       aria-label="Forum content"
+       data-oconeco-tabs
+       data-no-fold
+       data-tabs-variant="bar"
+       data-tab-param="tab"
+       class="flex flex-wrap items-center gap-1 rounded-t-md border border-b-0 border-line-strong bg-band p-1 text-sm">
+    <button type="button" id="forum-main-tabs-tab-work" role="tab"
+            data-tab-key="work" aria-selected="false" aria-controls="pane-work"
+            aria-describedby="forum-main-tabs-help-work" data-hover-card-trigger="forum-main-tabs-help-work"
+            tabindex="-1"
+            class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink hover:bg-surface">
+      <span data-tab-label>Work</span>
+      <span data-tab-badge class="text-xs font-normal tabular-nums text-ink-muted">3 open</span>
+    </button>
+    <button type="button" id="forum-main-tabs-tab-content" role="tab"
+            data-tab-key="content" aria-selected="true" aria-controls="pane-content"
+            tabindex="0"
+            class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 bg-accent text-accent-ink font-semibold">
+      <span data-tab-label>Content</span>
+      <span data-tab-badge class="text-xs font-normal tabular-nums text-accent-ink">42</span>
+    </button>
+    <button type="button" id="forum-main-tabs-tab-hidden" role="tab"
+            data-tab-key="hidden-tab" aria-selected="false" aria-controls="pane-hidden"
+            hidden tabindex="-1"
+            class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink hover:bg-surface">
+      <span data-tab-label>Hidden</span>
+    </button>
+    <button type="button" id="forum-main-tabs-tab-discussion" role="tab"
+            data-tab-key="discussion" aria-selected="false" aria-controls="pane-discussion"
+            tabindex="-1"
+            class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink hover:bg-surface">
+      <span data-tab-label>Discussion</span>
+      <span data-tab-badge class="text-xs font-normal tabular-nums text-ink-muted">14</span>
+    </button>
+    <button type="button" id="forum-main-tabs-tab-disabled" role="tab"
+            data-tab-key="audit" aria-selected="false" aria-disabled="true" disabled
+            tabindex="-1"
+            class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink-muted cursor-not-allowed">
+      <span data-tab-label>Audit</span>
+    </button>
+  </div>
+  <div id="forum-main-tabs-help-work" data-tab-help
+       class="hidden fixed z-50 rounded-md border border-line-strong bg-surface px-3 py-2 text-xs text-ink"
+       popover="auto" role="tooltip">Open action items filed in this forum.</div>
+
+  <div id="pane-work" role="tabpanel" aria-labelledby="forum-main-tabs-tab-work" hidden>Work pane</div>
+  <div id="pane-content" role="tabpanel" aria-labelledby="forum-main-tabs-tab-content">Content pane</div>
+  <div id="pane-hidden" role="tabpanel" aria-labelledby="forum-main-tabs-tab-hidden" hidden>Hidden pane</div>
+  <div id="pane-discussion" role="tabpanel" aria-labelledby="forum-main-tabs-tab-discussion" hidden>Discussion pane</div>
+
+  <!-- Nested/second SEGMENTED strip with prefixed param -->
+  <div style="margin-top: 16px;">
+    <div id="cloud-tabs"
+         role="tablist"
+         aria-label="Cloud view"
+         data-oconeco-tabs
+         data-no-fold
+         data-tabs-variant="segmented"
+         data-tab-param="cloud_tab"
+         class="inline-flex flex-wrap items-center gap-0.5 rounded-md border border-line-strong bg-surface-2 p-0.5 text-xs">
+      <button type="button" id="cloud-tabs-tab-words" role="tab"
+              data-tab-key="words" aria-selected="true" aria-controls="cloud-pane-words"
+              tabindex="0"
+              class="inline-flex items-center gap-1 rounded px-2.5 py-1 bg-accent text-accent-ink font-semibold">
+        <span data-tab-label>Words</span>
+      </button>
+      <button type="button" id="cloud-tabs-tab-concepts" role="tab"
+              data-tab-key="concepts" aria-selected="false" aria-controls="cloud-pane-concepts"
+              tabindex="-1"
+              class="inline-flex items-center gap-1 rounded px-2.5 py-1 text-ink hover:bg-band">
+        <span data-tab-label>Concepts</span>
+      </button>
+    </div>
+    <div id="cloud-pane-words" role="tabpanel" aria-labelledby="cloud-tabs-tab-words">Words cloud</div>
+    <div id="cloud-pane-concepts" role="tabpanel" aria-labelledby="cloud-tabs-tab-concepts" hidden>Concepts cloud</div>
+  </div>
+</body>
+</html>

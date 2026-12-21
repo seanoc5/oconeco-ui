@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="plain">
+    <th:block th:replace="~{oconeco/tabs :: strip(${tabs})}"></th:block>
+</div>
+<div th:fragment="with-aside">
+    <th:block th:replace="~{oconeco/tabs :: stripAside(${tabs}, ~{:: layout-toggle})}"></th:block>
+    <th:block th:if="${false}">
+        <button th:fragment="layout-toggle" type="button" data-main-layout class="btn-quiet text-xs">Stack Content + Discussion</button>
+    </th:block>
+</div>
+</body>
+</html>

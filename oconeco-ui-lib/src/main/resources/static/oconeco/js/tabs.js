@@ -1,0 +1,420 @@
+/**
+ * tabs.js -- shared client behaviour for `oconeco/tabs` (issue #314, UI-GEN-13).
+ *
+ * Responsibilities:
+ *   1. Widget-scoped roving-tabindex keyboard navigation on `[role="tablist"][data-oconeco-tabs]`:
+ *      ArrowLeft / ArrowRight (wrapping) and Home / End move roving focus (`tabindex="0"` on one tab,
+ *      `"-1"` on siblings), skipping `hidden` and `disabled` / `aria-disabled="true"` tabs.
+ *      Client-switched tabs activate immediately on arrow keys; link (`<a href>`) and HTMX (`hx-get`)
+ *      tabs move focus on arrow keys and activate on Enter / Space so arrowing past a tab never
+ *      fires intermediate HTTP requests or unloads the page.
+ *   2. Shareable URL query parameter (`data-tab-param`, default `tab`):
+ *      On load (and Back/Forward `popstate` / `htmx:historyRestore`), the URL query param always
+ *      overrides the server-rendered saved preference for that page view without overwriting the
+ *      viewer's saved server preference (policy P7).
+ *   3. Tab activation & server-side persistence:
+ *      Clicking (or keyboard-selecting) a tab updates `aria-selected`, swaps the `UI-GEN-13` active
+ *      fill (`bg-accent text-accent-ink font-semibold`) and full-ink inactive classes (`text-ink`),
+ *      reveals the controlled `[role="tabpanel"]` (and dispatches `oconeco:tab-show` on it for lazy
+ *      HTMX content), updates `?tab=<key>` via `history.replaceState`, and persists the choice to
+ *      `data-tab-save-url` (form POST) or `oconeco-panel-prefs-url` (JSON PUT when
+ *      `data-tab-save-panel-id` is set). Never uses `localStorage`.
+ */
+(function () {
+    'use strict';
+
+    if (window.__oconecoTabsLoaded) return;
+    window.__oconecoTabsLoaded = true;
+
+    var ACTIVE_CLASSES = ['bg-accent', 'text-accent-ink', 'font-semibold'];
+    var INACTIVE_CLASSES = ['text-ink', 'hover:bg-surface', 'hover:bg-band'];
+
+    function ownTabs(strip) {
+        if (!strip || !strip.querySelectorAll) return [];
+        return Array.prototype.slice.call(strip.querySelectorAll('[role="tab"]')).filter(function (tab) {
+            return tab.closest('[role="tablist"]') === strip;
+        });
+    }
+
+    function isDisabled(tab) {
+        return !!tab.disabled || tab.getAttribute('aria-disabled') === 'true';
+    }
+
+    function isHidden(tab) {
+        return !!tab.hidden || tab.hasAttribute('hidden') || tab.classList.contains('hidden');
+    }
+
+    function selectableTabs(strip) {
+        return ownTabs(strip).filter(function (tab) {
+            return !isDisabled(tab) && !isHidden(tab);
+        });
+    }
+
+    function isHtmxTab(tab) {
+        return tab.hasAttribute('hx-get');
+    }
+
+    function isLinkTab(tab) {
+        return (tab.tagName || '').toUpperCase() === 'A' && tab.hasAttribute('href') && !isHtmxTab(tab);
+    }
+
+    function tabKey(tab) {
+        return tab ? (tab.getAttribute('data-tab-key') || '') : '';
+    }
+
+    function findTabByKey(strip, key) {
+        if (!key) return null;
+        var list = selectableTabs(strip);
+        for (var i = 0; i < list.length; i++) {
+            if (tabKey(list[i]) === key) return list[i];
+        }
+        return null;
+    }
+
+    function currentSelectedTab(strip) {
+        var list = selectableTabs(strip);
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].getAttribute('aria-selected') === 'true') return list[i];
+        }
+        return list[0] || null;
+    }
+
+    function syncRovingTabindex(strip, focusOwner) {
+        var owner = focusOwner;
+        if (!owner || isDisabled(owner) || isHidden(owner)) {
+            owner = currentSelectedTab(strip);
+        }
+        ownTabs(strip).forEach(function (tab) {
+            tab.setAttribute('tabindex', tab === owner ? '0' : '-1');
+        });
+    }
+
+    function syncTabClasses(strip, activeTab) {
+        var variant = strip.getAttribute('data-tabs-variant') || 'bar';
+        var inactiveHover = variant === 'segmented' ? 'hover:bg-band' : 'hover:bg-surface';
+
+        ownTabs(strip).forEach(function (tab) {
+            if (isDisabled(tab)) {
+                tab.setAttribute('aria-selected', 'false');
+                ACTIVE_CLASSES.forEach(function (c) { tab.classList.remove(c); });
+                return;
+            }
+            var selected = tab === activeTab;
+            tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+            if (selected) {
+                INACTIVE_CLASSES.forEach(function (c) { tab.classList.remove(c); });
+                ACTIVE_CLASSES.forEach(function (c) { tab.classList.add(c); });
+            } else {
+                ACTIVE_CLASSES.forEach(function (c) { tab.classList.remove(c); });
+                tab.classList.remove('hover:bg-surface', 'hover:bg-band');
+                tab.classList.add('text-ink', inactiveHover);
+            }
+            tab.querySelectorAll('[data-tab-badge]').forEach(function (badge) {
+                badge.classList.toggle('text-accent-ink', selected);
+                badge.classList.toggle('text-ink-muted', !selected);
+            });
+        });
+    }
+
+    function panelFor(strip, tab) {
+        if (!tab) return null;
+        var panelId = tab.getAttribute('aria-controls');
+        if (panelId) {
+            return document.getElementById(panelId);
+        }
+        var key = tabKey(tab);
+        if (!key) return null;
+        var escKey = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(key) : key.replace(/"/g, '\\"');
+        var escStrip = strip.id && (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(strip.id) : strip.id.replace(/"/g, '\\"'));
+        if (escStrip) {
+            var scoped = document.querySelector('[data-tab-strip="' + escStrip + '"][data-tab-panel="' + escKey + '"]');
+            if (scoped) return scoped;
+        }
+        return document.querySelector('[data-tab-panel="' + escKey + '"]');
+    }
+
+    function syncPanels(strip, activeTab) {
+        var activePanel = panelFor(strip, activeTab);
+        var wasHidden = activePanel ? (activePanel.hidden || activePanel.classList.contains('hidden')) : false;
+
+        ownTabs(strip).forEach(function (tab) {
+            var panel = panelFor(strip, tab);
+            if (panel && panel !== activePanel) {
+                panel.hidden = true;
+            }
+        });
+
+        if (activePanel) {
+            activePanel.hidden = false;
+            activePanel.classList.remove('hidden');
+            if (wasHidden) {
+                activePanel.dispatchEvent(new CustomEvent('oconeco:tab-show', {
+                    bubbles: true,
+                    detail: { stripId: strip.id || '', tab: tabKey(activeTab) }
+                }));
+            }
+        }
+    }
+
+    function readUrlParam(strip) {
+        var param = strip.getAttribute('data-tab-param');
+        if (!param) return null;
+        try {
+            return new URLSearchParams(window.location.search).get(param);
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function writeUrlParam(strip, key) {
+        var param = strip.getAttribute('data-tab-param');
+        if (!param || !key || !window.history || typeof window.history.replaceState !== 'function') return;
+        try {
+            var u = new URL(window.location.href);
+            if (u.searchParams.get(param) === key) return;
+            u.searchParams.set(param, key);
+            window.history.replaceState(window.history.state, '', u.toString());
+        } catch (e) {
+            // Ignore environments where URL/replaceState is restricted.
+        }
+    }
+
+    function csrfHeaders(contentType) {
+        var headers = {};
+        if (contentType) headers['Content-Type'] = contentType;
+        var tokenEl = document.querySelector('meta[name="_csrf"]');
+        var headerEl = document.querySelector('meta[name="_csrf_header"]');
+        if (tokenEl && headerEl && headerEl.getAttribute('content')) {
+            headers[headerEl.getAttribute('content')] = tokenEl.getAttribute('content') || '';
+        }
+        return headers;
+    }
+
+    function persistTab(strip, key) {
+        if (!key || typeof window.fetch !== 'function') return;
+        var panelId = strip.getAttribute('data-tab-save-panel-id');
+        var saveUrl = strip.getAttribute('data-tab-save-url');
+        var saveParam = strip.getAttribute('data-tab-save-param') || 'tab';
+
+        if (panelId) {
+            var meta = document.querySelector('meta[name="oconeco-panel-prefs-url"]');
+            var putUrl = saveUrl || (meta && meta.content) || '';
+            if (!putUrl) return;
+            var payload = { panelId: panelId };
+            payload[saveParam] = key;
+            window.fetch(putUrl, {
+                method: 'PUT',
+                credentials: 'same-origin',
+                keepalive: true,
+                headers: csrfHeaders('application/json'),
+                body: JSON.stringify(payload)
+            }).catch(function () { /* best-effort view preference save */ });
+            return;
+        }
+
+        if (!saveUrl) return;
+        var headers = csrfHeaders('application/x-www-form-urlencoded');
+        headers['HX-Request'] = 'true';
+        var params = new URLSearchParams();
+        params.set(saveParam, key);
+        window.fetch(saveUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            keepalive: true,
+            headers: headers,
+            body: params.toString()
+        }).catch(function () { /* best-effort view preference save */ });
+    }
+
+    function activateTab(strip, targetTab, options) {
+        if (!strip || !targetTab || isDisabled(targetTab) || isHidden(targetTab)) return false;
+        var opts = options || {};
+        var prevTab = currentSelectedTab(strip);
+        var prevKey = tabKey(prevTab);
+        var nextKey = tabKey(targetTab);
+        var changed = prevTab !== targetTab;
+
+        syncTabClasses(strip, targetTab);
+        syncRovingTabindex(strip, targetTab);
+        syncPanels(strip, targetTab);
+
+        if (opts.updateUrl) {
+            writeUrlParam(strip, nextKey);
+        }
+        if (opts.persist) {
+            persistTab(strip, nextKey);
+        }
+        if (opts.triggerHtmx && changed && isHtmxTab(targetTab) && window.htmx && typeof window.htmx.ajax === 'function') {
+            var hxUrl = targetTab.getAttribute('hx-get');
+            var hxTarget = targetTab.getAttribute('hx-target');
+            var hxSwap = targetTab.getAttribute('hx-swap') || 'innerHTML';
+            if (hxUrl && hxTarget) {
+                window.htmx.ajax('GET', hxUrl, { source: targetTab, target: hxTarget, swap: hxSwap });
+            }
+        }
+        if (changed || opts.emitAlways) {
+            strip.dispatchEvent(new CustomEvent('oconeco:tab-change', {
+                bubbles: true,
+                detail: {
+                    stripId: strip.id || '',
+                    tab: nextKey,
+                    previousTab: prevKey,
+                    source: opts.source || 'api'
+                }
+            }));
+        }
+        return true;
+    }
+
+    function syncStripOnLoad(strip) {
+        var urlKey = readUrlParam(strip);
+        var urlTab = findTabByKey(strip, urlKey);
+        if (urlTab) {
+            // Policy P7: URL query param always overrides the server-saved preference on load,
+            // without overwriting the viewer's saved preference on the server.
+            var alreadySelected = urlTab.getAttribute('aria-selected') === 'true';
+            if (isLinkTab(urlTab)) {
+                syncTabClasses(strip, urlTab);
+                syncRovingTabindex(strip, urlTab);
+            } else {
+                activateTab(strip, urlTab, {
+                    updateUrl: false,
+                    persist: false,
+                    triggerHtmx: !alreadySelected,
+                    source: 'url'
+                });
+            }
+            return;
+        }
+        var active = currentSelectedTab(strip);
+        if (active) {
+            syncTabClasses(strip, active);
+            syncRovingTabindex(strip, active);
+            if (!isLinkTab(active)) {
+                syncPanels(strip, active);
+            }
+        }
+    }
+
+    function syncAll(root) {
+        var scope = root || document;
+        if (scope.matches && scope.matches('[role="tablist"][data-oconeco-tabs]')) {
+            syncStripOnLoad(scope);
+        }
+        if (scope.querySelectorAll) {
+            scope.querySelectorAll('[role="tablist"][data-oconeco-tabs]').forEach(syncStripOnLoad);
+        }
+    }
+
+    function autoActivatesOnArrow(strip, tab) {
+        var mode = strip.getAttribute('data-tabs-activation');
+        if (mode === 'manual') return false;
+        if (mode === 'auto') return true;
+        return !isLinkTab(tab) && !isHtmxTab(tab);
+    }
+
+    function handleKeydown(event) {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        var tab = event.target && event.target.closest ? event.target.closest('[role="tab"]') : null;
+        if (!tab) return;
+        var strip = tab.closest('[role="tablist"][data-oconeco-tabs]');
+        if (!strip || tab.closest('[role="tablist"]') !== strip) return;
+
+        if (event.key === ' ' || event.key === 'Enter') {
+            if (isDisabled(tab)) {
+                event.preventDefault();
+                return;
+            }
+            // Native <a href> responds to Enter, not Space; support Space across all tab roles (WAI-ARIA).
+            if (event.key === ' ' && isLinkTab(tab)) {
+                event.preventDefault();
+                tab.click();
+            }
+            return;
+        }
+
+        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft' && event.key !== 'Home' && event.key !== 'End') {
+            return;
+        }
+
+        var tabs = selectableTabs(strip);
+        if (!tabs.length) return;
+        var idx = tabs.indexOf(tab);
+        var next;
+        if (event.key === 'ArrowRight') {
+            next = tabs[(idx >= 0 ? idx + 1 : 0) % tabs.length];
+        } else if (event.key === 'ArrowLeft') {
+            next = tabs[idx > 0 ? idx - 1 : tabs.length - 1];
+        } else if (event.key === 'Home') {
+            next = tabs[0];
+        } else {
+            next = tabs[tabs.length - 1];
+        }
+
+        event.preventDefault();
+        syncRovingTabindex(strip, next);
+        next.focus();
+        if (autoActivatesOnArrow(strip, next)) {
+            activateTab(strip, next, { updateUrl: true, persist: true, source: 'keyboard' });
+        }
+    }
+
+    function handleClick(event) {
+        var tab = event.target && event.target.closest ? event.target.closest('[role="tab"]') : null;
+        if (!tab) return;
+        var strip = tab.closest('[role="tablist"][data-oconeco-tabs]');
+        if (!strip || tab.closest('[role="tablist"]') !== strip) return;
+
+        if (isDisabled(tab)) {
+            event.preventDefault();
+            return;
+        }
+
+        if (isLinkTab(tab)) {
+            // Preserve browser Ctrl/Cmd/Shift/middle-click open-in-new-tab without mutating current page prefs.
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                return;
+            }
+            var linkKey = tabKey(tab);
+            var prevKey = tabKey(currentSelectedTab(strip));
+            persistTab(strip, linkKey);
+            strip.dispatchEvent(new CustomEvent('oconeco:tab-change', {
+                bubbles: true,
+                detail: { stripId: strip.id || '', tab: linkKey, previousTab: prevKey, source: 'click' }
+            }));
+            return;
+        }
+
+        activateTab(strip, tab, { updateUrl: true, persist: true, source: 'click' });
+    }
+
+    document.addEventListener('keydown', handleKeydown); // keymap-exempt: roving-tabindex ArrowLeft/ArrowRight/Home/End/Space inside focused role="tablist"
+    document.addEventListener('click', handleClick);
+
+    window.addEventListener('popstate', function () {
+        syncAll(document);
+    });
+
+    document.addEventListener('htmx:historyRestore', function () {
+        syncAll(document);
+    });
+
+    if (window.htmx) {
+        window.htmx.onLoad(function (el) { syncAll(el); });
+    } else if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { syncAll(document); });
+    } else {
+        syncAll(document);
+    }
+
+    window.OconecoTabs = {
+        activate: function (stripOrId, key, options) {
+            var strip = typeof stripOrId === 'string' ? document.getElementById(stripOrId) : stripOrId;
+            if (!strip) return false;
+            var target = findTabByKey(strip, key);
+            if (!target) return false;
+            return activateTab(strip, target, options || { updateUrl: true, persist: false, source: 'api' });
+        },
+        sync: syncAll
+    };
+})();
