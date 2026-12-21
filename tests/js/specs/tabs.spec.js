@@ -272,6 +272,20 @@ test('HTMX and link-based tabs: ArrowRight moves roving focus without intermedia
   expect(htmxLoads).toEqual(['runs']);
   expect(new URL(page.url()).searchParams.get('corpus_tab')).toBe('runs');
 
+  // Programmatic OconecoTabs.activate triggers hx-get on HTMX tabs
+  await page.evaluate(() => window.OconecoTabs.activate('htmx-tabs', 'sources'));
+  await expect(page.locator('#htmx-panel')).toHaveText('Loaded: sources');
+  await expect(page.locator('#hx-sources')).toHaveAttribute('aria-selected', 'true');
+  expect(htmxLoads).toEqual(['runs', 'sources']);
+  expect(new URL(page.url()).searchParams.get('corpus_tab')).toBe('sources');
+
+  // data-tabs-activation="auto" on an HTMX strip fires hx-get on ArrowRight
+  await page.evaluate(() => document.getElementById('htmx-tabs').setAttribute('data-tabs-activation', 'auto'));
+  await page.locator('#hx-sources').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#htmx-panel')).toHaveText('Loaded: runs');
+  expect(htmxLoads).toEqual(['runs', 'sources', 'runs']);
+
   // Link tabs: ArrowRight focuses #link-history without navigating; Space persists & navigates
   await page.locator('#link-saved').focus();
   await page.keyboard.press('ArrowRight');

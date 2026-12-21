@@ -70,7 +70,7 @@ data class TabStripModel @JvmOverloads constructor(
     val id: String,
     val ariaLabel: String,
     val items: List<TabItem>,
-    val activeKey: String = resolveActive(items),
+    val activeKey: String? = resolveActive(items),
     val paramName: String? = "tab",
     val saveUrl: String? = null,
     val saveParam: String = "tab",
@@ -91,13 +91,16 @@ data class TabStripModel @JvmOverloads constructor(
     val effectiveParamName: String?
         get() = paramName?.trim()?.takeIf { it.isNotEmpty() }
 
+    private val cleanActiveKey: String? = activeKey?.trim()?.takeIf { it.isNotEmpty() }
+
     private val focusOwnerKey: String? = run {
         val visibleEnabled = items.filter { !it.disabled && !it.hidden }
-        visibleEnabled.firstOrNull { it.key == activeKey }?.key
+        visibleEnabled.firstOrNull { cleanActiveKey != null && it.key == cleanActiveKey }?.key
             ?: visibleEnabled.firstOrNull()?.key
     }
 
-    fun isActive(item: TabItem): Boolean = !item.disabled && item.key == activeKey
+    fun isActive(item: TabItem): Boolean =
+        !item.disabled && !item.hidden && cleanActiveKey != null && item.key == cleanActiveKey
 
     fun tabIndex(item: TabItem): Int = if (item.key == focusOwnerKey) 0 else -1
 
@@ -119,10 +122,10 @@ data class TabStripModel @JvmOverloads constructor(
 
         /**
          * Resolves the active tab key per policy P7 (`UI-GEN-13`):
-         * 1. [urlTab] from the request query string (`?tab=<key>` or prefixed param), if it matches an enabled item;
-         * 2. [savedTab] from the viewer's server-side preferences, if it matches an enabled item;
-         * 3. [defaultKey], if it matches an enabled item;
-         * 4. First enabled item (or the first item if all are disabled).
+         * 1. [urlTab] from the request query string (`?tab=<key>` or prefixed param), if it matches a visible enabled item;
+         * 2. [savedTab] from the viewer's server-side preferences, if it matches a visible enabled item;
+         * 3. [defaultKey], if it matches a visible enabled item;
+         * 4. First visible enabled item (falling back to enabled or first item only if all items are hidden/disabled).
          */
         @JvmStatic
         @JvmOverloads
@@ -133,8 +136,8 @@ data class TabStripModel @JvmOverloads constructor(
             defaultKey: String? = null,
         ): String {
             require(items.isNotEmpty()) { "items must not be empty" }
-            val selectable = items.filter { !it.disabled }
-            val pool = selectable.ifEmpty { items }
+            val visibleEnabled = items.filter { !it.disabled && !it.hidden }
+            val pool = visibleEnabled.ifEmpty { items.filter { !it.disabled }.ifEmpty { items } }
             for (candidate in listOf(urlTab, savedTab, defaultKey)) {
                 val clean = candidate?.trim()?.takeIf { it.isNotEmpty() } ?: continue
                 val hit = pool.firstOrNull { it.key == clean }

@@ -918,21 +918,20 @@ Shared operator-settings page and row fragments for every Spring Boot app (`temp
 Shared tab strip and segmented-tab component (`templates/oconeco/tabs.html`, `static/oconeco/js/tabs.js`, Kotlin models in `com.oconeco.ui.tabs`), eliminating per-app `bg-surface` vs `bg-surface-2` hairline tab drift and `text-ink-muted` clickable tab labels.
 
 ```kotlin
-val forumTabs = TabStripModel.fromPrefs(
+val forumTabs = TabStripModel(
     id = "forum-main-tabs",
     ariaLabel = "Forum content",
-    urlTab = request.getParameter("tab"),       // P7: ?tab= always overrides savedTab on load
-    savedTab = savedTabKey,
-    defaultKey = if (showWorkTab) "work" else "content",
+    // null in "Show both" stacked mode leaves visible tab-only buttons unselected until clicked;
+    // otherwise resolveActive enforces P7 (?tab= wins over savedTab, skipping hidden/disabled items).
+    activeKey = if (isBoth) null else TabStripModel.resolveActive(
+        items = items,
+        urlTab = request.getParameter("tab"),
+        savedTab = savedTabKey,
+        defaultKey = if (showWorkTab) "work" else "content",
+    ),
     saveUrl = if (canSave) "/forums/${forum.id}/layout" else null,
     attached = true,                            // rounded-t-md border-b-0 above #forum-main-widget
-    items = buildList {
-        if (showWorkTab) add(TabItem("work", "Work", badge = "$workOpenCount open", panelId = "forum-main-pane-work",
-            helpText = "Open action items filed in this forum."))
-        add(TabItem("content", "Content", panelId = "forum-main-pane-content", hidden = isBoth))
-        add(TabItem("discussion", "Discussion", badge = discussionCount.toString(), panelId = "forum-main-pane-discussion"))
-        if (canViewConcepts) add(TabItem("lenses", "Lenses", panelId = "forum-main-pane-lenses"))
-    },
+    items = items,                              // TabItem("work", "Work", badge = "$workOpenCount open", ...), etc.
 )
 ```
 

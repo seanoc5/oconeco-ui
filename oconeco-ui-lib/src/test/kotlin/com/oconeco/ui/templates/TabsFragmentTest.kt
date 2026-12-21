@@ -28,24 +28,28 @@ class TabsFragmentTest {
             .replace(Regex("\\s+"), " ")
 
     @Test
-    fun `resolveActive enforces P7 where URL param overrides saved preference and falls back cleanly`() {
+    fun `resolveActive enforces P7 where URL param overrides saved preference and skips hidden and disabled tabs`() {
         val items = listOf(
+            TabItem(key = "hidden-first", label = "Hidden", hidden = true),
             TabItem(key = "work", label = "Work", badge = "3 open"),
-            TabItem(key = "content", label = "Content"),
+            TabItem(key = "content", label = "Content", hidden = true),
             TabItem(key = "discussion", label = "Discussion", badge = "14"),
             TabItem(key = "audit", label = "Audit", disabled = true),
         )
 
         // URL query param always wins over saved server-side preference on load (P7).
-        assertEquals("discussion", TabStripModel.resolveActive(items, urlTab = "discussion", savedTab = "content", defaultKey = "work"))
+        assertEquals("discussion", TabStripModel.resolveActive(items, urlTab = "discussion", savedTab = "work", defaultKey = "work"))
 
-        // Absent or unknown or disabled URL param falls back to saved preference.
-        assertEquals("content", TabStripModel.resolveActive(items, urlTab = null, savedTab = "content", defaultKey = "work"))
-        assertEquals("content", TabStripModel.resolveActive(items, urlTab = "unknown", savedTab = "content", defaultKey = "work"))
-        assertEquals("content", TabStripModel.resolveActive(items, urlTab = "audit", savedTab = "content", defaultKey = "work"))
+        // Absent, unknown, disabled, or hidden URL param falls back to visible saved preference.
+        assertEquals("discussion", TabStripModel.resolveActive(items, urlTab = null, savedTab = "discussion", defaultKey = "work"))
+        assertEquals("discussion", TabStripModel.resolveActive(items, urlTab = "unknown", savedTab = "discussion", defaultKey = "work"))
+        assertEquals("discussion", TabStripModel.resolveActive(items, urlTab = "audit", savedTab = "discussion", defaultKey = "work"))
+        assertEquals("discussion", TabStripModel.resolveActive(items, urlTab = "content", savedTab = "discussion", defaultKey = "work"))
 
-        // Absent or invalid saved preference falls back to defaultKey, then first enabled item.
-        assertEquals("discussion", TabStripModel.resolveActive(items, urlTab = null, savedTab = "audit", defaultKey = "discussion"))
+        // Hidden or disabled savedTab falls back to defaultKey, then first visible enabled item ("work", skipping "hidden-first").
+        assertEquals("discussion", TabStripModel.resolveActive(items, urlTab = null, savedTab = "content", defaultKey = "discussion"))
+        assertEquals("work", TabStripModel.resolveActive(items, urlTab = null, savedTab = "content", defaultKey = null))
+        assertEquals("work", TabStripModel.resolveActive(items, urlTab = null, savedTab = "audit", defaultKey = "hidden-first"))
         assertEquals("work", TabStripModel.resolveActive(items, urlTab = null, savedTab = null, defaultKey = null))
     }
 
@@ -202,5 +206,22 @@ class TabsFragmentTest {
         assertTrue(lockedLink != null, "disabled link tab should still render as role=tab without href")
         assertFalse(lockedLink.value.contains("href="), "disabled link tab must omit href: ${lockedLink.value}")
         assertContains(lockedLink.value, """aria-disabled="true"""")
+
+        // Stacked/no-active-tab mode (activeKey = null, or pointing at a hidden tab): zero tabs selected, roving tabindex=0 on first visible tab
+        val stackedStrip = TabStripModel(
+            id = "stacked-tabs",
+            ariaLabel = "Stacked forum tabs",
+            activeKey = null,
+            items = listOf(
+                TabItem(key = "content", label = "Content", hidden = true),
+                TabItem(key = "work", label = "Work"),
+                TabItem(key = "lenses", label = "Lenses"),
+            ),
+        )
+        val stackedHtml = render("plain", mapOf("tabs" to stackedStrip)).replace(Regex("<!--.*?-->"), "")
+        assertFalse(stackedHtml.contains("""aria-selected="true""""), "activeKey=null must leave all tabs unselected: $stackedHtml")
+        val stackedWork = Regex("""<button[^>]*id="stacked-tabs-tab-work"[^>]*>""").find(stackedHtml)
+        assertTrue(stackedWork != null)
+        assertContains(stackedWork.value, """tabindex="0"""")
     }
 }

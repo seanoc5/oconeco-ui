@@ -71,18 +71,22 @@
         return null;
     }
 
-    function currentSelectedTab(strip) {
+    function selectedTab(strip) {
         var list = selectableTabs(strip);
         for (var i = 0; i < list.length; i++) {
             if (list[i].getAttribute('aria-selected') === 'true') return list[i];
         }
-        return list[0] || null;
+        return null;
+    }
+
+    function rovingOwnerTab(strip) {
+        return selectedTab(strip) || selectableTabs(strip)[0] || null;
     }
 
     function syncRovingTabindex(strip, focusOwner) {
         var owner = focusOwner;
         if (!owner || isDisabled(owner) || isHidden(owner)) {
-            owner = currentSelectedTab(strip);
+            owner = rovingOwnerTab(strip);
         }
         ownTabs(strip).forEach(function (tab) {
             tab.setAttribute('tabindex', tab === owner ? '0' : '-1');
@@ -229,7 +233,7 @@
     function activateTab(strip, targetTab, options) {
         if (!strip || !targetTab || isDisabled(targetTab) || isHidden(targetTab)) return false;
         var opts = options || {};
-        var prevTab = currentSelectedTab(strip);
+        var prevTab = selectedTab(strip);
         var prevKey = tabKey(prevTab);
         var nextKey = tabKey(targetTab);
         var changed = prevTab !== targetTab;
@@ -286,13 +290,11 @@
             }
             return;
         }
-        var active = currentSelectedTab(strip);
-        if (active) {
-            syncTabClasses(strip, active);
-            syncRovingTabindex(strip, active);
-            if (!isLinkTab(active)) {
-                syncPanels(strip, active);
-            }
+        var active = selectedTab(strip);
+        syncTabClasses(strip, active);
+        syncRovingTabindex(strip, active);
+        if (active && !isLinkTab(active)) {
+            syncPanels(strip, active);
         }
     }
 
@@ -355,7 +357,7 @@
         syncRovingTabindex(strip, next);
         next.focus();
         if (autoActivatesOnArrow(strip, next)) {
-            activateTab(strip, next, { updateUrl: true, persist: true, source: 'keyboard' });
+            activateTab(strip, next, { updateUrl: true, persist: true, triggerHtmx: true, source: 'keyboard' });
         }
     }
 
@@ -376,7 +378,7 @@
                 return;
             }
             var linkKey = tabKey(tab);
-            var prevKey = tabKey(currentSelectedTab(strip));
+            var prevKey = tabKey(selectedTab(strip));
             persistTab(strip, linkKey);
             strip.dispatchEvent(new CustomEvent('oconeco:tab-change', {
                 bubbles: true,
@@ -413,7 +415,14 @@
             if (!strip) return false;
             var target = findTabByKey(strip, key);
             if (!target) return false;
-            return activateTab(strip, target, options || { updateUrl: true, persist: false, source: 'api' });
+            var opts = options || {};
+            return activateTab(strip, target, {
+                updateUrl: opts.updateUrl !== false,
+                persist: !!opts.persist,
+                triggerHtmx: opts.triggerHtmx !== false,
+                emitAlways: !!opts.emitAlways,
+                source: opts.source || 'api'
+            });
         },
         sync: syncAll
     };
