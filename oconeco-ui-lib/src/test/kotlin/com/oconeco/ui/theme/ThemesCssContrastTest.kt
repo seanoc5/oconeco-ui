@@ -171,4 +171,31 @@ class ThemesCssContrastTest {
             assertTrue(missing.isEmpty(), "theme $id lacks owner tokens: $missing")
         }
     }
+
+    @Test
+    fun `active tab fill and text contrast meet UI-GEN-13 across all 9 themes (issue 314)`() {
+        assertTrue(themes.size >= 9, "expected at least 9 shared themes, found ${themes.keys}")
+        val failures = mutableListOf<String>()
+        for ((id, tokens) in themes) {
+            val accent = tokens.getValue("accent")
+            val accentInk = tokens.getValue("accent-ink")
+            val ink = tokens.getValue("ink")
+            for (stripBg in listOf("band", "surface-2", "surface")) {
+                val bg = tokens.getValue(stripBg)
+                val fillRatio = ratio(accent, bg)
+                if (fillRatio < 3.0) {
+                    failures += "%s: active tab fill --accent %s vs --%s %s = %.2f:1 (< 3.0:1)".format(id, accent, stripBg, bg, fillRatio)
+                }
+                val inactiveRatio = ratio(ink, bg)
+                if (inactiveRatio < 7.0) {
+                    failures += "%s: inactive tab text --ink %s on --%s %s = %.2f:1 (< 7.0:1)".format(id, ink, stripBg, bg, inactiveRatio)
+                }
+            }
+            val activeTextRatio = ratio(accentInk, accent)
+            if (activeTextRatio < 4.5) {
+                failures += "%s: active tab text --accent-ink %s on --accent %s = %.2f:1 (< 4.5:1)".format(id, accentInk, accent, activeTextRatio)
+            }
+        }
+        assertTrue(failures.isEmpty(), "UI-GEN-13 active-tab contrast failures:\n" + failures.joinToString("\n"))
+    }
 }

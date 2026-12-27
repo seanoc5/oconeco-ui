@@ -50,3 +50,12 @@ test("no opacity dimming on cell or title class lists", () => {
   assert.doesNotMatch(cell, /opacity-/, cell);
   for (const l of t("panel").split("\n").filter((x) => /<h[2-6] th:(case|id)/.test(x))) assert.doesNotMatch(l, /opacity-/, l);
 });
+
+test("tabs fragment keeps UI-GEN-13 active fill and full-ink clickable inactive tabs", () => {
+  const tabs = t("tabs").replace(/<!--[\s\S]*?-->/g, "");
+  assert.match(tabs, /\bbg-accent text-accent-ink font-semibold\b/, "active tab must use solid bg-accent text-accent-ink font-semibold");
+  assert.match(tabs, /\btext-ink hover:bg-surface\b/, "bar inactive tabs must use full text-ink");
+  assert.match(tabs, /\btext-ink hover:bg-band\b/, "segmented inactive tabs must use full text-ink");
+  assert.doesNotMatch(tabs, /opacity-/, "tabs must never dim inactive or active items with opacity-*");
+  assert.doesNotMatch(tabs, /\btitle=/, "tabs must use oconeco/hover-card popovers, never title=");
+});

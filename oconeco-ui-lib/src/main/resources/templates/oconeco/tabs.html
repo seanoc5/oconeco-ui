@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/tabs (issue #314, UI policy §3 "Active tabs and segmented controls", UI-GEN-13):
+ shared tablist and segmented-tab fragment backed by com.oconeco.ui.tabs.{TabStripModel, TabItem, TabStripVariant}.
+
+ Rules enforced here (no per-app custom tab classes):
+   - High-contrast active state: active tab uses solid `bg-accent text-accent-ink font-semibold` (>= 3:1 fill
+     contrast against `--band` and `--surface-2`, >= 4.5:1 text contrast on `--accent`). Never neutral
+     surface-on-surface (`bg-surface` vs `bg-surface-2`) + a thin border hairline.
+   - Full-ink clickable inactive tabs: clickable inactive tabs use `text-ink` (never `text-ink-muted`; muted ink
+     is strictly reserved for secondary counts/badges on inactive tabs and genuinely disabled tabs).
+   - Badge contrast on active tabs: secondary counts/badges switch to `text-accent-ink` on the active tab so they
+     stay >= 4.5:1 on `--accent` in every theme.
+   - Hover-card explanations: optional per-tab help renders as a native `popover` tooltip (`hover-card.js`: ~400ms
+     hover or focus + `i`, Esc closes), never a `title=` attribute.
+   - Roving tabindex + URL deep-link + server-side save: load `/oconeco/js/tabs.js` (and `/oconeco/js/hover-card.js`
+     when any tab carries help). Left/Right/Home/End move across enabled visible tabs; `?tab=<key>` (or a prefixed
+     `paramName`) always overrides saved preferences on load (P7); clicking a tab updates the URL with
+     `history.replaceState` and persists to `saveUrl` (or `<meta name="oconeco-panel-prefs-url">` when
+     `savePanelId` is set).
+
+ Call sites:
+   <th:block th:replace="~{oconeco/tabs :: strip(${tabs})}"></th:block>
+   <th:block th:replace="~{oconeco/tabs :: stripAside(${tabs}, ~{:: extraControls})}"></th:block>
+-->
+<th:block th:fragment="strip(tabs)"
+          th:replace="~{oconeco/tabs :: stripAside(${tabs}, null)}"></th:block>
+
+<th:block th:fragment="stripAside(tabs, aside)">
+    <div th:id="${tabs.id}"
+         role="tablist"
+         data-oconeco-tabs
+         data-no-fold
+         th:class="${tabs.variant.name() == 'SEGMENTED'
+             ? 'inline-flex flex-wrap items-center gap-0.5 rounded-md border border-line-strong bg-surface-2 p-0.5 text-xs'
+             : (tabs.attached
+                 ? 'flex flex-wrap items-center gap-1 rounded-t-md border border-b-0 border-line-strong bg-band p-1 text-sm'
+                 : 'flex flex-wrap items-center gap-1 rounded-md border border-line-strong bg-band p-1 text-sm')}"
+         th:attr="aria-label=${tabs.ariaLabel},
+                  data-tabs-variant=${tabs.variant.key},
+                  data-tab-param=${tabs.effectiveParamName},
+                  data-tab-save-url=${tabs.saveUrl},
+                  data-tab-save-param=${(tabs.saveUrl != null or tabs.savePanelId != null) ? tabs.saveParam : null},
+                  data-tab-save-panel-id=${tabs.savePanelId}">
+        <th:block th:each="item : ${tabs.items}"
+                  th:with="isActive=${tabs.isActive(item)},
+                           tIdx=${tabs.tabIndex(item)},
+                           tId=${tabs.tabId(item)},
+                           hId=${item.hasHelp ? tabs.helpCardId(item) : null},
+                           baseShape=${tabs.variant.name() == 'SEGMENTED'
+                               ? 'inline-flex items-center gap-1 rounded px-2.5 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent'
+                               : 'inline-flex items-center gap-1.5 rounded px-3 py-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent'},
+                           stateClasses=${item.disabled
+                               ? 'text-ink-muted cursor-not-allowed'
+                               : (isActive
+                                   ? 'bg-accent text-accent-ink font-semibold'
+                                   : (tabs.variant.name() == 'SEGMENTED'
+                                       ? 'text-ink hover:bg-band'
+                                       : 'text-ink hover:bg-surface'))}">
+            <a th:if="${item.isLink}"
+               th:id="${tId}"
+               role="tab"
+               th:hidden="${item.hidden}"
+               th:class="${baseShape + ' ' + stateClasses}"
+               th:attr="href=${item.disabled ? null : item.href},
+                        data-tab-key=${item.key},
+                        aria-selected=${isActive},
+                        aria-disabled=${item.disabled ? 'true' : null},
+                        aria-controls=${item.panelId},
+                        aria-describedby=${hId},
+                        data-hover-card-trigger=${hId},
+                        tabindex=${tIdx}">
+                <span data-tab-label th:text="${item.label}">Tab</span>
+                <span th:if="${item.hasBadge}"
+                      data-tab-badge
+                      class="text-xs font-normal tabular-nums"
+                      th:classappend="${isActive} ? 'text-accent-ink' : 'text-ink-muted'"
+                      th:text="${item.badge}">0</span>
+            </a>
+            <button th:unless="${item.isLink}"
+                    type="button"
+                    th:id="${tId}"
+                    role="tab"
+                    th:disabled="${item.disabled}"
+                    th:hidden="${item.hidden}"
+                    th:class="${baseShape + ' ' + stateClasses}"
+                    th:attr="data-tab-key=${item.key},
+                             aria-selected=${isActive},
+                             aria-disabled=${item.disabled ? 'true' : null},
+                             aria-controls=${item.panelId},
+                             aria-describedby=${hId},
+                             data-hover-card-trigger=${hId},
+                             tabindex=${tIdx},
+                             hx-get=${item.disabled ? null : item.hxGet},
+                             hx-target=${item.disabled ? null : tabs.effectiveHxTarget(item)},
+                             hx-swap=${item.disabled ? null : tabs.effectiveHxSwap(item)}">
+                <span data-tab-label th:text="${item.label}">Tab</span>
+                <span th:if="${item.hasBadge}"
+                      data-tab-badge
+                      class="text-xs font-normal tabular-nums"
+                      th:classappend="${isActive} ? 'text-accent-ink' : 'text-ink-muted'"
+                      th:text="${item.badge}">0</span>
+            </button>
+        </th:block>
+        <div th:if="${aside != null}" class="ml-auto flex items-center gap-2 text-xs">
+            <th:block th:insert="${aside}"></th:block>
+        </div>
+    </div>
+    <th:block th:each="item : ${tabs.items}">
+        <div th:if="${item.hasHelp}"
+             th:id="${tabs.helpCardId(item)}"
+             data-tab-help
+             class="hidden fixed z-50 max-w-xs rounded-md border border-line-strong bg-surface px-3 py-2 text-xs font-normal normal-case text-ink shadow-lg whitespace-normal break-words"
+             popover="auto"
+             role="tooltip">
+            <th:block th:if="${item.helpHtml != null and !#strings.isEmpty(item.helpHtml)}" th:utext="${item.helpHtml}"></th:block>
+            <th:block th:if="${item.helpHtml == null or #strings.isEmpty(item.helpHtml)}" th:text="${item.helpText}">Tab explanation.</th:block>
+        </div>
+    </th:block>
+</th:block>
+</body>
+</html>

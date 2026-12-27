@@ -30,6 +30,7 @@ seanoc5/corpusminder-spring#1339 phase 5, with its git history.
 | Busy spinner dialog | JS `static/oconeco/js/busy-dialog.js`, CSS `static/oconeco/css/busy-dialog.css`; see "Busy spinner dialog" below | load once in the layout; add `data-busy-dialog="..."` on remote/blocking forms, buttons or `hx-*` triggers (or `OconecoBusyDialog.track(...)` for `fetch`) |
 | Text annotations (Boost / Bury / Note) | fragment `templates/oconeco/text-annotate.html` (`popover`), JS `static/oconeco/js/text-annotate.js`, CSS `static/oconeco/css/text-annotate.css`, pure Kotlin `com.oconeco.ui.annotate.{AnnotatableText,TextAnchor,Reanchorer}`; see "Text annotations" below | the `text_annotation` table and service, the endpoints and roles, per-document caps, what search does with the signals |
 | Word / concept cloud (#85) | fragment `templates/oconeco/cloud-panel.html` (`cloudPanel`, built on `panel :: panelopen`), JS `static/oconeco/js/cloud.js`, vendored d3-cloud 1.2.7 under `static/oconeco/vendor/d3-cloud/` (BSD-3, lazy-loaded); see "Word cloud" below | fetching, caching and the JSON-to-rows mapping (`toRows`), what a click does |
+| Tabs & segmented controls (#314) | `com.oconeco.ui.tabs.{TabStripModel,TabItem,TabStripVariant}`, fragment `templates/oconeco/tabs.html` (`strip`, `stripAside`), JS `static/oconeco/js/tabs.js`; see "Tabs and segmented controls" below | the tab list, panel contents or endpoints, and the app's own preference store (`saveUrl` POST or `PanelState.tab` PUT) |
 
 Column order: `cols=` (and saved `SavedViewPrefs.columns`) is an ordered list and `TableModelBuilder` honours it (pinned columns first, unknown keys dropped); the chooser reorders with move up/down buttons or Alt+↑/↓ and has a "Reset to default" link (also for `<prefix>_cols`).
 
@@ -911,3 +912,46 @@ Shared operator-settings page and row fragments for every Spring Boot app (`temp
 - **Controls:** booleans render as a single clickable state pill (`ui-badge-ok` / `ui-badge-neutral`, `aria-pressed`, hover card popover — never a `<select>` + Save); numbers, selects, and text autosave via HTMX and swap `closest [data-setting-key]` (`oconeco/settings :: row(${row})`).
 - **Undo toast:** controllers emit `SettingUndoTrigger.build(key, message, undoUrl, undoValue)` in `HX-Trigger`, handled automatically by `oconeco/js/toast.js` + `oconeco/js/undo-toast.js` (no `hx-confirm`).
 - **Tests:** `SettingsFragmentTest` and `tests/js/specs/settings.spec.js`.
+
+## Tabs and segmented controls (`oconeco/tabs`, UI-GEN-13, issue #314)
+
+Shared tab strip and segmented-tab component (`templates/oconeco/tabs.html`, `static/oconeco/js/tabs.js`, Kotlin models in `com.oconeco.ui.tabs`), eliminating per-app `bg-surface` vs `bg-surface-2` hairline tab drift and `text-ink-muted` clickable tab labels.
+
+```kotlin
+val forumTabs = TabStripModel(
+    id = "forum-main-tabs",
+    ariaLabel = "Forum content",
+    // null in "Show both" stacked mode leaves visible tab-only buttons unselected until clicked;
+    // otherwise resolveActive enforces P7 (?tab= wins over savedTab, skipping hidden/disabled items).
+    activeKey = if (isBoth) null else TabStripModel.resolveActive(
+        items = items,
+        urlTab = request.getParameter("tab"),
+        savedTab = savedTabKey,
+        defaultKey = if (showWorkTab) "work" else "content",
+    ),
+    saveUrl = if (canSave) "/forums/${forum.id}/layout" else null,
+    attached = true,                            // rounded-t-md border-b-0 above #forum-main-widget
+    items = items,                              // TabItem("work", "Work", badge = "$workOpenCount open", ...), etc.
+)
+```
+
+```html
+<!-- Load once in the layout (with hover-card.js when tabs carry helpText/helpHtml): -->
+<script src="/oconeco/js/hover-card.js" defer></script>
+<script src="/oconeco/js/tabs.js" defer></script>
+
+<!-- Plain strip, or stripAside when a trailing control (e.g. "Stack Content + Discussion") sits inside the bar: -->
+<th:block th:replace="~{oconeco/tabs :: strip(${forumTabs})}"></th:block>
+<th:block th:replace="~{oconeco/tabs :: stripAside(${forumTabs}, ~{:: layoutToggle})}"></th:block>
+```
+
+- **Contrast (`UI-GEN-13`):** active tab renders `bg-accent text-accent-ink font-semibold` (checked at >= 3:1 fill contrast against `--band` / `--surface-2` / `--surface` and >= 4.5:1 text contrast on `--accent` across all 9 themes by `ThemesCssContrastTest`, `tests/colour/active-tab-contrast.test.mjs`, and `tests/js/specs/tabs.spec.js`). Clickable inactive tabs render full `text-ink` (>= 7:1); secondary badges (`TabItem.badge`) switch automatically between `text-accent-ink` on the active tab and `text-ink-muted` on inactive tabs; disabled tabs (`disabled = true`) render `text-ink-muted cursor-not-allowed`.
+- **Two container variants (`TabStripVariant`):** `BAR` (default, `bg-band border-line-strong`; pass `attached = true` when flush on top of a panel/widget) and `SEGMENTED` (compact inline `bg-surface-2 border-line-strong`, e.g. inside an `oconeco/panel :: panelx` `titleAside`; `data-no-fold` is built in so clicking a tab never folds the panel).
+- **Three switching modes (`TabItem`):**
+  - **Client-switched** (`panelId` set, `href` and `hxGet` null): `<button type="button" role="tab" aria-controls="...">` toggles `[role="tabpanel"]` elements in place and fires a bubbling `oconeco:tab-show` event on a newly revealed panel (for `hx-trigger="oconeco:tab-show once"` lazy loads).
+  - **HTMX-switched** (`hxGet` set, with strip or per-item `hxTarget` / `hxSwap`): `<button type="button" role="tab" hx-get="...">` swaps the target container while `tabs.js` updates active state, URL query parameter, and saved prefs.
+  - **Link-based** (`href` set, `hxGet` null): `<a role="tab" href="...">` for full-page tab routes (Ctrl/Cmd/middle-click opens a new tab untouched).
+- **Hover-card help (`TabItem.helpText` / `TabItem.helpHtml`):** renders a native `popover="auto"` tooltip wired by `hover-card.js` (~400ms hover or focus + `i`, Esc closes; supports structured HTML from `HoverCardHtml.of(...)`), never `title=`.
+- **Keyboard & URL state (`tabs.js`):** widget-scoped `←`/`→` (wrapping) and `Home`/`End` roving-tabindex navigation (`tabindex="0"` on one tab, `"-1"` on siblings, skipping `hidden` and `disabled` tabs; marked `// keymap-exempt` per `UI-KEY-02`). Client-switched tabs activate immediately on arrow keys; HTMX and link tabs move roving focus on arrow keys and activate on `Enter`/`Space`. On load, `?tab=<key>` (or a prefixed `paramName = "cloud_tab"`, or `paramName = null` to opt out) always wins over the saved preference without overwriting the server setting (P7); clicking a tab updates the URL via `history.replaceState` and persists via `saveUrl` (`POST`, `application/x-www-form-urlencoded` + CSRF) or `savePanelId` (`PUT` JSON `{panelId, tab}` to `<meta name="oconeco-panel-prefs-url">`). Dispatches `oconeco:tab-change` (`{stripId, tab, previousTab, source}`) and exposes `OconecoTabs.activate(stripOrId, key)` / `OconecoTabs.sync(root)`.
+- **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add a "Tabs & segmented controls" section there rendering one `TabStripVariant.BAR` strip (4 tabs: active with badge, clickable inactive with badge and `HoverCardHtml.of(...)` help, plain clickable inactive, and `disabled = true`) over matching `role="tabpanel"` panes, plus one `TabStripVariant.SEGMENTED` strip (`paramName = "seg_tab"`) inside an `oconeco/panel :: panelx` `titleAside`, so active fill contrast, `?tab=` deep-linking, `←`/`→`/`Home`/`End` roving focus, and `i` hover cards can be checked in every theme. `TabsFragmentTest`, `test/tabs-callers.html`, and `tests/js/fixtures/tabs.html` show the exact calls and markup.
+- **Tests:** `TabsFragmentTest`, `ThemesCssContrastTest`, `tests/colour/active-tab-contrast.test.mjs`, `tests/colour/template-text-guard.test.mjs`, and `tests/js/specs/tabs.spec.js`.
