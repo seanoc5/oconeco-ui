@@ -889,3 +889,35 @@ test('All tab explicit Ask and Web rows switch to those tabs with the query pres
   await expect(page.locator('#command-palette-results li[role="option"]').first()).toContainText('Settings on the web');
   expect(bodies.some((b) => b.web === true)).toBe(true);
 });
+
+test('All tab collapsing the Documents group shows its row count and keeps More documents clickable (#321)', async ({ page }, testInfo) => {
+  const docs = Array.from({ length: 5 }, (_, i) => ({
+    id: 70 + i, title: 'Settings doc ' + i, snippet: 'Snippet ' + i, url: '/content/' + (70 + i), channel: 'solr',
+  }));
+  await open(page, testInfo, {
+    features: 'search ask jump heuresis',
+    entities: [],
+    searchGroups: [{ key: 'content', label: 'Content', count: 5, items: docs }],
+  });
+
+  await page.keyboard.press('Control+K');
+  await page.locator('#heuresis-input').fill('settings');
+
+  const results = page.locator('#command-palette-results');
+  const docsToggle = results.locator('.oc-group-toggle', { hasText: 'Documents' });
+  await expect(docsToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(docsToggle).not.toContainText('Documents (3)');
+  await expect(results.locator('li[role="option"]:visible', { hasText: 'Settings doc ' })).toHaveCount(3);
+  expect((await docsToggle.boundingBox()).width).toBeGreaterThan(300);
+
+  await docsToggle.click();
+  await expect(docsToggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(docsToggle).toContainText('Documents (3)');
+  await expect(results.locator('li[role="option"]:visible', { hasText: 'Settings doc ' })).toHaveCount(0);
+  await expect(results.getByRole('link', { name: 'More documents' })).toBeVisible();
+
+  await docsToggle.click();
+  await expect(docsToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(docsToggle).not.toContainText('Documents (3)');
+  await expect(results.locator('li[role="option"]:visible', { hasText: 'Settings doc ' })).toHaveCount(3);
+});

@@ -45,6 +45,25 @@ test('clicking a header collapses and expands its group; aria-expanded follows',
   await expect(page.locator('#command-palette-results [role="option"]:visible')).toHaveCount(5);
 });
 
+test('outside Heuresis: group toggle spans the heading row content width so clicking the far right toggles it (#321)', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  const web = toggle(page, 'Web');
+  const dims = await web.evaluate((btn) => {
+    const li = btn.parentElement;
+    const cs = getComputedStyle(li);
+    const contentWidth = li.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    return { toggleWidth: btn.getBoundingClientRect().width, contentWidth };
+  });
+  expect(dims.contentWidth).toBeGreaterThan(200);
+  expect(Math.abs(dims.toggleWidth - dims.contentWidth)).toBeLessThan(1);
+
+  const headerRow = page.locator('#command-palette-results [data-group-key="Web"]');
+  const headerBox = await headerRow.boundingBox();
+  await headerRow.click({ position: { x: headerBox.width - 24, y: headerBox.height / 2 } });
+  await expect(web).toHaveAttribute('aria-expanded', 'false');
+  await expect(web).toContainText('Web (2)');
+});
+
 test('Enter, Space and Left/Right on a focused header toggle it', async ({ page }, testInfo) => {
   await open(page, testInfo);
   const web = toggle(page, 'Web');

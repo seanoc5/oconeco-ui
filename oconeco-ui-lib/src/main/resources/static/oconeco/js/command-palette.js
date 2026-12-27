@@ -2349,7 +2349,9 @@
         button.type = 'button';
         button.className = 'oc-group-toggle';
         button.id = 'command-palette-group-toggle-' + (++groupSeq);
-        button.style.cssText = 'display:flex;align-items:center;gap:.35rem;flex:1;min-width:0;padding:0;margin:0;border:0;'
+        button.style.cssText = 'display:flex;align-items:center;gap:.35rem;'
+            + (heuresisOn ? 'flex:1;min-width:0;' : 'width:100%;')
+            + 'padding:0;margin:0;border:0;'
             + 'background:none;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer';
         var chevron = document.createElement('span');
         chevron.setAttribute('aria-hidden', 'true');
@@ -3011,7 +3013,7 @@
             if (section === 'DOCUMENTS') {
                 maybeAppendRecordsUnavailable();
                 if (!plannedGroups.DOCUMENTS) {
-                    plannedGroups.DOCUMENTS = appendGroup('Documents', 'Documents', {
+                    plannedGroups.DOCUMENTS = appendGroup('Documents', undefined, {
                         label: 'More documents',
                         href: '#heuresis-tab-content',
                         dataAttr: 'data-more-documents',
