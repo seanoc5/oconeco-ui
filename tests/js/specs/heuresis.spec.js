@@ -50,11 +50,26 @@ async function open(page, testInfo, opts = {}) {
       if (body.web) {
         return route.fulfill({ json: { verdict: 'search', groups: [{ key: 'web', label: 'Web', count: 1, items: [{ title: 'Settings on the web', snippet: 'An outside page', url: 'https://example.org/settings', channel: 'full-text', domain: 'example.org' }] }] } });
       }
-      return route.fulfill({ json: {
-        verdict: 'search',
-        discoverUrl: opts.discoverUrl || null,
-        groups: opts.searchGroups || [{ key: 'content', label: 'Documents', count: 1, items: [{ title: 'Settings guide', snippet: 'How to change settings', url: '/content/3', channel: 2 }] }],
-      } });
+      if (opts.searchStatus && opts.searchStatus !== 200) {
+        return route.fulfill({ status: opts.searchStatus, body: 'search error' });
+      }
+      const searchAnswer = {
+        json: {
+          verdict: opts.searchVerdict || 'search',
+          discoverUrl: opts.discoverUrl || null,
+          groups: opts.searchGroups !== undefined ? opts.searchGroups : [{ key: 'content', label: 'Documents', count: 1, items: [{ title: 'Settings guide', snippet: 'How to change settings', url: '/content/3', channel: 2 }] }],
+        },
+      };
+      if (opts.searchDelayMs) {
+        return new Promise((resolve) => setTimeout(resolve, opts.searchDelayMs)).then(() => route.fulfill(searchAnswer).catch(() => {}));
+      }
+      return route.fulfill(searchAnswer);
+    }
+    if (p === '/api/v1/glossary') {
+      if (opts.glossaryHandler) {
+        return opts.glossaryHandler(route, new URL(req.url()));
+      }
+      return route.fulfill({ json: opts.glossaryAnswer || { query: '', source: 'none', entries: [] } });
     }
     if (p === '/api/prefs/panel' && req.method() === 'PUT') {
       saves.push(JSON.parse(req.postData()));
@@ -93,7 +108,8 @@ test('Ctrl+K opens a floating dialog on All the first time, with the results ins
   await expect(tab(page, 'all')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#heuresis-dialog #command-palette-results')).toHaveCount(1);
   await page.keyboard.type('sett');
-  await expect(page.locator('#command-palette-results li[role="option"]')).toHaveCount(1);
+  await expect(page.locator('#command-palette-results li[role="option"]').first()).toContainText('Settings');
+  await expect(page.locator('#command-palette-results li[role="option"]').filter({ hasText: "Ask about 'sett'" })).toHaveCount(1);
   await expect(page.locator('.heuresis-foot')).toContainText('Your settings');
   // non-modal: the page behind stays usable
   await expect(page.locator('#after')).toBeEnabled();
@@ -255,8 +271,9 @@ test('Places lists screens and container records (a topic) but not content recor
   await expect(rows.nth(1)).toContainText('Settings migration');
   await expect(page.locator('#command-palette-results')).not.toContainText('Settings question');
   await tab(page, 'all').click();
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(6); // Settings screen + topic + question + Settings guide document + Ask & Web shortcuts (#321)
   await expect(page.locator('#command-palette-results')).toContainText('Settings question');
+  await expect(page.locator('#command-palette-results')).toContainText('Settings guide');
 });
 
 test('Content lists content records (a question) under the search groups, and no container records (#232)', async ({ page }, testInfo) => {
@@ -675,4 +692,200 @@ test('[data-command-palette-trigger][data-heuresis-tab] falls back to Command mo
   await page.locator('#tab-launcher').click();
   await expect(dialog(page)).toHaveAttribute('open', '');
   await expect(tab(page, 'places')).toHaveAttribute('aria-selected', 'true');
+});
+
+// ---- All tab always returns every opted-in group, never either/or (#321) ----
+
+test('All tab shows Places, Content records, top 3 Documents (with More documents link), top 2 Glossary entries, and Ask/Web shortcuts in fixed order (#321)', async ({ page }, testInfo) => {
+  const glossaryUrls = [];
+  const places = Array.from({ length: 6 }, (_, i) => ({
+    type: 'FORUM', id: 10 + i, title: 'Settings forum ' + i, route: '/forums/' + (10 + i), group: 'PLACE',
+  }));
+  const contentRecords = Array.from({ length: 6 }, (_, i) => ({
+    type: 'QUESTION', id: 40 + i, title: 'Settings question ' + i, route: '/questions/' + (40 + i), group: 'CONTENT',
+  }));
+  const docs = Array.from({ length: 5 }, (_, i) => ({
+    id: 70 + i, title: 'Settings doc ' + i, snippet: 'Snippet ' + i, url: '/content/' + (70 + i), channel: 'solr',
+  }));
+  const glossaryEntries = Array.from({ length: 4 }, (_, i) => ({
+    conceptId: 90 + i, label: 'Settings term ' + i, hierarchy: 'Ops', definition: 'Definition ' + i, url: '/concepts/' + (90 + i),
+  }));
+
+  const { calls, bodies } = await open(page, testInfo, {
+    features: 'search ask glossary jump heuresis',
+    state: { layout: 'grouped' },
+    entities: places.concat(contentRecords),
+    searchGroups: [{ key: 'content', label: 'Content', count: 5, items: docs }],
+    glossaryHandler: (route, url) => {
+      glossaryUrls.push(url.search);
+      return route.fulfill({ json: { query: 'settings', source: 'concepts', entries: glossaryEntries } });
+    },
+  });
+
+  await page.keyboard.press('Control+K');
+  await expect(tab(page, 'all')).toHaveAttribute('aria-selected', 'true');
+  // Matches the "Settings" screen AND forum/question records AND documents AND glossary: nothing is suppressed.
+  await page.locator('#heuresis-input').fill('settings');
+
+  const headers = page.locator('#command-palette-results .oc-group-toggle');
+  await expect(headers).toHaveCount(4);
+  await expect(headers.nth(0)).toContainText('Places');
+  await expect(headers.nth(1)).toContainText('Content');
+  await expect(headers.nth(2)).toContainText('Documents');
+  await expect(headers.nth(3)).toContainText('Glossary');
+
+  // Caps: 5 Places (+ Load more), 5 Content (+ Load more), top 3 Documents, top 2 Glossary, + Ask + Web.
+  const results = page.locator('#command-palette-results');
+  await expect(results.locator('[data-load-more="PLACE"]')).toHaveCount(1);
+  await expect(results.locator('[data-load-more="CONTENT"]')).toHaveCount(1);
+  await expect(results.locator('li[role="option"]', { hasText: 'Settings doc ' })).toHaveCount(3);
+  await expect(results).not.toContainText('Settings doc 3');
+  await expect(results.locator('li[role="option"]', { hasText: 'Settings term ' })).toHaveCount(2);
+  await expect(results).not.toContainText('Settings term 2');
+
+  const options = results.locator('li[role="option"]');
+  const count = await options.count();
+  await expect(options.nth(count - 2)).toHaveText("Ask about 'settings'");
+  await expect(options.nth(count - 1)).toHaveText("Search the web for 'settings'");
+
+  // All never triggers an LLM call or forced-web search by itself, and sends llm=false to glossary.
+  expect(calls.filter((c) => c.includes('/api/agent'))).toEqual([]);
+  expect(bodies.some((b) => b.web)).toBe(false);
+  expect(glossaryUrls.some((s) => s.includes('llm=false'))).toBe(true);
+
+  // "More documents" header link opens the Content tab with the same text preserved.
+  const moreDocs = results.getByRole('link', { name: 'More documents' });
+  await expect(moreDocs).toBeVisible();
+  await moreDocs.click();
+  await expect(tab(page, 'content')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#heuresis-input')).toHaveValue('settings');
+  await expect(page.locator('#heuresis-input')).toBeFocused();
+  await expect(results.locator('li[role="option"]', { hasText: 'Settings doc ' })).toHaveCount(5);
+});
+
+test('All tab omits empty record and glossary groups without switching mode, and still shows Documents when no record matches (#321)', async ({ page }, testInfo) => {
+  await open(page, testInfo, {
+    features: 'search ask glossary jump heuresis',
+    state: { layout: 'grouped' },
+    entities: [],
+    searchGroups: [{ key: 'content', label: 'Content', count: 2, items: [
+      { id: 1, title: 'Annexation petition', snippet: 'Filed in 2019', url: '/content/1', channel: 'solr' },
+      { id: 2, title: 'County boundaries', snippet: 'Map annex', url: '/content/2', channel: 'solr' },
+    ] }],
+    // Uncurated LLM fallback with empty entries[] must not render as a Glossary group on All.
+    glossaryAnswer: { query: 'zqxjv', source: 'llm', entries: [], llmDefinition: 'Model guess' },
+  });
+
+  await page.keyboard.press('Control+K');
+  await page.locator('#heuresis-input').fill('zqxjv');
+
+  const headers = page.locator('#command-palette-results .oc-group-toggle');
+  await expect(headers).toHaveCount(1);
+  await expect(headers.first()).toContainText('Documents');
+  await expect(tab(page, 'all')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#command-palette-results')).not.toContainText('Model guess');
+
+  const options = page.locator('#command-palette-results li[role="option"]');
+  await expect(options).toHaveCount(4); // 2 documents + Ask + Web
+  await expect(options.nth(0)).toContainText('Annexation petition');
+  await expect(page.locator('#heuresis-input')).toHaveAttribute('aria-activedescendant', 'command-palette-row-0');
+});
+
+test('All tab parallel Documents arrival does not move an active record row (#321)', async ({ page }, testInfo) => {
+  const forums = [
+    { type: 'FORUM', id: 1, title: 'Alpha forum one', route: '/forums/1', group: 'PLACE' },
+    { type: 'FORUM', id: 2, title: 'Alpha forum two', route: '/forums/2', group: 'PLACE' },
+  ];
+  await open(page, testInfo, {
+    features: 'search ask jump heuresis',
+    entities: forums,
+    searchDelayMs: 450,
+    searchGroups: [{ key: 'content', label: 'Documents', count: 1, items: [{ title: 'Alpha late document', snippet: 'Late arrival', url: '/content/99', channel: 2 }] }],
+  });
+
+  await page.keyboard.press('Control+K');
+  await page.locator('#heuresis-input').fill('alpha');
+  await expect(page.locator('#command-palette-results li[role="option"]', { hasText: 'Alpha forum two' })).toHaveCount(1);
+  await expect(page.locator('#command-palette-results')).not.toContainText('Alpha late document');
+
+  // User moves highlight down to the second forum before Documents arrives.
+  await page.keyboard.press('ArrowDown');
+  const activeText = () => page.locator('#heuresis-input').getAttribute('aria-activedescendant')
+    .then((id) => (id ? page.locator('#' + id).innerText() : ''));
+  expect(await activeText()).toContain('Alpha forum two');
+
+  // Documents arrives in parallel and renders below without moving the active row.
+  await expect(page.locator('#command-palette-results li[role="option"]', { hasText: 'Alpha late document' })).toHaveCount(1);
+  expect(await activeText()).toContain('Alpha forum two');
+});
+
+test('All tab gives up after 1.5 s on a slow search and drops only Documents on a failing search, leaving records unchanged (#321)', async ({ page }, testInfo) => {
+  const forums = [
+    { type: 'FORUM', id: 1, title: 'Alpha forum', route: '/forums/1', group: 'PLACE' },
+  ];
+  // 1) Slow search (> 1.5 s): aborted/dropped after 1.5 s, records untouched.
+  await open(page, testInfo, {
+    features: 'search ask jump heuresis',
+    state: { layout: 'grouped' },
+    entities: forums,
+    searchDelayMs: 2200,
+    searchGroups: [{ key: 'content', label: 'Documents', count: 1, items: [{ title: 'Too-slow document', snippet: 'Missed budget', url: '/content/88', channel: 2 }] }],
+  });
+
+  await page.keyboard.press('Control+K');
+  await page.locator('#heuresis-input').fill('alpha');
+  await expect(page.locator('#command-palette-results li[role="option"]', { hasText: 'Alpha forum' })).toHaveCount(1);
+  await page.waitForTimeout(2500); // past both the 1.5 s budget and the 2.2 s mock delay
+  await expect(page.locator('#command-palette-results li[role="option"]', { hasText: 'Alpha forum' })).toHaveCount(1);
+  await expect(page.locator('#command-palette-results')).not.toContainText('Too-slow document');
+  await expect(page.locator('#command-palette-results .oc-group-toggle', { hasText: 'Documents' })).toHaveCount(0);
+
+  // 2) Failing search (HTTP 500): drops only Documents, no unavailable banner on All, records untouched.
+  await page.unrouteAll();
+  await open(page, testInfo, {
+    features: 'search ask jump heuresis',
+    state: { layout: 'grouped' },
+    entities: forums,
+    searchStatus: 500,
+  });
+  await page.keyboard.press('Control+K');
+  await page.locator('#heuresis-input').fill('alpha');
+  await expect(page.locator('#command-palette-results li[role="option"]', { hasText: 'Alpha forum' })).toHaveCount(1);
+  await page.waitForTimeout(450);
+  await expect(page.locator('#command-palette-results li[role="option"]', { hasText: 'Alpha forum' })).toHaveCount(1);
+  await expect(page.locator('#command-palette-results .oc-group-toggle', { hasText: 'Documents' })).toHaveCount(0);
+  await expect(page.locator('#command-palette-results')).not.toContainText('Search is unavailable');
+});
+
+test('All tab explicit Ask and Web rows switch to those tabs with the query preserved (#321)', async ({ page }, testInfo) => {
+  const { calls, bodies } = await open(page, testInfo, {
+    features: 'search ask jump heuresis',
+    entities: [],
+    searchGroups: [],
+  });
+
+  await page.keyboard.press('Control+K');
+  await page.locator('#heuresis-input').fill('settings');
+  const askRow = page.locator('#command-palette-results li[role="option"]', { hasText: "Ask about 'settings'" });
+  const webRow = page.locator('#command-palette-results li[role="option"]', { hasText: "Search the web for 'settings'" });
+  await expect(askRow).toHaveCount(1);
+  await expect(webRow).toHaveCount(1);
+  expect(calls.filter((c) => c.includes('/api/agent'))).toEqual([]);
+  expect(bodies.some((b) => b.web)).toBe(false);
+
+  // Clicking "Ask about 'settings'" switches to the Ask tab with 'settings' kept; still no LLM call until Enter on Ask.
+  await askRow.click();
+  await expect(tab(page, 'ask')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#heuresis-input')).toHaveValue('settings');
+  await expect(page.locator('#command-palette-results li[role="option"]')).toContainText('Ask: settings');
+  expect(calls.filter((c) => c.includes('/api/agent'))).toEqual([]);
+
+  // Back to All, then activate "Search the web for 'settings'" -> switches to the Web tab and runs web:true there.
+  await tab(page, 'all').click();
+  await expect(webRow).toHaveCount(1);
+  await webRow.click();
+  await expect(tab(page, 'web')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#heuresis-input')).toHaveValue('settings');
+  await expect(page.locator('#command-palette-results li[role="option"]').first()).toContainText('Settings on the web');
+  expect(bodies.some((b) => b.web === true)).toBe(true);
 });

@@ -191,7 +191,11 @@ corpusminder has. They are **off unless the input opts in**:
   links `oconeco/css/heuresis.css`; renders the viewer's saved `panelStates['heuresis']` as JSON in
   `data-heuresis-state` on the input (fields `leftPx`, `topPx`, `widthPx`, `heightPx`, `tab`, `semantic`; absent = centred
   on All); and, to save it, has `<meta name="oconeco-panel-prefs-url">` whose PUT handler stores the new
-  `PanelState` fields (reject `!update.isValid` with a 400). Without the meta nothing is saved.
+  `PanelState` fields (reject `!update.isValid` with a 400). Without the meta nothing is saved. On queries of 2+ characters,
+  Heuresis's **All** tab shows every opted-in group in fixed order (#321): Places & Content records, top 3 Documents from
+  `POST /api/v1/query/omnibar` (parallel, 1.5 s timeout, `"More documents"` header link to Content), top 1–2 Glossary concept
+  entries (`GET /api/v1/glossary?q=…&llm=false` when `glossary` is enabled), and explicit `"Ask about '<q>'"` /
+  `"Search the web for '<q>'"` rows that switch to those tabs.
 - `data-omnibar-storage-key`: the sessionStorage key of the payload cache. Absent keeps
   `corpusminder.nav.palette.v1`.
 - **corpusminder turns the three modes on** by adding `data-omnibar-features="search ask jump"` (not `browse`) to the

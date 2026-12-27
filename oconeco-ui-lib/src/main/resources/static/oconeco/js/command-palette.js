@@ -189,8 +189,10 @@
         return prefixes;
     }
 
-    // Heuresis (working title, docs/proposals/2026-11-30-omnibar-tabs.md, build step 1): the omnibar as a
-    // floating dialog with tabs. All = auto mode (lists only, never switches to Ask by itself, Q5), Places =
+    // Heuresis (working title, docs/proposals/2026-11-30-omnibar-tabs.md, build step 1; issue #321): the omnibar as a
+    // floating dialog with tabs. All shows every group the app opted into on queries of 2+ characters (Places & Content
+    // records, top 3 Documents from omnibar search with a 1.5 s cap, top 1-2 Glossary concept entries, and explicit
+    // Ask / Web tab-switch rows -- never either/or and never auto-running Ask or Web). Places =
     // Command frozen (`only: 'places'`: screens, actions and the container records, issue #232), Content =
     // Search frozen (the omnibar search endpoint; `#` lands here; the content-kind records are added under it),
     // Ask = Ask frozen. The old Records tab is gone: its kinds split between Places and Content (`g f`/`g t`/...
@@ -782,6 +784,24 @@
     var searchSeq = 0; // a response for an older query never lands over a newer one
     var autoVerdict = null; // 'search' | 'command' | 'ask' | null: what auto mode concluded for the current query
 
+    // --- Heuresis All-tab parallel Documents & Glossary previews (issue #321) ---
+    // Kept separate from the Content tab's Search state and the Glossary tab's Enter-only state so switching tabs
+    // never leaks rows, error banners, or stale responses across tabs.
+    var allExtrasQuery = '';
+    var allDocRows = [];
+    var allDocFragmentId = null;
+    var allDocsStatus = 'idle'; // idle | pending | ok | dropped
+    var allDocsTimer = null;
+    var allDocsTimeout = null;
+    var allDocsAbort = null;
+    var allDocsSeq = 0;
+    var allGlossaryRows = [];
+    var allGlossaryStatus = 'idle'; // idle | pending | ok | dropped
+    var allGlossaryTimer = null;
+    var allGlossaryTimeout = null;
+    var allGlossaryAbort = null;
+    var allGlossarySeq = 0;
+
     // --- Glossary mode (oconeco-ui issue #158; corpusminder-spring PR #3775, issue #2350) ---
     // GET /api/v1/glossary?q=term answers {query, source: concepts|llm|none, entries[], llmDefinition, llmNotice, notice}.
     // Enter runs it, never a keystroke: when no concept matches the server makes one LLM call on the viewer's quota.
@@ -1039,6 +1059,91 @@
             path: '/fragments/' + encodeURIComponent(String(fragmentId)) + '/pick',
             body: { kind: result.kind === 'discover' ? 'discover' : 'search-row', ref: result.item.route || null }
         };
+    }
+
+    // Heuresis All tab (issue #321): caps and pure extractors for Documents, Glossary, and explicit Ask/Web rows.
+    var ALL_DOCUMENTS_CAP = 3;
+    var ALL_DOCUMENTS_TIMEOUT_MS = 1500;
+    var ALL_GLOSSARY_CAP = 2;
+
+    /** Top [max] document rows from an `/api/v1/query/omnibar` response; omits external web and non-document groups. */
+    function extractAllDocuments(answer, max) {
+        var cap = typeof max === 'number' && max > 0 ? max : ALL_DOCUMENTS_CAP;
+        var groups = answer && Array.isArray(answer.groups) ? answer.groups : [];
+        var rows = [];
+        for (var g = 0; g < groups.length && rows.length < cap; g++) {
+            var group = groups[g];
+            if (!group) {
+                continue;
+            }
+            var gk = String(group.key || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
+            if (gk !== 'content' && gk !== 'document' && gk !== 'documents') {
+                continue;
+            }
+            var items = Array.isArray(group.items) ? group.items : [];
+            for (var i = 0; i < items.length && rows.length < cap; i++) {
+                var item = items[i];
+                if (!item || typeof item !== 'object' || !item.title) {
+                    continue;
+                }
+                var route = item.url !== undefined ? item.url : (item.route || null);
+                rows.push({
+                    kind: 'search',
+                    item: {
+                        id: item.id !== undefined && item.id !== null ? item.id : null,
+                        title: item.title,
+                        snippet: item.snippet || null,
+                        route: route,
+                        channel: item.channel,
+                        group: 'document',
+                        type: item.type || 'document',
+                        domain: item.domain || null,
+                        code: item.code || null
+                    }
+                });
+            }
+        }
+        return rows;
+    }
+
+    /** Top [max] curated concept entries from a `GET /api/v1/glossary` response; never returns an LLM fallback block. */
+    function extractAllGlossary(answer, max) {
+        var cap = typeof max === 'number' && max > 0 ? max : ALL_GLOSSARY_CAP;
+        var entries = answer && Array.isArray(answer.entries) ? answer.entries : [];
+        var rows = [];
+        for (var i = 0; i < entries.length && rows.length < cap; i++) {
+            var entry = entries[i];
+            if (!entry || typeof entry !== 'object' || !entry.label) {
+                continue;
+            }
+            rows.push({
+                kind: 'glossary',
+                item: {
+                    title: entry.label + (entry.hierarchy ? ' · ' + entry.hierarchy : ''),
+                    snippet: entry.definition || null,
+                    summary: entry.definition || '',
+                    route: entry.url || null,
+                    type: entry.type || 'concept'
+                }
+            });
+        }
+        return rows;
+    }
+
+    /** Explicit Ask and Web tab-switch rows shown at the bottom of All for queries of 2+ characters (issue #321). */
+    function allTabShortcuts(query, hasAsk, hasSearch) {
+        var q = String(query || '').trim();
+        if (q.length < 2) {
+            return [];
+        }
+        var rows = [];
+        if (hasAsk) {
+            rows.push({ kind: 'tab', item: { tab: 'ask', title: "Ask about '" + q + "'", summary: 'Switch to the Ask tab', query: q } });
+        }
+        if (hasSearch) {
+            rows.push({ kind: 'tab', item: { tab: 'web', title: "Search the web for '" + q + "'", summary: 'Switch to the Web tab', query: q } });
+        }
+        return rows;
     }
     // END search
 
@@ -1311,6 +1416,7 @@
         heuresisOnly = null; // a mode change (prefix, Ctrl+J, another tab) leaves the Records tab
         cancelRecordRequest();
         cancelSearch();
+        resetAllExtras();
         cancelRecentTab();
         resetGlossary();
         updateModeChip();
@@ -1634,7 +1740,10 @@
         if (result.kind === 'more') {
             return 'more:' + result.item.bucket;
         }
-        if (result.kind === 'search' || result.kind === 'discover') {
+        if (result.kind === 'tab') {
+            return 'tab:' + result.item.tab;
+        }
+        if (result.kind === 'search' || result.kind === 'discover' || result.kind === 'glossary') {
             return result.kind + ':' + result.item.route + ':' + result.item.title;
         }
         return result.kind === 'screen' || result.kind === 'action' || result.kind === 'web'
@@ -1838,7 +1947,27 @@
                 : screenRows.concat(actionRows, recordRows);
         }
         var webQuery = input ? input.value.trim() : '';
-        if (searchInWebOn(searchInList) && webQuery !== '' && !shorthandActive && heuresisOnly === null) {
+        var onAll = isHeuresisAllTab();
+        if (onAll && webQuery.length >= ENTITY_MIN_CHARS) {
+            if (features.search && allDocsStatus === 'ok') {
+                allDocRows.forEach(function (docRow) {
+                    currentResults.push(docRow);
+                    if (currentSections) { currentSections.push('DOCUMENTS'); }
+                });
+            }
+            if (features.glossary && allGlossaryStatus === 'ok') {
+                allGlossaryRows.forEach(function (glRow) {
+                    currentResults.push(glRow);
+                    if (currentSections) { currentSections.push('GLOSSARY'); }
+                });
+            }
+            allTabShortcuts(webQuery, features.ask, features.search).forEach(function (scRow) {
+                currentResults.push(scRow);
+                if (currentSections) { currentSections.push('SHORTCUT'); }
+            });
+        }
+        if (searchInWebOn(searchInList) && webQuery !== '' && !shorthandActive && heuresisOnly === null
+            && !(onAll && features.search && webQuery.length >= ENTITY_MIN_CHARS)) {
             // Hand-off only (oconeco-ui#172): the row opens Discover; the palette never asks a web engine itself.
             currentResults.push({ kind: 'web', item: { id: 'web-handoff', name: 'Search the web in Discover', summary: 'Opens Discover with "' + webQuery + '"', sectionName: 'Web', route: webHandoffUrl(webQuery) } });
             if (currentSections) { currentSections.push('WEB'); }
@@ -1853,13 +1982,29 @@
             }
         }
         if (nextIndex === -1 && previousKey !== null && previousKey.indexOf('more:') === 0 && currentResults.length > 0) {
-            nextIndex = currentResults.length - 1; // the Load more row used up its rows: stay at the end of the list, not back at the top
+            var exhaustedBucket = previousKey.slice(5);
+            if (currentSections) {
+                for (var b = currentResults.length - 1; b >= 0; b--) {
+                    if (currentSections[b] === exhaustedBucket) {
+                        nextIndex = b;
+                        break;
+                    }
+                }
+            }
+            if (nextIndex === -1) {
+                nextIndex = currentResults.length - 1; // the Load more row used up its rows: stay at the end of the list, not back at the top
+            }
         }
         var pendingShorthand = shorthandActive && recordsStatus === 'pending';
+        // On All, while parallel lookups are still in flight and no matched row has arrived yet (only the
+        // explicit Ask/Web tab-switch shortcuts sit at the bottom), wait before auto-highlighting a shortcut
+        // so the highlight lands once on the first matched row and never jumps.
+        var anyAllPending = onAll && (recordsStatus === 'pending' || allDocsStatus === 'pending' || allGlossaryStatus === 'pending');
+        var onlyShortcutsSoFar = anyAllPending && !currentResults.some(function (r) { return r.kind !== 'tab'; });
         // A highlighted group header is a manual highlight too: with no row selected (its group is
         // collapsed) a late refresh must not auto-pick a row and drop the header (issue #233).
         var headerHeld = activeHeaderKey !== null && !autoActive;
-        if (nextIndex === -1 && currentResults.length > 0 && !pendingShorthand && !headerHeld) {
+        if (nextIndex === -1 && currentResults.length > 0 && !pendingShorthand && !onlyShortcutsSoFar && !headerHeld) {
             nextIndex = 0;
             autoActive = true;
         }
@@ -2193,7 +2338,7 @@
         }
     }
 
-    function createGroupHeader(label, key, labelHasCount) {
+    function createGroupHeader(label, key, labelHasCount, action) {
         var header = document.createElement('li');
         header.setAttribute('role', 'presentation'); // not an option: never focusable or selectable
         header.className = 'px-4 pt-2 pb-1 text-[11px] uppercase tracking-wide text-ink-muted border-t border-hairline';
@@ -2204,7 +2349,7 @@
         button.type = 'button';
         button.className = 'oc-group-toggle';
         button.id = 'command-palette-group-toggle-' + (++groupSeq);
-        button.style.cssText = 'display:flex;align-items:center;gap:.35rem;width:100%;padding:0;margin:0;border:0;'
+        button.style.cssText = 'display:flex;align-items:center;gap:.35rem;flex:1;min-width:0;padding:0;margin:0;border:0;'
             + 'background:none;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer';
         var chevron = document.createElement('span');
         chevron.setAttribute('aria-hidden', 'true');
@@ -2212,6 +2357,21 @@
         button.appendChild(chevron);
         button.appendChild(text);
         header.appendChild(button);
+        if (action && action.label && typeof action.onClick === 'function') {
+            var link = document.createElement('a');
+            link.href = action.href || '#';
+            link.className = 'heuresis-group-link';
+            link.textContent = action.label;
+            if (action.dataAttr) {
+                link.setAttribute(action.dataAttr, '');
+            }
+            link.addEventListener('mousedown', function (event) { event.preventDefault(); });
+            link.addEventListener('click', function (event) {
+                event.preventDefault();
+                action.onClick();
+            });
+            header.appendChild(link);
+        }
         header.dataset.groupKey = key;
         header.dataset.groupLabel = label;
         header.dataset.groupHasCount = labelHasCount ? '1' : '';
@@ -2416,8 +2576,8 @@
      * the stable name the state is remembered under (defaults to [label]); pass it when [label] already ends
      * in a count ("Content (8+)") so a collapsed header does not add a second one.
      */
-    function appendGroup(label, key) {
-        resultsList.appendChild(createGroupHeader(label, key === undefined ? label : key, key !== undefined));
+    function appendGroup(label, key, action) {
+        resultsList.appendChild(createGroupHeader(label, key === undefined ? label : key, key !== undefined, action));
         var groupWrapper = document.createElement('li');
         groupWrapper.setAttribute('role', 'presentation');
         var group = document.createElement('ul');
@@ -2801,12 +2961,18 @@
             appendSignedOutNotice(); // before any row, so an expired session never reads as "No matches."
         }
 
-        var hasQuery = input.value.trim() !== '';
-        var searchesRecords = shorthandActive || (entityJumpEnabled && hasQuery && input.value.trim().length >= ENTITY_MIN_CHARS);
+        var trimmedQuery = input.value.trim();
+        var hasQuery = trimmedQuery !== '';
+        var onAll = isHeuresisAllTab();
+        var searchesRecords = shorthandActive || (entityJumpEnabled && hasQuery && trimmedQuery.length >= ENTITY_MIN_CHARS);
+        var searchesAllDocs = onAll && features.search && trimmedQuery.length >= ENTITY_MIN_CHARS;
+        var searchesAllGlossary = onAll && features.glossary && trimmedQuery.length >= ENTITY_MIN_CHARS && trimmedQuery.length <= GLOSSARY_MAX_CHARS;
         // "Nothing to show yet" (blank query, no recent picks) is not "No matches" (issue #876
-        // self-review); and while a records request is still pending the verdict isn't in, so the
-        // empty message waits for it rather than flashing "No matches." and then filling in.
-        var settled = !searchesRecords || (recordsStatus !== 'pending' && recordsStatus !== 'idle');
+        // self-review); and while a records/documents/glossary request is still pending the verdict isn't in,
+        // so the empty message waits for it rather than flashing "No matches." and then filling in.
+        var settled = (!searchesRecords || (recordsStatus !== 'pending' && recordsStatus !== 'idle'))
+            && (!searchesAllDocs || (allDocsStatus !== 'pending' && allDocsStatus !== 'idle'))
+            && (!searchesAllGlossary || (allGlossaryStatus !== 'pending' && allGlossaryStatus !== 'idle'));
         emptyState.classList.toggle('hidden', currentResults.length > 0 || !hasQuery || !settled || signedOut);
         emptyState.textContent = recordsStatus === 'ok' || recordsStatus === 'partial'
             ? 'No matching screens or records.'
@@ -2821,11 +2987,52 @@
         var recordsGroup = null;
         var actionsGroup = null;
         var plannedGroups = {};
-        // Where a planned row goes: its group's list in the grouped layout, else straight into the results (null = legacy list).
+        var shortcutRuleDrawn = false;
+        var unavailableDrawn = false;
+        function maybeAppendRecordsUnavailable() {
+            if (unavailableDrawn || !searchesRecords || recordsStatus !== 'unavailable') {
+                return;
+            }
+            unavailableDrawn = true;
+            // Muted, never an alert: the screens above and groups below stay fully usable (design 4.5).
+            var muted = document.createElement('li');
+            muted.setAttribute('role', 'presentation');
+            muted.className = 'px-4 py-2 text-xs text-ink-muted';
+            muted.textContent = shorthandActive ? 'Record jump unavailable' : 'Record search unavailable';
+            resultsList.appendChild(muted);
+        }
+        // Where a planned row goes: its group's list in the grouped layout (or All's Documents/Glossary bands),
+        // else straight into the results (null = legacy list).
         function plannedBox(index) {
             var section = currentSections ? currentSections[index] : null;
             if (!section) {
                 return null;
+            }
+            if (section === 'DOCUMENTS') {
+                maybeAppendRecordsUnavailable();
+                if (!plannedGroups.DOCUMENTS) {
+                    plannedGroups.DOCUMENTS = appendGroup('Documents', 'Documents', {
+                        label: 'More documents',
+                        href: '#heuresis-tab-content',
+                        dataAttr: 'data-more-documents',
+                        onClick: function () {
+                            chooseHeuresisTab('content');
+                            if (input) {
+                                input.focus();
+                            }
+                        }
+                    });
+                    decorateKindHeader(plannedGroups.DOCUMENTS, 'document');
+                }
+                return plannedGroups.DOCUMENTS;
+            }
+            if (section === 'GLOSSARY') {
+                maybeAppendRecordsUnavailable();
+                if (!plannedGroups.GLOSSARY) {
+                    plannedGroups.GLOSSARY = appendGroup('Glossary');
+                    decorateKindHeader(plannedGroups.GLOSSARY, 'concept');
+                }
+                return plannedGroups.GLOSSARY;
             }
             if (currentLayout() !== 'grouped' || (section !== 'PLACE' && section !== 'CONTENT')) {
                 return resultsList;
@@ -2846,6 +3053,28 @@
                 box.appendChild(moreLi);
                 return;
             }
+            if (result.kind === 'search' || result.kind === 'glossary') {
+                var docLi = createSearchRow(result, index);
+                decorateKindRow(docLi, result.item, false);
+                bindRow(docLi, result, index);
+                (box || resultsList).appendChild(docLi);
+                return;
+            }
+            if (result.kind === 'tab') {
+                maybeAppendRecordsUnavailable();
+                if (!shortcutRuleDrawn && index > 0) {
+                    var rule = document.createElement('li');
+                    rule.setAttribute('role', 'presentation');
+                    rule.className = 'border-t border-line-strong';
+                    resultsList.appendChild(rule);
+                    shortcutRuleDrawn = true;
+                }
+                var tabLi = createSearchRow(result, index);
+                tabLi.dataset.allTabShortcut = result.item.tab;
+                bindRow(tabLi, result, index);
+                resultsList.appendChild(tabLi);
+                return;
+            }
             if (result.kind === 'action') {
                 var actionLi = createActionRow(result.item, index);
                 bindRow(actionLi, result, index);
@@ -2858,6 +3087,7 @@
                 return;
             }
             if (result.kind === 'web') {
+                maybeAppendRecordsUnavailable();
                 var webLi = createScreenRow(result.item, index);
                 webLi.dataset.webHandoff = '';
                 bindRow(webLi, result, index);
@@ -2897,14 +3127,7 @@
             recordsGroup.appendChild(recordLi);
         });
 
-        if (searchesRecords && recordsStatus === 'unavailable') {
-            // Muted, never an alert: the screens above stay fully usable (design 4.5).
-            var muted = document.createElement('li');
-            muted.setAttribute('role', 'presentation');
-            muted.className = 'px-4 py-2 text-xs text-ink-muted';
-            muted.textContent = shorthandActive ? 'Record jump unavailable' : 'Record search unavailable';
-            resultsList.appendChild(muted);
-        }
+        maybeAppendRecordsUnavailable();
 
         if (statusEl) {
             statusEl.textContent = recordResults.length > 0
@@ -2973,6 +3196,13 @@
         }
         if (result.kind === 'more') {
             loadMore(result.item.bucket); // Enter and a click on a Load more row fetch rows, never navigate
+            return;
+        }
+        if (result.kind === 'tab') {
+            chooseHeuresisTab(result.item.tab);
+            if (input) {
+                input.focus();
+            }
             return;
         }
         if (result.kind === 'ask') {
@@ -3259,11 +3489,16 @@
     // the navigation that follows, no retry, never blocks or surfaces an error. The server accepts one pick per
     // fragment (a second is a 404), so the id is spent here.
     function reportPick(result) {
-        var report = pickReport(result, searchFragmentId);
+        var activeFragmentId = currentMode === 'search' ? searchFragmentId : allDocFragmentId;
+        var report = pickReport(result, activeFragmentId);
         if (!report) {
             return;
         }
-        searchFragmentId = null;
+        if (currentMode === 'search') {
+            searchFragmentId = null;
+        } else {
+            allDocFragmentId = null;
+        }
         var headers = Object.assign({ 'Content-Type': 'application/json' }, csrfHeaders());
         try {
             fetch(SEARCH_ENDPOINT + report.path, { method: 'POST', headers: headers, credentials: 'same-origin', body: JSON.stringify(report.body), keepalive: true })
@@ -3290,8 +3525,12 @@
         var left = document.createElement('div');
         left.className = 'min-w-0 flex flex-col';
         var title = document.createElement('div');
-        title.className = result.kind === 'discover' || result.kind === 'ask' || result.kind === 'define' ? 'text-accent font-medium truncate' : 'text-ink font-medium truncate';
-        appendHighlighted(title, result.item.title, currentQueryText(), TITLE_WINDOW);
+        title.className = result.kind === 'discover' || result.kind === 'ask' || result.kind === 'define' || result.kind === 'tab' ? 'text-accent font-medium truncate' : 'text-ink font-medium truncate';
+        if (result.kind === 'tab') {
+            title.textContent = result.item.title;
+        } else {
+            appendHighlighted(title, result.item.title, currentQueryText(), TITLE_WINDOW);
+        }
         if (result.item.code) {
             var codeLine = document.createElement('div');
             codeLine.className = 'min-w-0 flex items-center gap-2';
@@ -3637,6 +3876,214 @@
         }, ENTITY_DEBOUNCE_MS);
     }
 
+    function isHeuresisAllTab() {
+        return heuresisOn && !frozen && currentMode === 'command' && heuresisOnly === null;
+    }
+
+    function cancelAllDocuments() {
+        if (allDocsTimer !== null) {
+            clearTimeout(allDocsTimer);
+            allDocsTimer = null;
+        }
+        if (allDocsTimeout !== null) {
+            clearTimeout(allDocsTimeout);
+            allDocsTimeout = null;
+        }
+        if (allDocsAbort !== null) {
+            allDocsAbort.abort();
+            allDocsAbort = null;
+        }
+        allDocsSeq++;
+    }
+
+    function cancelAllGlossary() {
+        if (allGlossaryTimer !== null) {
+            clearTimeout(allGlossaryTimer);
+            allGlossaryTimer = null;
+        }
+        if (allGlossaryTimeout !== null) {
+            clearTimeout(allGlossaryTimeout);
+            allGlossaryTimeout = null;
+        }
+        if (allGlossaryAbort !== null) {
+            allGlossaryAbort.abort();
+            allGlossaryAbort = null;
+        }
+        allGlossarySeq++;
+    }
+
+    function resetAllExtras() {
+        cancelAllDocuments();
+        cancelAllGlossary();
+        allExtrasQuery = '';
+        allDocRows = [];
+        allDocFragmentId = null;
+        allDocsStatus = 'idle';
+        allGlossaryRows = [];
+        allGlossaryStatus = 'idle';
+    }
+
+    function fetchAllDocuments(query, mine) {
+        var body = buildSearchBody(searchScope(document.body ? document.body.dataset : null), query, false, false);
+        var headers = Object.assign({ 'Content-Type': 'application/json' }, csrfHeaders());
+        var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        allDocsAbort = controller;
+        var timedOut = false;
+        allDocsTimeout = setTimeout(function () {
+            allDocsTimeout = null;
+            if (mine !== allDocsSeq || !isOpen || !isHeuresisAllTab()) {
+                return;
+            }
+            timedOut = true;
+            if (controller) {
+                controller.abort();
+            }
+            allDocsAbort = null;
+            allDocRows = [];
+            allDocFragmentId = null;
+            allDocsStatus = 'dropped';
+            rebuildResults();
+            renderResults();
+        }, ALL_DOCUMENTS_TIMEOUT_MS);
+        var init = { method: 'POST', headers: headers, credentials: 'same-origin', body: JSON.stringify(body) };
+        if (controller) {
+            init.signal = controller.signal;
+        }
+        fetch(SEARCH_ENDPOINT, init)
+            .then(function (response) {
+                if (!response.ok) {
+                    throw requestError('omnibar all documents ', SEARCH_ENDPOINT, response.status);
+                }
+                return response.json();
+            })
+            .then(function (answer) {
+                if (mine !== allDocsSeq || timedOut || !isOpen || !isHeuresisAllTab()) {
+                    return;
+                }
+                if (allDocsTimeout !== null) {
+                    clearTimeout(allDocsTimeout);
+                    allDocsTimeout = null;
+                }
+                allDocsAbort = null;
+                allDocRows = extractAllDocuments(answer, ALL_DOCUMENTS_CAP);
+                allDocFragmentId = typeof (answer && answer.fragmentId) === 'number' ? answer.fragmentId : null;
+                allDocsStatus = 'ok';
+                rebuildResults();
+                renderResults();
+            })
+            .catch(function (e) {
+                var aborted = e && e.name === 'AbortError';
+                if (!aborted && !timedOut) {
+                    noteFailure(SEARCH_ENDPOINT, failureStatus(e));
+                }
+                if (mine !== allDocsSeq || timedOut || !isOpen || !isHeuresisAllTab() || aborted) {
+                    return;
+                }
+                if (allDocsTimeout !== null) {
+                    clearTimeout(allDocsTimeout);
+                    allDocsTimeout = null;
+                }
+                allDocsAbort = null;
+                allDocRows = [];
+                allDocFragmentId = null;
+                allDocsStatus = 'dropped';
+                rebuildResults();
+                renderResults();
+            });
+    }
+
+    function fetchAllGlossary(query, mine) {
+        var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        allGlossaryAbort = controller;
+        var timedOut = false;
+        allGlossaryTimeout = setTimeout(function () {
+            allGlossaryTimeout = null;
+            if (mine !== allGlossarySeq || !isOpen || !isHeuresisAllTab()) {
+                return;
+            }
+            timedOut = true;
+            if (controller) {
+                controller.abort();
+            }
+            allGlossaryAbort = null;
+            allGlossaryRows = [];
+            allGlossaryStatus = 'dropped';
+            rebuildResults();
+            renderResults();
+        }, ALL_DOCUMENTS_TIMEOUT_MS);
+        var init = { method: 'GET', headers: { 'Accept': 'application/json' }, credentials: 'same-origin' };
+        if (controller) {
+            init.signal = controller.signal;
+        }
+        fetch(GLOSSARY_ENDPOINT + '?q=' + encodeURIComponent(query) + '&llm=false', init)
+            .then(function (response) {
+                if (!response.ok) {
+                    throw requestError('all glossary ', GLOSSARY_ENDPOINT, response.status);
+                }
+                return response.json();
+            })
+            .then(function (answer) {
+                if (mine !== allGlossarySeq || timedOut || !isOpen || !isHeuresisAllTab()) {
+                    return;
+                }
+                if (allGlossaryTimeout !== null) {
+                    clearTimeout(allGlossaryTimeout);
+                    allGlossaryTimeout = null;
+                }
+                allGlossaryAbort = null;
+                allGlossaryRows = extractAllGlossary(answer, ALL_GLOSSARY_CAP);
+                allGlossaryStatus = 'ok';
+                rebuildResults();
+                renderResults();
+            })
+            .catch(function (e) {
+                var aborted = e && e.name === 'AbortError';
+                if (!aborted && !timedOut) {
+                    noteFailure(GLOSSARY_ENDPOINT, failureStatus(e));
+                }
+                if (mine !== allGlossarySeq || timedOut || !isOpen || !isHeuresisAllTab() || aborted) {
+                    return;
+                }
+                if (allGlossaryTimeout !== null) {
+                    clearTimeout(allGlossaryTimeout);
+                    allGlossaryTimeout = null;
+                }
+                allGlossaryAbort = null;
+                allGlossaryRows = [];
+                allGlossaryStatus = 'dropped';
+                rebuildResults();
+                renderResults();
+            });
+    }
+
+    function scheduleAllExtras(query) {
+        if (!isHeuresisAllTab() || query.length < ENTITY_MIN_CHARS) {
+            resetAllExtras();
+            return;
+        }
+        if (query === allExtrasQuery) {
+            return;
+        }
+        resetAllExtras();
+        allExtrasQuery = query;
+        if (features.search) {
+            var docSeq = allDocsSeq;
+            allDocsStatus = 'pending';
+            allDocsTimer = setTimeout(function () {
+                allDocsTimer = null;
+                fetchAllDocuments(query, docSeq);
+            }, ENTITY_DEBOUNCE_MS);
+        }
+        if (features.glossary && query.length <= GLOSSARY_MAX_CHARS) {
+            var glSeq = allGlossarySeq;
+            allGlossaryStatus = 'pending';
+            allGlossaryTimer = setTimeout(function () {
+                allGlossaryTimer = null;
+                fetchAllGlossary(query, glSeq);
+            }, ENTITY_DEBOUNCE_MS);
+        }
+    }
+
     /**
      * Recomputes and re-renders Command mode's results from the current input value. The letter
      * grammar is gated on `entityJumpEnabled` here, not just in [scheduleShorthand] (issue #1367):
@@ -3644,9 +4091,10 @@
      * typing behaves exactly as it did before #1364 ever existed (full raw text runs the ordinary
      * screens search, no jump group, no "unavailable" line).
      */
-    function recomputeCommandResults() {
+    function recomputeCommandResults(keepSelection) {
         var shorthand = parseShorthand(input.value);
         shorthandActive = !!shorthand && entityJumpEnabled;
+        var trimmed = input.value.trim();
         if (shorthandActive) {
             // Screens are scored against the text after the letter the same way an ordinary query
             // would be, so "c corpora" still lists the Corpora screen alongside the Comment jump
@@ -3655,15 +4103,19 @@
             // KDoc): matching it against free-text screen fields would be pure noise (a navigation
             // entry's description can itself mention an unrelated issue number, e.g. "issue #913").
             screenResults = ALL_DIGITS_PATTERN.test(shorthand.query) ? [] : computeResults(shorthand.query);
+            resetAllExtras();
             scheduleShorthand(shorthand);
         } else {
             screenResults = computeResults(input.value);
-            scheduleRecords(input.value.trim());
+            scheduleRecords(trimmed);
+            scheduleAllExtras(trimmed);
         }
-        // A new query starts a new list: the highlight resets to the top row, as before.
-        currentResults = [];
-        activeIndex = -1;
-        autoActive = true;
+        if (!keepSelection) {
+            // A new query starts a new list: the highlight resets to the top row, as before.
+            currentResults = [];
+            activeIndex = -1;
+            autoActive = true;
+        }
         rebuildResults();
         renderResults();
     }
@@ -3700,12 +4152,23 @@
      * so (applySearchAnswer); a query that matches a screen again flips it straight back.
      */
     function processAutoQuery() {
+        if (heuresisOn) {
+            // Issue #321: Heuresis's All tab always returns every opted-in group in fixed order
+            // (Places & Content records, top 3 Documents, top 1-2 Glossary entries, and explicit
+            // Ask/Web tab-switch rows); it never flips mode or replaces records with search.
+            autoVerdict = null;
+            if (currentMode !== 'command') {
+                currentMode = 'command';
+                updateModeChip();
+            }
+            recomputeCommandResults();
+            return;
+        }
         var value = input.value.trim();
         var shorthand = entityJumpEnabled && !!parseShorthand(input.value);
         // A question-shaped query picks Ask, whatever the screens say (issue #2302); the record-jump
         // grammar stays Command. The chip flips back on its own when the text stops being a question.
-        // Heuresis's All tab only lists (Q5): asking is the Ask tab, Ctrl+J or the `?` prefix.
-        if (features.ask && !heuresisOn && !shorthand && isQuestionShaped(value)) {
+        if (features.ask && !shorthand && isQuestionShaped(value)) {
             cancelSearch();
             cancelRecordRequest();
             autoVerdict = 'ask';
@@ -3922,6 +4385,9 @@
             return;
         }
         heuresisOnly = only;
+        if (only !== null) {
+            resetAllExtras();
+        }
         if (isOpen && currentMode === 'command') {
             recomputeCommandResults();
         }
@@ -5218,7 +5684,7 @@
         Promise.all([loadPayload(), loadRecent()]).then(function (loaded) {
             recentEntryIds = loaded[1] || [];
             if (isOpen && currentMode === 'command') {
-                recomputeCommandResults();
+                recomputeCommandResults(input.value.trim() !== '');
             } else if (isOpen && contentRecordsApply() && recordsStatus === 'idle' && input.value.trim().length >= ENTITY_MIN_CHARS) {
                 // Saved Content tab opened on a cold cache: typing before /api/nav/palette resolved ran
                 // scheduleSearch while entityJumpEnabled was still false, so start the records lookup now.
@@ -5234,6 +5700,7 @@
         isOpen = false;
         cancelRecordRequest(); // Esc/close also aborts the in-flight record request (design 4.6)
         cancelSearch(); // ... and the pending or in-flight search (issue #2150)
+        resetAllExtras();
         cancelRecentTab();
         input.setAttribute('aria-expanded', 'false');
         input.removeAttribute('aria-activedescendant');
