@@ -548,6 +548,12 @@
     };
 
     document.addEventListener('DOMContentLoaded', syncHintElements);
+    document.addEventListener('htmx:beforeCleanupElement', function (event) {
+        var el = (event.detail && event.detail.elt) || event.target;
+        if (overlayReturnFocus && el && el.contains && el.contains(overlayReturnFocus)) {
+            overlayReturnFocus = null;
+        }
+    });
 
     register({
         id: 'keymap.overlay',

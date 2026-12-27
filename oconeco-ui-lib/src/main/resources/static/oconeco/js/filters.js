@@ -197,6 +197,18 @@
         });
     });
 
+    function clearFormTimer(form) {
+        if (!timers.has(form)) return;
+        clearTimeout(timers.get(form));
+        timers.delete(form);
+    }
+    document.addEventListener('htmx:beforeCleanupElement', function (event) {
+        var el = (event.detail && event.detail.elt) || event.target;
+        if (!el) return;
+        if (el.matches && el.matches('form[data-filters-form]')) clearFormTimer(el);
+        if (el.querySelectorAll) el.querySelectorAll('form[data-filters-form]').forEach(clearFormTimer);
+    });
+
     // ---- keyboard: `f` ---------------------------------------------------------------------------
     function toggleFilters() {
         var forms = Array.prototype.filter.call(document.querySelectorAll('form[data-filters-form]'), function (form) {

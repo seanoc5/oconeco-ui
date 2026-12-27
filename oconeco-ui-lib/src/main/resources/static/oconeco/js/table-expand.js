@@ -162,6 +162,15 @@
         else table.style.removeProperty('--oc-row-max');
     }
 
+    function pushExpandLayer(tableId, rowId) {
+        if (!window.keymap) return;
+        window.keymap.pushLayer('table-expand.' + tableId, function () {
+            var live = tableId ? document.getElementById(tableId)
+                : getTables().filter(function (t) { return getState(t).expandedRowId === rowId; })[0];
+            if (live) collapse(live, rowId);
+        });
+    }
+
     function expand(table, rowId) {
         var st = getState(table);
         if (st.expandedRowId === rowId) return;
@@ -186,9 +195,7 @@
         if (btn) btn.setAttribute('aria-expanded', 'true');
 
         st.expandedRowId = rowId;
-        if (window.keymap) {
-            window.keymap.pushLayer('table-expand.' + table.id, function () { collapse(table, rowId); });
-        }
+        pushExpandLayer(table.id, rowId);
 
         if (!detailRow) {
             dataRow.dispatchEvent(new CustomEvent('table:expand', { bubbles: true, detail: { rowId: rowId } }));
@@ -600,11 +607,32 @@
     }
 
     var sizeWatcher = window.ResizeObserver ? new window.ResizeObserver(refreshAllSoon) : null;
+    var watchedTables = typeof WeakSet === 'function' ? new WeakSet() : null;
     function watchSize(table) {
-        if (table.dataset.tableExpandWatched === 'true') return;
+        if (table.dataset.tableExpandWatched === 'true' && (!watchedTables || watchedTables.has(table))) return;
         table.dataset.tableExpandWatched = 'true';
+        if (watchedTables) watchedTables.add(table);
         if (sizeWatcher) sizeWatcher.observe(table); // also fires once on observe: the first measurement
     }
+    function unwatchSize(table) {
+        if (!table || table.dataset.tableExpandWatched !== 'true') return;
+        delete table.dataset.tableExpandWatched;
+        if (watchedTables) watchedTables.delete(table);
+        if (sizeWatcher) sizeWatcher.unobserve(table);
+    }
+    // Gecko's ResizeObserver holds strong references to observed targets: unobserve detached tables
+    // before HTMX removes or swaps them out so long-lived polling pages do not retain old DOM subtrees
+    // (oconeco-ui#303). Clearing dataset.tableExpandWatched also makes HTMX's recursive child cleanup idempotent.
+    document.addEventListener('htmx:beforeCleanupElement', function (event) {
+        var el = (event.detail && event.detail.elt) || event.target;
+        if (!el) return;
+        if (el.matches && el.matches('[data-table-expand-watched="true"]')) {
+            unwatchSize(el);
+        }
+        if (el.querySelectorAll) {
+            el.querySelectorAll('[data-table-expand-watched="true"]').forEach(unwatchSize);
+        }
+    });
     if (!sizeWatcher) window.addEventListener('resize', refreshAllSoon);
     // A table inside a folded panel has no layout until the panel opens.
     document.addEventListener('oconeco:panel-toggle', refreshAllSoon);
@@ -632,6 +660,9 @@
         if (event.detail && event.detail.cacheMiss) return;
         document.querySelectorAll('[data-table-expand-bound]').forEach(function (el) {
             delete el.dataset.tableExpandBound;
+        });
+        document.querySelectorAll('[data-table-expand-watched]').forEach(function (el) {
+            if (!watchedTables || !watchedTables.has(el)) delete el.dataset.tableExpandWatched;
         });
         collapseStaleOpenRows();
         bindAllTables();
@@ -695,6 +726,12 @@
     }
 
     document.addEventListener('htmx:afterSettle', function () {
+        stateByTableId.forEach(function (st, tableId) {
+            if (st.expandedRowId !== null && tableId && !document.getElementById(tableId)) {
+                st.expandedRowId = null;
+                if (window.keymap) window.keymap.popLayer('table-expand.' + tableId);
+            }
+        });
         var last = pagerLast;
         if (!last || last.index < 0) return;
         pagerLast = { tableId: last.tableId, index: -1 }; // once per paging action, never on an unrelated swap

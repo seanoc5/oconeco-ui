@@ -152,6 +152,12 @@
     new MutationObserver(reset).observe(root, { attributes: true, attributeFilter: ['data-header'] });
     document.addEventListener('DOMContentLoaded', reset);
     window.addEventListener('load', reset);
+    document.addEventListener('htmx:beforeCleanupElement', function (event) {
+        var el = (event.detail && event.detail.elt) || event.target;
+        if (header && el && el.contains && el.contains(header)) {
+            header = null;
+        }
+    });
     reset();
 
     // Keyboard or "/" focus into a hidden header brings it back.

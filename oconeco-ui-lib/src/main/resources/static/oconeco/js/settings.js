@@ -70,8 +70,25 @@
         if (typeof MutationObserver !== 'undefined') {
             var mo = new MutationObserver(function () { syncRoot(root); });
             mo.observe(root, { childList: true, subtree: true });
+            root.__ocoSettingsMo = mo;
         }
     }
+
+    function unbindRoot(root) {
+        if (!root) return;
+        if (root.__ocoSettingsMo) {
+            root.__ocoSettingsMo.disconnect();
+            delete root.__ocoSettingsMo;
+        }
+        delete root.__ocoSettingsBound;
+    }
+
+    document.addEventListener('htmx:beforeCleanupElement', function (event) {
+        var el = (event.detail && event.detail.elt) || event.target;
+        if (!el) return;
+        if (el.matches && el.matches('[data-settings-root]')) unbindRoot(el);
+        if (el.querySelectorAll) el.querySelectorAll('[data-settings-root]').forEach(unbindRoot);
+    });
 
     function init(scope) {
         var container = scope && scope.querySelectorAll ? scope : document;

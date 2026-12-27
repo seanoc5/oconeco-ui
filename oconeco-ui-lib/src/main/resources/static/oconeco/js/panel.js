@@ -272,8 +272,17 @@
     function currentPanel() {
         var active = document.activeElement;
         var held = active && active.closest ? active.closest('[data-panel]') : null;
-        return held || (lastPanel && document.contains(lastPanel) ? lastPanel : null);
+        if (held) return held;
+        if (lastPanel && !document.contains(lastPanel)) lastPanel = null;
+        return lastPanel;
     }
+
+    document.addEventListener('htmx:beforeCleanupElement', function (event) {
+        var el = (event.detail && event.detail.elt) || event.target;
+        if (lastPanel && el && el.contains && el.contains(lastPanel)) {
+            lastPanel = null;
+        }
+    });
 
     function focusPanel(section) {
         var btn = section.querySelector('[data-panel-toggle]');

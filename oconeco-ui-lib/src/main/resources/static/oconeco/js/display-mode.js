@@ -77,6 +77,12 @@
     function reposition() { if (openMenu) position(openMenu); }
     window.addEventListener('resize', reposition);
     window.addEventListener('scroll', reposition, true);
+    document.addEventListener('htmx:beforeCleanupElement', function (event) {
+        var el = (event.detail && event.detail.elt) || event.target;
+        if (openMenu && el && el.contains && el.contains(openMenu)) {
+            openMenu = null;
+        }
+    });
 
     document.addEventListener('keydown', function (event) { // keymap-exempt: only stops Enter submitting a focused input[data-display-mode]
         if (event.key !== 'Enter') return;

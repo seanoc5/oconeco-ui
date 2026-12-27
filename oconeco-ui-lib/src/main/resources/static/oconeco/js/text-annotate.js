@@ -191,6 +191,7 @@
         if (window.keymap) { window.keymap.popLayer(LAYER); }
         if (clearSelection && window.getSelection) { window.getSelection().removeAllRanges(); }
         state.anchor = null;
+        state.container = null;
     }
 
     function params(action, note) {
@@ -435,6 +436,12 @@
             window.__textAnnotateDocWired = true;
             document.addEventListener('selectionchange', scheduleOpen);
             document.addEventListener('click', onClick);
+            document.addEventListener('htmx:beforeCleanupElement', function (evt) {
+                var el = (evt.detail && evt.detail.elt) || evt.target;
+                if (state.container && el && el.contains && el.contains(state.container)) {
+                    close(false);
+                }
+            });
         }
         if (p && !p.__taWired) {
             p.__taWired = true;
