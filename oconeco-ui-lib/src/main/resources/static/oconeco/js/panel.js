@@ -143,10 +143,14 @@
         var chrome = section.offsetHeight - body.offsetHeight; // band, borders (independent of the cap)
         var cap = WINDOW_CAP * (vh - header) - chrome;
         if (primary) {
-            // The top is measured on the document, not the scrolled view, so scrolling never changes
-            // the answer. A table that starts too near or past the window's bottom has no "space
-            // below" to fill: it keeps the 95% cap only, rather than being squashed.
+            // The top is measured in unscrolled document coordinates — adding back both window scroll
+            // and any scrolled ancestor containers (such as an outer fitted panel's body) — so
+            // scrolling never changes the answer. A table that starts too near or past the window's
+            // bottom has no "space below" to fill: it keeps the 95% cap only, rather than being squashed.
             var docTop = section.getBoundingClientRect().top + window.pageYOffset;
+            for (var p = section.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+                docTop += p.scrollTop;
+            }
             var share = TABLE_SHARE * (vh - Math.max(docTop, header)) - chrome - GAP_PX;
             if (share >= MIN_TABLE_PX) cap = Math.min(cap, share);
         }

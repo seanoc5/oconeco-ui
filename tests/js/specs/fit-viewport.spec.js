@@ -350,6 +350,43 @@ for (const size of SIZES) {
       expect(nested.height / free).toBeLessThanOrEqual(0.9);
       expect(nested.innerScrolls).toBe(true);
     });
+
+    test('scrolling a fitted wrapper panel does not change its nested primary table cap on refit (#280)', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      const before = await page.evaluate(async () => {
+        document.querySelector('main').prepend(document.getElementById('nested-wrap'));
+        document.dispatchEvent(new CustomEvent('oconeco:panel-toggle'));
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        return document.getElementById('nested-table-body').style.maxHeight;
+      });
+      expect(before).not.toBe('');
+
+      const afterWrapperScroll = await page.evaluate(async () => {
+        const wrapBody = document.getElementById('nested-wrap-body');
+        wrapBody.scrollTop = Math.floor((wrapBody.scrollHeight - wrapBody.clientHeight) / 2);
+        document.dispatchEvent(new CustomEvent('oconeco:panel-toggle'));
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        return {
+          wrapScrollTop: wrapBody.scrollTop,
+          maxHeight: document.getElementById('nested-table-body').style.maxHeight,
+        };
+      });
+      expect(afterWrapperScroll.wrapScrollTop).toBeGreaterThan(50);
+      expect(afterWrapperScroll.maxHeight).toBe(before);
+
+      // Scrolling the document at the same time must not double-count html/body scrollTop.
+      const afterBothScrolled = await page.evaluate(async () => {
+        window.scrollTo(0, 120);
+        document.dispatchEvent(new CustomEvent('oconeco:panel-toggle'));
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        return {
+          winScrollY: window.scrollY,
+          maxHeight: document.getElementById('nested-table-body').style.maxHeight,
+        };
+      });
+      expect(afterBothScrolled.winScrollY).toBe(120);
+      expect(afterBothScrolled.maxHeight).toBe(before);
+    });
   });
 }
 
