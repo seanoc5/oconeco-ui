@@ -182,3 +182,39 @@ All raw independent audits and adversarial critiques are preserved in this direc
 - [pass3a-claude-critique-of-gemini.md](pass3a-claude-critique-of-gemini.md) — Round 1 antagonistic critique: Claude Opus on Gemini Pass 1B.
 - [pass3b-gemini-critique-of-claude.md](pass3b-gemini-critique-of-claude.md) — Round 1 antagonistic critique: Gemini Neon High on Claude Pass 1A & Pass 2.
 - [pass4-claude-reconciliation.md](pass4-claude-reconciliation.md) — Round 2 adversarial reconciliation & consensus blueprint.
+
+---
+
+## 10. Approved Decisions, Simplification Cuts & Filed Issue Map (2026-12-28)
+
+Operator approved **Wave 0**, **Status column glyph + short word (`B1`)**, **Wave 1 (`C1`–`C10`)**, and the **Fresh-Start Simplification Cuts (`A2`, `A3`, `A4`, `A5`, `A6`, and partial `A1`)** on 2026-12-28.
+
+### Wave 0 — Filed Bugs (Zero Policy Reversals)
+- `issue oconeco-ui#331` — 4-part `Esc`/`F2` expanded-row data loss (`W0-1`)
+- `issue corpusminder-spring#5286` — Load `table-search.js` + `tabs.js` globally; fix Recent `(Ctrl+K)` mislabel (`W0-2`)
+- `issue oconeco-ui#332` — `color-scheme` on all themes, `night` display-taxonomy fix, sync `palettes.json`, pager border token (`W0-3`)
+- `issue oconeco-ui#333` — First `j` lands on row 1; stop unfocused single-table `ArrowDown` hijacking scroll (`W0-4`)
+- `issue oconeco-ui#334` — Focus Mode focus handoff, `tabs`/`column-chooser`/tooltip ARIA, native `<dialog>` `?` overlay (`W0-5`)
+- `issue oconeco-ui#335` — `panel.js` `pointercancel`, tab/frame/header refit hooks, 8 missing JS load-once guards (`W0-6`)
+- `issue oconeco-ui#336` — Fix 5 stale/broken rule-index entries + CI guard (`W0-7`)
+
+### Wave 1 & Simplification Cuts (`A1`–`A6`, `B1`, `C1`–`C10`)
+- `issue oconeco-ui#337` — Status column coloured glyph + short word (`B1`)
+- `issue oconeco-ui#338` — Standalone right-rail collapse + stationary toggle + `Alt+Backslash` + native multi-row sync (`C1`; supersedes `#31`)
+- `issue oconeco-ui#339` — 3-tier content-aware panel height resize + viewport clamping + explicit `clearHeight` reset (`C2` + `C3`)
+- `issue oconeco-ui#340` — 1 roving tab stop/table, delayed `focusin` hover cards, stable sort IDs, opt-in pop-out, retire stacked dates & conditional top-count formula (`C4` + `A5`)
+- `issue oconeco-ui#341` — Auto-Focus Mode off by default (`C5`)
+- `issue oconeco-ui#342` — Decouple URL query params from saved presentation prefs (`C6` / `UI-TBL-24`)
+- `issue oconeco-ui#343` — Words on destructive actions + 13px compact table text with `data-density` hook (`C7`)
+- `issue oconeco-ui#344` — `panel(id, title, body, opts)` replacing 16-arg `panelfit` + linted keys (`C9`)
+- `issue oconeco-ui#345` — Simplify Heuresis into centered `<dialog>`, drop floating drag / Flat-vs-Grouped / `Alt+←/→` / legacy mode, align sidebar Command button (`C10` + partial `A1`)
+- `issue oconeco-ui#346` — Retire `header-pin` variants, `mini-table`, `view-mode` Basic/Advanced, and 3-profile keymap remapping (`A2`)
+- `issue oconeco-ui#347` — Consolidate 4 waiting/loading systems into `click-feedback` + unified inline `progress`; deprecate `busy-dialog` (`A3`)
+- `issue oconeco-ui#348` — Prune to 3 themes/app + 5–6 semantic colour families, retire freshness/deadline colour micro-rules, simplify `cloud.js`, ship opt-in `components.css` (`A4`)
+- `issue oconeco-ui#261` (updated) — 1-page UI Charter, conflict precedence, colour budget, ~55-rule prose cap, move app-specific specs to app docs (`C8` + `A6`)
+- `issue oconeco-ui#265` (updated) — Upgrade `check.mjs` with `--base` diff ratchet + 5 starter AST checks (`C8`)
+
+### Wave 2 — CorpusMinder Companion & Tier 0 Issues
+- `issue corpusminder-spring#5317` — Honor `PanelStateUpdate.clearHeight` in `UserPanelStateRepository` (`COALESCE` fix for `C3`)
+- `issue corpusminder-spring#5318` — Page shell cleanup: remove `max-w-7xl` & footer on working pages, adopt `oconeco/frame` (`W2-1`)
+- `issue corpusminder-spring#5319` — Widen UI lint gate (`shadow-sm` hand-built cards, Filter buttons, `name="size"`, hand-made tabs, `hx-target="body"`) (`W2-2`)
