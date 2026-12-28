@@ -34,7 +34,7 @@ async function open(page, testInfo, opts = {}) {
       }
       return route.fulfill(answer);
     }
-    if (p === '/api/nav/palette/entities') {
+    if (p === '/api/nav/palette/entities' || p === '/api/nav/palette/entities/shorthand') {
       const answer = { json: { status: 'ok', results: opts.entities || [TOPIC] } };
       if (opts.entityDelayMs) {
         return new Promise((resolve) => setTimeout(resolve, opts.entityDelayMs)).then(() => route.fulfill(answer));
@@ -920,4 +920,123 @@ test('All tab collapsing the Documents group shows its row count and keeps More 
   await expect(docsToggle).toHaveAttribute('aria-expanded', 'true');
   await expect(docsToggle).not.toContainText('Documents (3)');
   await expect(results.locator('li[role="option"]:visible', { hasText: 'Settings doc ' })).toHaveCount(3);
+});
+
+const ITEMS_5062 = [
+  { type: 'ITEM', id: 50624, code: '5062D', title: 'Fourth sub-item of 5062', route: '/items/50624', group: 'CONTENT' },
+  { type: 'ITEM', id: 50621, code: '5062A', title: 'First sub-item of 5062', route: '/items/50621', group: 'CONTENT' },
+  { type: 'ITEM', id: 50622, code: '5062B', title: 'Second sub-item of 5062', route: '/items/50622', group: 'CONTENT' },
+  { type: 'ITEM', id: 50623, code: '5062C', title: 'Third sub-item of 5062', route: '/items/50623', group: 'CONTENT' },
+];
+
+const SEARCH_GROUPS_5062 = [
+  { key: 'content', label: 'Content', count: 1, items: [
+    { id: 901, title: 'Release note mentioning 5062', snippet: 'See item 5062', url: '/content/901', channel: 'solr' },
+  ] },
+  { key: 'web', label: 'Web', count: 1, items: [
+    { title: 'RFC 5062 on the web', snippet: 'External hit', url: 'https://example.org/rfc5062', channel: 'full-text', domain: 'example.org' },
+  ] },
+  { key: 'other', label: 'Other', count: 1, items: [
+    { title: 'Other 5062 reference', snippet: 'Misc hit', url: '/other/5062', channel: 'full-text' },
+  ] },
+];
+
+test('All tab typing an item number (5062) on a fresh open shows the item rows with no click and keeps All highlighted (#321)', async ({ page }, testInfo) => {
+  const { bodies } = await open(page, testInfo, {
+    features: 'search ask jump heuresis',
+    entities: ITEMS_5062,
+    searchGroups: SEARCH_GROUPS_5062,
+  });
+
+  await page.keyboard.press('Control+K');
+  await expect(tab(page, 'all')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.type('5062');
+
+  const results = page.locator('#command-palette-results');
+  // Wait until the omnibar search response for 5062 has also landed (on main, that verdict wiped the item rows).
+  await expect.poll(() => bodies.some((b) => b.q === '5062')).toBe(true);
+  await expect(results).toContainText('Release note mentioning 5062');
+  await expect(tab(page, 'all')).toHaveAttribute('aria-selected', 'true');
+
+  const options = results.locator('li[role="option"]');
+  await expect(options).toHaveCount(7); // 4 item rows + 1 document + Ask + Web
+  await expect(options.nth(0)).toContainText('5062D');
+  await expect(options.nth(1)).toContainText('5062A');
+  await expect(options.nth(2)).toContainText('5062B');
+  await expect(options.nth(3)).toContainText('5062C');
+  await expect(options.nth(4)).toContainText('Release note mentioning 5062');
+  await expect(options.nth(5)).toHaveText("Ask about '5062'");
+  await expect(options.nth(6)).toHaveText("Search the web for '5062'");
+  await expect(results).not.toContainText('RFC 5062 on the web');
+  await expect(results).not.toContainText('Other 5062 reference');
+});
+
+test('All tab clicking All first and then typing 5062 gives the same item rows (#321)', async ({ page }, testInfo) => {
+  const { bodies } = await open(page, testInfo, {
+    features: 'search ask jump heuresis',
+    entities: ITEMS_5062,
+    searchGroups: SEARCH_GROUPS_5062,
+  });
+
+  await page.keyboard.press('Control+K');
+  await tab(page, 'all').click();
+  await expect(tab(page, 'all')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.type('5062');
+
+  const results = page.locator('#command-palette-results');
+  await expect.poll(() => bodies.some((b) => b.q === '5062')).toBe(true);
+  await expect(results).toContainText('Release note mentioning 5062');
+  await expect(tab(page, 'all')).toHaveAttribute('aria-selected', 'true');
+
+  const options = results.locator('li[role="option"]');
+  await expect(options).toHaveCount(7);
+  await expect(options.nth(0)).toContainText('5062D');
+  await expect(options.nth(1)).toContainText('5062A');
+  await expect(options.nth(2)).toContainText('5062B');
+  await expect(options.nth(3)).toContainText('5062C');
+  await expect(options.nth(4)).toContainText('Release note mentioning 5062');
+  await expect(options.nth(5)).toHaveText("Ask about '5062'");
+  await expect(options.nth(6)).toHaveText("Search the web for '5062'");
+});
+
+test('All tab a search answer arriving after the 5062 item rows does not remove or move them (#321)', async ({ page }, testInfo) => {
+  await open(page, testInfo, {
+    features: 'search ask jump heuresis',
+    entities: ITEMS_5062,
+    searchDelayMs: 450,
+    searchGroups: SEARCH_GROUPS_5062,
+  });
+
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('5062');
+
+  const results = page.locator('#command-palette-results');
+  const options = results.locator('li[role="option"]');
+  // Item rows arrive first while the search endpoint is still in flight.
+  await expect(options.nth(0)).toContainText('5062D');
+  await expect(options.nth(1)).toContainText('5062A');
+  await expect(options.nth(2)).toContainText('5062B');
+  await expect(options.nth(3)).toContainText('5062C');
+  await expect(results).not.toContainText('Release note mentioning 5062');
+
+  const beforeBoxes = await Promise.all([0, 1, 2, 3].map((i) => options.nth(i).boundingBox()));
+  await page.keyboard.press('ArrowDown');
+  const activeText = () => page.locator('#heuresis-input').getAttribute('aria-activedescendant')
+    .then((id) => (id ? page.locator('#' + id).innerText() : ''));
+  expect(await activeText()).toContain('5062A');
+
+  // Search answer lands below: the four item rows keep their presence, order, y-positions, and active highlight.
+  await expect(results).toContainText('Release note mentioning 5062');
+  await expect(tab(page, 'all')).toHaveAttribute('aria-selected', 'true');
+  await expect(options).toHaveCount(7);
+  await expect(options.nth(0)).toContainText('5062D');
+  await expect(options.nth(1)).toContainText('5062A');
+  await expect(options.nth(2)).toContainText('5062B');
+  await expect(options.nth(3)).toContainText('5062C');
+  await expect(options.nth(4)).toContainText('Release note mentioning 5062');
+  const afterBoxes = await Promise.all([0, 1, 2, 3].map((i) => options.nth(i).boundingBox()));
+  for (let i = 0; i < 4; i++) {
+    expect(Math.round(afterBoxes[i].y)).toBe(Math.round(beforeBoxes[i].y));
+  }
+  expect(await activeText()).toContain('5062A');
 });
