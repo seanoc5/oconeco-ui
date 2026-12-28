@@ -201,6 +201,8 @@
             // measuring the content on every click would force a layout of the whole table.
             var r = body.getBoundingClientRect();
             if (event.clientX < r.right - HANDLE_PX || event.clientY < r.bottom - HANDLE_PX) return;
+            // pointerdown bubbles: ignore a grip press that started in a nested panel's body (oconeco-ui#324).
+            if (!event.target || !event.target.closest || event.target.closest('[data-panel-body]') !== body) return;
             var before = body.offsetHeight;
             var natural = naturalHeight(body);
             var priorMax = body.style.maxHeight;
