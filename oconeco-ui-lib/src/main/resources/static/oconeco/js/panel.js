@@ -117,9 +117,13 @@
         var primaryTaken = false;
         document.querySelectorAll('section[data-fit-viewport]').forEach(function (section) {
             if (!isFitSection(section)) return;
-            var body = section.querySelector('[data-panel-body]');
+            var body = Array.prototype.filter.call(section.querySelectorAll('[data-panel-body]'), function (el) {
+                return el.closest('[data-panel]') === section;
+            })[0];
             if (!body) return;
-            var isTable = !!body.querySelector('[data-fill]');
+            var isTable = Array.prototype.some.call(body.querySelectorAll('[data-fill]'), function (el) {
+                return el.closest('[data-panel]') === section;
+            });
             var primary = isTable && !primaryTaken && body.getClientRects().length > 0;
             if (primary) primaryTaken = true;
             fitOne(section, body, primary);
@@ -139,10 +143,14 @@
         var chrome = section.offsetHeight - body.offsetHeight; // band, borders (independent of the cap)
         var cap = WINDOW_CAP * (vh - header) - chrome;
         if (primary) {
-            // The top is measured on the document, not the scrolled view, so scrolling never changes
-            // the answer. A table that starts too near or past the window's bottom has no "space
-            // below" to fill: it keeps the 95% cap only, rather than being squashed.
+            // The top is measured in unscrolled document coordinates — adding back both window scroll
+            // and any scrolled ancestor containers (such as an outer fitted panel's body) — so
+            // scrolling never changes the answer. A table that starts too near or past the window's
+            // bottom has no "space below" to fill: it keeps the 95% cap only, rather than being squashed.
             var docTop = section.getBoundingClientRect().top + window.pageYOffset;
+            for (var p = section.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+                docTop += p.scrollTop;
+            }
             var share = TABLE_SHARE * (vh - Math.max(docTop, header)) - chrome - GAP_PX;
             if (share >= MIN_TABLE_PX) cap = Math.min(cap, share);
         }
@@ -201,7 +209,8 @@
             // A fitted body has no inline height (it is auto, held by the cap). Raising the cap alone
             // would grow it to the content at once, so pin the current height for the duration of the
             // drag and give it back if nothing moved (oconeco-ui#194).
-            var fitSection = isFitSection(body.closest('section[data-fit-viewport]'));
+            var section = body.closest('[data-panel]');
+            var fitSection = isFitSection(section);
             var priorHeight = body.style.height;
             var pinned = priorHeight === '' && fitSection;
             if (pinned) body.style.height = before + 'px';
@@ -221,7 +230,6 @@
                 }
                 var changed = Math.abs(after - before) > 2;
                 if (changed) {
-                    var section = body.closest('[data-panel]');
                     save({ panelId: section ? section.id : null, heightPx: Math.round(after) });
                 }
             }, { once: true });
