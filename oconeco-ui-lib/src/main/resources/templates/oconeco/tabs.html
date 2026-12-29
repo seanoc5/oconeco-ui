@@ -20,6 +20,11 @@
      `paramName`) always overrides saved preferences on load (P7); clicking a tab updates the URL with
      `history.replaceState` and persists to `saveUrl` (or `<meta name="oconeco-panel-prefs-url">` when
      `savePanelId` is set).
+   - Outer bar wrapper (`${tabs.id}-bar`): when `stripAside` renders an aside slot (or a strip mixes button tabs
+     with navigation links), the visual bar shell is an outer `<div id="${tabs.id}-bar" data-no-fold>` so aside
+     controls and `<nav>` stay outside `role="tablist"`, while `${tabs.id}` stays on the inner tablist (or `<nav>`
+     when link-only; mixed strips put `${tabs.id}-nav` on the `<nav>`). Plain strips without an aside render a single
+     element with `id="${tabs.id}"` and no `-bar` wrapper.
 
  Call sites:
    <th:block th:replace="~{oconeco/tabs :: strip(${tabs})}"></th:block>
@@ -70,6 +75,7 @@
 
     <!-- Keep aside controls (and any navigation links) outside role="tablist" so tablist only owns role="tab" elements (oconeco-ui#334). -->
     <div th:if="${needsWrapper}"
+         th:id="${tabs.id + '-bar'}"
          data-no-fold
          th:class="${shellClass}">
         <div th:if="${tabs.hasTabItems}"

@@ -22,10 +22,12 @@
          popover="auto" role="tooltip" th:text="${label}">Webpage</div>
 </span>
 
-<!-- Formatted HTML variant (issue #305, UI-GEN-06): accepts trusted pre-rendered hoverHtml (e.g. HoverCardHtml.of(...)). -->
+<!-- Formatted HTML variant (issue #305, UI-GEN-06): accepts trusted pre-rendered hoverHtml (e.g. HoverCardHtml.of(...)).
+     Matches HoverCardHtml.hasInteractiveContent (an <a> with href=, <button>, <input>, <select>, or <textarea>) using a
+     backslash-free String.matches() regex so the same expression works in both OGNL (TemplateEngine tests) and SpEL
+     (SpringTemplateEngine apps), where static Kotlin calls require incompatible syntax (T(...) vs @...@). -->
 <span th:fragment="rich(key, label, tone, icon, cardId, hoverHtml)" class="inline-flex items-center align-middle"
-      th:with="lowerHover=${hoverHtml != null ? #strings.toLowerCase(hoverHtml) : ''},
-               isInteractive=${hoverHtml != null and (#strings.contains(lowerHover, '<a ') or #strings.contains(lowerHover, '<button') or #strings.contains(lowerHover, '<input') or #strings.contains(lowerHover, '<select') or #strings.contains(lowerHover, '<textarea'))}">
+      th:with="isInteractive=${hoverHtml != null and hoverHtml.matches('(?is).*<[&#9;&#10;&#13; ]*(?:a[^a-z0-9_>](?:[^>]*[^a-z0-9_>])?href[&#9;&#10;&#13; ]*=|(?:button|input|select|textarea)(?:[^a-z0-9_]|$)).*')}">
     <span class="inline-flex items-center [&>svg]:w-3.5 [&>svg]:h-3.5" tabindex="0" role="img" data-glyph-cell
           th:style="${#strings.isEmpty(tone)} ? null : ('color:var(--' + ${tone} + ')')"
           th:attr="data-glyph=${key},aria-label=${label},data-hover-card-trigger=${cardId}">

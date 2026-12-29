@@ -344,7 +344,7 @@ test('rendered active-tab fill and text contrast meet UI-GEN-13 across all 9 the
     await page.goto(url);
     const measured = await page.evaluate(() => {
       const rgb = (s) => (s.match(/[\d.]+/g) || []).map(Number).slice(0, 3);
-      const barStrip = rgb(getComputedStyle(document.getElementById('forum-main-bar')).backgroundColor);
+      const barStrip = rgb(getComputedStyle(document.getElementById('forum-main-tabs-bar')).backgroundColor);
       const barActive = document.getElementById('forum-main-tabs-tab-content');
       const barActiveBg = rgb(getComputedStyle(barActive).backgroundColor);
       const barActiveFg = rgb(getComputedStyle(barActive).color);

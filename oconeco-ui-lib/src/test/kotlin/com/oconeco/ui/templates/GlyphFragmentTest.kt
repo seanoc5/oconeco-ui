@@ -1,17 +1,26 @@
 package com.oconeco.ui.templates
 
 import com.oconeco.ui.table.Cell
+import com.oconeco.ui.table.HoverCardHtml
 import org.thymeleaf.TemplateEngine
 import org.thymeleaf.context.Context
+import org.thymeleaf.spring6.SpringTemplateEngine
 import org.thymeleaf.templatemode.TemplateMode
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 /** oconeco/glyph :: cell (issue #179): coloured icon, label in a hover card, never title=. */
 class GlyphFragmentTest {
     private val engine = TemplateEngine().apply {
+        setTemplateResolver(ClassLoaderTemplateResolver().apply {
+            prefix = "templates/"; suffix = ".html"; templateMode = TemplateMode.HTML
+        })
+    }
+
+    private val springEngine = SpringTemplateEngine().apply {
         setTemplateResolver(ClassLoaderTemplateResolver().apply {
             prefix = "templates/"; suffix = ".html"; templateMode = TemplateMode.HTML
         })
@@ -38,6 +47,10 @@ class GlyphFragmentTest {
 
     private fun renderCell(cell: Cell): String =
         engine.process("test/glyph-callers", setOf("cellOne"), Context().apply { setVariable("cell", cell) })
+            .replace(Regex("\\s+"), " ")
+
+    private fun renderCellSpring(cell: Cell): String =
+        springEngine.process("test/glyph-callers", setOf("cellOne"), Context().apply { setVariable("cell", cell) })
             .replace(Regex("\\s+"), " ")
 
     @Test
@@ -68,16 +81,56 @@ class GlyphFragmentTest {
 
     @Test
     fun `rich glyph with interactive link uses role group instead of role tooltip (issue 334)`() {
-        val hover = com.oconeco.ui.table.HoverCardHtml.of(
+        val hover = HoverCardHtml.of(
             heading = "EMBED",
             body = "Extracts text and writes embeddings.",
             linkText = "Pipeline docs",
             linkHref = "/docs/pipeline",
         )
-        val html = renderCell(Cell.glyph("EMBED", "Embedded", "ok", "check", hoverHtml = hover))
-        assertContains(html, """popover="auto" role="group" aria-label="Embedded"""")
-        assertFalse(html.contains("""role="tooltip""""), html)
-        assertContains(html, """href="/docs/pipeline"""")
+        val cell = Cell.glyph("EMBED", "Embedded", "ok", "check", hoverHtml = hover)
+        for (html in listOf(renderCell(cell), renderCellSpring(cell))) {
+            assertContains(html, """popover="auto" role="group" aria-label="Embedded"""")
+            assertFalse(html.contains("""role="tooltip""""), html)
+            assertContains(html, """href="/docs/pipeline"""")
+        }
+    }
+
+    @Test
+    fun `rich glyph agrees with HoverCardHtml on anchor without href vs anchor with href in OGNL and SpEL (issue 334)`() {
+        val cases = listOf(
+            """<p><a id="anchor-only" class="font-medium">Not a link</a></p>""" to "tooltip",
+            """<p><a class="text-accent-text" href="/docs/pipeline">Pipeline docs</a></p>""" to "group",
+            "<p>Line 1\n<A\n  class=\"link\"\n  HREF = \"/docs/guide\">Guide</A></p>" to "group",
+            """<p><a id="a1">Plain</a><span data-href="/x">Not a link</span></p>""" to "tooltip",
+            """<p><abbr href="/x">Abbreviation</abbr></p>""" to "tooltip",
+            """<p><button type="button">Copy</button></p>""" to "group",
+            """<p><buttons>Not a button</buttons></p>""" to "tooltip",
+            """<p><input type="checkbox"></p>""" to "group",
+            """<p><select><option>A</option></select></p>""" to "group",
+            """<p><textarea>Note</textarea></p>""" to "group",
+        )
+
+        for ((hover, expectedRole) in cases) {
+            assertEquals(expectedRole, HoverCardHtml.roleFor(hover), "HoverCardHtml.roleFor mismatch for: $hover")
+            val cell = Cell.glyph("EMBED", "Embedded", "ok", "check", hoverHtml = hover)
+            for ((engineName, html) in listOf("OGNL" to renderCell(cell), "SpEL" to renderCellSpring(cell))) {
+                if (expectedRole == "group") {
+                    assertContains(
+                        html,
+                        """popover="auto" role="group" aria-label="Embedded">""",
+                        message = "$engineName expected role=group for: $hover\n$html",
+                    )
+                    assertFalse(html.contains("""role="tooltip""""), "$engineName unexpected role=tooltip for: $hover\n$html")
+                } else {
+                    assertContains(
+                        html,
+                        """popover="auto" role="tooltip">""",
+                        message = "$engineName expected role=tooltip without aria-label for: $hover\n$html",
+                    )
+                    assertFalse(html.contains("""role="group""""), "$engineName unexpected role=group for: $hover\n$html")
+                }
+            }
+        }
     }
 
     @Test

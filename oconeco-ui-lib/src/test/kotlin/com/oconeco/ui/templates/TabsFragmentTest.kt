@@ -102,6 +102,8 @@ class TabsFragmentTest {
         assertFalse(Regex("""\btitle=""").containsMatchIn(noComments), "tabs must never render title= tooltips: $noComments")
         assertFalse(noComments.contains("opacity-"), "tabs must never dim items with opacity-*: $noComments")
 
+        // Outer bar wrapper gets predictable ${tabs.id}-bar id when an aside is present, while tabs.id stays on the inner tablist (oconeco-ui#334)
+        assertContains(noComments, """<div id="forum-main-tabs-bar" data-no-fold class="flex flex-wrap items-center gap-1 rounded-t-md border border-b-0 border-line-strong bg-band p-1 text-sm">""")
         // Tablist attributes & attached bar shell
         assertContains(noComments, """id="forum-main-tabs"""")
         assertContains(noComments, """role="tablist"""")
@@ -158,6 +160,11 @@ class TabsFragmentTest {
             tablistRegion.value.contains("data-main-layout"),
             "aside slot must sit outside role=tablist: ${tablistRegion.value}",
         )
+
+        // Plain strip without an aside renders a single element with tabs.id and no -bar wrapper (oconeco-ui#334)
+        val plainHtml = render("plain", mapOf("tabs" to strip)).replace(Regex("<!--.*?-->"), "")
+        assertContains(plainHtml, """<div id="forum-main-tabs" role="tablist"""")
+        assertFalse(plainHtml.contains("""id="forum-main-tabs-bar""""), "plain strip without wrapper must not emit -bar id: $plainHtml")
 
         // Native popover hover cards rendered for both plain helpText and structured helpHtml
         assertContains(noComments, """id="forum-main-tabs-help-work" data-tab-help""")
@@ -218,6 +225,7 @@ class TabsFragmentTest {
             ),
         )
         val htmxHtml = render("plain", mapOf("tabs" to segmentedHtmx)).replace(Regex("<!--.*?-->"), "")
+        assertFalse(htmxHtml.contains("""id="corpus-tabs-bar""""), "plain segmented strip must not emit -bar wrapper id: $htmxHtml")
         assertContains(htmxHtml, """data-tabs-variant="segmented"""")
         assertContains(htmxHtml, """data-tab-param="corpus_tab"""")
         assertContains(htmxHtml, """data-tab-save-panel-id="corpus-tabs-pref"""")
@@ -239,6 +247,7 @@ class TabsFragmentTest {
         )
         val linkHtml = render("plain", mapOf("tabs" to linkStrip)).replace(Regex("<!--.*?-->"), "")
         assertContains(linkHtml, """<nav id="search-nav-tabs"""")
+        assertFalse(linkHtml.contains("""id="search-nav-tabs-bar""""), "plain link nav strip must not emit -bar wrapper id: $linkHtml")
         assertContains(linkHtml, """aria-label="Search views"""")
         assertFalse(linkHtml.contains("""role="tablist""""), "link nav strip must not use role=tablist: $linkHtml")
         assertFalse(linkHtml.contains("""role="tab""""), "link nav strip must not use role=tab: $linkHtml")
@@ -259,8 +268,9 @@ class TabsFragmentTest {
         assertFalse(lockedLink.value.contains("href="), "disabled nav link must omit href: ${lockedLink.value}")
         assertContains(lockedLink.value, """aria-disabled="true"""")
 
-        // Link strip with aside keeps aside outside <nav>
+        // Link strip with aside keeps aside outside <nav> and gives the outer wrapper ${tabs.id}-bar
         val linkAsideHtml = render("with-aside", mapOf("tabs" to linkStrip)).replace(Regex("<!--.*?-->"), "")
+        assertContains(linkAsideHtml, """id="search-nav-tabs-bar"""")
         val navRegion = Regex("""<nav id="search-nav-tabs".*?</nav>""").find(linkAsideHtml)
         assertTrue(navRegion != null, "nav missing in stripAside: $linkAsideHtml")
         assertFalse(navRegion.value.contains("data-main-layout"), "aside must sit outside <nav>: ${navRegion.value}")
