@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" data-theme="charcoal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>components.css load order fixture</title>
+<!--
+  Load order the docs prescribe (oconeco-ui#394): themes.css, components.css, then the app's utility
+  stylesheet (here a two-rule stand-in for Tailwind's text-xs and px-1).
+-->
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/components.css">
+<style>
+  .text-xs { font-size: 0.75rem; line-height: 1rem; }
+  .px-1 { padding-left: 0.25rem; padding-right: 0.25rem; }
+</style>
+</head>
+<body>
+<button id="quiet" type="button" class="btn-quiet px-1 text-xs">Quiet</button>
+<button id="secondary" type="button" class="btn-secondary">Secondary</button>
+</body>
+</html>

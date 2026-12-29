@@ -2,7 +2,11 @@
  * components.css: OPT-IN buttons, badges, inputs and the empty state (oconeco-ui#394, scope item 5 of #348).
  *
  * Who loads it: only an app that has no button, badge or input styles of its own (SAMlytics first).
- *   <link rel="stylesheet" th:href="@{/oconeco/css/components.css}">   after themes.css
+ *   <link rel="stylesheet" th:href="@{/oconeco/css/components.css}">
+ * Load order: after themes.css and BEFORE the app's Tailwind or other utility stylesheet. The templates
+ * put utilities on these controls (btn-quiet px-1 text-xs, ui-input w-full); a single-class rule here has
+ * the same specificity as a utility, so if this file loaded later its font: inherit and padding would win
+ * and those small buttons would grow (tests/js/specs/components-order.spec.js).
  * No library template, layout or stylesheet loads or @imports this file, and a test fails if one
  * does (tests/colour/components.test.mjs). CorpusMinder, CivicStrata and fand-app define these
  * class names themselves with different looks; loading this file there would restyle them.
@@ -20,7 +24,7 @@
  *   - borders of buttons and inputs >= 3:1, a 2px --accent focus ring (>= 3:1) on :focus-visible;
  *   - every button, input and select is at least 24px (1.5rem) tall.
  * Every selector starts with one of these class names, so loading the file never touches a bare
- * element. Utility classes the templates add (text-xs, px-1, w-full ...) come from the app's Tailwind.
+ * element. Utility classes the templates add (text-xs, px-1, w-full ...) come from the app's Tailwind, which must load after this file.
  */
 
 /* ---- Buttons ------------------------------------------------------------------------------ */
