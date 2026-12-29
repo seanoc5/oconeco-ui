@@ -484,3 +484,15 @@ test('inline error card uses theme tokens cleanly in dark (night) theme', async 
   });
   expect(colors).toEqual({ bgMatch: true, borderMatch: true, inkMatch: true });
 });
+
+test('aborting an in-flight optimistic request restores the toggle without an error toast', async ({ page }) => {
+  const pill = page.locator('#pill-toggle');
+  await page.route('**/toggle-pill', () => {}); // never answer: request stays in flight
+  await expect(pill).toHaveAttribute('aria-pressed', 'false');
+  await pill.click();
+  await expect(pill).toHaveAttribute('aria-pressed', 'true');
+  await pill.evaluate((el) => window.htmx.trigger(el, 'htmx:abort'));
+  await expect(pill).toHaveAttribute('aria-pressed', 'false', { timeout: 2000 });
+  await expect(pill).not.toHaveAttribute('data-optimistic-pending', 'true');
+  await expect(page.locator('#toast-container')).toHaveCount(0);
+});

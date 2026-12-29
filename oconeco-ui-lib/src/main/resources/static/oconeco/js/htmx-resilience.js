@@ -1117,18 +1117,21 @@
     });
 
     document.addEventListener('htmx:xhr:abort', function (e) {
-        var key = requestKey(e);
-        var entry = activeRequests.get(key);
-        if (entry && entry.toggleEl) {
-            // Aborted request: restore the confirmed state silently (a newer request owns the toggle
-            // if HTMX replaced this one, in which case rollback is a no-op).
-            rollbackOptimisticToggle(key, entry.toggleEl, 'abort', null, true);
-        }
-        finishRequest(key);
+        // htmx 2 aborts carry no xhr in detail, so match entries by the aborting element instead.
+        var aborted = [];
         activeRequests.forEach(function (item, k) {
-            if (item.elt === e.target || item.target === e.target) {
-                finishRequest(k);
+            if (item.elt === e.target || item.target === e.target || item.toggleEl === e.target) {
+                aborted.push(k);
             }
+        });
+        aborted.forEach(function (k) {
+            var item = activeRequests.get(k);
+            if (item && item.toggleEl) {
+                // Restore the confirmed state silently (a newer request owns the toggle if htmx
+                // replaced this one, in which case the rollback is a no-op).
+                rollbackOptimisticToggle(k, item.toggleEl, 'abort', null, true);
+            }
+            finishRequest(k);
         });
     });
 
