@@ -23,6 +23,7 @@ These were requested on 2026-12-09 and are open issues; they are **not** rules y
 
 | Date | Correction or request | Rule ids | From |
 |---|---|---|---|
+| 2026-12-29 | Footer is optional: the rule said "no footer on working pages", which Sean had not asked for; his 2026-10-31 request was only that a footer stay plain. | UI-FRM-09 | L3, corrected 2026-12-29 |
 | 2026-12-20 | Active tabs & visual hierarchy: "make 'active tab' more visible" — banned surface-on-surface (`bg-surface` vs `bg-surface-2`) + thin hairline tabs and muted inactive tab labels; required solid high-contrast active fill (`bg-accent text-accent-ink font-semibold`, ≥ 3:1 vs strip), full `text-ink` on clickable inactive tabs, and shareable `?tab=<key>` URL param overriding server-side remembered last tab. | UI-GEN-13 | operator 2026-12-20 |
 | 2026-12-18 | Corpora page density & clarity review (`/corpora`): blank cells instead of `—`/`--`/`not analyzed` filler (reverses 2026-12-07 `—` rule), explanatory formatted HTML tooltips via native `oconeco/hover-card` (never echo the label; header help on primary column too; optional Key/Legend; no cross-app Tippy dependency), compact Owner glyph distinguishing human vs. bot/API client vs. shared with identity in hover, and exposing all reasonable filter-friendly fields in the filter card. | UI-TBL-10, UI-TBL-11, UI-TBL-64, UI-GEN-06, UI-COL-11, UI-FLT-09 | operator 2026-12-18 |
 | 2026-12-09 | A smart search box: search-as-you-type over title and description with suggestions. | UI-FLT-06, UI-FLT-07, UI-FLT-08 | #192 |
@@ -55,7 +56,7 @@ These were requested on 2026-12-09 and are open issues; they are **not** rules y
 | 2026-11-08 | Colour meanings precedence; brand colours in one file; dark-menu active-item stripe; display taxonomy is opt-in; the navigation registry and palette rules (proposed by Claude, then decided). | UI-COL-06, UI-COL-05, UI-FRM-12, UI-PNL-13, UI-NAV-01 … UI-NAV-08 | #53, #51, #52, #4, #1 |
 | 2026-11-07 | Collapsible, resizable panels, state per user and server-side, never `localStorage` (Q3). | UI-PNL-02, UI-PNL-05 | #32 |
 | 2026-11-05 | Tailwind 4 is the standard; the Bootstrap apps move straight to it. | UI-TPL-01, UI-TPL-02 | PR #9 F5 |
-| 2026-10-31 | Frame, footer, right column, gold: one frame colour, no footer emphasis, no right-hand menu, gold is a highlight only. Also the panel title slot (`panelx`, H1). | UI-FRM-07, UI-FRM-09, UI-FRM-10, UI-COL-07 | cm#1785 (L3) |
+| 2026-10-31 | Frame, footer, right column, gold: one frame colour, a plain footer (no emphasis, no colour of its own), no right-hand menu, gold is a highlight only. Also the panel title slot (`panelx`, H1). | UI-FRM-07, UI-FRM-09, UI-FRM-10, UI-COL-07 | cm#1785 (L3) |
 | 2026-10-22 | Detail-page layout (header panel, wide column plus rail, band-header panels, action rows with cost tags, accent links, inline errors) from the question and corpus review rounds. Same day: trailing slashes 308-redirect to the slash-free URL. | UI-DET-01 … UI-DET-14, UI-TPL-06 | cm#1476, cm#1492 |
 | 2026-10-21 | Sub-tables: lists inside a detail page are real tables (10 rows, scroll inside the panel, pager, sortable, search-as-you-type, prefixed URL params). | UI-TBL-48 … UI-TBL-55 | sub-tables row |
 | 2026-10-17 | Dark app-colour menus now (SAMlytics teal replaces dark grey), ahead of the Tailwind move. | UI-FRM-12 | colour rows |
