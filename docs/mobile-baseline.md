@@ -147,7 +147,7 @@ HTMX note: apps that navigate with `hx-boost` swap `<main>` only, so the sidebar
   `sticky left-0 bg-surface` (use a token background so cells do not show through). `oconeco/table`
   gets this wrapper when the first app adopts the baseline; until then wrap it in the page.
 - **Forms (rule 6):** `text-base md:text-sm` on inputs gives 16px on phones and keeps the dense
-  13-14px on desktop (P2). Multi-column grids: `grid-cols-1 md:grid-cols-2`.
+  `text-sm` size on desktop (at least 14px; policy section 3 type scale). Multi-column grids: `grid-cols-1 md:grid-cols-2`.
 - **Dialogs (rule 7):** `max-h-[100dvh] overflow-y-auto` on the dialog body.
 - **Detail panel (rule 8):** the three-region layout is `flex-col lg:flex-row`; the right panel is
   `order-last` below `lg`, so it stacks under the main content.
