@@ -631,7 +631,7 @@ TableRow(..., panelHref = "/watchlist/${w.id}/panel")
   });
   ```
 
-  **Reset:** a native `form.reset()` puts hidden inputs back to the value recorded when the row loaded (browsers leave them alone) and clears the edited flags, so a reset row counts as clean. **Focus after Esc:** when `Esc` blurs a field and focus would drop to the page body, focus returns to the row being edited so `j`/`k` continue from it.
+  **Reset:** a native `form.reset()` puts hidden inputs back to the value recorded when the row loaded (browsers leave them alone) and clears the edited flags, so a reset row counts as clean. Controls inside the form that belong to another form (`form="..."`, such as a picker's display box) are not reset by the browser, so they are put back to their defaults too (after a saved snapshot, the saved text), keeping box and id in step. **Focus after Esc:** when `Esc` blurs a field and focus would drop to the page body, focus returns to the row being edited so `j`/`k` continue from it.
 
 ## Field fragments (issue #136, UI policy section 6)
 

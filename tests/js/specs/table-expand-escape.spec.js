@@ -38,7 +38,7 @@ function detailHtml(id) {
   <form id="picker-form-${id}">
     <div id="sayt-picker-${id}" class="sayt-combobox">
       <input id="sayt-picker-val-${id}" class="sayt-value" type="hidden" name="conceptId" value="42">
-      <input id="sayt-picker-display-${id}" class="sayt-display" type="text" value="Contract Law">
+      <input id="sayt-picker-display-${id}" class="sayt-display" type="text" name="q" form="sayt-detached-form" value="Contract Law">
       <button id="sayt-picker-clear-${id}" class="sayt-clear" type="button">Clear</button>
     </div>
   </form>
@@ -75,6 +75,8 @@ function pageHtml({ heuresis = false } = {}) {
       <p id="command-palette-status"></p>
     </div>
   </div>
+
+  <form id="sayt-detached-form"></form>
 
   <table id="t" data-table-expand="kit" data-table-expand-lazy="true">
     <tbody>
@@ -761,6 +763,12 @@ test.describe('Path 4: Esc in plain inputs inside an expanded lazy row & dirty-r
     test(`table-expand:saved with a snapshot unlocks a saved picker whose unnamed display box changed (typed first: ${typeFirst})`, async ({ page }, testInfo) => {
       await openFixture(page, testInfo);
       await expandLazyRow(page, 1);
+      // Other widgets render a display box with no name and no form.
+      await page.evaluate(() => {
+        const d = document.getElementById('sayt-picker-display-1');
+        d.removeAttribute('name');
+        d.removeAttribute('form');
+      });
 
       if (typeFirst) await page.locator('#sayt-picker-display-1').fill('Tax');
       await page.evaluate(() => {
@@ -819,6 +827,43 @@ test.describe('Path 4: Esc in plain inputs inside an expanded lazy row & dirty-r
     await page.evaluate(() => document.getElementById('picker-form-1').reset());
     await expect(page.locator('#sayt-picker-val-1')).toHaveValue('42');
     await expect(page.locator('#sayt-picker-display-1')).toHaveValue('Contract Law');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
+  });
+
+  // issue #356 round 5: CorpusMinder's display box is named and owned by a detached form, so the
+  // browser does not reset it; the guard must, or the box shows one choice while the id holds another.
+  test('reset before any save puts the hidden id and the detached display box back to 42 / Contract Law', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+    await page.evaluate(() => {
+      document.getElementById('sayt-picker-val-1').value = '99';
+      document.getElementById('sayt-picker-display-1').value = 'Tax Law';
+      document.getElementById('sayt-picker-1').dispatchEvent(new CustomEvent('sayt:select', { detail: { id: '99' }, bubbles: true }));
+    });
+    await page.evaluate(() => document.getElementById('picker-form-1').reset());
+    await expect(page.locator('#sayt-picker-val-1')).toHaveValue('42');
+    await expect(page.locator('#sayt-picker-display-1')).toHaveValue('Contract Law');
+    await page.locator('#t-row-1').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
+  });
+
+  test('reset after a snapshot save keeps the saved pair 99 / Tax Law', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+    await page.evaluate(() => {
+      document.getElementById('sayt-picker-val-1').value = '99';
+      document.getElementById('sayt-picker-display-1').value = 'Tax Law';
+      document.getElementById('sayt-picker-1').dispatchEvent(new CustomEvent('sayt:select', { detail: { id: '99' }, bubbles: true }));
+    });
+    await snapOf(page);
+    await page.locator('#t-row-1').focus();
+    await savedWith(page);
+    await page.evaluate(() => document.getElementById('picker-form-1').reset());
+    await expect(page.locator('#sayt-picker-val-1')).toHaveValue('99');
+    await expect(page.locator('#sayt-picker-display-1')).toHaveValue('Tax Law');
+    await page.locator('#t-row-1').focus();
     await page.keyboard.press('Escape');
     await expect(page.locator('#t-detail-row-1')).toBeHidden();
   });

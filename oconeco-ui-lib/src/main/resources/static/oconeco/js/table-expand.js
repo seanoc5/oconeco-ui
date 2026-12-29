@@ -232,9 +232,25 @@
             if (el.type === 'hidden' && hiddenInitials && hiddenInitials.has(el)) {
                 el.value = hiddenInitials.get(el);
             }
+            // The browser only resets controls owned by the form being reset. A control inside it
+            // that belongs to another form (form="..." attribute, e.g. a picker's display box) is
+            // skipped, so put it back to its defaults here: after a saved snapshot that is the saved
+            // text, which keeps it in step with the restored hidden id.
+            if (el.form !== event.target && el.type !== 'hidden') restoreDefault(el);
             touchedControls.delete(el);
         });
     });
+
+    function restoreDefault(el) {
+        var type = (el.type || '').toLowerCase();
+        if (type === 'checkbox' || type === 'radio') {
+            el.checked = el.defaultChecked;
+        } else if (el.tagName.toLowerCase() === 'select') {
+            Array.prototype.forEach.call(el.options, function (o) { o.selected = o.defaultSelected; });
+        } else if (type !== 'file' && type !== 'submit' && type !== 'button' && type !== 'image' && type !== 'reset') {
+            el.value = el.defaultValue;
+        }
+    }
 
     // "This row is saved" signal for saves that leave the form in place (hx-swap="none", fetch;
     // issue #356): dispatch a bubbling `table-expand:saved` on the form, the detail row, the data row
