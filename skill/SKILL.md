@@ -591,6 +591,15 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
   - **Shared metric baseline ratchet (`scripts/ui-lint-metrics.sh`, oconeco-ui#282):** tracks six count-based metrics (`filter_button`, `title_attr`, palette-aware `gold_text`, `hand_filter_form`, `page_size_select`, `long_ago_date`) alongside app-local grep ratchets (`<table>`, inline `<script>`, `p-6`, stray `keydown`, CDN script tags, hand-built cards). Kept untouched until `check.mjs` reaches full metric parity.
   - **Edit-time reminder hook (`skill/hooks/template-edit-reminder.sh`):** prints the top-rules card whenever `templates/**/*.html` is edited; see `docs/oconeco-ui-lib.md` "Template & UI policy AST linter" and "Template guardrails".
 
+## HTMX resilience (policy §9, oconeco-ui#264)
+
+Load `oconeco/css/htmx-resilience.css` and `oconeco/js/htmx-resilience.js` once in the layout alongside `click-feedback` (and `toast.js`); the script guards against double loading and tears down timers/state on `htmx:beforeCleanupElement`.
+
+- **Slow-swap dimming:** HTMX swaps targeting a table, panel, or container that run past ~350 ms dim existing content to 60% opacity (`.oc-swap-dimmed`) with `aria-busy="true"` and zero layout collapse. Do not add a new loading spinner or fight `click-feedback` over `aria-busy`. Opt out with `data-no-dim` or `data-no-resilience` (`every` polls are skipped).
+- **Inline panel error + Retry:** fragment/panel failures (`htmx:responseError`, `htmx:sendError`, `htmx:timeout`) render a compact `--bad`/`--bad-soft` inline error box (`role="alert"`) inside the panel (or before `<table>` when targeting `<tbody>`) with one plain-language sentence (never raw JSON), a copyable error code/timestamp, and **Retry**. Retry replays `GET` automatically; for non-`GET` methods it re-triggers the original element so confirmation still applies. Swapped 422 validation fragments are preserved; opt out with `data-no-error-card` or `data-no-resilience`.
+- **Optimistic toggles:** mark boolean state pills (`aria-pressed`), switches (`aria-checked`), or checkboxes with `data-optimistic-toggle` (optional `data-on-label` / `data-off-label`, `data-on-class` / `data-off-class`, `data-error-message`). They flip immediately on click and roll back automatically with `window.toast.error(...)` on failure.
+- Theme tokens only; respects `prefers-reduced-motion`. Details: `docs/oconeco-ui-lib.md`, "HTMX resilience".
+
 ## Checklist for any UI change
 
 - [ ] Primary field first and linked; no id column; hover card (or a follow-up noted)

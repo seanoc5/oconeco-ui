@@ -593,6 +593,15 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 - `hx-indicator` on the region that's loading, not a page-wide spinner; `hx-disabled-elt` on submit buttons.
 - Click feedback is global (decided 2026-12-08, oconeco-ui#189): the layout loads `oconeco/js/click-feedback.js` and `oconeco/css/click-feedback.css`, giving every same-origin link click, form submit and htmx request a top progress bar and a busy state after 150 ms. Do not add per-link spinners; opt out with `data-no-progress`.
 
+### HTMX resilience (decided 2026-12-12, oconeco-ui#264)
+
+Slow `kdeyoga` responses and partial backend failures stay calm, informative, and recoverable without blanking or breaking the page. Layouts load `oconeco/css/htmx-resilience.css` and `oconeco/js/htmx-resilience.js` once alongside `click-feedback` (and `toast.js` for toggle rollbacks):
+
+- **Slow-swap dimming:** when an HTMX request targeting a table, panel, or container exceeds ~350 ms, keep existing rows/content visible at 60% opacity (`.oc-swap-dimmed`) with `aria-busy="true"` instead of blanking the container or causing layout jump. Cooperates with `click-feedback.js` (no fifth loading indicator; never fights over `aria-busy` on the same element). Opt out with `data-no-dim` or `data-no-resilience` (polls with `every` skip dimming automatically).
+- **Inline panel error + Retry:** when a fragment/panel HTMX request fails (HTTP 4xx/5xx not already swapped such as 422 validation fragments, network error, or timeout), render a compact `--bad`/`--bad-soft` inline error card inside the panel (`role="alert"`) with one plain-language sentence (never dumping raw JSON or killing the page), a copyable error code and UTC timestamp, and a **Retry** button. Retry replays `GET` automatically; for non-`GET` methods it re-triggers the original element so its normal confirmation flow still applies. Opt out with `data-no-error-card` or `data-no-resilience`.
+- **Optimistic toggles with rollback:** opt-in boolean toggles and clickable state pills (`data-optimistic-toggle`) flip immediately on request start and automatically roll back their DOM state plus surface an error toast via `window.toast.error(...)` if the server request fails.
+- Uses OconEco theme tokens only and respects `prefers-reduced-motion`. Full-page Spring Boot error controllers remain out of scope (handled per app).
+
 ### Guardrails that pay for themselves
 
 - A `/admin/ui-kit` page in each app that renders every component in every state (the state pill included: on, off, busy, destructive-confirm). It's the reference workers copy from, and a render test of it catches broken fragments.

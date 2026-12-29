@@ -1,0 +1,475 @@
+const { test, expect } = require('@playwright/test');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+// Covers static/oconeco/js/htmx-resilience.js + css/htmx-resilience.css (oconeco-ui#264):
+//   1. Slow-swap dimming (>350 ms) keeps existing rows/content visible at 60% opacity with
+//      aria-busy="true", zero layout collapse/jump, reduced-motion support, and clean cooperation
+//      with click-feedback.js (no fifth indicator, no aria-busy conflict).
+//   2. Inline panel error + Retry card on 500 / network failure: compact --bad/--bad-soft card,
+//      plain-language sentence (never dumps raw JSON), copyable error code/timestamp, GET retry
+//      replays automatically, non-GET retry re-triggers the original element so confirmation still
+//      runs, valid table-target placement, and 422 validation swaps are preserved.
+//   3. Optimistic toggles (data-optimistic-toggle): immediate flip on click for state pills,
+//      checkboxes, and form-wrapped toggles; automatic rollback + error toast on 500; commit on 200.
+//   4. Double-load guard and cleanup of timers/state on htmx:beforeCleanupElement.
+
+const ROOT = path.join(__dirname, '..', '..', '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+
+let server;
+let origin;
+let state;
+
+function resetServerState() {
+  state = {
+    flakyGetCalls: 0,
+    flakyGetFailUntil: 1,
+    flakyTbodyCalls: 0,
+    flakyTbodyFailUntil: 1,
+    flakyPostCalls: 0,
+    flakyPostFailUntil: 1,
+    togglePillStatus: 500,
+    togglePillDelayMs: 200,
+    toggleCheckboxStatus: 500,
+    toggleFormStatus: 500,
+    lastGetQuery: null,
+  };
+}
+
+test.beforeAll(async () => {
+  resetServerState();
+  server = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://127.0.0.1');
+    const ms = Number(url.searchParams.get('ms') || 0);
+
+    const respond = (status, body, contentType = 'text/html', extraHeaders = {}) => {
+      const send = () => {
+        res.writeHead(status, { 'Content-Type': contentType, ...extraHeaders });
+        res.end(body);
+      };
+      if (ms > 0) setTimeout(send, ms).unref();
+      else send();
+    };
+
+    if (url.pathname === '/table-rows') {
+      respond(
+        200,
+        '<table><thead><tr><th>Name</th><th>Status</th></tr></thead>' +
+          '<tbody><tr><td>Delta</td><td>Loaded</td></tr><tr><td>Epsilon</td><td>Loaded</td></tr></tbody></table>'
+      );
+      return;
+    }
+
+    if (url.pathname === '/self-frag') {
+      respond(200, '<p>Updated self-panel content</p>');
+      return;
+    }
+
+    if (url.pathname === '/flaky-get') {
+      state.flakyGetCalls += 1;
+      state.lastGetQuery = url.search;
+      if (state.flakyGetCalls <= state.flakyGetFailUntil) {
+        respond(
+          500,
+          JSON.stringify({ error: 'NullPointerException', secretStack: 'at Foo.java:42' }),
+          'application/json',
+          { 'X-Request-Id': 'req-500-abc' }
+        );
+      } else {
+        respond(200, '<div data-panel-band><h2 id="err-panel-title">Activity</h2></div><div id="err-panel-body" data-panel-body><p class="recovered-ok">Recovered panel data.</p></div>');
+      }
+      return;
+    }
+
+    if (url.pathname === '/drop-conn') {
+      req.socket.destroy();
+      return;
+    }
+
+    if (url.pathname === '/flaky-tbody') {
+      state.flakyTbodyCalls += 1;
+      if (state.flakyTbodyCalls <= state.flakyTbodyFailUntil) {
+        respond(503, '{"raw":"service unavailable"}', 'application/json');
+      } else {
+        respond(200, '<tr><td>Recovered row</td></tr>');
+      }
+      return;
+    }
+
+    if (url.pathname === '/flaky-post') {
+      state.flakyPostCalls += 1;
+      if (state.flakyPostCalls <= state.flakyPostFailUntil) {
+        respond(500, '{"error":"sync failed"}', 'application/json');
+      } else {
+        respond(200, '<p class="post-ok">Sync complete.</p>');
+      }
+      return;
+    }
+
+    if (url.pathname === '/val-422') {
+      respond(422, '<p class="validation-msg">Name is required.</p>');
+      return;
+    }
+
+    if (url.pathname === '/toggle-pill') {
+      const delay = state.togglePillDelayMs;
+      const send = () => {
+        res.writeHead(state.togglePillStatus, { 'Content-Type': 'text/plain' });
+        res.end(state.togglePillStatus === 200 ? 'ok' : '{"error":"db down"}');
+      };
+      if (delay > 0) setTimeout(send, delay).unref();
+      else send();
+      return;
+    }
+
+    if (url.pathname === '/toggle-checkbox') {
+      respond(state.toggleCheckboxStatus, state.toggleCheckboxStatus === 200 ? 'ok' : 'fail', 'text/plain');
+      return;
+    }
+
+    if (url.pathname === '/toggle-form') {
+      if (state.toggleFormStatus === 200) {
+        respond(
+          200,
+          '<div id="setting-row"><button id="form-pill-toggle" type="submit" class="ui-badge ui-badge-neutral" aria-pressed="false" aria-label="Auto index" data-optimistic-toggle data-on-label="Enabled" data-off-label="Disabled">Disabled</button></div>'
+        );
+      } else {
+        respond(500, 'error', 'text/plain');
+      }
+      return;
+    }
+
+    if (url.pathname === '/replace-cleanup') {
+      respond(200, '<div id="cleanup-replaced"><p>Swapped replacement</p></div>');
+      return;
+    }
+
+    const file = path.join(ROOT, decodeURIComponent(url.pathname));
+    if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+      res.statusCode = 404;
+      res.end('not found');
+      return;
+    }
+    res.setHeader('Content-Type', TYPES[path.extname(file)] || 'application/octet-stream');
+    res.end(fs.readFileSync(file));
+  });
+
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  origin = 'http://127.0.0.1:' + server.address().port;
+});
+
+test.afterAll(() => server.close());
+
+test.beforeEach(async ({ page }, testInfo) => {
+  resetServerState();
+  const dir = testInfo.project.metadata.htmxDir;
+  await page.goto(origin + '/tests/js/fixtures/htmx-resilience.html?htmx=' + dir);
+});
+
+// ---- 1. Slow-swap dimming --------------------------------------------------------------------
+
+test('slow-swap dimming dims table container at ~60% opacity with aria-busy without layout collapse', async ({ page }) => {
+  const panel = page.locator('#table-panel');
+  const beforeBox = await panel.boundingBox();
+  expect(beforeBox.height).toBeGreaterThan(60);
+
+  await page.click('#btn-slow-table');
+
+  // Wait for slow threshold (~350ms) while 600ms request is still in flight.
+  await expect(panel).toHaveClass(/oc-swap-dimmed/, { timeout: 1500 });
+  await expect(panel).toHaveAttribute('aria-busy', 'true');
+
+  // Existing rows remain visible and opacity settles to 0.6 without collapsing or jumping layout.
+  await expect(panel).toContainText('Alpha');
+  await expect.poll(
+    () => panel.evaluate((el) => parseFloat(getComputedStyle(el).opacity)),
+    { timeout: 1000 }
+  ).toBeCloseTo(0.6, 1);
+
+  const duringBox = await panel.boundingBox();
+  expect(Math.abs(duringBox.height - beforeBox.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs(duringBox.width - beforeBox.width)).toBeLessThanOrEqual(1);
+
+  // After settle, new rows appear and dimming + aria-busy clear cleanly.
+  await expect(panel).toContainText('Delta', { timeout: 2500 });
+  await expect(panel).not.toHaveClass(/oc-swap-dimmed/);
+  await expect(panel).not.toHaveAttribute('aria-busy', 'true');
+});
+
+test('fast HTMX response never flickers slow-swap dimming', async ({ page }) => {
+  await page.evaluate(() => {
+    window.__dimSeen = false;
+    new MutationObserver(() => {
+      if (document.getElementById('table-panel').classList.contains('oc-swap-dimmed')) {
+        window.__dimSeen = true;
+      }
+    }).observe(document.getElementById('table-panel'), { attributes: true, attributeFilter: ['class'] });
+  });
+
+  await page.click('#btn-fast-table');
+  await expect(page.locator('#table-panel')).toContainText('Delta');
+  await page.waitForTimeout(450);
+
+  expect(await page.evaluate(() => window.__dimSeen)).toBe(false);
+  await expect(page.locator('#table-panel')).not.toHaveClass(/oc-swap-dimmed/);
+});
+
+test('data-no-dim opts a request out of slow-swap dimming', async ({ page }) => {
+  await page.click('#btn-nodim');
+  await page.waitForTimeout(450);
+  await expect(page.locator('#table-panel')).not.toHaveClass(/oc-swap-dimmed/);
+  await expect(page.locator('#table-panel')).toContainText('Delta', { timeout: 2000 });
+});
+
+test('cooperates with click-feedback on self-targeting elements without fighting over aria-busy', async ({ page }) => {
+  const selfPanel = page.locator('#self-panel');
+  await selfPanel.click();
+
+  // click-feedback marks the trigger aria-busy immediately; htmx-resilience adds dimming at 350ms
+  // without claiming ownership of aria-busy.
+  await expect(selfPanel).toHaveAttribute('aria-busy', 'true');
+  await expect(selfPanel).toHaveClass(/oc-swap-dimmed/, { timeout: 1500 });
+
+  await expect(selfPanel).toContainText('Updated self-panel content', { timeout: 2500 });
+  await expect(selfPanel).not.toHaveClass(/oc-swap-dimmed/);
+  await expect(selfPanel).not.toHaveAttribute('aria-busy', 'true');
+});
+
+test('prefers-reduced-motion disables dimming transition', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.click('#btn-slow-table');
+  const panel = page.locator('#table-panel');
+  await expect(panel).toHaveClass(/oc-swap-dimmed/, { timeout: 1500 });
+  const duration = await panel.evaluate((el) => getComputedStyle(el).transitionDuration);
+  expect(duration).toBe('0s');
+});
+
+// ---- 2. Inline panel error + Retry card ------------------------------------------------------
+
+test('HTTP 500 renders compact inline error card without raw JSON and Retry replays GET to recover', async ({ page }) => {
+  await page.click('#btn-fail-get');
+
+  const card = page.locator('#err-panel-body [data-oc-resilience-error]');
+  await expect(card).toBeVisible();
+  await expect(card).toHaveAttribute('role', 'alert');
+
+  // Panel header band and existing content stay intact (never kills the page).
+  await expect(page.locator('#err-panel-title')).toHaveText('Activity');
+  await expect(page.locator('#err-panel-body .existing-content')).toBeVisible();
+
+  // Plain-language sentence, never raw JSON or stack trace.
+  const msg = card.locator('[data-oc-resilience-message]');
+  await expect(msg).toContainText('server ran into a problem');
+  await expect(card).not.toContainText('NullPointerException');
+  await expect(card).not.toContainText('Foo.java');
+
+  // Copyable error code includes HTTP 500, X-Request-Id, and UTC timestamp.
+  const code = card.locator('[data-oc-resilience-code]');
+  const codeText = await code.textContent();
+  expect(codeText).toMatch(/^HTTP 500 · req-500-abc · \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+
+  // Copy button copies error details and gives feedback.
+  await page.evaluate(() => {
+    window.__copied = null;
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: (t) => {
+          window.__copied = t;
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+  await card.locator('[data-oc-resilience-copy]').click();
+  await expect(card.locator('[data-oc-resilience-copy]')).toHaveText('Copied');
+  expect(await page.evaluate(() => window.__copied)).toBe(codeText);
+
+  // Uses theme --bad / --bad-soft tokens (matches computed token colors).
+  const colorsMatch = await card.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = 'var(--bad-soft)';
+    probe.style.borderColor = 'var(--bad)';
+    document.body.appendChild(probe);
+    const ps = getComputedStyle(probe);
+    const sameBg = cs.backgroundColor === ps.backgroundColor;
+    const sameBorder = cs.borderTopColor === ps.borderTopColor;
+    probe.remove();
+    return { sameBg, sameBorder };
+  });
+  expect(colorsMatch).toEqual({ sameBg: true, sameBorder: true });
+
+  // Clicking Retry replays GET with the original query string and recovers on 200.
+  await card.locator('[data-oc-resilience-retry]').click();
+  await expect(page.locator('#err-panel .recovered-ok')).toHaveText('Recovered panel data.');
+  await expect(page.locator('[data-oc-resilience-error]')).toHaveCount(0);
+  expect(state.flakyGetCalls).toBe(2);
+  expect(state.lastGetQuery).toBe('?topic=alpha');
+});
+
+test('network error (htmx:sendError) renders inline error card with NET_ERR code', async ({ page }) => {
+  await page.click('#btn-fail-net');
+  const card = page.locator('#err-panel-body [data-oc-resilience-error]');
+  await expect(card).toBeVisible();
+  await expect(card.locator('[data-oc-resilience-message]')).toContainText('Could not reach the server');
+  await expect(card.locator('[data-oc-resilience-code]')).toContainText('NET_ERR · ');
+});
+
+test('failing tbody target places error card before the table (valid DOM) and clears on Retry', async ({ page }) => {
+  await page.click('#btn-fail-tbody');
+
+  // Card sits immediately before #flaky-table, NOT inside <tbody>.
+  await expect(page.locator('#flaky-tbody [data-oc-resilience-error]')).toHaveCount(0);
+  const card = page.locator('#tbody-section [data-oc-resilience-error]');
+  await expect(card).toBeVisible();
+  await expect(page.locator('#flaky-tbody')).toContainText('Initial row');
+
+  await card.locator('[data-oc-resilience-retry]').click();
+  await expect(page.locator('#flaky-tbody')).toContainText('Recovered row');
+  await expect(page.locator('#tbody-section [data-oc-resilience-error]')).toHaveCount(0);
+});
+
+test('non-GET Retry re-triggers the original element so confirmation still applies', async ({ page }) => {
+  // Initial POST runs through confirmation (allowed) and fails with 500.
+  await page.click('#btn-fail-post');
+  const card = page.locator('#post-target [data-oc-resilience-error]');
+  await expect(card).toBeVisible();
+  expect(state.flakyPostCalls).toBe(1);
+  expect(await page.evaluate(() => window.__confirmCalls)).toBe(1);
+
+  // If confirmation is declined, clicking Retry MUST NOT replay POST directly.
+  await page.evaluate(() => { window.__confirmAllow = false; });
+  await card.locator('[data-oc-resilience-retry]').click();
+  await page.waitForTimeout(150);
+  expect(await page.evaluate(() => window.__confirmCalls)).toBe(2);
+  expect(state.flakyPostCalls).toBe(1);
+  await expect(card).toBeVisible();
+
+  // When confirmation is accepted, Retry re-triggers original button and recovers on 200.
+  await page.evaluate(() => { window.__confirmAllow = true; });
+  await card.locator('[data-oc-resilience-retry]').click();
+  await expect(page.locator('#post-target .post-ok')).toHaveText('Sync complete.');
+  await expect(page.locator('#post-target [data-oc-resilience-error]')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__confirmCalls)).toBe(3);
+  expect(state.flakyPostCalls).toBe(2);
+});
+
+test('422 validation fragment swap is not clobbered by an inline resilience error card', async ({ page }) => {
+  await page.click('#btn-422');
+  await expect(page.locator('#val-target .validation-msg')).toHaveText('Name is required.');
+  await expect(page.locator('#val-target [data-oc-resilience-error]')).toHaveCount(0);
+});
+
+// ---- 3. Optimistic toggles with rollback -----------------------------------------------------
+
+test('optimistic state pill flips immediately on click and rolls back with error toast on 500', async ({ page }) => {
+  state.togglePillStatus = 500;
+  state.togglePillDelayMs = 250;
+
+  const pill = page.locator('#pill-toggle');
+  await expect(pill).toHaveAttribute('aria-pressed', 'false');
+  await expect(pill).toHaveText('Off');
+
+  await pill.click();
+
+  // Immediately flipped before the 250ms server 500 arrives.
+  await expect(pill).toHaveAttribute('aria-pressed', 'true');
+  await expect(pill).toHaveText('On');
+  await expect(pill).toHaveClass(/ui-badge-ok/);
+  await expect(pill).toHaveAttribute('data-optimistic-pending', 'true');
+
+  // After 500 returns: rolled back cleanly + error toast shown + no inline error card injected.
+  await expect(pill).toHaveAttribute('aria-pressed', 'false', { timeout: 2000 });
+  await expect(pill).toHaveText('Off');
+  await expect(pill).toHaveClass(/ui-badge-neutral/);
+  await expect(pill).not.toHaveClass(/ui-badge-ok/);
+  await expect(pill).not.toHaveAttribute('data-optimistic-pending', 'true');
+  await expect(page.locator('[data-oc-resilience-error]')).toHaveCount(0);
+
+  // Toast API on main rendered an error toast.
+  await expect(page.locator('#toast-container')).toContainText('Could not update Routing opt-in');
+});
+
+test('optimistic state pill commits flipped state on 200 without error toast', async ({ page }) => {
+  state.togglePillStatus = 200;
+  state.togglePillDelayMs = 80;
+
+  const pill = page.locator('#pill-toggle');
+  await pill.click();
+
+  await expect(pill).toHaveAttribute('aria-pressed', 'true');
+  await expect(pill).toHaveText('On');
+  await expect(pill).not.toHaveAttribute('data-optimistic-pending', 'true', { timeout: 2000 });
+  await expect(pill).toHaveAttribute('aria-pressed', 'true');
+  await expect(pill).toHaveClass(/ui-badge-ok/);
+  await expect(page.locator('#toast-container')).toHaveCount(0);
+});
+
+test('optimistic checkbox and form-wrapped pill roll back with error toast on 500', async ({ page }) => {
+  const cb = page.locator('#checkbox-toggle');
+  await expect(cb).not.toBeChecked();
+  await cb.click();
+  await expect(cb).not.toBeChecked({ timeout: 2000 });
+  await expect(page.locator('#toast-container')).toContainText('Could not update Email digest');
+
+  const formPill = page.locator('#form-pill-toggle');
+  await expect(formPill).toHaveAttribute('aria-pressed', 'true');
+  await expect(formPill).toHaveText('Enabled');
+  await formPill.click();
+  await expect(formPill).toHaveAttribute('aria-pressed', 'true', { timeout: 2000 });
+  await expect(formPill).toHaveText('Enabled');
+  await expect(page.locator('#toast-container')).toContainText('Could not update Auto index');
+});
+
+// ---- 4. Double-load guard & cleanup ----------------------------------------------------------
+
+test('double-loading htmx-resilience.js does not register duplicate listeners', async ({ page }) => {
+  await page.addScriptTag({
+    url: origin + '/oconeco-ui-lib/src/main/resources/static/oconeco/js/htmx-resilience.js',
+  });
+
+  await page.click('#btn-fail-get');
+  await expect(page.locator('#err-panel-body [data-oc-resilience-error]')).toHaveCount(1);
+});
+
+test('swapping out an element cleans up active timers and tracked state', async ({ page }) => {
+  await page.click('#btn-cleanup-slow');
+  const beforeStats = await page.evaluate(() => window.OconecoHtmxResilience._stats());
+  expect(beforeStats.activeRequests).toBeGreaterThanOrEqual(1);
+
+  await page.click('#btn-cleanup-swap');
+  await expect(page.locator('#cleanup-replaced')).toContainText('Swapped replacement');
+
+  const afterStats = await page.evaluate(() => window.OconecoHtmxResilience._stats());
+  expect(afterStats.activeRequests).toBe(0);
+  expect(afterStats.dimmedTargets).toBe(0);
+});
+
+test('inline error card uses theme tokens cleanly in dark (night) theme', async ({ page }, testInfo) => {
+  const dir = testInfo.project.metadata.htmxDir;
+  await page.goto(origin + '/tests/js/fixtures/htmx-resilience.html?htmx=' + dir + '&theme=night');
+  await page.click('#btn-fail-get');
+
+  const card = page.locator('#err-panel-body [data-oc-resilience-error]');
+  await expect(card).toBeVisible();
+  const colors = await card.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = 'var(--bad-soft)';
+    probe.style.borderColor = 'var(--bad)';
+    probe.style.color = 'var(--ink)';
+    document.body.appendChild(probe);
+    const ps = getComputedStyle(probe);
+    const res = {
+      bgMatch: cs.backgroundColor === ps.backgroundColor,
+      borderMatch: cs.borderTopColor === ps.borderTopColor,
+      inkMatch: cs.color === ps.color,
+    };
+    probe.remove();
+    return res;
+  });
+  expect(colors).toEqual({ bgMatch: true, borderMatch: true, inkMatch: true });
+});

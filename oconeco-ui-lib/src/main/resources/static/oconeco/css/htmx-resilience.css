@@ -1,0 +1,131 @@
+/* HTMX resilience (oconeco-ui#264): styles for js/htmx-resilience.js.
+ * Load once in the layout alongside css/click-feedback.css.
+ *
+ *   - Slow-swap dimming (.oc-swap-dimmed): keeps existing rows/content visible at 60% opacity
+ *     with a progress cursor without changing box geometry (zero layout jump) and without adding
+ *     a new spinner/progress bar (click-feedback owns the top bar; issue #347).
+ *   - Inline panel error card (.oc-resilience-error): compact --bad / --bad-soft bordered box
+ *     with one plain-language sentence, a Retry button and a copyable error code/timestamp.
+ *   - Theme tokens only (themes.css), with plain fallbacks; respects prefers-reduced-motion.
+ */
+
+.oc-swap-dimmed {
+  opacity: .6;
+  transition: opacity .15s ease-out;
+  cursor: progress;
+}
+
+.oc-resilience-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem .75rem;
+  padding: .5rem .75rem;
+  margin: 0 0 .5rem 0;
+  font-size: .8125rem;
+  line-height: 1.35;
+  color: var(--ink, #111);
+  background: var(--bad-soft, #fbe1e1);
+  border: 1px solid var(--bad, #a61b1b);
+  border-inline-start-width: 3px;
+  border-radius: 4px;
+}
+
+.oc-resilience-error:last-child {
+  margin-bottom: 0;
+}
+
+.oc-resilience-error__main {
+  display: flex;
+  align-items: baseline;
+  gap: .4rem;
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.oc-resilience-error__icon {
+  flex: none;
+  width: .875rem;
+  height: .875rem;
+  color: var(--bad, #a61b1b);
+  transform: translateY(.125em);
+}
+
+.oc-resilience-error__msg {
+  color: var(--ink, #111);
+  overflow-wrap: anywhere;
+}
+
+.oc-resilience-error__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+  flex: none;
+}
+
+.oc-resilience-error__code {
+  padding: .125rem .375rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink, #111);
+  background: var(--surface, #fff);
+  border: 1px solid var(--line, #c6ccd2);
+  border-radius: 3px;
+  user-select: all;
+}
+
+.oc-resilience-error__btn {
+  padding: .1875rem .5rem;
+  font-size: .75rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--ink, #111);
+  background: var(--surface, #fff);
+  border: 1px solid var(--line-strong, #8b929a);
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background-color .1s ease-out;
+}
+
+.oc-resilience-error__btn:hover:not(:disabled) {
+  background: var(--surface-2, #f1f3f5);
+}
+
+.oc-resilience-error__btn:focus-visible {
+  outline: 2px solid var(--accent, #2563eb);
+  outline-offset: 1px;
+}
+
+.oc-resilience-error__btn:disabled {
+  opacity: .6;
+  cursor: progress;
+}
+
+.oc-resilience-error__retry {
+  font-weight: 600;
+  border-color: var(--bad, #a61b1b);
+}
+
+.oc-resilience-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oc-swap-dimmed,
+  .oc-resilience-error,
+  .oc-resilience-error__btn {
+    transition: none;
+    animation: none;
+  }
+}

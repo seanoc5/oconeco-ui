@@ -1,0 +1,180 @@
+<!doctype html>
+<html data-theme="charcoal">
+<head>
+<meta charset="utf-8">
+<title>htmx-resilience fixture</title>
+<!-- Served over http by specs/htmx-resilience.spec.js so slow, failing, network-error and
+     recovering HTMX endpoints can be exercised across HTMX builds. -->
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/click-feedback.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/htmx-resilience.css">
+<script>
+  (function () {
+    var theme = new URLSearchParams(location.search).get('theme');
+    if (theme) document.documentElement.setAttribute('data-theme', theme);
+  })();
+</script>
+<script src="load.js" data-widgets="click-feedback,toast,htmx-resilience"></script>
+<style>
+  body { margin: 16px; font: 14px/1.4 sans-serif; background: var(--page); color: var(--ink); }
+  section, .box { margin-bottom: 16px; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 12px; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 6px 8px; border-bottom: 1px solid var(--hairline); text-align: left; }
+  .ui-badge { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line-strong); cursor: pointer; }
+  .ui-badge-ok { background: var(--ok-soft); color: var(--ok); border-color: var(--ok); }
+  .ui-badge-neutral { background: var(--surface-2); color: var(--ink); }
+  [data-panel-band] { padding: 6px 10px; background: var(--band); border-bottom: 1px solid var(--line-strong); font-weight: 700; }
+  [data-panel-body] { padding: 10px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<main id="page-root">
+  <!-- 1. Slow-swap dimming on a panel + table -->
+  <section id="slow-section">
+    <button id="btn-slow-table" type="button" hx-get="/table-rows?ms=900" hx-target="#table-panel" hx-swap="innerHTML">
+      Refresh slow table
+    </button>
+    <button id="btn-fast-table" type="button" hx-get="/table-rows?ms=0" hx-target="#table-panel" hx-swap="innerHTML">
+      Refresh fast table
+    </button>
+    <button id="btn-nodim" type="button" data-no-dim hx-get="/table-rows?ms=600" hx-target="#table-panel" hx-swap="innerHTML">
+      Refresh no-dim
+    </button>
+    <div id="table-panel" style="min-height: 90px;">
+      <table>
+        <thead><tr><th>Name</th><th>Status</th></tr></thead>
+        <tbody id="table-body">
+          <tr><td>Alpha</td><td>Ready</td></tr>
+          <tr><td>Beta</td><td>Ready</td></tr>
+          <tr><td>Gamma</td><td>Ready</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 1b. Self-targeting container (tests click-feedback aria-busy cooperation) -->
+  <section id="self-panel" hx-get="/self-frag?ms=600" hx-trigger="click" hx-swap="innerHTML">
+    <p>Original self-panel content</p>
+  </section>
+
+  <!-- 2. Inline panel error + Retry (oconeco/panel shape) -->
+  <section id="err-panel" data-panel>
+    <div data-panel-band>
+      <h2 id="err-panel-title">Activity</h2>
+    </div>
+    <div id="err-panel-body" data-panel-body>
+      <p class="existing-content">Existing panel row stays visible on failure.</p>
+    </div>
+  </section>
+  <button id="btn-fail-get" type="button" hx-get="/flaky-get?topic=alpha" hx-target="#err-panel" hx-swap="innerHTML">
+    Load failing GET
+  </button>
+  <button id="btn-fail-net" type="button" hx-get="/drop-conn" hx-target="#err-panel-body" hx-swap="innerHTML">
+    Load network error
+  </button>
+
+  <!-- 2b. Table tbody target failing (tests valid DOM placement before <table>) -->
+  <section id="tbody-section">
+    <button id="btn-fail-tbody" type="button" hx-get="/flaky-tbody" hx-target="#flaky-tbody" hx-swap="innerHTML">
+      Refresh flaky tbody
+    </button>
+    <table id="flaky-table">
+      <thead><tr><th>Item</th></tr></thead>
+      <tbody id="flaky-tbody">
+        <tr><td>Initial row</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 2c. Non-GET failure with confirmation guard -->
+  <section id="post-section">
+    <button id="btn-fail-post" type="button"
+            data-needs-confirm="true"
+            hx-post="/flaky-post"
+            hx-target="#post-target"
+            hx-swap="innerHTML">
+      Run destructive sync
+    </button>
+    <div id="post-target"><p>Sync idle.</p></div>
+  </section>
+
+  <!-- 2d. 422 validation swap (must NOT be clobbered by resilience error card) -->
+  <section id="val-section">
+    <button id="btn-422" type="button" hx-post="/val-422" hx-target="#val-target" hx-swap="innerHTML">
+      Submit invalid form
+    </button>
+    <div id="val-target"><p>Form</p></div>
+  </section>
+
+  <!-- 3. Optimistic toggles with rollback -->
+  <section id="toggles-section">
+    <button id="pill-toggle" type="button"
+            class="ui-badge ui-badge-neutral"
+            aria-pressed="false"
+            aria-label="Routing opt-in"
+            data-state="off"
+            data-optimistic-toggle
+            hx-post="/toggle-pill"
+            hx-swap="none">Off</button>
+
+    <label>
+      <input id="checkbox-toggle" type="checkbox"
+             aria-label="Email digest"
+             data-optimistic-toggle
+             hx-post="/toggle-checkbox"
+             hx-swap="none">
+      Email digest
+    </label>
+
+    <form id="setting-form" method="post" action="/toggle-form"
+          hx-post="/toggle-form" hx-target="#setting-row" hx-swap="outerHTML">
+      <div id="setting-row">
+        <button id="form-pill-toggle" type="submit"
+                class="ui-badge ui-badge-ok"
+                aria-pressed="true"
+                aria-label="Auto index"
+                data-optimistic-toggle
+                data-on-label="Enabled"
+                data-off-label="Disabled">Enabled</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- 4. Swap-out cleanup container -->
+  <section id="cleanup-host">
+    <button id="btn-cleanup-slow" type="button" hx-get="/table-rows?ms=2000" hx-target="#cleanup-target" hx-swap="innerHTML">
+      Start slow inside cleanup target
+    </button>
+    <button id="btn-cleanup-swap" type="button" hx-get="/replace-cleanup" hx-target="#cleanup-target" hx-swap="outerHTML">
+      Swap out cleanup target
+    </button>
+    <div id="cleanup-target"><p>Will be swapped out</p></div>
+  </section>
+</main>
+
+<script>
+  // Simulate app confirmation dialog via htmx:confirm on [data-needs-confirm] (like confirm-dialog.js).
+  window.__confirmCalls = 0;
+  window.__confirmAllow = true;
+  document.addEventListener('htmx:confirm', function (e) {
+    var elt = (e.detail && e.detail.elt) || e.target;
+    if (!elt || !elt.hasAttribute || !elt.hasAttribute('data-needs-confirm')) return;
+    e.preventDefault();
+    window.__confirmCalls += 1;
+    if (window.__confirmAllow && e.detail && typeof e.detail.issueRequest === 'function') {
+      e.detail.issueRequest(true);
+    }
+  });
+
+  // Simulate app 422 validation swap rule (policy UI-TPL-08).
+  document.addEventListener('htmx:beforeSwap', function (e) {
+    if (e.detail && e.detail.xhr && e.detail.xhr.status === 422) {
+      e.detail.shouldSwap = true;
+      e.detail.isError = false;
+    }
+  });
+</script>
+</body>
+</html>
