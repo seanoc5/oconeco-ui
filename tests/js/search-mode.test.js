@@ -83,9 +83,10 @@ test('ask context carries the page path and only the explicitly chosen scope ids
   assert.equal(ctx.askContext({}, '//evil.example/').path, undefined);
   assert.equal(ctx.askContext({}, '/' + 'a'.repeat(500)).path.length, 200);
 });
-test('Open in Discover for an Ask ticks channel 3 and keeps the scope', () => {
+test('Open in Discover for an Ask ticks channel 3 and keeps the scope (or mode=DIRECT for no-documents)', () => {
   assert.equal(ctx.discoverAskUrl('why & how?', { forumId: 12 }), '/discover?q=why%20%26%20how%3F&channels=3&forumId=12');
   assert.equal(ctx.discoverAskUrl('x', null), '/discover?q=x&channels=3');
+  assert.equal(ctx.discoverAskUrl('x', { forumId: 12 }, true), '/discover?q=x&channels=3&mode=DIRECT');
 });
 test('buildAskBody: forum page sends top-level forumId, keeps pageContext.path, and omits allForums/forumIds (issue #350)', () => {
   const pageCtx = { forumId: 12, contextId: 3, path: '/forums/12' };
@@ -134,7 +135,8 @@ test('buildAskBody: all-forums Ask sets top-level allForums/forumIds and removes
   chosen.push(99);
   assert.deepEqual(subsetBody.forumIds, [10, 11], 'forumIds array is copied');
 });
-test('askScopeLabel: formats single forum, all forums, subsets, and hides when unscoped (issue #350)', () => {
+test('askScopeLabel: formats single forum, all forums, subsets, general LLM, and hides when unscoped (issue #350)', () => {
+  assert.equal(ctx.askScopeLabel({ task: 'q', noTools: true, pageContext: { path: '/forums/12' } }), 'General LLM · no documents');
   assert.equal(ctx.askScopeLabel({ task: 'q', forumId: 12, pageContext: { path: '/forums/12' } }), 'Forum #12');
   assert.equal(ctx.askScopeLabel({ task: 'q', forumId: 12, pageContext: { path: '/forums/12' } }, { 12: 'Zoning' }), 'Zoning');
   assert.equal(ctx.askScopeLabel({ task: 'q', allForums: true, forumIds: [], pageContext: { path: '/forums/12' } }), 'All forums');
@@ -142,6 +144,19 @@ test('askScopeLabel: formats single forum, all forums, subsets, and hides when u
   assert.equal(ctx.askScopeLabel({ task: 'q', allForums: true, forumIds: [1, 2, 3, 4, 5], pageContext: {} }, { 1: 'A', 2: 'B', 3: 'C' }), 'A, B, C +2 more');
   assert.equal(ctx.askScopeLabel({ task: 'q', pageContext: { path: '/dashboard' } }), '');
   assert.equal(ctx.askScopeLabel(null), '');
+});
+test('buildAskBody: general LLM (noTools=true) sets noTools and strips forum scope without mutating inputs', () => {
+  const pageCtx = { forumId: 12, contextId: 3, path: '/forums/12' };
+  const body = JSON.parse(JSON.stringify(ctx.buildAskBody('what is a spline?', pageCtx, [], true)));
+  assert.deepEqual(body, {
+    task: 'what is a spline?',
+    noTools: true,
+    pageContext: { contextId: 3, path: '/forums/12' },
+  });
+  assert.equal('forumId' in body, false);
+  assert.equal('allForums' in body, false);
+  assert.equal('forumIds' in body, false);
+  assert.equal(pageCtx.forumId, 12);
 });
 
 test('Web rows carry their source site through flattening; own-content rows carry none (issue #2303)', () => {

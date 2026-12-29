@@ -861,6 +861,9 @@
     var forumPickerSelected = null; // null = single-forum/page Ask; [] = all readable forums; [id, ...] = chosen subset
     var forumPickerReq = 0; // bumped on each open so a late fetch response never overwrites a newer list
     var forumLabelsById = {}; // cached { [id]: label } from GET /api/agent/sessions/forums or session responses
+    var askGeneralMode = false; // true = general LLM with no corpus/RAG tools (noTools: true)
+    var heuresisAskModeBox = null; // the "Ask mode" selector (Ask tab only: forum/docs vs all forums vs general LLM)
+    var heuresisAskModeSelect = null;
 
     // BEGIN failure (extracted and run by tests/js/omnibar-failure.test.js; keep it free of DOM and page globals)
     // A failed omnibar/palette call used to vanish into an empty list (corpusminder#2973: an expired
@@ -894,6 +897,31 @@
         }
         seen[key] = now;
         return true;
+    }
+
+    var ASK_NETWORK_ERROR_TEXT = 'Connection interrupted or your session expired — reload the page and try again.';
+
+    /** True when a fetch() rejection looks like a browser network/CORS abort (expired Cloudflare/login redirect or offline). */
+    function isNetworkFetchError(err) {
+        if (!err) {
+            return false;
+        }
+        if (err.status !== undefined && err.status !== null) {
+            return false;
+        }
+        if (err.name === 'TypeError') {
+            return true;
+        }
+        var msg = typeof err.message === 'string' ? err.message : '';
+        return /NetworkError|Failed to fetch|Load failed/i.test(msg);
+    }
+
+    /** Plain-English error text for an Ask fetch failure; replaces raw browser NetworkError strings. */
+    function askErrorText(err) {
+        if (isNetworkFetchError(err)) {
+            return ASK_NETWORK_ERROR_TEXT;
+        }
+        return err && err.message ? err.message : 'Ask is unavailable right now.';
     }
     // END failure
 
@@ -936,16 +964,24 @@
     }
 
     // The POST body for `POST /api/agent/sessions` (issues #154, #350; corpusminder-spring#3797).
-    // `selectedForumIds` is null for a regular single-forum/page Ask: when `pageContext.forumId` is present,
+    // When `noTools` is true (General LLM, no documents), sends `noTools: true` and strips forum scope so the
+    // backend answers directly without corpus/RAG search tools.
+    // Otherwise: `selectedForumIds` is null for a regular single-forum/page Ask: when `pageContext.forumId` is present,
     // send it as top-level `forumId` (so the server picks that forum's expert and limits retrieval to its
     // corpora) while keeping `pageContext` (including `pageContext.path`) and omitting `allForums`/`forumIds`.
     // When `selectedForumIds` is [] (every readable forum) or [id, ...] (chosen subset), send top-level
     // `allForums: true` and `forumIds`, and strip both top-level and `pageContext.forumId` — the backend
     // rejects `allForums: true` together with top-level `forumId` as HTTP 400, and the prompt hint should not
     // name a single forum on a multi-forum ask. Apps with no forum on the page send no `forumId` at all.
-    function buildAskBody(query, pageContext, selectedForumIds) {
+    function buildAskBody(query, pageContext, selectedForumIds, noTools) {
         var ctx = Object.assign({}, pageContext);
         var payload = { task: query, pageContext: ctx };
+        if (noTools === true) {
+            payload.noTools = true;
+            delete payload.forumId;
+            delete ctx.forumId;
+            return payload;
+        }
         if (selectedForumIds !== null && selectedForumIds !== undefined) {
             payload.allForums = true;
             payload.forumIds = selectedForumIds.slice();
@@ -961,10 +997,13 @@
     }
 
     // Human-readable scope for the Ask panel header bar (issue #350): names the forum(s) being asked,
-    // or returns '' when the request carries neither a forumId nor allForums (non-forum pages / apps).
+    // "General LLM · no documents" for a no-RAG direct ask, or returns '' when the request carries neither.
     function askScopeLabel(payload, forumNames) {
         if (!payload || typeof payload !== 'object') {
             return '';
+        }
+        if (payload.noTools === true) {
+            return 'General LLM · no documents';
         }
         var names = forumNames || {};
         function labelFor(id) {
@@ -988,9 +1027,12 @@
     }
 
     // "Open in Discover" for an Ask: the query in Discover's search box with channel 3 (RAG / Chat,
-    // the "Ask an LLM" box) ticked, plus the same scope ids.
-    function discoverAskUrl(query, scope) {
+    // the "Ask an LLM" box) ticked, plus the same scope ids (or mode=DIRECT for no-documents asks).
+    function discoverAskUrl(query, scope, noTools) {
         var url = '/discover?q=' + encodeURIComponent(query) + '&channels=3';
+        if (noTools === true) {
+            return url + '&mode=DIRECT';
+        }
         ['forumId', 'contextId', 'templateId'].forEach(function (key) {
             if (scope && scope[key]) {
                 url += '&' + key + '=' + encodeURIComponent(scope[key]);
@@ -1194,10 +1236,13 @@
         return autoMeta.icon + ' ' + autoMeta.label + (mode === 'command' ? '' : ': ' + meta.label);
     }
 
-    /** Which mode-menu entry is current: auto, web (Search with the web flag on), ask-all (Ask with forum picker), or the frozen mode. */
-    function menuChoice(mode, isFrozen, web, allForums) {
+    /** Which mode-menu entry is current: auto, web (Search with the web flag on), ask-general (no docs), ask-all (forum picker), or the frozen mode. */
+    function menuChoice(mode, isFrozen, web, allForums, askGeneral) {
         if (!isFrozen) {
             return 'auto';
+        }
+        if (mode === 'ask' && askGeneral) {
+            return 'ask-general';
         }
         if (mode === 'ask' && allForums) {
             return 'ask-all';
@@ -1225,11 +1270,25 @@
         syncHeuresisTabs();
     }
 
+    function syncAskModeSelect() {
+        if (!heuresisAskModeSelect) {
+            return;
+        }
+        if (askGeneralMode) {
+            heuresisAskModeSelect.value = 'general';
+        } else if (forumPickerSelected !== null) {
+            heuresisAskModeSelect.value = 'all-forums';
+        } else {
+            heuresisAskModeSelect.value = 'rag';
+        }
+    }
+
     function syncModeMenu() {
+        syncAskModeSelect();
         if (!modeMenu) {
             return;
         }
-        var choice = menuChoice(currentMode, frozen, webOnly, forumPickerSelected !== null);
+        var choice = menuChoice(currentMode, frozen, webOnly, forumPickerSelected !== null, askGeneralMode);
         Array.prototype.forEach.call(modeMenu.querySelectorAll('[data-omnibar-mode]'), function (item) {
             item.setAttribute('aria-checked', item.getAttribute('data-omnibar-mode') === choice ? 'true' : 'false');
         });
@@ -1285,6 +1344,7 @@
             }
             var nextSelected = selected.length === checkboxes.length ? [] : selected;
             try { el.hidePopover(); } catch (e) {}
+            askGeneralMode = false;
             if (isOpen) {
                 setMode('ask', true);
             } else {
@@ -1292,6 +1352,9 @@
             }
             forumPickerSelected = nextSelected;
             syncModeMenu();
+            if (isOpen && currentMode === 'ask') {
+                renderAsk();
+            }
             if (input) {
                 input.focus();
             }
@@ -1365,7 +1428,29 @@
     function chooseMenuMode(choice) {
         if (choice === 'ask-all') {
             if (features.ask) {
+                askGeneralMode = false;
                 showAskForumPicker();
+            }
+            return;
+        }
+        if (choice === 'ask-general') {
+            if (!features.ask) {
+                return;
+            }
+            askGeneralMode = true;
+            forumPickerSelected = null;
+            if (isOpen) {
+                setMode('ask', true);
+                renderAsk();
+            } else {
+                openOmnibar({ mode: 'ask', frozen: true, preserveQuery: true });
+            }
+            syncModeMenu();
+            if (modeMenu && modeMenu.hidePopover) {
+                try { modeMenu.hidePopover(); } catch (e) { /* already closed */ }
+            }
+            if (input) {
+                input.focus();
             }
             return;
         }
@@ -1373,6 +1458,7 @@
         if (MODE_ORDER.indexOf(mode) === -1) {
             return;
         }
+        askGeneralMode = false;
         forumPickerSelected = null;
         if (mode === 'search' && webOnly !== (choice === 'web')) {
             webOnly = choice === 'web';
@@ -2651,22 +2737,70 @@
         return !anchorEl || anchorEl.getAttribute('data-omnibar-ask') !== 'signin';
     }
 
+    function askRagTrackLabel() {
+        if (forumPickerSelected !== null) {
+            var allLabel = askScopeLabel({ allForums: true, forumIds: forumPickerSelected }, currentForumNames());
+            return (allLabel || 'All forums') + ' (uses docs)';
+        }
+        var ds = document.body ? document.body.dataset : null;
+        var fid = ds ? searchScope(ds).forumId : null;
+        if (fid) {
+            var forumName = currentForumNames()[fid] || ('Forum #' + fid);
+            return 'Forum expert · ' + forumName + ' (uses docs)';
+        }
+        return 'Documents & forums (RAG)';
+    }
+
     function renderAsk() {
+        resultsList.innerHTML = '';
         emptyState.classList.add('hidden');
         var query = input.value.trim();
         currentResults = [];
         activeIndex = -1;
+        var ragLabel = askRagTrackLabel();
         if (!askAvailable()) {
             appendSearchMessage('Sign in with a full account to ask questions.');
         } else if (query === '') {
-            appendSearchMessage('Type a question and press Enter. The answer opens in a side panel.');
+            if (askGeneralMode) {
+                appendSearchMessage('General LLM (no documents): type a question and press Enter.');
+            } else {
+                appendSearchMessage(ragLabel + ': type a question and press Enter.');
+            }
         } else {
-            currentResults = [{ kind: 'ask', item: { title: 'Ask: ' + query, query: query } }];
+            var rowTitle = askGeneralMode
+                ? 'General LLM (no docs) — Ask: ' + query
+                : ragLabel + ' — Ask: ' + query;
+            currentResults = [{ kind: 'ask', item: { title: rowTitle, query: query, noTools: askGeneralMode } }];
             activeIndex = 0;
             var li = createSearchRow(currentResults[0], 0);
             bindRow(li, currentResults[0], 0);
             resultsList.appendChild(li);
-            appendSearchMessage('Enter asks the LLM with your access. Esc closes.');
+            var bar = document.createElement('li');
+            bar.setAttribute('role', 'presentation');
+            bar.className = 'px-4 py-2 text-xs text-ink-muted flex flex-wrap items-center gap-2';
+            var hint = document.createElement('span');
+            hint.textContent = askGeneralMode
+                ? 'Enter asks the general LLM directly without searching your documents.'
+                : 'Enter searches your documents and asks the LLM.';
+            bar.appendChild(hint);
+            var flipBtn = document.createElement('button');
+            flipBtn.type = 'button';
+            flipBtn.setAttribute('data-ask-mode-switch', askGeneralMode ? 'rag' : 'general');
+            flipBtn.className = 'rounded-sm border border-line-strong px-2 py-0.5 text-xs font-medium text-ink hover:bg-surface-2';
+            flipBtn.textContent = askGeneralMode ? 'Use forum/docs instead' : 'Use general LLM (no docs)';
+            flipBtn.addEventListener('click', function () {
+                askGeneralMode = !askGeneralMode;
+                if (askGeneralMode) {
+                    forumPickerSelected = null;
+                }
+                syncModeMenu();
+                renderAsk();
+                if (input) {
+                    input.focus();
+                }
+            });
+            bar.appendChild(flipBtn);
+            resultsList.appendChild(bar);
         }
         syncActiveDescendant();
         if (statusEl) {
@@ -3248,7 +3382,7 @@
             return;
         }
         if (result.kind === 'ask') {
-            openAskPanel(result.item.query);
+            openAskPanel(result.item.query, result.item.noTools);
             return;
         }
         if (result.kind === 'define') {
@@ -4450,6 +4584,12 @@
         if (heuresisSemanticBox) {
             heuresisSemanticBox.hidden = current !== 'content';
         }
+        if (heuresisAskModeBox) {
+            heuresisAskModeBox.hidden = current !== 'ask';
+            if (!heuresisAskModeBox.hidden) {
+                syncAskModeSelect();
+            }
+        }
         if (heuresisAskInBox) {
             heuresisAskInBox.hidden = current !== 'ask';
         }
@@ -4650,6 +4790,45 @@
                 input.focus();
             });
             head.appendChild(heuresisSemanticBox);
+        }
+        if (features.ask) {
+            heuresisAskModeBox = document.createElement('label');
+            heuresisAskModeBox.className = 'heuresis-semantic';
+            heuresisAskModeBox.hidden = true;
+            heuresisAskModeBox.appendChild(document.createTextNode('Mode '));
+            heuresisAskModeSelect = document.createElement('select');
+            heuresisAskModeSelect.id = 'heuresis-ask-mode';
+            [
+                ['rag', 'Forum expert (uses docs)'],
+                ['all-forums', 'All forums (uses docs)'],
+                ['general', 'General LLM (no docs)']
+            ].forEach(function (pair) {
+                var option = document.createElement('option');
+                option.value = pair[0];
+                option.textContent = pair[1];
+                heuresisAskModeSelect.appendChild(option);
+            });
+            syncAskModeSelect();
+            heuresisAskModeSelect.addEventListener('change', function () {
+                var v = heuresisAskModeSelect.value;
+                if (v === 'general') {
+                    askGeneralMode = true;
+                    forumPickerSelected = null;
+                } else if (v === 'all-forums') {
+                    askGeneralMode = false;
+                    forumPickerSelected = [];
+                } else {
+                    askGeneralMode = false;
+                    forumPickerSelected = null;
+                }
+                syncModeMenu();
+                if (isOpen && currentMode === 'ask') {
+                    renderAsk();
+                }
+                input.focus();
+            });
+            heuresisAskModeBox.appendChild(heuresisAskModeSelect);
+            head.appendChild(heuresisAskModeBox);
         }
         if (features.ask && askPageTemplate()) {
             heuresisAskInBox = document.createElement('label');
@@ -5488,7 +5667,7 @@
         }
         askScopeEl.textContent = '';
         var prefix = document.createElement('span');
-        prefix.textContent = 'Scope:';
+        prefix.textContent = payload && payload.noTools === true ? 'Mode:' : 'Scope:';
         var value = document.createElement('span');
         value.className = 'font-medium text-ink';
         value.setAttribute('data-ask-scope-label', '');
@@ -5582,14 +5761,20 @@
         window.location.assign(askPageUrl(askSessionId));
     }
 
-    function askPayload(query) {
-        return buildAskBody(query, askContext(document.body ? document.body.dataset : null, window.location.pathname), forumPickerSelected);
+    function askPayload(query, noToolsOverride) {
+        var noTools = typeof noToolsOverride === 'boolean' ? noToolsOverride : askGeneralMode;
+        return buildAskBody(
+            query,
+            askContext(document.body ? document.body.dataset : null, window.location.pathname),
+            noTools ? null : forumPickerSelected,
+            noTools
+        );
     }
 
     /** Page mode: creates the session, then lands on its page, where the answer streams. A failure falls back to the panel to say why. */
-    function startAskOnPage(query) {
+    function startAskOnPage(query, noToolsOverride) {
         closeOmnibar();
-        var payload = askPayload(query);
+        var payload = askPayload(query, noToolsOverride);
         var body = document.body;
         if (body) {
             body.style.cursor = 'progress';
@@ -5610,11 +5795,14 @@
                 if (body) {
                     body.style.cursor = '';
                 }
+                if (isNetworkFetchError(e)) {
+                    noteFailure(AGENT_ENDPOINT, 0);
+                }
                 showAskPanel();
                 askSessionId = null;
                 askLog.innerHTML = '';
                 updateAskScope(payload);
-                askDiscoverLink.href = discoverAskUrl(query, payload.allForums ? payload.pageContext : searchScope(document.body ? document.body.dataset : null));
+                askDiscoverLink.href = discoverAskUrl(query, payload.allForums ? payload.pageContext : searchScope(document.body ? document.body.dataset : null), payload.noTools === true);
                 if (askFullPageBtn) {
                     askFullPageBtn.disabled = true; // nothing to hand over: the session was never created
                 }
@@ -5623,25 +5811,25 @@
                 if (e && e.offerAllForums) {
                     addAskForumForbiddenNote(e.message, query);
                 } else {
-                    addAskNote(e && e.message ? e.message : 'Ask is unavailable right now.');
+                    addAskNote(askErrorText(e));
                 }
             });
     }
 
     /** A new question: starts a new agent session, with the page context, and streams its answer. */
-    function openAskPanel(query) {
+    function openAskPanel(query, noToolsOverride) {
         query = String(query || '').trim();
         if (query === '' || !askAvailable()) {
             return;
         }
         if (askOpensOnPage()) {
-            startAskOnPage(query);
+            startAskOnPage(query, noToolsOverride);
             return;
         }
         closeOmnibar();
         closeAskStream();
         showAskPanel();
-        var payload = askPayload(query);
+        var payload = askPayload(query, noToolsOverride);
         askSessionId = null;
         askStarting = true;
         var run = ++askRun;
@@ -5652,7 +5840,7 @@
         askLastQuery = query;
         askLog.innerHTML = '';
         updateAskScope(payload);
-        askDiscoverLink.href = discoverAskUrl(query, payload.allForums ? payload.pageContext : searchScope(document.body ? document.body.dataset : null));
+        askDiscoverLink.href = discoverAskUrl(query, payload.allForums ? payload.pageContext : searchScope(document.body ? document.body.dataset : null), payload.noTools === true);
         addAskTurn(query);
         setAskBusy(true);
         askWorkStart('Starting');
@@ -5686,6 +5874,9 @@
                 if (run !== askRun) {
                     return; // replaced by a newer question: it owns the panel
                 }
+                if (isNetworkFetchError(e)) {
+                    noteFailure(AGENT_ENDPOINT, 0);
+                }
                 askHandOverPending = false; // the button stays disabled: there is no session to hand over until the next question
                 if (askFullPageBtn) {
                     askFullPageBtn.disabled = true;
@@ -5699,7 +5890,7 @@
                 if (e && e.offerAllForums) {
                     addAskForumForbiddenNote(e.message, query);
                 } else {
-                    addAskNote(e && e.message ? e.message : 'Ask is unavailable right now.');
+                    addAskNote(askErrorText(e));
                 }
             })
             .finally(function () {
@@ -5747,9 +5938,12 @@
                 if (run !== askRun || askStoppedRun === run) {
                     return;
                 }
+                if (isNetworkFetchError(e)) {
+                    noteFailure(AGENT_ENDPOINT, 0);
+                }
                 askWorkEnd();
                 setAskBusy(false);
-                addAskNote(e && e.message ? e.message : 'Ask is unavailable right now.');
+                addAskNote(askErrorText(e));
             });
     }
 

@@ -43,6 +43,13 @@
         return 'Ask failed (' + status + ').';
     }
 
+    function networkErrorText(err) {
+        if (err && (err.name === 'TypeError' || /NetworkError|Failed to fetch|Load failed/i.test(String(err.message || '')))) {
+            return 'Connection interrupted or your session expired — reload the page and try again.';
+        }
+        return err && err.message ? err.message : 'Ask is unavailable right now.';
+    }
+
     function init(root) {
         if (root.hasAttribute('data-ask-bound')) {
             return;
@@ -275,7 +282,7 @@
                         workEnd();
                         setBusy(false);
                     }
-                    addNote(e && e.message ? e.message : 'Ask is unavailable right now.');
+                    addNote(networkErrorText(e));
                 });
             });
         }

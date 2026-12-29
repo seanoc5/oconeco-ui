@@ -191,3 +191,39 @@ test('403 without a forumId keeps the generic full-account message and does not 
   await expect(page.locator('#omnibar-ask-panel [role="log"]')).toContainText('Sign in with a full account to ask questions.');
   await expect(page.locator('[data-ask-retry-all-forums]')).toHaveCount(0);
 });
+
+test('switching to General LLM (no docs) sends noTools=true, omits forumId, and shows Mode badge', async ({ page }, testInfo) => {
+  const log = await open(page, testInfo, { forumId: '12', forumName: 'Zoning' });
+  await page.keyboard.press('Control+J');
+  const input = page.locator('#command-palette-input');
+  await input.fill('What is a spline?');
+  await expect(page.locator('#command-palette-results [role="option"]')).toContainText('Ask: What is a spline?');
+  await page.locator('[data-ask-mode-switch="general"]').click();
+  await expect(page.locator('#command-palette-results [role="option"]')).toContainText('General LLM (no docs) — Ask: What is a spline?');
+  await input.press('Enter');
+
+  await expect.poll(() => log.creates.length).toBe(1);
+  expect(log.creates[0].noTools).toBe(true);
+  expect('forumId' in log.creates[0]).toBe(false);
+  expect('forumId' in (log.creates[0].pageContext || {})).toBe(false);
+  await expect(page.locator('#omnibar-ask-scope')).toContainText('Mode:');
+  await expect(page.locator('#omnibar-ask-scope [data-ask-scope-label]')).toHaveText('General LLM · no documents');
+});
+
+test('aborted Ask POST shows a plain reload hint instead of raw browser NetworkError text', async ({ page }, testInfo) => {
+  await page.route('**/api/**', async (route) => {
+    const req = route.request();
+    const p = new URL(req.url()).pathname;
+    if (p === '/api/nav/palette') {
+      return route.fulfill({ json: { entries: [] }, headers: { ETag: '"v1"' } });
+    }
+    if (p === '/api/agent/sessions' && req.method() === 'POST') {
+      return route.abort('failed');
+    }
+    return route.fulfill({ status: 204, body: '' });
+  });
+  await page.goto(fixtureUrl('omnibar.html', testInfo) + '&features=' + encodeURIComponent('search ask jump'));
+  await expect(page.locator('#command-palette-mode-chip')).not.toBeEmpty();
+  await askViaCtrlJ(page, 'Will this fail?');
+  await expect(page.locator('#omnibar-ask-panel [role="log"]')).toContainText('Connection interrupted or your session expired — reload the page and try again.');
+});
