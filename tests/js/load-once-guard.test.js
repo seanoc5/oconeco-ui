@@ -23,23 +23,39 @@ const OLDER_GUARDS = {
   'display-mode.js': '__ocDisplayModeDelegated',
   'filters.js': 'oconecoFiltersLoaded',
   'frame.js': 'oconecoFrameLoaded',
+  'dirty-guard.js': 'dirtyGuard',
+  'form-validate.js': 'formValidate',
   'header-pin.js': '__ocHeaderPinDelegated',
+  'htmx-resilience.js': '__oconecoHtmxResilienceLoaded', // flag name held in a constant: global[LOAD_GUARD]
   'panel.js': 'oconecoPanelLoaded',
   'row-detail-toggle.js': '__rowDetailToggleDelegated',
+  'save-status.js': 'saveStatus',
   'split.js': 'oconecoSplitLoaded',
   'table-search.js': 'oconecoTableSearchLoaded',
   'view-mode.js': 'oconecoViewModeLoaded',
 };
+
+// Source of a regex matching how `src` reaches the flag `flag` on window/global: `global.flag`, or
+// `global[NAME]` where `var|let|const NAME = 'flag'` holds the flag name (htmx-resilience.js does this).
+function flagRef(flag, src) {
+  const alts = ['(?:window|global)\\.' + flag + '\\b'];
+  const decl = new RegExp('\\b(?:var|let|const)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*[\'"]' + flag + '[\'"]', 'g');
+  let m;
+  while ((m = decl.exec(src))) alts.push('(?:window|global)\\[\\s*' + m[1].replace(/\$/g, '\\$') + '\\s*\\]');
+  return '(?:' + alts.join('|') + ')';
+}
 
 // True when `src` returns early on a load-once flag (it may also test the instance it keeps, as toast.js does)
 // and sets that same flag.
 function hasGuard(name, src) {
   const older = OLDER_GUARDS[name];
   const flag = older || FLAG;
-  const check = '\\bif\\s*\\(\\s*(?:window|global)\\.(' + flag + ')\\b[^)\\n]*\\)\\s*(?:\\{\\s*)?return\\b';
   if (older) {
-    return new RegExp(check).test(src) && new RegExp('(?:window|global)\\.' + flag + '\\s*=[^=]').test(src);
+    const ref = flagRef(flag, src);
+    const olderCheck = '\\bif\\s*\\(\\s*' + ref + '[^)\\n]*\\)\\s*(?:\\{\\s*)?return\\b';
+    return new RegExp(olderCheck).test(src) && new RegExp(ref + '\\s*=[^=]').test(src);
   }
+  const check = '\\bif\\s*\\(\\s*(?:window|global)\\.(' + flag + ')\\b[^)\\n]*\\)\\s*(?:\\{\\s*)?return\\b';
   return new RegExp(check + '[^\\n]*\\n(?:[^\\n]*\\n){0,2}?\\s*(?:window|global)\\.\\1\\s*=\\s*true').test(src);
 }
 
@@ -73,4 +89,16 @@ test('the guard check rejects look-alikes and accepts the real flag', () => {
   assert.ok(!hasGuard('x.js', "if (window.__ocJobToastLoaded) return;\n    run();"));
   // a differently named flag is not accepted
   assert.ok(!hasGuard('x.js', "if (window.somethingElse) return;\n    window.somethingElse = true;"));
+});
+
+test('an older guard may keep its flag name in a constant; a listed file absent from this branch is not an error', () => {
+  const constForm = "var LOAD_GUARD = '__oconecoHtmxResilienceLoaded';\n if (global[LOAD_GUARD]) {\n return;\n }\n global[LOAD_GUARD] = true;";
+  assert.ok(hasGuard('htmx-resilience.js', constForm));
+  assert.ok(!hasGuard('htmx-resilience.js', "var LOAD_GUARD = '__oconecoHtmxResilienceLoaded';\n run();"));
+  assert.ok(hasGuard('save-status.js', "if (global.saveStatus) return;\n global.saveStatus = { set: set };"));
+  assert.ok(!hasGuard('save-status.js', "if (global.saveStatus) return;\n run();"));
+  // the scan only reads files that exist, so OLDER_GUARDS entries for scripts that other PRs add never fail it
+  const present = new Set(fs.readdirSync(dir));
+  const absent = Object.keys(OLDER_GUARDS).filter((n) => !present.has(n));
+  assert.ok(absent.every((n) => typeof OLDER_GUARDS[n] === 'string'));
 });

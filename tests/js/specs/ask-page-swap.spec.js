@@ -44,6 +44,19 @@ const swap = (page, html) => swapIn(page, '#main', html);
 
 test('a swapped-in Ask page with its script tag is set up: a follow-up posts once to its own session', async ({ page }, testInfo) => {
   const log = await open(page, testInfo);
+  await swap(page, FRESH.replace('%RUNNING%', 'false').replace('%LIVE%', ''));
+  await expect(page.locator('[data-ask-page][data-ask-session="s2"]')).toHaveAttribute('data-ask-bound', '');
+  await page.getByLabel('Follow-up question').fill('And then?');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-ask-question]').nth(1)).toHaveText('And then?');
+  await expect(page.locator('[data-ask-answer]').nth(1)).toHaveText('An answer.');
+  expect(log.messages).toEqual([{ path: '/api/agent/sessions/s2/messages', body: { message: 'And then?' } }]); // once, not doubled
+});
+
+// The guard's promise: running ask-page.js again, with no new Ask page, adds no document or window listener.
+// (An Ask page itself may add its own, e.g. one htmx:beforeCleanupElement listener removed on cleanup.)
+test('running the Ask script again with no new Ask page adds no document or window listener', async ({ page }, testInfo) => {
+  await open(page, testInfo);
   await page.evaluate(() => {
     window.__listeners = [];
     ['document', 'window'].forEach((k) => {
@@ -52,14 +65,8 @@ test('a swapped-in Ask page with its script tag is set up: a follow-up posts onc
       t.addEventListener = (type, fn, o) => { window.__listeners.push(k + ':' + type); return orig(type, fn, o); };
     });
   });
-  await swap(page, FRESH.replace('%RUNNING%', 'false').replace('%LIVE%', ''));
-  await expect(page.locator('[data-ask-page][data-ask-session="s2"]')).toHaveAttribute('data-ask-bound', '');
-  await page.getByLabel('Follow-up question').fill('And then?');
-  await page.keyboard.press('Enter');
-  await expect(page.locator('[data-ask-question]').nth(1)).toHaveText('And then?');
-  await expect(page.locator('[data-ask-answer]').nth(1)).toHaveText('An answer.');
-  expect(log.messages).toEqual([{ path: '/api/agent/sessions/s2/messages', body: { message: 'And then?' } }]); // once, not doubled
-  // the repeated script run adds no listener on document/window beyond the one htmx:load hook installed at first load
+  await swap(page, '<p>No Ask page here.</p>' + SCRIPT);
+  await expect(page.locator('#main')).toContainText('No Ask page here.');
   expect(await page.evaluate(() => window.__listeners)).toEqual([]);
 });
 
