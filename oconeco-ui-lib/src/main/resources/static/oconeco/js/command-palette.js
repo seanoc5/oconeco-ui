@@ -5649,6 +5649,9 @@
             return;
         }
         isOpen = true;
+        if (window.keymap) {
+            window.keymap.pushLayer('omnibar', closeOmnibar);
+        }
         currentMode = mode;
         frozen = isFrozen;
         heuresisOnly = only;
@@ -5700,6 +5703,9 @@
             return;
         }
         isOpen = false;
+        if (window.keymap) {
+            window.keymap.popLayer('omnibar');
+        }
         cancelRecordRequest(); // Esc/close also aborts the in-flight record request (design 4.6)
         cancelSearch(); // ... and the pending or in-flight search (issue #2150)
         resetAllExtras();

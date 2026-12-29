@@ -1,0 +1,508 @@
+// Regression tests for oconeco-ui#331: Esc and F2 must not discard typed text in expanded rows.
+// Covers all four confirmed paths on lazily loaded expanded rows (data-table-expand-lazy="true"):
+//   1. F2 while typing in an input / textarea / select / contenteditable inside an expanded row.
+//   2. Esc handled by an inner widget with event.preventDefault() (ui-field inline edit cancel,
+//      classic omnibar, and Heuresis dialog omnibar) over an expanded lazy row.
+//   3. Esc dismissing a suggestion list inside an expanded lazy row (both keymap-layered
+//      table-search and a sayt-combobox-style listener that omits preventDefault/stopPropagation).
+//   4. Esc in a plain <input>/<textarea> inside an expanded lazy row (first Esc blurs; dirty row
+//      is never silently wiped; clean unfocused row still collapses on Esc).
+const fs = require('fs');
+const path = require('path');
+const { test, expect } = require('@playwright/test');
+
+const ORIGIN = 'http://expand-esc.test';
+const LIB = path.resolve(__dirname, '../../../oconeco-ui-lib/src/main/resources/static/oconeco/js');
+const CSS = path.resolve(__dirname, '../../../oconeco-ui-lib/src/main/resources/static/oconeco/css');
+const NM = path.resolve(__dirname, '../node_modules');
+const read = (p) => fs.readFileSync(p);
+
+function detailHtml(id) {
+  return `<div class="lazy-form" data-row-detail="${id}">
+  <input id="lazy-note-${id}" type="text" value="" placeholder="Note">
+  <textarea id="lazy-body-${id}">initial</textarea>
+  <select id="lazy-sel-${id}"><option value="a">A</option><option value="b">B</option></select>
+  <div id="lazy-ce-${id}" contenteditable="true">editable</div>
+
+  <div id="inline-field-${id}" data-inline-editing="false">
+    <span id="inline-display-${id}">Original title</span>
+    <input id="inline-input-${id}" type="text" value="Original title" class="hidden">
+    <button id="inline-edit-btn-${id}" type="button">Edit</button>
+  </div>
+
+  <div id="sayt-wrap-${id}">
+    <input id="sayt-input-${id}" type="text" value="">
+    <ul id="sayt-list-${id}" class="hidden"><li>Suggestion A</li></ul>
+  </div>
+
+  <div data-table-search data-table-search-url="/suggest">
+    <input id="row-search-${id}" data-table-search-input type="text" role="combobox" aria-expanded="false">
+    <div id="row-search-list-${id}" data-table-search-list role="listbox" hidden></div>
+    <div data-table-search-status></div>
+  </div>
+</div>`;
+}
+
+function pageHtml({ heuresis = false } = {}) {
+  const features = heuresis ? 'search ask jump heuresis' : 'search ask jump';
+  return `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>table-expand escape protection</title>
+  <link rel="stylesheet" href="/css/themes.css">
+  <link rel="stylesheet" href="/css/heuresis.css">
+  <style>.hidden { display: none; }</style>
+  <script src="/htmx.js"></script>
+  <script src="/tinykeys.js"></script>
+  <script src="/lib/keymap.js"></script>
+</head>
+<body>
+  <div id="command-palette-anchor" style="position:relative">
+    <span id="command-palette-mode-chip"></span><span id="command-palette-mode-live"></span>
+    <input id="command-palette-input" type="text" data-omnibar-features="${features}" placeholder="Go to a page">
+    <div id="command-palette-overlay" class="hidden">
+      <ul id="command-palette-results"></ul>
+      <p id="command-palette-empty" class="hidden">No matches</p>
+      <p id="command-palette-status"></p>
+    </div>
+  </div>
+
+  <table id="t" data-table-expand="kit" data-table-expand-lazy="true">
+    <tbody>
+      <tr id="t-row-1" tabindex="0">
+        <td><button type="button" data-table-expand-toggle aria-expanded="false">&gt;</button> Row 1</td>
+        <td id="cell-1">First item</td>
+      </tr>
+      <tr id="t-detail-row-1" class="hidden">
+        <td colspan="2">
+          <div id="t-detail-content-1" data-table-expand-content hx-get="/detail/1" hx-trigger="table-expand:load" hx-swap="innerHTML"></div>
+        </td>
+      </tr>
+      <tr id="t-row-2" tabindex="0">
+        <td><button type="button" data-table-expand-toggle aria-expanded="false">&gt;</button> Row 2</td>
+        <td id="cell-2">Second item</td>
+      </tr>
+      <tr id="t-detail-row-2" class="hidden">
+        <td colspan="2">
+          <div id="t-detail-content-2" data-table-expand-content hx-get="/detail/2" hx-trigger="table-expand:load" hx-swap="innerHTML"></div>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <script src="/lib/working.js"></script>
+  <script src="/lib/type-chip.js"></script>
+  <script src="/lib/markdown-lite.js"></script>
+  <script src="/lib/command-palette.js"></script>
+  <script src="/lib/table-search.js"></script>
+  <script src="/lib/table-expand.js"></script>
+</body>
+</html>`;
+}
+
+async function openFixture(page, testInfo, opts = {}) {
+  const htmxDir = testInfo.project.metadata.htmxDir;
+  await page.route(`${ORIGIN}/**`, (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname === '/htmx.js') {
+      return route.fulfill({ contentType: 'text/javascript', body: read(path.join(NM, htmxDir, 'dist/htmx.js')) });
+    }
+    if (u.pathname === '/tinykeys.js') {
+      return route.fulfill({ contentType: 'text/javascript', body: read(path.join(NM, 'tinykeys/dist/tinykeys.umd.js')) });
+    }
+    if (u.pathname.startsWith('/lib/')) {
+      return route.fulfill({ contentType: 'text/javascript', body: read(path.join(LIB, path.basename(u.pathname))) });
+    }
+    if (u.pathname.startsWith('/css/')) {
+      return route.fulfill({ contentType: 'text/css', body: read(path.join(CSS, path.basename(u.pathname))) });
+    }
+    if (u.pathname === '/api/nav/palette') {
+      return route.fulfill({ json: { entries: [{ id: 'a', name: 'Home', route: '/home', summary: 'Home', sectionName: 'App' }], entityJump: false } });
+    }
+    if (u.pathname === '/api/nav/recent') {
+      return route.fulfill({ json: [] });
+    }
+    if (u.pathname === '/suggest') {
+      return route.fulfill({
+        contentType: 'text/html',
+        body: '<div role="option" data-href="/item-1"><span data-suggest-title>Alpha result</span></div>',
+      });
+    }
+    const detailMatch = u.pathname.match(/^\/detail\/(\d+)$/);
+    if (detailMatch) {
+      return route.fulfill({ contentType: 'text/html', body: detailHtml(detailMatch[1]) });
+    }
+    if (u.pathname === '/page') {
+      return route.fulfill({ contentType: 'text/html', body: pageHtml(opts) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await page.goto(`${ORIGIN}/page`);
+  await expect(page.locator('#t-row-1')).toHaveAttribute('data-table-expand-bound', 'true');
+}
+
+async function expandLazyRow(page, id = 1) {
+  await page.locator(`#t-row-${id} [data-table-expand-toggle]`).click();
+  await expect(page.locator(`#t-detail-row-${id}`)).toBeVisible();
+  await expect(page.locator(`#lazy-note-${id}`)).toBeVisible();
+}
+
+let pageErrors;
+test.beforeEach(({ page }) => {
+  pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+});
+test.afterEach(() => {
+  expect(pageErrors).toEqual([]);
+});
+
+test.describe('Path 1: F2 while typing in an expanded lazy row', () => {
+  test('F2 in input, textarea, select, and contenteditable keeps expanded lazy row and typed text intact', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+
+    const note = page.locator('#lazy-note-1');
+    await note.click();
+    await note.fill('important note');
+    await page.keyboard.press('F2');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(note).toBeVisible();
+    await expect(note).toHaveValue('important note');
+    await expect(note).toBeFocused();
+
+    const body = page.locator('#lazy-body-1');
+    await body.click();
+    await body.fill('edited body');
+    await page.keyboard.press('F2');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(body).toHaveValue('edited body');
+
+    const sel = page.locator('#lazy-sel-1');
+    await sel.focus();
+    await page.keyboard.press('F2');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+
+    const ce = page.locator('#lazy-ce-1');
+    await ce.click();
+    await page.keyboard.type(' more');
+    await page.keyboard.press('F2');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(ce).toContainText('more');
+  });
+
+  test('F2 still expands and collapses a clean row when focus is on the row itself', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await page.locator('#t-row-1').focus();
+    await page.keyboard.press('F2');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(page.locator('#lazy-note-1')).toBeVisible();
+
+    await page.locator('#t-row-1').focus();
+    await page.keyboard.press('F2');
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
+  });
+});
+
+test.describe('Path 2: Esc handled by inner widgets (inline field & omnibar)', () => {
+  test('Esc in an inline edit field (ui-field pattern: preventDefault + popLayer without stopPropagation) leaves lazy row intact', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+
+    // Wire a ui-field-style inline editor inside the lazily loaded row: pushes its own layer on
+    // edit start, and on Escape calls preventDefault() + cancelEdit() (which pops its own layer)
+    // WITHOUT calling stopPropagation().
+    await page.evaluate(() => {
+      const wrap = document.getElementById('inline-field-1');
+      const display = document.getElementById('inline-display-1');
+      const input = document.getElementById('inline-input-1');
+      const btn = document.getElementById('inline-edit-btn-1');
+      function cancelEdit() {
+        input.value = input.defaultValue;
+        input.classList.add('hidden');
+        display.classList.remove('hidden');
+        wrap.dataset.inlineEditing = 'false';
+        window.keymap.popLayer('ui-field.title-1');
+        btn.focus();
+      }
+      btn.addEventListener('click', () => {
+        wrap.dataset.inlineEditing = 'true';
+        display.classList.add('hidden');
+        input.classList.remove('hidden');
+        window.keymap.pushLayer('ui-field.title-1', cancelEdit);
+        input.focus();
+      });
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          cancelEdit();
+        }
+      });
+    });
+
+    // Start inline edit, type unsaved text, press Escape: only the inline edit cancels.
+    await page.locator('#inline-edit-btn-1').click();
+    await expect(page.locator('#inline-input-1')).toBeFocused();
+    await page.locator('#inline-input-1').fill('Draft title');
+    await page.keyboard.press('Escape');
+
+    await expect(page.locator('#inline-field-1')).toHaveAttribute('data-inline-editing', 'false');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(page.locator('#lazy-note-1')).toBeVisible();
+
+    // Now unfocused from any typing target and clean: a second Esc collapses the row.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
+  });
+
+  test('Esc closing the classic omnibar over an expanded lazy row leaves row and typed text intact', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo, { heuresis: false });
+    await expandLazyRow(page, 1);
+
+    const note = page.locator('#lazy-note-1');
+    await note.click();
+    await note.fill('unsaved behind omnibar');
+
+    await page.keyboard.press('Control+k');
+    await expect(page.locator('#command-palette-overlay')).not.toHaveClass(/\bhidden\b/);
+    await expect(page.locator('#command-palette-input')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#command-palette-input')).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#command-palette-overlay')).toHaveClass(/\bhidden\b/);
+    await expect(page.locator('#command-palette-input')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(note).toBeVisible();
+    await expect(note).toHaveValue('unsaved behind omnibar');
+  });
+
+  test('Esc closing the Heuresis omnibar over an expanded lazy row leaves row and typed text intact', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo, { heuresis: true });
+    await expandLazyRow(page, 1);
+
+    const note = page.locator('#lazy-note-1');
+    await note.click();
+    await note.fill('unsaved behind heuresis');
+
+    await page.keyboard.press('Control+k');
+    await expect(page.locator('#heuresis-dialog')).toHaveAttribute('open', '');
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#heuresis-dialog')).not.toHaveAttribute('open', '');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(note).toBeVisible();
+    await expect(note).toHaveValue('unsaved behind heuresis');
+  });
+
+  test('Esc closing omnibar over a clean expanded lazy row leaves row open; next Esc collapses it once unfocused', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo, { heuresis: true });
+    await expandLazyRow(page, 1);
+    await page.locator('#t-row-1').focus();
+
+    await page.keyboard.press('Control+k');
+    await expect(page.locator('#heuresis-dialog')).toHaveAttribute('open', '');
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#heuresis-dialog')).not.toHaveAttribute('open', '');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+
+    // Focus returned to #t-row-1 (not typing, not dirty): next Esc collapses the row.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
+  });
+});
+
+test.describe('Path 3: Esc in a suggestion dropdown inside an expanded lazy row', () => {
+  test('table-search suggestions unwind innermost-first: list -> input -> clean row', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+
+    const search = page.locator('#row-search-1');
+    await search.click();
+    await search.pressSequentially('alpha', { delay: 10 });
+    await expect(page.locator('#row-search-list-1')).toBeVisible();
+
+    // 1st Esc: closes suggestion list, keeps text and focus in search box, keeps row open.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#row-search-list-1')).toBeHidden();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('alpha');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+
+    // 2nd Esc: blurs search box, keeps row open and typed text intact.
+    await page.keyboard.press('Escape');
+    await expect(search).not.toBeFocused();
+    await expect(search).toHaveValue('alpha');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+
+    // Clear the search input so row is clean, blur, then Esc collapses the row.
+    await search.fill('');
+    await search.evaluate((el) => el.blur());
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
+  });
+
+  test('sayt-combobox pattern (hides dropdown on Esc without preventDefault/stopPropagation) leaves lazy row and typed text intact', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+
+    // Reproduce CorpusMinder's sayt-combobox.js:138-142: hides dropdown on Escape without calling
+    // event.preventDefault() or stopPropagation() and without pushing a keymap layer.
+    await page.evaluate(() => {
+      const input = document.getElementById('sayt-input-1');
+      const list = document.getElementById('sayt-list-1');
+      input.addEventListener('input', () => { list.classList.remove('hidden'); });
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          list.classList.add('hidden');
+        }
+      });
+    });
+
+    const sayt = page.locator('#sayt-input-1');
+    await sayt.click();
+    await sayt.pressSequentially('tag', { delay: 10 });
+    await expect(page.locator('#sayt-list-1')).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#sayt-list-1')).toBeHidden();
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(sayt).toBeVisible();
+    await expect(sayt).toHaveValue('tag');
+  });
+});
+
+test.describe('Path 4: Esc in plain inputs inside an expanded lazy row & dirty-row protection', () => {
+  test('Esc in a clean plain input blurs first, then a second Esc collapses the row', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+
+    const note = page.locator('#lazy-note-1');
+    await note.focus();
+    await expect(note).toBeFocused();
+
+    // 1st Esc: blurs the input without collapsing or wiping lazy innerHTML.
+    await page.keyboard.press('Escape');
+    await expect(note).not.toBeFocused();
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(note).toBeVisible();
+
+    // 2nd Esc: unfocused and clean -> collapses and clears lazy innerHTML.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
+    expect(await page.locator('#t-detail-content-1').innerHTML()).toBe('');
+  });
+
+  test('dirty input inside a lazy row never has its innerHTML silently wiped by Esc, e, or F2', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+
+    await page.evaluate(() => {
+      window.__blocked = [];
+      document.addEventListener('table:collapse-blocked', (e) => window.__blocked.push(e.detail));
+    });
+
+    const note = page.locator('#lazy-note-1');
+    await note.click();
+    await note.fill('unsaved draft');
+
+    // 1st Esc blurs the field, keeping row open and text intact.
+    await page.keyboard.press('Escape');
+    await expect(note).not.toBeFocused();
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(note).toHaveValue('unsaved draft');
+
+    // 2nd Esc while unfocused but STILL dirty must NOT collapse or wipe innerHTML, and announces why.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(note).toBeVisible();
+    await expect(note).toHaveValue('unsaved draft');
+    expect(await page.evaluate(() => window.__blocked.length)).toBeGreaterThanOrEqual(1);
+    await expect(page.locator('[data-table-expand-status][role="status"][aria-live="polite"]')).toContainText(/unsaved/i);
+
+    // Focusing the row and pressing e or F2 while dirty must NOT silently wipe either.
+    await page.locator('#t-row-1').focus();
+    await page.keyboard.press('e');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(note).toHaveValue('unsaved draft');
+
+    await page.keyboard.press('F2');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(note).toHaveValue('unsaved draft');
+
+    // Once saved (defaultValue synced) or cleared back to default, Esc collapses cleanly.
+    await note.evaluate((el) => { el.defaultValue = el.value; });
+    await page.locator('#t-row-1').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
+  });
+
+  test('Esc collapses an expanded lazy row immediately when focus is on the row itself and nothing is dirty', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+    await page.locator('#t-row-1').focus();
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
+    await expect(page.locator('#t-row-1')).toBeFocused();
+  });
+
+  test('dirty textarea, select, and contenteditable block silent Esc collapse; toggle close preserves dirty lazy row until another row opens', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+
+    // Dirty textarea blocks Esc collapse when unfocused.
+    const body = page.locator('#lazy-body-1');
+    await body.click();
+    await body.fill('changed body');
+    await page.keyboard.press('Escape'); // blur
+    await page.keyboard.press('Escape'); // blocked (dirty)
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(body).toHaveValue('changed body');
+
+    // Revert textarea; dirty select blocks Esc collapse.
+    await body.fill('initial');
+    const sel = page.locator('#lazy-sel-1');
+    await sel.selectOption('b');
+    await sel.evaluate((el) => el.blur());
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+
+    // Revert select; dirty contenteditable blocks Esc collapse.
+    await sel.selectOption('a');
+    const ce = page.locator('#lazy-ce-1');
+    await ce.click();
+    await page.keyboard.type(' edited');
+    await page.keyboard.press('Escape'); // blur
+    await page.keyboard.press('Escape'); // blocked (dirty)
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+
+    // Explicitly collapsing row 1 via its toggle button hides it without wiping dirty lazy DOM;
+    // reopening row 1 restores the unsaved text, while expanding row 2 clears row 1 so two lazy
+    // detail fragments never coexist.
+    await page.locator('#t-row-1 [data-table-expand-toggle]').click();
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
+    await page.locator('#t-row-1 [data-table-expand-toggle]').click();
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(ce).toContainText('edited');
+
+    await expandLazyRow(page, 2);
+    expect(await page.locator('#t-detail-content-1').innerHTML()).toBe('');
+  });
+
+  test('JS-populated field that the user never edited does not falsely block Esc collapse', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+
+    // Simulate a widget script (e.g. date picker or reinitSaytComboboxes) populating value
+    // programmatically after lazy load without user input.
+    await page.evaluate(() => {
+      document.getElementById('lazy-note-1').value = 'auto-populated by widget';
+    });
+    await page.locator('#t-row-1').focus();
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
+  });
+});

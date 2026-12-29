@@ -574,12 +574,15 @@
         keys: ['Escape'],
         label: 'Close the open dialog, menu or overlay',
         handler: function (event) {
-            if (layers.length === 0) {
+            // If an inner widget (inline field editor, omnibar, suggestion list) already handled
+            // Escape and called preventDefault(), do not also pop an outer layer on the same
+            // keypress (oconeco-ui#331).
+            if (event.defaultPrevented || layers.length === 0) {
                 return;
             }
             var top = layers.pop();
             event.preventDefault();
-            top.onEscape();
+            top.onEscape(event);
         }
     });
 })();

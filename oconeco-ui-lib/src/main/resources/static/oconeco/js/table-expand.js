@@ -127,30 +127,156 @@
         }
     }
 
-    function hideDetail(table, rowId) {
+    var NON_DIRTY_INPUT_TYPES = new Set(['hidden', 'button', 'submit', 'reset', 'image']);
+    var contentEditableInitials = typeof WeakMap === 'function' ? new WeakMap() : null;
+    // Tracks controls the user actually edited via input/change so fields populated programmatically
+    // by JS after a lazy load (e.g. date pickers, reinitSaytComboboxes) do not falsely lock Esc.
+    var touchedControls = typeof WeakSet === 'function' ? new WeakSet() : null;
+
+    function contentEditableHost(el) {
+        if (!el || !el.isContentEditable) return null;
+        var host = el;
+        while (host.parentElement && host.parentElement.isContentEditable) {
+            host = host.parentElement;
+        }
+        return host;
+    }
+
+    function recordContentEditableInitial(el) {
+        var host = contentEditableHost(el);
+        if (!contentEditableInitials || !host) return;
+        if (!contentEditableInitials.has(host)) {
+            contentEditableInitials.set(host, host.textContent);
+        }
+    }
+
+    document.addEventListener('focusin', function (event) {
+        var target = event.target;
+        if (target && target.isContentEditable && target.closest && target.closest('table[data-table-expand]')) {
+            recordContentEditableInitial(target);
+        }
+    });
+
+    function markControlTouched(event) {
+        if (!touchedControls) return;
+        var target = event.target;
+        if (!target || !target.closest || !target.closest('table[data-table-expand]')) return;
+        var tag = (target.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+            touchedControls.add(target);
+        } else if (target.isContentEditable) {
+            var host = contentEditableHost(target);
+            if (host) touchedControls.add(host);
+        }
+    }
+    document.addEventListener('input', markControlTouched);
+    document.addEventListener('change', markControlTouched);
+    document.addEventListener('reset', function (event) {
+        if (!touchedControls || !event.target || !event.target.querySelectorAll) return;
+        event.target.querySelectorAll('input, textarea, select').forEach(function (el) {
+            touchedControls.delete(el);
+        });
+    });
+
+    function isSelectDirty(select) {
+        var opts = select.options;
+        if (!opts || opts.length === 0) return false;
+        var hasDefault = false;
+        for (var i = 0; i < opts.length; i++) {
+            if (opts[i].defaultSelected) {
+                hasDefault = true;
+                break;
+            }
+        }
+        if (hasDefault || select.multiple) {
+            for (var j = 0; j < opts.length; j++) {
+                if (opts[j].selected !== opts[j].defaultSelected) return true;
+            }
+            return false;
+        }
+        var firstEnabled = -1;
+        for (var k = 0; k < opts.length; k++) {
+            if (!opts[k].disabled) {
+                firstEnabled = k;
+                break;
+            }
+        }
+        return firstEnabled >= 0 && select.selectedIndex !== firstEnabled;
+    }
+
+    // Detects unsaved/dirty user input inside an expanded detail row so Esc/F2/e never silently
+    // collapse and wipe lazy row innerHTML (oconeco-ui#331).
+    function hasDirtyInput(detailRow) {
+        if (!detailRow) return false;
+        if (detailRow.dataset.dirty === 'true' || detailRow.querySelector('[data-dirty="true"]')) {
+            return true;
+        }
+        var fields = detailRow.querySelectorAll('input, textarea, select');
+        for (var i = 0; i < fields.length; i++) {
+            var el = fields[i];
+            if (el.disabled || el.readOnly) continue;
+            if (touchedControls && !touchedControls.has(el)) continue;
+            var tag = el.tagName.toLowerCase();
+            if (tag === 'input') {
+                var type = (el.type || 'text').toLowerCase();
+                if (NON_DIRTY_INPUT_TYPES.has(type)) continue;
+                if (type === 'checkbox' || type === 'radio') {
+                    if (el.checked !== el.defaultChecked) return true;
+                } else if (type === 'file') {
+                    if (el.files && el.files.length > 0) return true;
+                } else if (type === 'range' || type === 'color') {
+                    if (el.hasAttribute('value') ? el.value !== el.defaultValue : true) return true;
+                } else if (el.value !== el.defaultValue) {
+                    return true;
+                }
+            } else if (tag === 'textarea') {
+                if (el.value !== el.defaultValue) return true;
+            } else if (tag === 'select') {
+                if (isSelectDirty(el)) return true;
+            }
+        }
+        if (contentEditableInitials) {
+            var editables = detailRow.querySelectorAll('[contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]');
+            for (var c = 0; c < editables.length; c++) {
+                if ((!touchedControls || touchedControls.has(editables[c])) &&
+                    contentEditableInitials.has(editables[c]) &&
+                    editables[c].textContent !== contentEditableInitials.get(editables[c])) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    function clearLazyContent(detailRow) {
+        if (!detailRow) return;
+        var content = getLazyContent(detailRow);
+        if (!content) return;
+        // A fast cursor move (e.g. forum-review.js's j/k) can collapse this row
+        // while its table-expand:load fetch is still in flight; without this abort,
+        // htmx still swaps the late response into `content` once it arrives, even
+        // though the row is hidden and its content was already cleared -- two live
+        // copies of a fixed-id detail fragment (self-review, issue #1477).
+        if (window.htmx) window.htmx.trigger(content, 'htmx:abort');
+        content.innerHTML = '';
+        delete content.dataset.tableExpandLoaded;
+    }
+
+    function hideDetail(table, rowId, opts) {
         var dataRow = getDataRow(table, rowId);
         var detailRow = getDetailRow(table, rowId);
+        var force = !!(opts && opts.force);
         if (detailRow) {
             detailRow.classList.add('hidden');
-            if (isLazy(table)) {
-                var content = getLazyContent(detailRow);
-                if (content) {
-                    // A fast cursor move (e.g. forum-review.js's j/k) can collapse this row
-                    // while its table-expand:load fetch is still in flight; without this abort,
-                    // htmx still swaps the late response into `content` once it arrives, even
-                    // though the row is hidden and its content was already cleared -- two live
-                    // copies of a fixed-id detail fragment (self-review, issue #1477).
-                    if (window.htmx) window.htmx.trigger(content, 'htmx:abort');
-                    content.innerHTML = '';
-                    delete content.dataset.tableExpandLoaded;
-                }
+            if (isLazy(table) && (force || !hasDirtyInput(detailRow))) {
+                clearLazyContent(detailRow);
             }
         }
         if (dataRow) {
             dataRow.dataset.expanded = 'false';
             var btn = getToggleButton(dataRow);
             if (btn) btn.setAttribute('aria-expanded', 'false');
-            }
+        }
     }
 
     // An open row shows its full text; a cell taller than about half the panel it sits in scrolls
@@ -162,12 +288,61 @@
         else table.style.removeProperty('--oc-row-max');
     }
 
+    var liveRegionEl = null;
+    function announceCollapseBlocked() {
+        var msg = 'Unsaved edits in this row — save or clear them before closing.';
+        if (window.toast && typeof window.toast.info === 'function') {
+            window.toast.info(msg);
+        }
+        if (!liveRegionEl || !liveRegionEl.isConnected) {
+            liveRegionEl = document.createElement('div');
+            liveRegionEl.setAttribute('data-table-expand-status', '');
+            liveRegionEl.setAttribute('role', 'status');
+            liveRegionEl.setAttribute('aria-live', 'polite');
+            liveRegionEl.className = 'sr-only';
+            liveRegionEl.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;';
+            document.body.appendChild(liveRegionEl);
+        }
+        liveRegionEl.textContent = '';
+        liveRegionEl.textContent = msg;
+    }
+
+    function notifyCollapseBlocked(table, rowId, reason) {
+        var dataRow = getDataRow(table, rowId);
+        if (dataRow) {
+            dataRow.dispatchEvent(new CustomEvent('table:collapse-blocked', {
+                bubbles: true,
+                detail: { rowId: rowId, reason: reason }
+            }));
+        }
+        if (reason === 'dirty') {
+            announceCollapseBlocked();
+        }
+    }
+
     function pushExpandLayer(tableId, rowId) {
         if (!window.keymap) return;
-        window.keymap.pushLayer('table-expand.' + tableId, function () {
+        window.keymap.pushLayer('table-expand.' + tableId, function (event) {
             var live = tableId ? document.getElementById(tableId)
                 : getTables().filter(function (t) { return getState(t).expandedRowId === rowId; })[0];
-            if (live) collapse(live, rowId);
+            if (!live) return;
+            // Innermost-first Esc unwinding (oconeco-ui#331): while focus is in a typing target,
+            // leave the field first instead of collapsing the expanded row underneath.
+            var active = document.activeElement;
+            var typingEl = isTypingTarget(active) ? active
+                : (event && event.target && isTypingTarget(event.target) ? event.target : null);
+            if (typingEl) {
+                if (typeof typingEl.blur === 'function') typingEl.blur();
+                pushExpandLayer(tableId, rowId);
+                return;
+            }
+            // Never silently collapse and wipe a row carrying unsaved user input.
+            if (hasDirtyInput(getDetailRow(live, rowId))) {
+                pushExpandLayer(tableId, rowId);
+                notifyCollapseBlocked(live, rowId, 'dirty');
+                return;
+            }
+            collapse(live, rowId);
         });
     }
 
@@ -177,7 +352,7 @@
 
         var prevId = st.expandedRowId;
         if (prevId !== null) {
-            hideDetail(table, prevId);
+            hideDetail(table, prevId, { force: true });
             var prevRow = getDataRow(table, prevId);
             if (prevRow) {
                 prevRow.dispatchEvent(new CustomEvent('table:collapse', { bubbles: true, detail: { rowId: prevId } }));
@@ -203,6 +378,13 @@
         }
         detailRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         if (isLazy(table)) {
+            // Keep the single-live-lazy-fragment invariant (#1477) if another lazy row kept its
+            // DOM while hidden due to dirty input.
+            table.querySelectorAll('[data-table-expand-content][data-table-expand-loaded="true"]').forEach(function (el) {
+                if (!detailRow.contains(el) && el.closest('table[data-table-expand]') === table) {
+                    clearLazyContent(el.closest('tr'));
+                }
+            });
             triggerLazyLoad(getLazyContent(detailRow));
         }
         reinitSaytComboboxes(detailRow);
@@ -542,7 +724,7 @@
     function collapseStaleOpenRows() {
         getTables().forEach(function (table) {
             getDataRows(table).forEach(function (row) {
-                if (row.dataset.expanded === 'true') hideDetail(table, rowIdFromElement(table, row));
+                if (row.dataset.expanded === 'true') hideDetail(table, rowIdFromElement(table, row), { force: true });
             });
             forgetOpenRow(table);
         });
@@ -914,13 +1096,19 @@
         id: 'table-expand.toggle',
         scope: 'table',
         keys: ['e', 'F2'],
+        typingGuard: true,
         label: 'Expand/collapse the current row',
         handler: function (event) {
+            if (isTypingTarget(event.target)) return;
             var table = currentTable(getTables());
             if (!table) return;
             var st = getState(table);
             event.preventDefault();
             if (st.expandedRowId !== null) {
+                if (hasDirtyInput(getDetailRow(table, st.expandedRowId))) {
+                    notifyCollapseBlocked(table, st.expandedRowId, 'dirty');
+                    return;
+                }
                 collapse(table, st.expandedRowId);
                 return;
             }

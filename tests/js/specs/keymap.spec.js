@@ -172,3 +172,28 @@ test.describe('overlay focus (SAMlytics#955)', () => {
     expect(await page.evaluate(() => document.activeElement.id)).toBe('btn');
   });
 });
+
+test.describe('Escape layer stack respects event.defaultPrevented (oconeco-ui#331)', () => {
+  test('does not pop a layer when an inner keydown listener already called preventDefault()', async ({ page }, testInfo) => {
+    await page.goto(fixtureUrl('keymap.html', testInfo));
+    await page.evaluate(() => {
+      window.__popped = 0;
+      window.__inner = 0;
+      window.keymap.pushLayer('outer', () => { window.__popped++; });
+      document.getElementById('txt').addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          window.__inner++;
+          e.preventDefault();
+        }
+      });
+    });
+    await page.focus('#txt');
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(() => [window.__inner, window.__popped])).toEqual([1, 0]);
+
+    // Once focus moves out of the consuming element, Escape still pops the outer layer.
+    await page.focus('#btn');
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(() => window.__popped)).toBe(1);
+  });
+});
