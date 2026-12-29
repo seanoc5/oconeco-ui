@@ -695,6 +695,9 @@ test('mixed strip: URL key matching a link clears server-selected button tab on 
   await page.goto(`${ORIGIN}/forums/42?mixed_tab=reports`);
   await assertSingleActive('mixed-tabs-bar', 'mixed-reports', 'link');
   await expect(page.locator('#mixed-reports [data-tab-badge]')).toHaveClass(/\btext-accent-ink\b/);
+  // #369: the link is current, so the server-selected button tab's panel must be hidden on load.
+  await expect(page.locator('#mixed-pane-overview')).toBeHidden();
+  await expect(page.locator('#mixed-pane-details')).toBeHidden();
   await expect(page.locator('#mixed-overview [data-tab-badge]')).toHaveClass(/\btext-ink-muted\b/);
   await expect(page.locator('#mixed-overview')).toHaveClass(/\btext-ink\b/);
   // Independent second mixed strip stays on its own active link ("gamma") and gets valid roving tabindex="0" on "alpha".
@@ -717,6 +720,8 @@ test('mixed strip: URL key matching a link clears server-selected button tab on 
   await page.goBack();
   await assertSingleActive('mixed-tabs-bar', 'mixed-reports', 'link');
   await expect(page.locator('#mixed-details [data-tab-badge]')).toHaveClass(/\btext-ink-muted\b/);
+  await expect(page.locator('#mixed-pane-details')).toBeHidden();
+  await expect(page.locator('#mixed-pane-overview')).toBeHidden();
   await expect(page.locator('#mixed-reports [data-tab-badge]')).toHaveClass(/\btext-accent-ink\b/);
   await assertSingleActive('other-mixed-tabs-bar', 'other-mixed-gamma', 'link');
 
@@ -771,6 +776,9 @@ test('mixed strip: OconecoTabs.activate finds keys in either half without naviga
   await expect(page.locator('#mixed-reports')).toHaveClass(/\bbg-accent\b/);
   await expect(page.locator('#mixed-overview')).toHaveAttribute('aria-selected', 'false');
   await expect(page.locator('#mixed-overview')).not.toHaveClass(/\bbg-accent\b/);
+  // #369: activating a link hides the previous button tab's panel.
+  await expect(page.locator('#mixed-pane-overview')).toBeHidden();
+  await expect(page.locator('#mixed-pane-details')).toBeHidden();
   expect(await page.locator('#mixed-tabs-bar .bg-accent').count()).toBe(1);
   // Second mixed strip ("other-mixed-tabs") and plain strips remain completely unaffected.
   await expect(page.locator('#other-mixed-gamma')).toHaveAttribute('aria-current', 'page');
