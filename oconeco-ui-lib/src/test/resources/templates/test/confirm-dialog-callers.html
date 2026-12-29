@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="defaultDialog">
+    <th:block th:replace="~{oconeco/confirm-dialog :: dialog}"></th:block>
+</div>
+<div th:fragment="customDialog">
+    <th:block th:replace="~{oconeco/confirm-dialog :: custom('purge-confirm')}"></th:block>
+</div>
+</body>
+</html>

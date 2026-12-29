@@ -1,0 +1,130 @@
+<!doctype html>
+<html data-theme="charcoal"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>confirm-dialog fixture</title>
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/confirm-dialog.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/busy-dialog.css">
+<script src="load.js" data-widgets="busy-dialog,confirm-dialog"></script>
+<style>
+  body { margin: 16px; font: 14px/1.45 sans-serif; color: var(--ink); background: var(--page); }
+  button, a { margin: 4px; }
+</style>
+</head><body>
+<div id="workspace">
+  <!-- HTMX destructive trigger -->
+  <button id="hx-delete-btn" type="button"
+          hx-delete="/action/delete-corpus"
+          hx-target="#out"
+          data-oconeco-confirm="Permanently delete corpus 'Elections 2024'? This cannot be undone."
+          data-oconeco-confirm-title="Delete corpus"
+          data-oconeco-confirm-detail="142 documents and all annotations will be removed."
+          data-oconeco-confirm-ok="Delete corpus">Delete corpus</button>
+
+  <!-- HTMX state pill destructive flip -->
+  <button id="hx-state-pill" type="button" aria-pressed="true" aria-label="Status"
+          hx-post="/action/disable-key"
+          hx-target="this"
+          hx-swap="outerHTML"
+          data-oconeco-confirm="Disable API key 'Production'? Active integrations will immediately lose access."
+          data-oconeco-confirm-title="Disable API key"
+          data-oconeco-confirm-ok="Disable key">Enabled</button>
+
+  <!-- HTMX form with one destructive submitter and one non-destructive submitter -->
+  <form id="hx-form" hx-post="/action/hx-form" hx-target="#out">
+    <button id="hx-form-save" type="submit" name="op" value="save">Save</button>
+    <button id="hx-form-purge" type="submit" name="op" value="purge"
+            data-oconeco-confirm="Permanently purge 12 archived concepts? This cannot be undone."
+            data-oconeco-confirm-ok="Purge concepts">Purge</button>
+  </form>
+
+  <!-- Standard non-HTMX form with confirm + busy-dialog + inner non-submit controls -->
+  <form id="plain-form" method="post" action="/slow-submit"
+        data-oconeco-confirm="Permanently delete archive 'Q4 Exports'? This cannot be undone."
+        data-oconeco-confirm-title="Delete archive"
+        data-oconeco-confirm-ok="Delete archive"
+        data-busy-dialog="Deleting archive…">
+    <button id="plain-form-submit" type="submit" name="confirmAction" value="purge-q4">Delete archive</button>
+    <button id="plain-form-preview" type="button">Preview</button>
+    <a id="plain-form-help" href="#help-inside-form" data-no-busy-dialog>Help</a>
+  </form>
+
+  <!-- Standard non-HTMX link with confirm -->
+  <a id="plain-link" href="#purged-via-link"
+     data-oconeco-confirm="Publish draft 'Annual Report 2026' to all external subscribers?"
+     data-oconeco-confirm-title="Publish report"
+     data-oconeco-confirm-ok="Publish report"
+     data-oconeco-confirm-kind="primary">Publish report</a>
+
+  <!-- Standalone non-HTMX button with JS click listener -->
+  <button id="plain-btn" type="button"
+          data-oconeco-confirm="Revoke all 5 active sessions for user 'alex'? They will be signed out immediately."
+          data-oconeco-confirm-ok="Revoke sessions">Revoke sessions</button>
+
+  <!-- Swappable region for HTMX cleanup / leak test -->
+  <div id="swap-region">
+    <button id="swappable-trigger" type="button"
+            hx-post="/action/swap-confirm"
+            hx-target="#out"
+            data-oconeco-confirm="Delete draft 'Temp note'? This cannot be undone."
+            data-oconeco-confirm-ok="Delete draft">Delete draft</button>
+  </div>
+  <button id="swap-region-btn" type="button" hx-get="/swap-region" hx-target="#swap-region" hx-swap="innerHTML">Swap region</button>
+</div>
+
+<div id="out"></div>
+<div id="log"></div>
+
+<!-- Pre-rendered fragment matching templates/oconeco/confirm-dialog.html -->
+<dialog id="oc-confirm-dialog"
+        class="oc-confirm-dialog p-0 m-auto bg-surface text-ink border border-line rounded-lg shadow-xl backdrop:bg-black/40"
+        data-oc-confirm-dialog
+        aria-modal="true"
+        aria-labelledby="oc-confirm-dialog-title"
+        aria-describedby="oc-confirm-dialog-message">
+  <div class="oc-confirm-dialog__shell flex flex-col">
+    <div class="oc-confirm-dialog__header flex items-center gap-2 bg-band border-b border-line px-4 py-3">
+      <span class="oc-confirm-dialog__icon text-bad" data-confirm-icon aria-hidden="true">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>
+          <line x1="12" y1="9" x2="12" y2="13"/>
+          <line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+      </span>
+      <h2 id="oc-confirm-dialog-title" class="oc-confirm-dialog__title text-base font-bold text-ink" data-confirm-title>Confirm action</h2>
+    </div>
+    <div class="oc-confirm-dialog__body px-4 py-3 text-sm text-ink">
+      <p id="oc-confirm-dialog-message" class="oc-confirm-dialog__message text-sm text-ink" data-confirm-message></p>
+      <p class="oc-confirm-dialog__detail text-xs text-ink-muted" data-confirm-detail hidden></p>
+    </div>
+    <div class="oc-confirm-dialog__actions flex items-center justify-end gap-2 bg-surface-2 border-t border-hairline px-4 py-3">
+      <span class="oc-confirm-dialog__cancel-slot" data-confirm-cancel-wrap>
+        <button type="button" class="btn-secondary oc-confirm-dialog__cancel"><span>Cancel</span></button>
+      </span>
+      <span class="oc-confirm-dialog__confirm-slot" data-confirm-ok-wrap>
+        <button type="button" class="btn-danger oc-confirm-dialog__confirm"><span>Confirm</span></button>
+      </span>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  (function () {
+    var theme = new URLSearchParams(location.search).get('theme');
+    if (theme) { document.documentElement.setAttribute('data-theme', theme); }
+    window.__nativeConfirmCalls = 0;
+    window.__nativeAlertCalls = 0;
+    window.confirm = function () { window.__nativeConfirmCalls++; return true; };
+    window.alert = function () { window.__nativeAlertCalls++; };
+    window.__plainBtnClicks = 0;
+    window.__previewClicks = 0;
+    document.getElementById('plain-btn').addEventListener('click', function () {
+      window.__plainBtnClicks++;
+      document.getElementById('log').textContent = 'plain-btn:' + window.__plainBtnClicks;
+    });
+    document.getElementById('plain-form-preview').addEventListener('click', function () {
+      window.__previewClicks++;
+    });
+  })();
+</script>
+</body></html>
