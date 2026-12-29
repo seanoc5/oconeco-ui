@@ -104,12 +104,12 @@ test('keyboard: 1 answers, focus moves to the next open card, u undoes', async (
   await expect(page.locator('#dc-1')).toHaveAttribute('data-state', 'answered');
   await expect(page.locator('#dc-1 .dc-result')).toContainText('You chose Merge');
   await expect(page.locator('#dc-2')).toBeFocused();
-  await expect(page.locator('#dec-count')).toHaveText('2 open');
+  await expect(page.locator('#dec-count')).toHaveText('3 cards, 2 open');
   await expect(page.locator('#dd-bar')).toBeVisible();
   await page.keyboard.press('u');
   await expect(page.locator('#dc-1')).toHaveAttribute('data-state', 'open');
   await expect(page.locator('#dc-1')).toBeFocused();
-  await expect(page.locator('#dec-count')).toHaveText('3 open');
+  await expect(page.locator('#dec-count')).toHaveText('3 cards, 3 open');
 });
 
 test('keyboard: j/k move between open cards and s snoozes', async ({ page }) => {
@@ -122,4 +122,17 @@ test('keyboard: j/k move between open cards and s snoozes', async ({ page }) => 
   await page.keyboard.press('s');
   await expect(page.locator('#dc-1')).toHaveAttribute('data-state', 'snoozed');
   await expect(page.locator('#dc-2')).toBeFocused();
+});
+
+test('undo reverts the card whose button was clicked, not the latest answer', async ({ page }) => {
+  await page.goto(url());
+  await page.locator('#dc-1').focus();
+  await page.keyboard.press('1');
+  await page.keyboard.press('1');
+  await expect(page.locator('#dc-1')).toHaveAttribute('data-state', 'answered');
+  await expect(page.locator('#dc-2')).toHaveAttribute('data-state', 'answered');
+  await page.locator('#dc-1 [data-undo]').click();
+  await expect(page.locator('#dc-1')).toHaveAttribute('data-state', 'open');
+  await expect(page.locator('#dc-2')).toHaveAttribute('data-state', 'answered');
+  await expect(page.locator('#dec-count')).toHaveText('3 cards, 2 open');
 });

@@ -20,8 +20,9 @@
     return Array.prototype.slice.call(desk.querySelectorAll('.dc' + (state ? '[data-state="' + state + '"]' : '')));
   }
   function updateCount() {
-    var n = cards('open').length;
-    document.getElementById('dec-count').textContent = n === 0 ? 'all answered' : n + ' open';
+    // The count is the number of cards listed; settled cards stay in place, so say how many still need an answer.
+    var n = cards('open').length, all = cards().length;
+    document.getElementById('dec-count').textContent = all + ' cards, ' + (n === 0 ? 'none open' : n + ' open');
   }
   function titleOf(card) { return card.querySelector('.dc-title').textContent; }
   function nextOpen(from) {
@@ -65,13 +66,15 @@
   }
   function answer(card, label) {
     if (card.getAttribute('data-state') !== 'open') return;
-    stopTimer();
     var next = nextOpen(card);
+    // An earlier answer keeps its in-card Undo until its own 10 s run out; only the bar follows the newest one.
+    if (last && last.timer) clearInterval(last.timer);
     setState(card, 'answered', 'Answered, waiting for the swarm');
     var row = resultRow('answered', 'You chose ', label, 'Undo', 'data-undo');
     row.firstChild.appendChild(document.createTextNode('. The worker picks it up within a few minutes.'));
     setResult(card, row);
     var until = Date.now() + UNDO_MS;
+    card.setAttribute('data-undo-until', String(until));
     last = { card: card, until: until, timer: null };
     barMsg.textContent = 'Answered "' + label + '". ' + (next ? 'Next: ' + titleOf(next).slice(0, 60) : 'That was the last open decision.');
     barProg.value = 100;
@@ -79,15 +82,24 @@
     last.timer = setInterval(function () {
       var left = until - Date.now();
       barProg.value = Math.max(0, left / UNDO_MS * 100);
-      if (left <= 0) { stopTimer(); var u = card.querySelector('[data-undo]'); if (u) u.remove(); }
+      if (left <= 0) stopTimer();
     }, 200);
+    // Each answer's own Undo button leaves after its own 10 s.
+    setTimeout(function () {
+      if (card.getAttribute('data-undo-until') !== String(until)) return;
+      card.removeAttribute('data-undo-until');
+      var u = card.querySelector('[data-undo]'); if (u) u.remove();
+    }, UNDO_MS);
     updateCount();
     focusCard(next || card);
   }
-  function undo() {
-    if (!last || Date.now() > last.until) return;
-    var card = last.card;
-    stopTimer();
+  // Undo reverts the card whose button was clicked (or the latest answer for the `u` key), inside its own window.
+  function undo(card) {
+    card = card || (last && last.card);
+    if (!card || card.getAttribute('data-state') !== 'answered') return;
+    if (Date.now() > Number(card.getAttribute('data-undo-until') || 0)) return;
+    if (last && last.card === card) stopTimer();
+    card.removeAttribute('data-undo-until');
     setState(card, 'open', 'Needs you');
     var r = card.querySelector('.dc-result'); if (r) r.remove();
     updateCount();
@@ -121,10 +133,10 @@
     if (!card) return;
     if (t.hasAttribute('data-answer')) answer(card, t.getAttribute('data-answer'));
     else if (t.hasAttribute('data-snooze')) snooze(card);
-    else if (t.hasAttribute('data-undo')) undo();
+    else if (t.hasAttribute('data-undo')) undo(card);
     else if (t.hasAttribute('data-wake')) wake(card);
   });
-  document.getElementById('dd-bar-undo').addEventListener('click', undo);
+  document.getElementById('dd-bar-undo').addEventListener('click', function () { undo(); });
 
   function move(dir) {
     var open = cards('open');
