@@ -136,3 +136,52 @@ test('undo reverts the card whose button was clicked, not the latest answer', as
   await expect(page.locator('#dc-2')).toHaveAttribute('data-state', 'answered');
   await expect(page.locator('#dec-count')).toHaveText('3 cards, 2 open');
 });
+
+test('answered cards shrink to title and result line; Undo brings the reasons back', async ({ page }) => {
+  await page.goto(url());
+  // static sample carries the full markup, so the CSS (not missing markup) is what hides it
+  const s2 = page.locator('#dc-s2');
+  expect(await s2.locator('.dc-bg, .dc-why').count()).toBe(2);
+  await expect(s2.locator('.dc-bg')).toBeHidden();
+  await expect(s2.locator('.dc-why')).toBeHidden();
+  await expect(s2.locator('.dc-options')).toBeHidden();
+  await expect(s2.locator('.dc-result')).toBeVisible();
+  // live answer: same shrink, and Undo restores reasons
+  await page.locator('#dc-1').focus();
+  await page.keyboard.press('1');
+  await expect(page.locator('#dc-1')).toHaveAttribute('data-state', 'answered');
+  await expect(page.locator('#dc-1 .dc-bg')).toBeHidden();
+  await expect(page.locator('#dc-1 .dc-why')).toBeHidden();
+  await page.locator('#dc-1 [data-undo]').click();
+  await expect(page.locator('#dc-1 .dc-bg')).toBeVisible();
+  await expect(page.locator('#dc-1 .dc-why')).toBeVisible();
+  // Undo on the static sample card returns it to open with reasons and options
+  await s2.locator('[data-undo]').click();
+  await expect(s2).toHaveAttribute('data-state', 'open');
+  await expect(s2.locator('.dc-why')).toBeVisible();
+  await expect(s2.locator('.dc-options')).toBeVisible();
+  await expect(s2.locator('.dc-result')).toHaveCount(0);
+});
+
+test('"Every card state" buttons work: close, still needs an answer, Wake', async ({ page }) => {
+  await page.goto(url());
+  const s4 = page.locator('#dc-s4');
+  await s4.locator('[data-close]').click();
+  await expect(s4).toHaveAttribute('data-state', 'acted');
+  await expect(s4.locator('.dc-result')).toContainText('Closed');
+  await expect(s4.locator('.dc-why')).toBeHidden();
+  await expect(s4.locator('.dc-options')).toBeHidden();
+
+  await page.goto(url());
+  const s4b = page.locator('#dc-s4');
+  await s4b.locator('[data-reopen]').click();
+  await expect(s4b).toHaveAttribute('data-state', 'open');
+  await expect(s4b.locator('.dc-state')).toHaveText('Needs you');
+
+  const s5 = page.locator('#dc-s5');
+  await s5.locator('[data-wake]').click();
+  await expect(s5).toHaveAttribute('data-state', 'open');
+  await expect(s5.locator('.dc-result')).toHaveCount(0);
+  // the desk's own count is untouched by cards outside it
+  await expect(page.locator('#dec-count')).toHaveText('3 cards, 3 open');
+});

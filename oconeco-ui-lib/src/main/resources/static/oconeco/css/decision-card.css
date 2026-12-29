@@ -70,6 +70,7 @@
 .dc-result strong { font-weight: 700; }
 .dc-result a { color: var(--link); }
 /* Settled states keep the title and one result line; the reasons stay one click away. */
+.dc[data-state="answered"] .dc-bg, .dc[data-state="answered"] .dc-why,
 .dc[data-state="acted"] .dc-bg, .dc[data-state="acted"] .dc-why,
 .dc[data-state="snoozed"] .dc-bg, .dc[data-state="snoozed"] .dc-why { display: none; }
 .dc[data-state="answered"] .dc-options, .dc[data-state="acted"] .dc-options,

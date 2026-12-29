@@ -97,7 +97,9 @@
   function undo(card) {
     card = card || (last && last.card);
     if (!card || card.getAttribute('data-state') !== 'answered') return;
-    if (Date.now() > Number(card.getAttribute('data-undo-until') || 0)) return;
+    // Live answers carry a 10 s window; the static sample card has none, so its Undo always works.
+    var until = card.getAttribute('data-undo-until');
+    if (until !== null && Date.now() > Number(until)) return;
     if (last && last.card === card) stopTimer();
     card.removeAttribute('data-undo-until');
     setState(card, 'open', 'Needs you');
@@ -120,6 +122,15 @@
     var r = card.querySelector('.dc-result'); if (r) r.remove();
     updateCount(); focusCard(card);
   }
+  // Probably finished: "Yes, close it" settles the card; "No, still needs an answer" makes it an open card.
+  function closeCard(card) {
+    setState(card, 'acted', 'Closed');
+    var row = resultRow('acted', 'Closed: ', 'nothing left to decide', null, null);
+    row.firstChild.appendChild(document.createTextNode('. It stays in the list as a record.'));
+    setResult(card, row);
+    updateCount(); focusCard(card);
+  }
+  function reopen(card) { wake(card); }
   function currentCard() {
     var a = document.activeElement;
     var c = a && a.closest ? a.closest('#desk .dc') : null;
@@ -129,12 +140,16 @@
   document.addEventListener('click', function (e) {
     var t = e.target.closest ? e.target.closest('button') : null;
     if (!t) return;
-    var card = t.closest('#desk .dc');
+    var card = t.closest('.dc');
     if (!card) return;
-    if (t.hasAttribute('data-answer')) answer(card, t.getAttribute('data-answer'));
-    else if (t.hasAttribute('data-snooze')) snooze(card);
+    // Answer and snooze run the live flow, which only the cards in #desk take part in.
+    var inDesk = !!t.closest('#desk');
+    if (t.hasAttribute('data-answer')) { if (inDesk) answer(card, t.getAttribute('data-answer')); }
+    else if (t.hasAttribute('data-snooze')) { if (inDesk) snooze(card); }
     else if (t.hasAttribute('data-undo')) undo(card);
     else if (t.hasAttribute('data-wake')) wake(card);
+    else if (t.hasAttribute('data-close')) closeCard(card);
+    else if (t.hasAttribute('data-reopen')) reopen(card);
   });
   document.getElementById('dd-bar-undo').addEventListener('click', function () { undo(); });
 

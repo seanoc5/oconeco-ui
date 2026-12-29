@@ -110,11 +110,19 @@
   <div class="dc-foot"><p class="dc-default"><b>If nobody answers:</b> Today's behaviour continues: unlimited retries, no alert. The worker picks another task.</p><p class="dc-evidence"><a href="#evidence-3">Evidence: discussion thread of 14 comments</a></p></div>
 </article>
       <h3>Answered, waiting for the swarm (Undo for a short time)</h3>
-      <article class="dc" id="dc-s2" data-state="answered" tabindex="-1" aria-labelledby="dc-s2-t">
+      <article class="dc" id="dc-s2" data-state="answered" data-risk="low" tabindex="-1" aria-labelledby="dc-s2-t">
   <div class="dc-meta"><span class="dc-state">Answered, waiting for the swarm</span><span class="dc-risk" data-risk="low">Risk: <b>low</b></span><span>Worker iss-377 · ledger-sync</span><span class="dc-age">2 min</span></div>
   <h3 class="dc-title" id="dc-s2-t">Merge the date-format fix for the ledger-sync export?</h3>
+  <p class="dc-bg">Worker finished the fix and all checks passed. It changes one formatting helper and adds two tests.</p>
+  <dl class="dc-why"><dt>Why it came up</dt><dd><ul><li>Exported dates showed the day and month swapped for some partners.</li></ul></dd><dt>AI verdict</dt><dd>Safe to merge. The diff is small and the tests cover both orders. <b>Confidence: high.</b></dd></dl>
+  <div class="dc-options" role="group" aria-label="Answer: Merge the date-format fix for the ledger-sync export">
+      <button type="button" class="dc-opt" data-answer="Merge" data-recommended><small>Recommended</small><span>Merge</span><kbd>1</kbd></button>
+      <button type="button" class="dc-opt" data-answer="Hold"><span>Hold</span><kbd>2</kbd></button>
+      <button type="button" class="dc-opt" data-answer="Ask a question"><span>Ask a question</span><kbd>3</kbd></button>
+      <button type="button" class="dc-opt dc-quiet" data-snooze>Snooze 3 d <kbd>s</kbd></button>
+  </div>
   <p class="dc-result" data-only="answered"><span>You chose <strong>Merge</strong>. The worker picks it up within a few minutes.</span><button type="button" class="dc-opt" data-undo>Undo</button></p>
-  <p class="dc-evidence"><a href="#evidence-s2">Evidence: PR 85</a></p>
+  <div class="dc-foot"><p class="dc-default"><b>If nobody answers:</b> The pull request stays open and the worker waits. Nothing is lost.</p><p class="dc-evidence"><a href="#evidence-s2">Evidence: PR 85</a></p></div>
 </article>
       <h3>Acted on (link to the result)</h3>
       <article class="dc" id="dc-s3" data-state="acted" tabindex="-1" aria-labelledby="dc-s3-t">
