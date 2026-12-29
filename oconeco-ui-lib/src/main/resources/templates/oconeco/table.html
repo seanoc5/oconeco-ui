@@ -369,7 +369,7 @@
                 barCls=${position == 'top' and table.page.totalPages <= 1 and table.topCountMode == 'xl'} ? 'hidden xl:flex' : 'flex',
                 pagerId=${table.tableId + '-pager-' + position}"
      th:if="${table.error == null and !table.tree and (position != 'top' or (table.page.totalElements > 0 and (table.topCountMode != 'off' or table.page.totalPages > 1)))}"
-     th:class="${barCls} + ' items-center justify-between px-4 py-2 text-sm bg-surface-2 ' + (${position == 'top'} ? 'border-b rounded-t-lg' : 'border-t rounded-b-lg') + ' shrink-0'"
+     th:class="${barCls} + ' items-center justify-between px-4 py-2 text-sm bg-surface-2 ' + (${position == 'top'} ? 'border-b border-line-strong rounded-t-lg' : 'border-t border-line-strong rounded-b-lg') + ' shrink-0'"
      data-pager-bar
      th:attr="data-table-id=${table.tableId},data-pager-position=${position},data-page=${table.page.number + 1},data-pages=${table.page.totalPages},data-size=${table.page.size},data-page-href=${table.page.pageHrefTemplate},data-size-href=${table.page.sizeHrefTemplate},data-in-place=${table.inPlace} ? 'true' : null,data-swap-target=${table.inPlace} ? ${table.swapTarget} : null,hx-push-url=${table.inPlace} ? 'true' : null,hx-indicator=${table.inPlace} ? ${table.loadingSelector} : null">
     <div class="text-ink-muted" th:attr="data-table-count=${position}">

@@ -50,3 +50,48 @@ test("every app: status colours readable on the page tint and distinct from high
 test("exceptions each give a reason", () => {
   for (const e of exceptions) assert.ok(e.reason && e.reason.length > 10, JSON.stringify(e));
 });
+
+test("palettes.json covers every theme in themes.css and matches its hex values", () => {
+  const file = process.env.THEMES_CSS
+    ?? new URL("../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css", import.meta.url);
+  const css = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const themes = {};
+  for (const m of css.matchAll(/((?:\[data-theme="[a-z0-9-]+"\]\s*,?\s*)+)\{([^}]*)\}/g)) {
+    const ids = [...m[1].matchAll(/data-theme="([a-z0-9-]+)"/g)].map((x) => x[1]);
+    for (const id of ids) {
+      themes[id] ??= {};
+      for (const d of m[2].matchAll(/--([a-z0-9-]+)\s*:\s*([^;]+);/g)) themes[id][d[1]] = d[2].trim().toUpperCase();
+    }
+  }
+
+  const byTheme = new Map();
+  for (const [app, p] of Object.entries(apps)) {
+    assert.ok(p.theme, `${app}: missing "theme" id linking palettes.json to themes.css`);
+    assert.ok(!byTheme.has(p.theme), `duplicate palettes.json entry for theme "${p.theme}"`);
+    byTheme.set(p.theme, [app, p]);
+  }
+  assert.deepEqual([...byTheme.keys()].sort(), Object.keys(themes).sort(), "palettes.json themes must match themes.css");
+
+  const drift = [];
+  const eq = (app, field, got, want) => {
+    if ((got ?? "").toUpperCase() !== (want ?? "").toUpperCase())
+      drift.push(`${app}.${field}: palettes.json has ${got}, themes.css has ${want}`);
+  };
+  for (const [themeId, [app, p]] of byTheme) {
+    const t = themes[themeId];
+    eq(app, "page", p.page, t.page);
+    eq(app, "frame.menu", p.frame?.menu, t["sidebar-bg"]);
+    if (p.frame?.logo !== undefined) eq(app, "frame.logo", p.frame.logo, t["stripe-1"]);
+    if (p.frame?.stripe !== undefined) eq(app, "frame.stripe", p.frame.stripe, t["stripe-1"]);
+    eq(app, "accent.accent", p.accent?.accent, t.accent);
+    eq(app, "status.ok", p.status?.ok, t.ok);
+    eq(app, "status.warn", p.status?.warn, t.warn);
+    eq(app, "status.bad", p.status?.bad, t.bad);
+    if (themeId === "charcoal") {
+      eq(app, "category.engage", p.category?.engage, t["stripe-1"]);
+      eq(app, "category.evidence", p.category?.evidence, t["stripe-2"]);
+      eq(app, "category.insight", p.category?.insight, t["stripe-3"]);
+    }
+  }
+  assert.deepEqual(drift, [], "\n" + drift.join("\n"));
+});

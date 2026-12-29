@@ -1,5 +1,5 @@
 {
-  "_about": "Data for colour-precedence.test.mjs (policy section 3, 'Colour meanings'; issue #53, PR #9 F3). Edit the order, thresholds, palettes or exceptions here; the test code needs no change. Hex values marked provisional are placeholders until themes.css (oconeco-ui#7) lands; then regenerate this file from it.",
+  "_about": "Data for colour-precedence.test.mjs (policy section 3, 'Colour meanings'; issue #53, PR #9 F3, synced with themes.css in issue #332). Edit the order, thresholds, palettes or exceptions here; colour-precedence.test.mjs also guards that every theme in themes.css stays in sync with this file.",
   "precedence": ["frame", "accent", "status", "category"],
   "checkedPairs": [["frame", "status"], ["accent", "status"], ["status", "category"]],
   "thresholds": {
@@ -9,43 +9,84 @@
   },
   "apps": {
     "fand-app": {
-      "source": "frame/accent: app-palettes.md + display-taxonomy.md (accent #5a8a2e); tint and status provisional",
-      "page": "#eef5e6",
+      "theme": "ledger-green",
+      "source": "themes.css [data-theme=\"ledger-green\"] (fand-app default)",
+      "page": "#EEF3E8",
       "frame":    { "menu": "#28500D", "logo": "#58AC1C" },
-      "accent":   { "accent": "#5a8a2e" },
-      "status":   { "ok": "#00796b", "warn": "#9a6700", "bad": "#c62828" },
+      "accent":   { "accent": "#2F6B12" },
+      "status":   { "ok": "#00695C", "warn": "#8A4A00", "bad": "#A61B1B" },
       "category": {}
     },
     "corpusminder": {
-      "source": "frame: charcoal default theme; sections: app-palettes.md (Engage green, Evidence blue, Insight gold); tint, accent and status provisional",
-      "page": "#f1f2f4",
-      "frame":    { "menu": "#2b2f33" },
-      "accent":   { "accent": "#1f5fa8" },
-      "status":   { "ok": "#1a7f37", "warn": "#b45309", "bad": "#c62828" },
-      "category": { "engage": "#58AC1C", "evidence": "#0057A3", "insight": "#C9A227" }
+      "theme": "charcoal",
+      "source": "themes.css [data-theme=\"charcoal\"] (corpusminder default; tri-band stripes as section categories)",
+      "page": "#EDEDE8",
+      "frame":    { "menu": "#2B3138" },
+      "accent":   { "accent": "#0D5BA6" },
+      "status":   { "ok": "#2F5E10", "warn": "#8A4A00", "bad": "#A61B1B" },
+      "category": { "engage": "#58AC1C", "evidence": "#0057A3", "insight": "#F7A21B" }
     },
     "civicstrata": {
-      "source": "frame: app-palettes.md (menu #002849, logo blue #0057A3); rest provisional",
-      "page": "#e8f0f8",
+      "theme": "public-record-blue",
+      "source": "themes.css [data-theme=\"public-record-blue\"] (civicstrata default)",
+      "page": "#ECF1F6",
       "frame":    { "menu": "#002849", "logo": "#0057A3" },
       "accent":   { "accent": "#0057A3" },
-      "status":   { "ok": "#1a7f37", "warn": "#9a6700", "bad": "#c62828" },
+      "status":   { "ok": "#2F5E10", "warn": "#8A4A00", "bad": "#A61B1B" },
       "category": {}
     },
     "SAMlytics": {
-      "source": "frame: app-palettes.md (menu #235454, logo teal #4DBABB); rest provisional",
-      "page": "#e6f3f3",
+      "theme": "federal-teal",
+      "source": "themes.css [data-theme=\"federal-teal\"] (SAMlytics default)",
+      "page": "#EBF3F3",
       "frame":    { "menu": "#235454", "logo": "#4DBABB" },
-      "accent":   { "accent": "#1d6f70" },
-      "status":   { "ok": "#1a7f37", "warn": "#9a6700", "bad": "#c62828" },
+      "accent":   { "accent": "#1A6B6C" },
+      "status":   { "ok": "#2F5E10", "warn": "#8A4A00", "bad": "#A61B1B" },
       "category": {}
     },
     "spring-search-tempo": {
-      "source": "frame: slate/indigo per app-palettes.md; all hex values provisional",
-      "page": "#eef0f8",
-      "frame":    { "menu": "#2a3347" },
-      "accent":   { "accent": "#4f46e5" },
-      "status":   { "ok": "#1a7f37", "warn": "#9a6700", "bad": "#c62828" },
+      "theme": "slate-indigo",
+      "source": "themes.css [data-theme=\"slate-indigo\"] (spring-search-tempo default)",
+      "page": "#EEEFF6",
+      "frame":    { "menu": "#2A3042", "stripe": "#6366F1" },
+      "accent":   { "accent": "#4338CA" },
+      "status":   { "ok": "#2F5E10", "warn": "#8A4A00", "bad": "#A61B1B" },
+      "category": {}
+    },
+    "night": {
+      "theme": "night",
+      "source": "themes.css [data-theme=\"night\"] (shared dark theme)",
+      "page": "#0F1216",
+      "frame":    { "menu": "#0B0E12", "stripe": "#F2B33D" },
+      "accent":   { "accent": "#F2B33D" },
+      "status":   { "ok": "#9BD36A", "warn": "#FF8F5A", "bad": "#FF8A80" },
+      "category": {}
+    },
+    "high-contrast": {
+      "theme": "high-contrast",
+      "source": "themes.css [data-theme=\"high-contrast\"] (shared high-contrast theme)",
+      "page": "#FFFFFF",
+      "frame":    { "menu": "#000000", "stripe": "#FFD500" },
+      "accent":   { "accent": "#0033CC" },
+      "status":   { "ok": "#0B5A00", "warn": "#7A3E00", "bad": "#B00000" },
+      "category": {}
+    },
+    "honey-gold": {
+      "theme": "honey-gold",
+      "source": "themes.css [data-theme=\"honey-gold\"] (shared experimental theme)",
+      "page": "#F7F2E7",
+      "frame":    { "menu": "#D89B2B", "stripe": "#0C2340" },
+      "accent":   { "accent": "#0C2340" },
+      "status":   { "ok": "#2F5E10", "warn": "#8A4A00", "bad": "#A61B1B" },
+      "category": {}
+    },
+    "paper": {
+      "theme": "paper",
+      "source": "themes.css [data-theme=\"paper\"] (shared experimental theme)",
+      "page": "#F7F5EF",
+      "frame":    { "menu": "#EFEBE1", "stripe": "#2A2A26" },
+      "accent":   { "accent": "#2A2A26" },
+      "status":   { "ok": "#2F5E10", "warn": "#8A4A00", "bad": "#A61B1B" },
       "category": {}
     }
   },

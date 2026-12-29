@@ -86,4 +86,11 @@ class TablePagerRenderTest {
         assertFalse(html.contains("data-pager-bar"), html)
         assertFalse(html.contains("data-pager-input"), html)
     }
+
+    @Test
+    fun `top and bottom pager bars use explicit border-line-strong token (issue 332)`() {
+        val html = render(total = 240, pages = 12, number = 1)
+        assertContains(html, "border-b border-line-strong rounded-t-lg shrink-0")
+        assertContains(html, "border-t border-line-strong rounded-b-lg shrink-0")
+    }
 }
