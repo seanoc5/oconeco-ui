@@ -21,7 +21,12 @@ enum class TabStripVariant(val key: String) {
  *   in-DOM `[role="tabpanel"]` elements via [panelId] (`aria-controls`) or `data-tab-panel="<key>"`.
  * - **HTMX-switched** ([hxGet] set): `<button type="button" role="tab" hx-get="...">` swapping [hxTarget] (or
  *   [TabStripModel.hxTarget]) while `tabs.js` updates active state, `?tab=<key>` URL query param, and saved prefs.
- * - **Link-based** ([href] set, [hxGet] null): `<a role="tab" href="...">` for full-page tab routes.
+ * - **Link-based** ([href] set, [hxGet] null): plain `<a href="...">` navigation link (no `role="tab"`,
+ *   `aria-selected`, or roving `tabindex`) with `aria-current="page"` on the active link for full-page routes.
+ *   A strip made solely of links renders as `<nav id="${id}" data-oconeco-tabs>` (wrapped in `<div id="${id}-bar">`
+ *   when `stripAside` adds an aside slot); a mixed strip combining button tabs and links renders an outer
+ *   `<div id="${id}-bar">` containing `<div id="${id}" role="tablist" data-oconeco-tabs>` for the button tabs and a
+ *   sibling `<nav id="${id}-nav" data-oconeco-tabs>` for the links so `role="tablist"` only owns `role="tab"` items.
  *
  * Tooltips use native `popover` hover cards via [helpText] (escaped plain text) or [helpHtml] (structured HTML built
  * with [com.oconeco.ui.table.HoverCardHtml.of]), wired by `hover-card.js` — never `title=`.

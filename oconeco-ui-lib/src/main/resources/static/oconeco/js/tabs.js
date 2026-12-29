@@ -1,24 +1,34 @@
 /**
- * tabs.js -- shared client behaviour for `oconeco/tabs` (issue #314, UI-GEN-13).
+ * tabs.js -- shared client behaviour for `oconeco/tabs` (issue #314, UI-GEN-13, oconeco-ui#334).
  *
  * Responsibilities:
  *   1. Widget-scoped roving-tabindex keyboard navigation on `[role="tablist"][data-oconeco-tabs]`:
  *      ArrowLeft / ArrowRight (wrapping) and Home / End move roving focus (`tabindex="0"` on one tab,
  *      `"-1"` on siblings), skipping `hidden` and `disabled` / `aria-disabled="true"` tabs.
- *      Client-switched tabs activate immediately on arrow keys; link (`<a href>`) and HTMX (`hx-get`)
- *      tabs move focus on arrow keys and activate on Enter / Space so arrowing past a tab never
- *      fires intermediate HTTP requests or unloads the page.
+ *      Client-switched button tabs activate immediately on arrow keys; HTMX (`hx-get`) button tabs
+ *      (and any legacy `<a role="tab" href>` inside a tablist) move focus on arrow keys and activate
+ *      on Enter / Space so arrowing past a tab never fires intermediate HTTP requests or unloads the
+ *      page. Full-page link strips render as `<nav data-oconeco-tabs>` with plain `<a>` links and
+ *      `aria-current="page"` (no `role="tab"`, `aria-selected`, or roving `tabindex`) and keep
+ *      native Tab / Enter link navigation.
  *   2. Shareable URL query parameter (`data-tab-param`, default `tab`):
  *      On load (and Back/Forward `popstate` / `htmx:historyRestore`), the URL query param always
  *      overrides the server-rendered saved preference for that page view without overwriting the
- *      viewer's saved server preference (policy P7).
- *   3. Tab activation & server-side persistence:
- *      Clicking (or keyboard-selecting) a tab updates `aria-selected`, swaps the `UI-GEN-13` active
- *      fill (`bg-accent text-accent-ink font-semibold`) and full-ink inactive classes (`text-ink`),
- *      reveals the controlled `[role="tabpanel"]` (and dispatches `oconeco:tab-show` on it for lazy
- *      HTMX content), updates `?tab=<key>` via `history.replaceState`, and persists the choice to
- *      `data-tab-save-url` (form POST) or `oconeco-panel-prefs-url` (JSON PUT when
- *      `data-tab-save-panel-id` is set). Never uses `localStorage`.
+ *      viewer's saved server preference (policy P7). For `[role="tablist"][data-oconeco-tabs]` this
+ *      activates the matching tab; for `nav[data-oconeco-tabs]` it moves `aria-current="page"` and
+ *      the active/inactive fill and badge classes to the matching link (without adding tab roles or
+ *      persisting, and leaving the strip untouched when the URL has no matching key).
+ *   3. Tab activation, nav highlight, & server-side persistence:
+ *      Clicking (or keyboard-selecting) a button tab updates `aria-selected`, swaps the `UI-GEN-13`
+ *      active fill (`bg-accent text-accent-ink font-semibold`) and full-ink inactive classes
+ *      (`text-ink`), reveals the controlled `[role="tabpanel"]` (and dispatches `oconeco:tab-show`
+ *      on it for lazy HTMX content), updates `?tab=<key>` via `history.replaceState`, and persists
+ *      the choice to `data-tab-save-url` (form POST) or `oconeco-panel-prefs-url` (JSON PUT when
+ *      `data-tab-save-panel-id` is set). Clicking a link in `nav[data-oconeco-tabs]` persists the
+ *      choice and dispatches `oconeco:tab-change` without hijacking native navigation (preserving
+ *      Ctrl/Cmd/Shift/middle-click). `OconecoTabs.activate(stripOrId, key, options)` activates a
+ *      button tab or moves the highlight (`aria-current="page"` + active classes) on a nav strip
+ *      without navigating. Never uses `localStorage`.
  */
 (function () {
     'use strict';
@@ -28,11 +38,25 @@
 
     var ACTIVE_CLASSES = ['bg-accent', 'text-accent-ink', 'font-semibold'];
     var INACTIVE_CLASSES = ['text-ink', 'hover:bg-surface', 'hover:bg-band'];
+    var STRIP_SELECTOR = '[role="tablist"][data-oconeco-tabs], nav[data-oconeco-tabs]';
+
+    function isNavStrip(strip) {
+        return !!(strip && (strip.tagName || '').toUpperCase() === 'NAV'
+            && strip.hasAttribute('data-oconeco-tabs')
+            && strip.getAttribute('role') !== 'tablist');
+    }
 
     function ownTabs(strip) {
         if (!strip || !strip.querySelectorAll) return [];
         return Array.prototype.slice.call(strip.querySelectorAll('[role="tab"]')).filter(function (tab) {
             return tab.closest('[role="tablist"]') === strip;
+        });
+    }
+
+    function ownNavLinks(nav) {
+        if (!nav || !nav.querySelectorAll) return [];
+        return Array.prototype.slice.call(nav.querySelectorAll('a[data-tab-key]')).filter(function (link) {
+            return link.closest('nav[data-oconeco-tabs]') === nav;
         });
     }
 
@@ -47,6 +71,12 @@
     function selectableTabs(strip) {
         return ownTabs(strip).filter(function (tab) {
             return !isDisabled(tab) && !isHidden(tab);
+        });
+    }
+
+    function selectableNavLinks(nav) {
+        return ownNavLinks(nav).filter(function (link) {
+            return !isDisabled(link) && !isHidden(link);
         });
     }
 
@@ -67,6 +97,23 @@
         var list = selectableTabs(strip);
         for (var i = 0; i < list.length; i++) {
             if (tabKey(list[i]) === key) return list[i];
+        }
+        return null;
+    }
+
+    function findNavLinkByKey(nav, key) {
+        if (!key) return null;
+        var list = selectableNavLinks(nav);
+        for (var i = 0; i < list.length; i++) {
+            if (tabKey(list[i]) === key) return list[i];
+        }
+        return null;
+    }
+
+    function currentNavLink(nav) {
+        var list = selectableNavLinks(nav);
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].getAttribute('aria-current') === 'page') return list[i];
         }
         return null;
     }
@@ -116,6 +163,34 @@
             tab.querySelectorAll('[data-tab-badge]').forEach(function (badge) {
                 badge.classList.toggle('text-accent-ink', selected);
                 badge.classList.toggle('text-ink-muted', !selected);
+            });
+        });
+    }
+
+    function syncNavClasses(nav, activeLink) {
+        var variant = nav.getAttribute('data-tabs-variant') || 'bar';
+        var inactiveHover = variant === 'segmented' ? 'hover:bg-band' : 'hover:bg-surface';
+
+        ownNavLinks(nav).forEach(function (link) {
+            if (isDisabled(link)) {
+                link.removeAttribute('aria-current');
+                ACTIVE_CLASSES.forEach(function (c) { link.classList.remove(c); });
+                return;
+            }
+            var current = link === activeLink;
+            if (current) {
+                link.setAttribute('aria-current', 'page');
+                INACTIVE_CLASSES.forEach(function (c) { link.classList.remove(c); });
+                ACTIVE_CLASSES.forEach(function (c) { link.classList.add(c); });
+            } else {
+                link.removeAttribute('aria-current');
+                ACTIVE_CLASSES.forEach(function (c) { link.classList.remove(c); });
+                link.classList.remove('hover:bg-surface', 'hover:bg-band');
+                link.classList.add('text-ink', inactiveHover);
+            }
+            link.querySelectorAll('[data-tab-badge]').forEach(function (badge) {
+                badge.classList.toggle('text-accent-ink', current);
+                badge.classList.toggle('text-ink-muted', !current);
             });
         });
     }
@@ -270,6 +345,45 @@
         return true;
     }
 
+    function activateNavLink(nav, targetLink, options) {
+        if (!nav || !targetLink || isDisabled(targetLink) || isHidden(targetLink)) return false;
+        var opts = options || {};
+        var prevLink = currentNavLink(nav);
+        var prevKey = tabKey(prevLink);
+        var nextKey = tabKey(targetLink);
+        var changed = prevLink !== targetLink;
+
+        syncNavClasses(nav, targetLink);
+
+        if (opts.updateUrl) {
+            writeUrlParam(nav, nextKey);
+        }
+        if (opts.persist) {
+            persistTab(nav, nextKey);
+        }
+        if (changed || opts.emitAlways) {
+            nav.dispatchEvent(new CustomEvent('oconeco:tab-change', {
+                bubbles: true,
+                detail: {
+                    stripId: nav.id || '',
+                    tab: nextKey,
+                    previousTab: prevKey,
+                    source: opts.source || 'api'
+                }
+            }));
+        }
+        return true;
+    }
+
+    function syncNavStripOnLoad(nav) {
+        var urlKey = readUrlParam(nav);
+        var urlLink = findNavLinkByKey(nav, urlKey);
+        if (!urlLink) return;
+        // Policy P7: URL query param overrides server-rendered nav highlight without persisting
+        // or adding role="tab" / aria-selected / roving tabindex.
+        syncNavClasses(nav, urlLink);
+    }
+
     function syncStripOnLoad(strip) {
         var urlKey = readUrlParam(strip);
         var urlTab = findTabByKey(strip, urlKey);
@@ -298,13 +412,21 @@
         }
     }
 
+    function syncStrip(strip) {
+        if (isNavStrip(strip)) {
+            syncNavStripOnLoad(strip);
+        } else {
+            syncStripOnLoad(strip);
+        }
+    }
+
     function syncAll(root) {
         var scope = root || document;
-        if (scope.matches && scope.matches('[role="tablist"][data-oconeco-tabs]')) {
-            syncStripOnLoad(scope);
+        if (scope.matches && scope.matches(STRIP_SELECTOR)) {
+            syncStrip(scope);
         }
         if (scope.querySelectorAll) {
-            scope.querySelectorAll('[role="tablist"][data-oconeco-tabs]').forEach(syncStripOnLoad);
+            scope.querySelectorAll(STRIP_SELECTOR).forEach(syncStrip);
         }
     }
 
@@ -378,7 +500,7 @@
                 return;
             }
             var navKey = tabKey(navLink);
-            var currentLink = nav.querySelector('a[data-tab-key][aria-current="page"]');
+            var currentLink = currentNavLink(nav);
             persistTab(nav, navKey);
             nav.dispatchEvent(new CustomEvent('oconeco:tab-change', {
                 bubbles: true,
@@ -438,9 +560,19 @@
         activate: function (stripOrId, key, options) {
             var strip = typeof stripOrId === 'string' ? document.getElementById(stripOrId) : stripOrId;
             if (!strip) return false;
+            var opts = options || {};
+            if (isNavStrip(strip)) {
+                var targetLink = findNavLinkByKey(strip, key);
+                if (!targetLink) return false;
+                return activateNavLink(strip, targetLink, {
+                    updateUrl: opts.updateUrl !== false,
+                    persist: !!opts.persist,
+                    emitAlways: !!opts.emitAlways,
+                    source: opts.source || 'api'
+                });
+            }
             var target = findTabByKey(strip, key);
             if (!target) return false;
-            var opts = options || {};
             return activateTab(strip, target, {
                 updateUrl: opts.updateUrl !== false,
                 persist: !!opts.persist,
