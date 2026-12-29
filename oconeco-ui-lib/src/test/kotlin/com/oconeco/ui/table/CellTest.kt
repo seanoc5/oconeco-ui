@@ -320,7 +320,7 @@ class CellTest {
     fun `githubRef PR is the short default with slug`() {
         val h = ref(Cell.githubRef(72, slug = "pdocs"))
         assertTrue(h.contains(">pdocs#72<"), h)
-        assertTrue(h.startsWith("<span "), h)
+        assertTrue(h.startsWith("<span role=\"img\" "), h)
         assertTrue("tabular-nums" in h && "gh-ref-pr" in h, h)
         assertEquals("Pull request 72 in pdocs", Regex("""aria-label="([^"]*)"""").find(h)!!.groupValues[1])
         assertFalse("title=" in h, h)
@@ -341,7 +341,7 @@ class CellTest {
         assertTrue(withSlug.contains(">pdocs#iss-72<"), withSlug)
         assertTrue("gh-ref-issue" in withSlug, withSlug)
         val bare = ref(Cell.githubRef(72, GithubRefKind.ISSUE))
-        assertTrue(bare.contains(">#iss-72<"), bare)
+        assertTrue(bare.contains(">iss-72<") && !bare.contains("#iss-72"), bare)
         assertTrue("aria-label=\"Issue 72\"" in bare, bare)
     }
 
@@ -349,11 +349,11 @@ class CellTest {
     fun `githubRef fullRef feeds aria-label, hover card and sr-only text`() {
         val full = "seanoc5/publicdocs-harvest-py#72"
         val pr = ref(Cell.githubRef(72, slug = "pdocs", fullRef = full))
-        assertTrue("aria-label=\"Pull request 72 in $full\"" in pr, pr)
+        assertTrue("aria-label=\"Pull request 72 in seanoc5/publicdocs-harvest-py\"" in pr, pr)
         assertTrue("<span class=\"sr-only\"> $full</span>" in pr, pr)
         assertTrue("popover=\"auto\"" in pr && "role=\"tooltip\">$full</div>" in pr, pr)
         assertEquals(1, extractTriggerIds(pr).size)
-        assertTrue("aria-label=\"Issue 72 in $full\"" in ref(Cell.githubRef(72, GithubRefKind.ISSUE, "pdocs", full)))
+        assertTrue("aria-label=\"Issue 72 in seanoc5/publicdocs-harvest-py\"" in ref(Cell.githubRef(72, GithubRefKind.ISSUE, "pdocs", full)))
         assertFalse(" title=" in pr, pr)
     }
 
@@ -364,15 +364,41 @@ class CellTest {
         assertTrue("href=\"https://github.com/o/r/pull/72?a=1&amp;b=2\"" in h, h)
         assertTrue("target=\"_blank\" rel=\"noopener noreferrer\"" in h, h)
         assertTrue(h.endsWith("</a>"), h)
+        assertFalse("role=" in h, h)
         assertTrue(ref(Cell.githubRef(72, href = " ")).startsWith("<span "))
+        assertTrue(ref(Cell.githubRef(72, href = "/pulls/72")).startsWith("<a "))
+    }
+
+    @Test
+    fun `githubRef label drops a trailing number from fullRef but other text keeps it`() {
+        val h = ref(Cell.githubRef(72, slug = "pdocs", fullRef = "owner/repo#72"))
+        assertTrue("aria-label=\"Pull request 72 in owner/repo\"" in h, h)
+        assertTrue("<span class=\"sr-only\"> owner/repo#72</span>" in h, h)
+        assertTrue("role=\"tooltip\">owner/repo#72</div>" in h, h)
+        // A fullRef without the trailing number is used as given.
+        assertTrue("aria-label=\"Issue 5 in owner/repo\"" in ref(Cell.githubRef(5, GithubRefKind.ISSUE, fullRef = "owner/repo")))
+    }
+
+    @Test
+    fun `githubRef only links http, https or a site-relative path`() {
+        for (bad in listOf("javascript:alert(1)", " JavaScript:x", "data:text/html,x", "//evil.example/x", "/\\evil", "mailto:a@b", "x/y", "#frag")) {
+            val h = ref(Cell.githubRef(72, slug = "p", href = bad))
+            assertFalse("href=" in h || h.startsWith("<a "), "$bad -> $h")
+            assertTrue(h.startsWith("<span role=\"img\" "), h)
+        }
+        for (ok in listOf("http://h/x", "HTTPS://h/x", "/pulls/72")) {
+            assertTrue("href=\"$ok\"" in ref(Cell.githubRef(72, href = ok)), ok)
+        }
     }
 
     @Test
     fun `githubRef escapes slug, fullRef and href`() {
-        val h = ref(Cell.githubRef(7, slug = "<b>x</b>", fullRef = "a\"><script>", href = "javascript:\"x"))
+        val h = ref(Cell.githubRef(7, slug = "<b>x</b>", fullRef = "a\"><script>", href = "https://h/x?\"<i>"))
         assertFalse("<script>" in h || "<b>" in h, h)
         assertTrue("&lt;b&gt;x&lt;/b&gt;#7" in h, h)
-        assertTrue("href=\"javascript:&quot;x\"" in h, h)
+        assertTrue("href=\"https://h/x?&quot;&lt;i&gt;\"" in h, h)
+        // An unsafe href produces no href at all.
+        assertFalse("href=" in ref(Cell.githubRef(7, href = "javascript:\"x")))
     }
 
     @Test
