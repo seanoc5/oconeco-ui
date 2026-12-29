@@ -251,7 +251,9 @@
             function onCancel() {
                 release();
                 body.style.maxHeight = priorMax;
-                if (pinned) body.style.height = priorHeight;
+                // The browser's own resize already wrote the dragged height; give back the start value
+                // whether or not the fit had pinned it (empty or an explicit one).
+                body.style.height = priorHeight;
             }
             document.addEventListener('pointerup', onUp);
             document.addEventListener('pointercancel', onCancel);

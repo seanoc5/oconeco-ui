@@ -142,7 +142,11 @@
         save(toolbar, view);
     });
 
-    document.querySelectorAll('[data-view-prefs-filter-panel]').forEach(function (panel) {
+    function bindFilterPanel(panel) {
+        if (panel.hasAttribute('data-view-prefs-panel-bound')) {
+            return;
+        }
+        panel.setAttribute('data-view-prefs-panel-bound', '');
         panel.addEventListener('toggle', function () {
             var form = panel.closest('form');
             var input = form && form.querySelector('[data-view-prefs-filter-panel-input]');
@@ -150,5 +154,21 @@
                 input.value = panel.open ? 'true' : 'false';
             }
         });
+    }
+
+    function bindFilterPanels(root) {
+        if (root.matches && root.matches('[data-view-prefs-filter-panel]')) {
+            bindFilterPanel(root);
+        }
+        if (root.querySelectorAll) {
+            root.querySelectorAll('[data-view-prefs-filter-panel]').forEach(bindFilterPanel);
+        }
+    }
+
+    bindFilterPanels(document);
+    // A filter panel swapped in later (UI-TPL-07, oconeco-ui#335): a repeated script run returns at the guard,
+    // so bind new panels from htmx's load event; a panel already bound is skipped.
+    document.addEventListener('htmx:load', function (event) {
+        bindFilterPanels((event.detail && event.detail.elt) || document);
     });
 })();

@@ -57,21 +57,27 @@ test('a resize drag saves the new height once, a plain click saves nothing', asy
   ]);
 });
 
-test('pointercancel during a resize drag restores the transient height and saves nothing (#335)', async ({ page }, testInfo) => {
-  const s = await setup(page, testInfo);
-  const before = await page.evaluate(() => {
-    const b = document.getElementById('p1-body');
-    const prior = { h: b.style.height, m: b.style.maxHeight };
-    const r = b.getBoundingClientRect();
-    b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.right - 4, clientY: r.bottom - 4 }));
-    document.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }));
-    // a later pointerup must not run the finished drag's handler
-    document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
-    return { prior, after: { h: b.style.height, m: b.style.maxHeight } };
+// A cancelled drag must give the height back even when the browser's own resize already changed it
+// (style.height = '333px' is what the native resize handle writes), and never save (#335).
+for (const start of ['', '200px']) {
+  test(`pointercancel during a resize drag restores the height (started ${start || 'empty'}) and saves nothing (#335)`, async ({ page }, testInfo) => {
+    const s = await setup(page, testInfo);
+    const res = await page.evaluate((startHeight) => {
+      const b = document.getElementById('p1-body');
+      b.style.height = startHeight;
+      const prior = { h: b.style.height, m: b.style.maxHeight };
+      const r = b.getBoundingClientRect();
+      b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.right - 4, clientY: r.bottom - 4 }));
+      b.style.height = '333px'; // the browser's own resize
+      document.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }));
+      // a later pointerup must not run the finished drag's handler
+      document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      return { prior, after: { h: b.style.height, m: b.style.maxHeight } };
+    }, start);
+    expect(res.after).toEqual(res.prior);
+    expect(await s.saves()).toEqual([]);
   });
-  expect(before.after).toEqual(before.prior);
-  expect(await s.saves()).toEqual([]);
-});
+}
 
 test('a panel swapped in by htmx toggles too, and nothing is saved without the meta', async ({ page }, testInfo) => {
   const s = await setup(page, testInfo);

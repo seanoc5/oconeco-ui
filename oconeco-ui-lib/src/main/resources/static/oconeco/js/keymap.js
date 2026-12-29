@@ -571,6 +571,8 @@
     };
 
     document.addEventListener('DOMContentLoaded', syncHintElements);
+    // A hint swapped in later (UI-TPL-07, oconeco-ui#335): a repeated script run returns at the guard, so fill hints on htmx's load event.
+    document.addEventListener('htmx:load', syncHintElements);
     document.addEventListener('htmx:beforeCleanupElement', function (event) {
         var el = (event.detail && event.detail.elt) || event.target;
         if (overlayReturnFocus && el && el.contains && el.contains(overlayReturnFocus)) {

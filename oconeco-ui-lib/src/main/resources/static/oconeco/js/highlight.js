@@ -224,4 +224,7 @@
     } else {
         onLoad();
     }
+    // Content swapped in by htmx (UI-TPL-07, oconeco-ui#335): the load-once guard stops a repeated script run from
+    // calling onLoad, so run it on htmx's load event. A repeat is harmless: the first run strips the URL param.
+    document.addEventListener('htmx:load', onLoad);
 })();

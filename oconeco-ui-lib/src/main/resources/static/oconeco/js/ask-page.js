@@ -299,6 +299,16 @@
         document.querySelectorAll('[data-ask-page]').forEach(init);
     }
 
+    // A swapped-in Ask page (UI-TPL-07, oconeco-ui#335): the load-once guard stops a repeated script run from
+    // setting it up, so set up each new [data-ask-page] from htmx's load event (what htmx.onLoad listens to; this
+    // form works whatever order htmx and this file load in). init() skips an element it already bound.
+    document.addEventListener('htmx:load', function (event) {
+        var elt = event.detail && event.detail.elt;
+        if (!elt || !elt.querySelectorAll) { return; }
+        if (elt.matches('[data-ask-page]')) { init(elt); }
+        elt.querySelectorAll('[data-ask-page]').forEach(init);
+    });
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initAll);
     } else {
