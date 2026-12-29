@@ -274,7 +274,7 @@ Load the oconeco-web-ui skill before writing markup.
   only (decided 2026-12-07, #166). The label is in a hover card, never `title=` (changed 2026-12-09).
 - **Word clouds** (chip view): three sizes by rank, 12/15/19 px, set by CSS classes
   (`oc-cloud-sm/-md/-lg`), no weight or ink steps inside a size; tooltip `text (count)`;
-  the full `view: 'cloud'` keeps the continuous scale (decided 2026-12-07, #168; simplified #395).
+  the full `view: 'cloud'` keeps the continuous scale; the old `tiers` option is removed (decided 2026-12-07, #168; simplified #395).
 - Fact/metadata grids: labels in a ~20% left column on `bg-band`, semibold; values in ink.
   Long text fields: label above, text fills the width, plain ink on surface, matches
   highlighted. Main/rail about 2/3 : 1/3 on `lg`+, stacked below.

@@ -328,19 +328,17 @@ test('chips: clickable chips (native buttons) get the same three sizes', async (
   expect(out.every((o) => !o.inline)).toBe(true);
 });
 
-test('chips: the tooltip still reads text (count); tiers:false (deprecated) keeps the continuous scale', async ({ page }, testInfo) => {
+test('chips: the tooltip reads text (count)', async ({ page }, testInfo) => {
   await open(page, testInfo);
-  const tiered = await looks(page, SKEWED);
-  expect(tiered[0].title).toBe('w0 (1000)');
-  const flat = await looks(page, SKEWED, { tiers: false });
-  expect(flat[0].size).toBe(26);                       // continuous scale, chips default 12..26 kept
-  expect(new Set(flat.map((o) => o.size)).size).toBeGreaterThan(3);
+  expect((await looks(page, SKEWED))[0].title).toBe('w0 (1000)');
 });
 
-test('chips: deprecated tiers array still sets the three sizes; a bad value is ignored', async ({ page }, testInfo) => {
+test('chips: a caller that still passes the removed tiers option gets the normal three sizes, no error', async ({ page }, testInfo) => {
   await open(page, testInfo);
-  expect(new Set((await looks(page, SKEWED, { tiers: [10, 20, 30] })).map((o) => o.size))).toEqual(new Set([10, 20, 30]));
-  expect(new Set((await looks(page, SKEWED, { tiers: [10, 20] })).map((o) => o.size))).toEqual(new Set([12, 15, 19]));
+  for (const tiers of [false, [10, 20, 30]]) {
+    const out = await looks(page, SKEWED, { tiers });
+    expect(new Set(out.map((o) => o.size))).toEqual(new Set([12, 15, 19]));
+  }
 });
 
 test('chips: very small clouds (0, 1 and 2 words) render, largest first', async ({ page }, testInfo) => {
@@ -374,7 +372,7 @@ test('view cloud keeps the continuous scale (the three CSS sizes are for chips o
   await open(page, testInfo);
   const sizes = await page.evaluate(async (rows) => {
     const box = document.getElementById('box');
-    await window.OconecoCloud.render(box, rows, { tiers: [12, 15, 19] });
+    await window.OconecoCloud.render(box, rows, {});
     return [...box.querySelectorAll('svg text')].map((t) => Number(t.getAttribute('font-size')));
   }, SKEWED);
   expect(Math.max(...sizes)).toBe(33);

@@ -16,13 +16,10 @@
  *                'tinted' (transparent/white container with --accent-soft / --surface-2 pills)
  *   padding      10    (view 'cloud') px clearance between placed words so multi-word phrases stay distinct
  *   height       160   px height of the cloud's coordinate space
- *   minPx/maxPx  font size of the lightest / heaviest word (sqrt scale). Defaults: cloud 11/33, chips 12/26. Used by view 'cloud'
- *                and by chips with tiers:false; default chips ignore them.
+ *   minPx/maxPx  font size of the lightest / heaviest word (sqrt scale). Default 11/33. Used by view 'cloud' only; chips ignore them.
  *   Chips (the default look of a compact cloud) have three sizes, set in CSS (oconeco-ui#395): the top / middle /
  *                bottom third of the words BY RANK (not by count value) get .oc-cloud-lg / -md / -sm = 19 / 15 / 12px.
  *                Equal counts share a size. No inline font size or weight.
- *   tiers        DEPRECATED (oconeco-ui#395). tiers:false still gives chips the continuous sqrt scale; a
- *                [sm, md, lg] px array still sets the three sizes (as CSS vars --oc-cloud-sm/-md/-lg). New code: omit it.
  *   showCount    false  chips only: a small muted "(count)" after each word (the tooltip stays either way)
  *   maxWords     50    heaviest N rows are drawn
  *   label        'Term cloud'      svg aria-label (chips: the list's aria-label)
@@ -54,8 +51,7 @@
 
     var SVGNS = 'http://www.w3.org/2000/svg';
     var TIER_CLASSES = ['lg', 'md', 'sm'];        // top, middle, bottom third by rank; sizes live in CSS
-    var CHIP_RANGE = { minPx: 12, maxPx: 26 };    // chips with tiers:false: continuous scale default
-    var TOP_SHARE = 0.75;                         // continuous scale: words at >= this share of the range go bold
+    var TOP_SHARE = 0.75;                         // view cloud: continuous scale: words at >= this share of the range go bold
     var DEFAULTS = {
         view: 'cloud', chipStyle: 'well', padding: 10, height: 160, minPx: 11, maxPx: 33, maxWords: 50,
         label: 'Term cloud', emptyMessage: 'Nothing to show yet.',
@@ -91,8 +87,7 @@
             '.oc-cloud-chips>li{display:inline-flex;max-width:100%}' +
             'button.oc-cloud-chip{appearance:none;font:inherit;margin:0}' +
             '.oc-cloud-chip{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:.2em;padding:.15em .52em;border-radius:.375rem;background:var(--oc-cloud-chip-bg,var(--surface,#ffffff));border:1px solid var(--oc-cloud-chip-border,var(--hairline,var(--line,#cbd5e1)));color:var(--oc-cloud-fill,var(--accent,#4338ca));line-height:1.25;max-width:100%;text-align:left;transition:background-color 120ms ease,border-color 120ms ease}' +
-            '.oc-cloud-chip.oc-cloud-top{font-weight:600;border-color:var(--oc-cloud-chip-top-border,var(--line,#94a3b8))}' + // continuous scale only
-            '.oc-cloud-chip.oc-cloud-sm{font-size:var(--oc-cloud-sm,12px)}.oc-cloud-chip.oc-cloud-md{font-size:var(--oc-cloud-md,15px)}.oc-cloud-chip.oc-cloud-lg{font-size:var(--oc-cloud-lg,19px)}' + // beat button.oc-cloud-chip{font:inherit}
+            '.oc-cloud-chip.oc-cloud-sm{font-size:12px}.oc-cloud-chip.oc-cloud-md{font-size:15px}.oc-cloud-chip.oc-cloud-lg{font-size:19px}' + // beat button.oc-cloud-chip{font:inherit}
             '.oc-cloud-count{font-size:.7rem;font-weight:400;color:var(--ink-muted,inherit);margin-left:.1em}' +
             '.oc-cloud-chips[data-cloud-style=tinted] .oc-cloud-chip{background:var(--accent-soft,var(--surface-2,#eef2ff))}' +
             'button.oc-cloud-chip:hover{background:var(--row-hover,var(--accent-soft,#eef2ff));border-color:var(--oc-cloud-fill,var(--accent,#4338ca));text-decoration:underline}' +
@@ -115,20 +110,12 @@
         return p;
     }
 
-    function validTiers(t) {
-        if (!Array.isArray(t) || t.length !== 3) return null;
-        var n = t.map(Number);
-        return n.every(function (x) { return x > 0 && isFinite(x); }) ? n : null;
-    }
-
     function cfg(options) {
         var o = {};
         Object.keys(DEFAULTS).forEach(function (k) { o[k] = DEFAULTS[k]; });
         var given = options || {};
-        if (given.view === 'chips') { o.minPx = CHIP_RANGE.minPx; o.maxPx = CHIP_RANGE.maxPx; } // used with tiers:false
         Object.keys(given).forEach(function (k) { if (given[k] !== undefined) o[k] = given[k]; });
-        o.continuous = o.view !== 'chips' || given.tiers === false; // sqrt scale with inline px; else three CSS sizes
-        o.tierPx = validTiers(given.tiers);                          // deprecated custom sizes, smallest first
+        o.continuous = o.view !== 'chips'; // view 'cloud': sqrt scale; chips: three CSS sizes (a stray `tiers` option is ignored)
         var lo = Math.max(1, Number(o.minPx) || 1), hi = Math.max(lo, Number(o.maxPx) || lo);
         o.minPx = lo; o.maxPx = hi;
         o.chipStyle = o.chipStyle === 'tinted' ? 'tinted' : 'well';
@@ -210,7 +197,6 @@
         ul.className = 'oc-cloud-chips';
         ul.setAttribute('aria-label', o.label);
         if (o.chipStyle === 'tinted') ul.setAttribute('data-cloud-style', 'tinted');
-        if (!o.continuous && o.tierPx) o.tierPx.forEach(function (px, k) { ul.style.setProperty('--oc-cloud-' + TIER_CLASSES[2 - k], px + 'px'); });
         words.forEach(function (w) {
             var li = document.createElement('li');
             // Clickable words are native buttons: Enter and Space work with no key listener at all.
@@ -220,8 +206,7 @@
                 el.type = 'button';
                 li.appendChild(el);
             }
-            el.className = 'oc-cloud-chip' + (w.tier ? ' oc-cloud-' + w.tier : '') + (w.top ? ' oc-cloud-top' : '');
-            if (w.size) el.style.fontSize = w.size + 'px';
+            el.className = 'oc-cloud-chip' + ' oc-cloud-' + w.tier;
             el.textContent = w.text;
             if (o.showCount) {
                 var n = w.row.count != null ? w.row.count : w.row.weight;
