@@ -23,8 +23,8 @@ assert.ok(m, 'BEGIN clip-text / END clip-text markers not found in hover-card.js
 const ctx = {};
 vm.runInNewContext('var CLIP_MAX_CHARS = 400;\n' + m[1] + '\nthis.clipText = clipText;', ctx);
 
-// Minimal DOM tree node supporting cloneNode(true), querySelectorAll, remove, replaceWith, append,
-// and textContent so clipText() runs unmodified in dependency-free node:test.
+// Minimal DOM tree node supporting cloneNode(true), querySelectorAll, remove, replaceWith, prepend,
+// append, and textContent so clipText() runs unmodified in dependency-free node:test.
 function makeText(value, parent = null) {
   return {
     nodeType: 3,
@@ -74,6 +74,11 @@ function h(tag, attrs = {}, ...children) {
     children: [],
     get textContent() {
       return this.children.map((c) => c.textContent).join('');
+    },
+    prepend(child) {
+      const n = typeof child === 'string' ? makeText(child, this) : child;
+      n.parent = this;
+      this.children.unshift(n);
     },
     append(child) {
       const n = typeof child === 'string' ? makeText(child, this) : child;
@@ -180,6 +185,79 @@ test('preserves <br/> middle-dot separator, strips .sr-only/.hidden, keeps adjac
   assert.ok(capped.length <= 401 && capped.endsWith('\u2026'));
 });
 
+test('separates inline nodes immediately preceding zero-whitespace blocks (.block, div, blockquote, dl/dt/dd)', () => {
+  const inlineBeforeBlockSpan = h(
+    'div',
+    { class: 'truncate' },
+    h('span', {}, '12-08'),
+    h('span', { class: 'block text-xs' }, 'today')
+  );
+  assert.equal(ctx.clipText(inlineBeforeBlockSpan), '12-08 today');
+
+  const linkBeforeBlockSpan = h(
+    'div',
+    { class: 'truncate' },
+    h('a', { href: '#1' }, '12-08'),
+    h('span', { class: 'block text-xs' }, 'today')
+  );
+  assert.equal(ctx.clipText(linkBeforeBlockSpan), '12-08 today');
+
+  const inlineBeforeDiv = h(
+    'div',
+    { class: 'truncate' },
+    h('a', { href: '#2' }, 'Title'),
+    h('div', {}, 'Subtitle')
+  );
+  assert.equal(ctx.clipText(inlineBeforeDiv), 'Title Subtitle');
+
+  const spanBeforeDiv = h(
+    'div',
+    { class: 'truncate' },
+    h('span', {}, 'Lead'),
+    h('div', {}, 'Body')
+  );
+  assert.equal(ctx.clipText(spanBeforeDiv), 'Lead Body');
+
+  const inlineBeforeBlockquote = h(
+    'div',
+    { class: 'truncate' },
+    h('span', {}, 'Note'),
+    h('blockquote', {}, 'Quoted')
+  );
+  assert.equal(ctx.clipText(inlineBeforeBlockquote), 'Note Quoted');
+
+  const linkBeforeBlockquote = h(
+    'div',
+    { class: 'truncate' },
+    h('a', { href: '#3' }, 'Source'),
+    h('blockquote', {}, 'Excerpt')
+  );
+  assert.equal(ctx.clipText(linkBeforeBlockquote), 'Source Excerpt');
+
+  const inlineBeforeDl = h(
+    'div',
+    { class: 'truncate' },
+    h('a', { href: '#4' }, 'Meta'),
+    h('dl', {}, h('dt', {}, 'Status'), h('dd', {}, 'Active'))
+  );
+  assert.equal(ctx.clipText(inlineBeforeDl), 'Meta Status Active');
+
+  const spanBeforeDl = h(
+    'div',
+    { class: 'truncate' },
+    h('span', {}, 'Info'),
+    h('dl', {}, h('dt', {}, 'Key'), h('dd', {}, 'Val'))
+  );
+  assert.equal(ctx.clipText(spanBeforeDl), 'Info Key Val');
+
+  // Block-only and inline-inside-block cases trim cleanly without breaking inline-only spans.
+  const onlyBlocks = h('div', {}, h('div', {}, 'First'), h('div', {}, 'Second'));
+  assert.equal(ctx.clipText(onlyBlocks), 'First Second');
+
+  const inlineInsideBlock = h('div', {}, h('div', {}, h('span', {}, 'pre'), h('span', {}, 'fix')));
+  assert.equal(ctx.clipText(inlineInsideBlock), 'prefix');
+});
+
 test('clipText block-separator selector covers every leaf block in oconeco/table.html collapsed one-line rule', () => {
   const tpl = fs.readFileSync(tableTplPath, 'utf8');
   const tplMatch = tpl.match(/\[tr:not\(\[data-expanded=true\]\)_&_:is\(([^)]+)\)/);
@@ -189,8 +267,10 @@ test('clipText block-separator selector covers every leaf block in oconeco/table
     .map((s) => s.trim().replace(/_/g, ' ').replace(/\s*>\s*/g, ' > '))
     .filter((s) => !['ul', 'ol', 'dl'].includes(s));
 
-  const jsMatch = m[1].match(/querySelectorAll\('([^']+)'\)\.forEach\(function \(el\) \{ el\.append\(' '\); \}\)/);
-  assert.ok(jsMatch, 'block-separator querySelectorAll not found in clipText()');
+  const jsMatch = m[1].match(
+    /querySelectorAll\('([^']+)'\)\.forEach\(function \(el\) \{\s*el\.prepend\(' '\);\s*el\.append\(' '\);\s*\}\)/
+  );
+  assert.ok(jsMatch, 'block-separator querySelectorAll with prepend+append not found in clipText()');
   const jsItems = jsMatch[1].split(',').map((s) => s.trim().replace(/\s*>\s*/g, ' > '));
 
   assert.deepEqual(jsItems, tplItems);
