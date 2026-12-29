@@ -756,6 +756,31 @@ test.describe('Path 4: Esc in plain inputs inside an expanded lazy row & dirty-r
     await expect(page.locator('#t-detail-row-1')).toBeHidden();
   });
 
+  // issue #356 case 1: the display box has no name, but sayt:select marks it edited too.
+  for (const typeFirst of [false, true]) {
+    test(`table-expand:saved with a snapshot unlocks a saved picker whose unnamed display box changed (typed first: ${typeFirst})`, async ({ page }, testInfo) => {
+      await openFixture(page, testInfo);
+      await expandLazyRow(page, 1);
+
+      if (typeFirst) await page.locator('#sayt-picker-display-1').fill('Tax');
+      await page.evaluate(() => {
+        document.getElementById('sayt-picker-val-1').value = '99';
+        document.getElementById('sayt-picker-display-1').value = 'Tax Law';
+        document.getElementById('sayt-picker-1').dispatchEvent(new CustomEvent('sayt:select', { detail: { id: '99' }, bubbles: true }));
+      });
+      await snapOf(page);
+      await page.locator('#t-row-1').focus();
+      await savedWith(page);
+      // A reset after the signal must land on the saved pair, not the old one.
+      await page.evaluate(() => document.getElementById('picker-form-1').reset());
+      await expect(page.locator('#sayt-picker-val-1')).toHaveValue('99');
+      await expect(page.locator('#sayt-picker-display-1')).toHaveValue('Tax Law');
+      await page.locator('#t-row-1').focus();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#t-detail-row-1')).toBeHidden();
+    });
+  }
+
   test('table-expand:saved fired on the main data row unlocks its detail row', async ({ page }, testInfo) => {
     await openFixture(page, testInfo);
     await expandLazyRow(page, 1);
@@ -934,7 +959,8 @@ test.describe('Path 4: Esc in plain inputs inside an expanded lazy row & dirty-r
       form.insertAdjacentHTML('beforeend', '<input type="hidden" name="active" value="false"><input id="cb-act" type="checkbox" name="active" value="true" checked>');
       try { const m = window.tableExpand.snapshot(form); return { n: m.size, cb: m.get(document.getElementById('cb-act')) }; } catch (e) { return { err: String(e) }; }
     });
-    expect(out).toEqual({ n: 3, cb: true });
+    // hidden id, display box (unnamed, still counted), hidden "active", checkbox
+    expect(out).toEqual({ n: 4, cb: true });
   });
 
   test('table-expand:saved: two same-named text and hidden fields keep their own values after form.reset()', async ({ page }, testInfo) => {

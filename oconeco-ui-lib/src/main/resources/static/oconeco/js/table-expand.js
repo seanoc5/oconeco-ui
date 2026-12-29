@@ -254,14 +254,14 @@
         return row;
     }
 
-    // Map element -> state for every named, enabled control in `form` plus its contenteditables.
+    // Map element -> state for every enabled control in `form` (named or not) plus its contenteditables.
     // State: string (text, hidden, textarea, contenteditable), boolean (checkbox, radio) or an array
     // of the selected options (select). Disabled (also via a disabled fieldset), buttons and file
     // inputs are left out, as in a submit.
     function snapshot(form) {
         var out = new Map();
         form.querySelectorAll('input, textarea, select').forEach(function (el) {
-            if (!el.getAttribute('name') || el.matches(':disabled')) return;
+            if (el.matches(':disabled')) return;
             var type = (el.type || '').toLowerCase();
             if (type === 'file' || type === 'submit' || type === 'button' || type === 'image' || type === 'reset') return;
             if (type === 'checkbox' || type === 'radio') out.set(el, el.checked);
