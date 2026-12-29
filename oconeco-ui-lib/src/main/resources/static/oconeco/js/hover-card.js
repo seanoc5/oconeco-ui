@@ -79,7 +79,7 @@
         copy.querySelectorAll('[popover], .sr-only, .hidden').forEach(function (el) { el.remove(); });
         // Lines the cell stacked (<br/>, blocks) read as separate parts, not run together.
         copy.querySelectorAll('br').forEach(function (el) { el.replaceWith(' \u00b7 '); });
-        copy.querySelectorAll('div, p, li, dt, dd, pre, blockquote, .block, .flex-col > *').forEach(function (el) { el.append(' '); });
+        copy.querySelectorAll('div, p, li, dt, dd, pre, blockquote, .block, .flex-col > *').forEach(function (el) { el.prepend(' '); el.append(' '); });
         var text = (copy.textContent || '').replace(/\s+/g, ' ').trim();
         return text.length > CLIP_MAX_CHARS ? text.slice(0, CLIP_MAX_CHARS).trimEnd() + '\u2026' : text;
     }
