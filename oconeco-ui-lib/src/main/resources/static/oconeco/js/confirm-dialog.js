@@ -194,7 +194,9 @@
             finishSession(false);
         };
         var onNativeClose = function () {
-            if (activeSession && activeSession.dialog === dlg) {
+            // A queued 'close' event from a prior session can fire asynchronously after a new
+            // session has already re-opened the same <dialog>; only clean up when still closed.
+            if (!dlg.open && activeSession && activeSession.dialog === dlg) {
                 finishSession(false);
             }
         };
@@ -357,7 +359,30 @@
     function hasHtmxTrigger(el) {
         if (!el || !el.hasAttribute) { return false; }
         return el.hasAttribute('hx-get') || el.hasAttribute('hx-post') ||
-            el.hasAttribute('hx-put') || el.hasAttribute('hx-patch') || el.hasAttribute('hx-delete');
+            el.hasAttribute('hx-put') || el.hasAttribute('hx-patch') || el.hasAttribute('hx-delete') ||
+            el.hasAttribute('data-hx-get') || el.hasAttribute('data-hx-post') ||
+            el.hasAttribute('data-hx-put') || el.hasAttribute('data-hx-patch') || el.hasAttribute('data-hx-delete');
+    }
+
+    function isBoostedByHtmx(el) {
+        if (!global.htmx || !el || !el.closest) { return false; }
+        var booster = el.closest('[hx-boost],[data-hx-boost]');
+        if (!booster) { return false; }
+        var val = booster.getAttribute('hx-boost');
+        if (val === null) { val = booster.getAttribute('data-hx-boost'); }
+        if (val !== 'true') { return false; }
+        if (el.tagName === 'A') {
+            var rawHref = el.getAttribute('href') || '';
+            if (!rawHref || rawHref.charAt(0) === '#') { return false; }
+            var target = el.getAttribute('target') || '';
+            if (target && target !== '_self') { return false; }
+            try {
+                return el.origin === global.location.origin;
+            } catch (e) {
+                return false;
+            }
+        }
+        return el.tagName === 'FORM';
     }
 
     function readAttr(primary, fallback, name) {
@@ -441,7 +466,7 @@
 
         // Standard (non-HTMX) link with data-oconeco-confirm
         var link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-        if (link && !hasHtmxTrigger(link)) {
+        if (link && !hasHtmxTrigger(link) && !isBoostedByHtmx(link)) {
             if (confirmedClicks && confirmedClicks.has(link)) {
                 confirmedClicks.delete(link);
                 return;
@@ -502,8 +527,8 @@
         var method = (submitter && submitter.getAttribute('formmethod')) || form.getAttribute('method');
         if (method && method.toLowerCase() === 'dialog') { return; }
 
-        // HTMX-powered forms go through htmx:confirm so issueRequest(true) runs cleanly.
-        if (hasHtmxTrigger(form) || hasHtmxTrigger(submitter)) { return; }
+        // HTMX-powered or boosted forms go through htmx:confirm so issueRequest(true) runs cleanly.
+        if (hasHtmxTrigger(form) || hasHtmxTrigger(submitter) || isBoostedByHtmx(form)) { return; }
 
         if (confirmedForms && confirmedForms.has(form)) {
             confirmedForms.delete(form);

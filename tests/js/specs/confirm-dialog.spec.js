@@ -287,6 +287,42 @@ test('programmatic API resolves true/false, handles missing fragment lazily, and
   expect(await page.evaluate(() => window.__nativeConfirmCalls)).toBe(0);
 });
 
+test('data-hx-* triggers and hx-boost="true" links/forms prompt exactly once via htmx:confirm', async ({ page }) => {
+  // Count how many times the dialog opens.
+  await page.evaluate(() => {
+    window.__confirmOpens = 0;
+    const orig = HTMLDialogElement.prototype.showModal;
+    HTMLDialogElement.prototype.showModal = function () {
+      if (this.hasAttribute('data-oc-confirm-dialog')) window.__confirmOpens++;
+      return orig.apply(this, arguments);
+    };
+  });
+
+  const dlg = page.locator('dialog[data-oc-confirm-dialog]');
+
+  // 1. data-hx-delete button
+  await page.locator('#data-hx-btn').click();
+  await expect(dlg).toBeVisible();
+  await dlg.locator('.oc-confirm-dialog__confirm').click();
+  await expect(page.locator('#out')).toHaveText('done:DELETE:/action/data-hx-delete');
+  expect(await page.evaluate(() => window.__confirmOpens)).toBe(1);
+
+  // 2. hx-boost="true" form
+  await page.locator('#boosted-form-submit').click();
+  await expect(dlg).toBeVisible();
+  await dlg.locator('.oc-confirm-dialog__confirm').click();
+  await expect(page.locator('#out')).toHaveText('done:POST:/action/boosted-form:job=nightly');
+  expect(await page.evaluate(() => window.__confirmOpens)).toBe(2);
+
+  // 3. hx-boost="true" link
+  await page.locator('#boosted-link').click();
+  await expect(dlg).toBeVisible();
+  await dlg.locator('.oc-confirm-dialog__confirm').click();
+  await expect(page.locator('#out')).toHaveText('done:GET:/action/boosted-link');
+  expect(await page.evaluate(() => window.__confirmOpens)).toBe(3);
+  expect(await page.evaluate(() => window.__nativeConfirmCalls)).toBe(0);
+});
+
 test('double-load guard and HTMX swap cleanup leave zero duplicate or leaked listeners', async ({ page }) => {
   // Load confirm-dialog.js a second time dynamically (simulates accidental duplicate include).
   await page.evaluate(() => new Promise((resolve, reject) => {

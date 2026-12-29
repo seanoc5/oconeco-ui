@@ -61,6 +61,24 @@
           data-oconeco-confirm="Revoke all 5 active sessions for user 'alex'? They will be signed out immediately."
           data-oconeco-confirm-ok="Revoke sessions">Revoke sessions</button>
 
+  <!-- data-hx-* trigger and hx-boost="true" region (must prompt exactly once via htmx:confirm) -->
+  <button id="data-hx-btn" type="button"
+          data-hx-delete="/action/data-hx-delete"
+          data-hx-target="#out"
+          data-oconeco-confirm="Permanently delete snapshot 'v3'? This cannot be undone."
+          data-oconeco-confirm-ok="Delete snapshot">Delete snapshot</button>
+
+  <div id="boosted-region" hx-boost="true" hx-target="#out">
+    <form id="boosted-form" method="post" action="/action/boosted-form"
+          data-oconeco-confirm="Purge boosted job 'Nightly Sync'? This cannot be undone."
+          data-oconeco-confirm-ok="Purge job">
+      <button id="boosted-form-submit" type="submit" name="job" value="nightly">Purge job</button>
+    </form>
+    <a id="boosted-link" href="/action/boosted-link"
+       data-oconeco-confirm="Reset boosted view 'Workspace'? Unsaved layout changes will be lost."
+       data-oconeco-confirm-ok="Reset view">Reset view</a>
+  </div>
+
   <!-- Swappable region for HTMX cleanup / leak test -->
   <div id="swap-region">
     <button id="swappable-trigger" type="button"
