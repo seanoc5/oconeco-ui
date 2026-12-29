@@ -50,7 +50,7 @@ module.exports = defineConfig({
     {
       name: 'firefox',
       metadata: { htmxDir: 'htmx-2' },
-      testMatch: /(column-order|fit-viewport|frame|keymap|panel|table-cleanup|table-colhelp|table-expand-escape|table-glyph|table-one-line|table-pager|tabs)\.spec\.js/,
+      testMatch: /(column-order|fit-viewport|frame|htmx-leak|keymap|panel|table-cleanup|table-colhelp|table-expand-escape|table-glyph|table-one-line|table-pager|tabs)\.spec\.js/,
       use: { browserName: 'firefox' },
     },
   ],
