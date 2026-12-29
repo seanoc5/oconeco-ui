@@ -524,13 +524,87 @@ test('CLI flags --list-rules, --rules, --exclude-rules, and unknown rule handlin
   assert.equal(badRule.status, 2);
 });
 
-test('oconeco-ui-lib JS passes all rules cleanly and templates pass all rules except known panel.html #334', () => {
+test('oconeco-ui-lib JS and templates pass all rules cleanly', () => {
   const jsRes = runCheck(['oconeco-ui-lib/src/main/resources/static/oconeco/js'], repoRoot);
   assert.equal(jsRes.status, 0, jsRes.stdout + jsRes.stderr);
 
-  const tplRes = runCheck(
-    ['--exclude-rules', 'no-interactive-in-tooltip', 'oconeco-ui-lib/src/main/resources/templates'],
-    repoRoot,
-  );
+  const tplRes = runCheck(['oconeco-ui-lib/src/main/resources/templates'], repoRoot);
   assert.equal(tplRes.status, 0, tplRes.stdout + tplRes.stderr);
+});
+
+// --- #367: violations created by deletions, a changed parent, or missed confirm() forms ---
+
+function ratchetCase(base, edited, extraFiles = {}) {
+  return withTempDir((dir) => {
+    git(dir, ['init', '-b', 'main']);
+    mkdirSync(join(dir, 'templates'), { recursive: true });
+    writeFileSync(join(dir, 'templates', 'page.html'), base);
+    for (const [name, body] of Object.entries(extraFiles)) writeFileSync(join(dir, name), body);
+    git(dir, ['add', '.']);
+    git(dir, ['commit', '-m', 'base']);
+    writeFileSync(join(dir, 'templates', 'page.html'), edited);
+    return runCheck(['--base', 'main', 'templates'], dir);
+  });
+}
+
+test('--base catches a button whose text/aria-label line was deleted (deletion-only hunk)', () => {
+  const baseWithLabelLine = ['<button type="button"', '  aria-label="Close"', '  >', '  <svg></svg>', '</button>', ''].join('\n');
+  const pureDeletion = ['<button type="button"', '  >', '  <svg></svg>', '</button>', ''].join('\n');
+  const run = ratchetCase(baseWithLabelLine, pureDeletion);
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.match(run.stdout, /templates\/page\.html:1: \[a11y-button-name\]/);
+
+  const textDeleted = ratchetCase(
+    ['<button type="button">', '  Save', '</button>', ''].join('\n'),
+    ['<button type="button">', '</button>', ''].join('\n'),
+  );
+  assert.equal(textDeleted.status, 1, textDeleted.stdout);
+  assert.match(textDeleted.stdout, /\[a11y-button-name\]/);
+});
+
+test('--base catches role="tooltip" added to a container that already holds untouched links', () => {
+  const base = ['<div popover="auto">', '  <a href="/docs">More</a>', '</div>', ''].join('\n');
+  const edited = ['<div popover="auto" role="tooltip">', '  <a href="/docs">More</a>', '</div>', ''].join('\n');
+  const run = ratchetCase(base, edited);
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.match(run.stdout, /templates\/page\.html:2: \[no-interactive-in-tooltip\]/);
+});
+
+test('--base catches th:if + th:replace merged onto one tag by removing a wrapper line', () => {
+  const base = ['<div th:if="${a}"', '  th:with="x=1">', '</div>', '<div', '  th:replace="~{f :: x}"></div>', ''].join('\n');
+  const edited = ['<div th:if="${a}"', '  th:replace="~{f :: x}"></div>', ''].join('\n');
+  const run = ratchetCase(base, edited);
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.match(run.stdout, /\[no-thyme-if-replace-combo\]/);
+});
+
+test('--base still ignores untouched legacy violations next to an unrelated deletion', () => {
+  const base = ['<p>gone</p>', '<span title="Legacy">old</span>', '<button type="button"><svg></svg></button>', ''].join('\n');
+  const edited = base.replace('<p>gone</p>\n', '');
+  const run = ratchetCase(base, edited);
+  // the deletion anchor lands on the legacy title line (line 1), so only that boundary is in scope
+  assert.doesNotMatch(run.stdout, /a11y-button-name/, run.stdout);
+});
+
+test('no-native-confirm: catches confirm() in th:attr onclick and javascript: URLs', () => {
+  const html = [
+    '<button th:attr="onclick=|return confirm(1)|">x</button>',
+    '<a href="javascript:confirm(1)">y</a>',
+    '<a th:href="|javascript:alert(1)|">z</a>',
+    '<a href="/ok" th:attr="data-note=|confirm ok|">fine</a>',
+    '',
+  ].join('\n');
+  const hits = lintSourceEntries(html, 'sample.html').filter((v) => v.rule === 'no-native-confirm');
+  assert.deepEqual(hits.map((h) => h.line), [1, 2, 3]);
+});
+
+test('--base catches new th:attr onclick confirm() and javascript:confirm() hrefs', () => {
+  const base = '<p>ok</p>\n';
+  const run = ratchetCase(
+    base,
+    base + '<button type="button" th:attr="onclick=|return confirm(1)|">Go</button>\n<a href="javascript:confirm(1)">Go</a>\n',
+  );
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.match(run.stdout, /page\.html:2: \[no-native-confirm\]/);
+  assert.match(run.stdout, /page\.html:3: \[no-native-confirm\]/);
 });

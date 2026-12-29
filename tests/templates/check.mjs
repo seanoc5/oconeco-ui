@@ -97,6 +97,11 @@ const TH_ATTR_TOOLTIP_ROLE_RE = /(?:^|[,\s])role\s*=\s*['"]?tooltip['"]?(?:$|[,\
 
 const WINDOW_CONFIRM_ALERT_RE = /\b(?:window|globalThis|self)\.(?:confirm|alert)\s*\(/g;
 const INLINE_HANDLER_CONFIRM_ALERT_RE = /(?<![.\w$])(?:window\.|globalThis\.|self\.)?(?:confirm|alert)\s*\(/g;
+const JS_URL_ATTRS = new Set(['href', 'th:href', 'src', 'th:src', 'action', 'th:action', 'formaction', 'th:formaction']);
+const JS_URL_RE = /^[\s|'"]*javascript:/i;
+const TH_ATTR_NAMES = new Set(['th:attr', 'th:attrappend', 'th:attrprepend']);
+// th:attr="onclick=|...|" / "data-hx-on:click=..." — an assignment to an event-handler attribute
+const TH_ATTR_HANDLER_RE = /(?:^|[,\s|])(?:th:)?(?:data-)?(?:on|hx-on)[\w:.-]*\s*=/i;
 const JS_HX_CONFIRM_RE = /(?:\b(?:data-)?hx-confirm\s*=|\.setAttribute\s*\(\s*['"](?:data-)?hx-confirm['"])/g;
 const JS_SET_TITLE_ATTR_RE = /\.setAttribute\s*\(\s*['"]title['"]/g;
 
@@ -976,7 +981,8 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
         opts,
       );
 
-  const visit = (node, insideTooltip = false) => {
+  // `insideTooltip` is null, or the start line of the enclosing role="tooltip" container's start tag.
+  const visit = (node, insideTooltip = null) => {
     let nextInsideTooltip = insideTooltip;
 
     if (node.tagName) {
@@ -1062,8 +1068,9 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
           emit({
             rule: 'a11y-button-name',
             line: elStartLine,
+            // Whole button: deleting its text or aria-label line must also count.
             spanStart: elStartLine,
-            spanEnd: elStartTagEnd,
+            spanEnd: Math.max(elStartTagEnd, node.sourceCodeLocation?.endLine ?? elStartTagEnd),
             elementStartLine: elStartLine,
             message: `<button> has no accessible name; add visible text, aria-label, aria-labelledby, or a .sr-only span`,
           });
@@ -1071,18 +1078,19 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
       }
 
       // 3b. no-interactive-in-tooltip
-      if (enabledRules.has('no-interactive-in-tooltip') && insideTooltip && isInteractiveElement(tag, a)) {
+      if (enabledRules.has('no-interactive-in-tooltip') && insideTooltip !== null && isInteractiveElement(tag, a)) {
         emit({
           rule: 'no-interactive-in-tooltip',
           line: elStartLine,
-          spanStart: elStartLine,
+          // Include the container's start tag so adding role="tooltip" to it is in diff scope.
+          spanStart: Math.min(elStartLine, insideTooltip),
           spanEnd: elStartTagEnd,
           elementStartLine: elStartLine,
           message: `interactive <${tag}> inside role="tooltip" is inaccessible; change the popover container to role="group" with aria-label`,
         });
       }
-      if (isTooltipContainer(a)) {
-        nextInsideTooltip = true;
+      if (isTooltipContainer(a) && insideTooltip === null) {
+        nextInsideTooltip = elStartLine;
       }
 
       // 4. no-native-confirm (UI-FRS-03)
@@ -1116,7 +1124,10 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
         for (const attr of node.attrs || []) {
           const k = attr.name.toLowerCase();
           const val = attr.value || '';
-          const isHandler = k.startsWith('on') || k.startsWith('th:on') || k.startsWith('hx-on') || k.startsWith('data-hx-on');
+          const isHandler =
+            k.startsWith('on') || k.startsWith('th:on') || k.startsWith('hx-on') || k.startsWith('data-hx-on') ||
+            JS_URL_ATTRS.has(k) && JS_URL_RE.test(val) ||
+            TH_ATTR_NAMES.has(k) && TH_ATTR_HANDLER_RE.test(val);
           const re = isHandler ? INLINE_HANDLER_CONFIRM_ALERT_RE : WINDOW_CONFIRM_ALERT_RE;
           re.lastIndex = 0;
           for (const m of val.matchAll(re)) {
@@ -1224,7 +1235,7 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
     if (node.content) visit(node.content, nextInsideTooltip); // <template> contents
   };
 
-  visit(doc, false);
+  visit(doc, null);
   entries.sort((a, b) => a.line - b.line || a.rule.localeCompare(b.rule));
   return entries;
 }
@@ -1334,8 +1345,13 @@ export function parseUnifiedDiff(diffText) {
       if (!m) continue;
       const start = Number.parseInt(m[1], 10);
       const count = m[2] === undefined ? 1 : Number.parseInt(m[2], 10);
-      if (count <= 0) continue;
       const set = changed.get(currentFile);
+      if (count <= 0) {
+        // Deletion-only hunk: `start` is the new-file line BEFORE the deletion point. Mark the
+        // line after it (the deletion anchor) so a violation created by the removal is in scope.
+        set.add(start + 1);
+        continue;
+      }
       for (let ln = start; ln < start + count; ln++) set.add(ln);
     }
   }
