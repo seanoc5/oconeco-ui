@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en" data-theme="charcoal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision card and desk hierarchy (UI kit)</title>
+<!-- oconeco-ui#323. Static example: every card state, the desk order and the after-answer flow, with
+     invented sample data (no real items, bookmarks or names). Links go to tokens only: themes.css + decision-card.css.
+     Try ?theme=night, and narrow the window to phone width. The script is demo-only; corpusminder-spring builds
+     the real fragment (see docs/decision-card.md for the template list it replaces). -->
+<link rel="stylesheet" href="../css/themes.css">
+<link rel="stylesheet" href="../css/decision-card.css">
+<style>body { margin: 0; background: var(--page); font-family: system-ui, sans-serif; }</style>
+</head>
+<body class="dd">
+<div class="dd-wrap">
+  <header class="dd-head">
+    <h1>Swarm desk (sample)</h1>
+    <nav aria-label="Theme">Theme: <a href="?theme=charcoal">Light (charcoal)</a> · <a href="?theme=night">Dark (night)</a></nav>
+  </header>
+  <p class="dd-kit-note">Sample data only. Keys on this page: <kbd>j</kbd>/<kbd>k</kbd> next/previous card, <kbd>1</kbd>–<kbd>3</kbd> answer, <kbd>s</kbd> snooze, <kbd>u</kbd> undo, <kbd>o</kbd> open the evidence. Tab and Enter work too.</p>
+
+  <main id="desk" class="dd-wrap" style="padding:0">
+  <section class="dd-sec" aria-labelledby="h-dec">
+    <h2 id="h-dec">Decisions <span class="dd-n" id="dec-count" aria-live="polite">3 open</span></h2>
+    <p class="dd-note">Oldest first (the default sort; changeable). Reasons and the AI verdict are shown on every card; nothing is hidden until you decide.</p>
+    <article class="dc" id="dc-1" data-state="open" data-risk="low" tabindex="-1" aria-labelledby="dc-1-t">
+  <div class="dc-meta"><span class="dc-state">Needs you</span><span class="dc-risk" data-risk="low">Risk: <b>low</b></span><span>Worker iss-412 · orchard-api</span><span class="dc-age">6 d</span></div>
+  <h3 class="dc-title" id="dc-1-t">Merge the retry-limit change for the orchard-api import?</h3>
+  <p class="dc-bg">Worker finished the change and all checks passed. It touches one file and adds three tests; nothing outside the import job changes.</p>
+  <dl class="dc-why"><dt>Why it came up</dt><dd><ul><li>The import failed twice last week and retried forever.</li><li>The change caps retries at three and posts an alert.</li></ul></dd><dt>AI verdict</dt><dd>Safe to merge. I read the diff and the test run; the cap matches what you asked for on Dec 22. <b>Confidence: high.</b></dd></dl>
+  <div class="dc-options" role="group" aria-label="Answer: Merge the retry-limit change for the orc">
+      <button type="button" class="dc-opt" data-answer="Merge" data-recommended><small>Recommended</small><span>Merge</span><kbd>1</kbd></button>
+      <button type="button" class="dc-opt" data-answer="Hold"><span>Hold</span><kbd>2</kbd></button>
+      <button type="button" class="dc-opt" data-answer="Ask a question"><span>Ask a question</span><kbd>3</kbd></button>
+      <button type="button" class="dc-opt dc-quiet" data-snooze>Snooze 3 d <kbd>s</kbd></button>
+  </div>
+  <div class="dc-foot"><p class="dc-default"><b>If nobody answers:</b> The pull request stays open and the worker waits. Nothing is lost.</p><p class="dc-evidence"><a href="#evidence-1">Evidence: PR 88 and its test run</a></p></div>
+</article>
+    <article class="dc" id="dc-2" data-state="open" data-risk="medium" tabindex="-1" aria-labelledby="dc-2-t">
+  <div class="dc-meta"><span class="dc-state">Needs you</span><span class="dc-risk" data-risk="medium">Risk: <b>medium</b></span><span>Worker iss-409 · ledger-sync</span><span class="dc-age">3 d</span></div>
+  <h3 class="dc-title" id="dc-2-t">Add a database column to the ledger-sync accounts table so the nightly job can store the last partner id?</h3>
+  <p class="dc-bg">The worker needs one extra text column. It is added with a safe migration that does not lock the table.</p>
+  <dl class="dc-why"><dt>Why it came up</dt><dd><ul><li>Without it the job re-reads every partner each night (about 40 minutes).</li><li>A migration is the only change that cannot be rolled back by reverting code.</li></ul></dd><dt>AI verdict</dt><dd>Reasonable and small, but it changes the schema. I would approve after a quick look at the migration file. <b>Confidence: fairly high.</b></dd></dl>
+  <div class="dc-options" role="group" aria-label="Answer: Add a database column to the ledger-sync">
+      <button type="button" class="dc-opt" data-answer="Approve" data-recommended><small>Recommended</small><span>Approve</span><kbd>1</kbd></button>
+      <button type="button" class="dc-opt" data-answer="Reject"><span>Reject</span><kbd>2</kbd></button>
+      <button type="button" class="dc-opt" data-answer="Ask a question"><span>Ask a question</span><kbd>3</kbd></button>
+      <button type="button" class="dc-opt dc-quiet" data-snooze>Snooze 3 d <kbd>s</kbd></button>
+  </div>
+  <div class="dc-foot"><p class="dc-default"><b>If nobody answers:</b> The worker stops at this point and the nightly job keeps its slow 40-minute run.</p><p class="dc-evidence"><a href="#evidence-2">Evidence: PR 91, migration file</a></p></div>
+</article>
+    <article class="dc" id="dc-3" data-state="open" data-risk="high" tabindex="-1" aria-labelledby="dc-3-t">
+  <div class="dc-meta"><span class="dc-state">Needs you</span><span class="dc-risk" data-risk="high">Risk: <b>high</b></span><span>Worker iss-398 · orchard-api</span><span class="dc-age">1 d</span></div>
+  <h3 class="dc-title" id="dc-3-t">Should the nightly orchard-api import keep retrying a failed partner feed for six hours, or stop after three tries and raise an alert, now the feed is flaky?</h3>
+  <p class="dc-bg">The partner feed returned errors on 11 of the last 14 nights. Today the job retries every five minutes with no limit.</p>
+  <dl class="dc-why"><dt>Why it came up</dt><dd><ul><li>Six hours of retries keeps the feed warm but can double the partner's load.</li><li>Three tries plus an alert tells a person sooner, but a slow night is then skipped.</li></ul></dd><dt>AI verdict</dt><dd>Close call; I lean to three tries and an alert because a person would otherwise find out only by checking. <b>Confidence: fairly low.</b> This is a policy choice, not a bug.</dd></dl>
+  <div class="dc-options" role="group" aria-label="Answer: Should the nightly orchard-api import ke">
+      <button type="button" class="dc-opt" data-answer="Three tries and alert" data-recommended><small>Recommended</small><span>Three tries and alert</span><kbd>1</kbd></button>
+      <button type="button" class="dc-opt" data-answer="Keep six hours"><span>Keep six hours</span><kbd>2</kbd></button>
+      <button type="button" class="dc-opt" data-answer="Ask a question"><span>Ask a question</span><kbd>3</kbd></button>
+      <button type="button" class="dc-opt dc-quiet" data-snooze>Snooze 3 d <kbd>s</kbd></button>
+  </div>
+  <div class="dc-foot"><p class="dc-default"><b>If nobody answers:</b> Today's behaviour continues: unlimited retries, no alert. The worker picks another task.</p><p class="dc-evidence"><a href="#evidence-3">Evidence: discussion thread of 14 comments</a></p></div>
+</article>
+  </section>
+
+  <section class="dd-sec" aria-labelledby="h-pr">
+    <h2 id="h-pr">Ready to merge <span class="dd-n">2</span></h2>
+    <ul class="dd-rows">
+      <li><span class="dd-t"><a href="#pr-91">PR 86: Cache the partner list in orchard-api</a> · checks green · rated low</span><span class="dd-age">2 d</span></li>
+      <li><span class="dd-t"><a href="#pr-92">PR 87: Reword the empty-state text on civic-index search</a> · checks green · rated low</span><span class="dd-age">5 h</span></li>
+    </ul>
+  </section>
+
+  <section class="dd-sec" aria-labelledby="h-new">
+    <h2 id="h-new">What changed since your last visit <span class="dd-n">4 since Mon 12-28 09:10</span></h2>
+    <ul class="dd-rows">
+      <li><span class="dd-t">PR 80 merged: retry-limit test cleanup (your answer)</span><span class="dd-age">1 d</span></li>
+      <li><span class="dd-t">Worker iss-412 finished and opened PR 88</span><span class="dd-age">3 h</span></li>
+      <li><span class="dd-t">Question about the ledger-sync export was closed by its author</span><span class="dd-age">6 h</span></li>
+      <li><span class="dd-t">Worker iss-401 stopped: tests failed twice on the same step</span><span class="dd-age">9 h</span></li>
+    </ul>
+  </section>
+
+  <section class="dd-sec" aria-label="Details, collapsed">
+    <details class="dd-fold"><summary>In-flight work <span>5 workers running</span></summary><div>Worker iss-415 · orchard-api · 24 min. Worker iss-416 · ledger-sync · 9 min. (Collapsed by default; remembered per person.)</div></details>
+    <details class="dd-fold"><summary>Health <span>all clear, 1 note</span></summary><div>Swarm runner up; disk 61% used. Note: one worker was restarted at 03:10.</div></details>
+    <details class="dd-fold"><summary>Raw events <span>212 since your last visit</span></summary><div>The full log, newest first, in the standard table. Nothing here needs an answer.</div></details>
+  </section>
+  </main>
+
+  <section class="dd-sec" aria-labelledby="h-states">
+    <h2 id="h-states">Every card state <span class="dd-n">5 states, same card</span></h2>
+    <p class="dd-note">The five states one decision moves through. Open and probably finished keep their reasons; answered, acted on and snoozed shrink to a title and one result line.</p>
+    <div class="dd-states">
+      <h3>Open (a very long title, 157 characters, wrapped; risk high)</h3>
+      <!-- same markup as the third card above -->
+      <article class="dc" id="dc-x3" data-state="open" data-risk="high" tabindex="-1" aria-labelledby="dc-x3-t">
+  <div class="dc-meta"><span class="dc-state">Needs you</span><span class="dc-risk" data-risk="high">Risk: <b>high</b></span><span>Worker iss-398 · orchard-api</span><span class="dc-age">1 d</span></div>
+  <h3 class="dc-title" id="dc-x3-t">Should the nightly orchard-api import keep retrying a failed partner feed for six hours, or stop after three tries and raise an alert, now the feed is flaky?</h3>
+  <p class="dc-bg">The partner feed returned errors on 11 of the last 14 nights. Today the job retries every five minutes with no limit.</p>
+  <dl class="dc-why"><dt>Why it came up</dt><dd><ul><li>Six hours of retries keeps the feed warm but can double the partner's load.</li><li>Three tries plus an alert tells a person sooner, but a slow night is then skipped.</li></ul></dd><dt>AI verdict</dt><dd>Close call; I lean to three tries and an alert because a person would otherwise find out only by checking. <b>Confidence: fairly low.</b> This is a policy choice, not a bug.</dd></dl>
+  <div class="dc-options" role="group" aria-label="Answer: Should the nightly orchard-api import ke">
+      <button type="button" class="dc-opt" data-answer="Three tries and alert" data-recommended><small>Recommended</small><span>Three tries and alert</span><kbd>1</kbd></button>
+      <button type="button" class="dc-opt" data-answer="Keep six hours"><span>Keep six hours</span><kbd>2</kbd></button>
+      <button type="button" class="dc-opt" data-answer="Ask a question"><span>Ask a question</span><kbd>3</kbd></button>
+      <button type="button" class="dc-opt dc-quiet" data-snooze>Snooze 3 d <kbd>s</kbd></button>
+  </div>
+  <div class="dc-foot"><p class="dc-default"><b>If nobody answers:</b> Today's behaviour continues: unlimited retries, no alert. The worker picks another task.</p><p class="dc-evidence"><a href="#evidence-3">Evidence: discussion thread of 14 comments</a></p></div>
+</article>
+      <h3>Answered, waiting for the swarm (Undo for a short time)</h3>
+      <article class="dc" id="dc-s2" data-state="answered" tabindex="-1" aria-labelledby="dc-s2-t">
+  <div class="dc-meta"><span class="dc-state">Answered, waiting for the swarm</span><span class="dc-risk" data-risk="low">Risk: <b>low</b></span><span>Worker iss-377 · ledger-sync</span><span class="dc-age">2 min</span></div>
+  <h3 class="dc-title" id="dc-s2-t">Merge the date-format fix for the ledger-sync export?</h3>
+  <p class="dc-result" data-only="answered"><span>You chose <strong>Merge</strong>. The worker picks it up within a few minutes.</span><button type="button" class="dc-opt" data-undo>Undo</button></p>
+  <p class="dc-evidence"><a href="#evidence-s2">Evidence: PR 85</a></p>
+</article>
+      <h3>Acted on (link to the result)</h3>
+      <article class="dc" id="dc-s3" data-state="acted" tabindex="-1" aria-labelledby="dc-s3-t">
+  <div class="dc-meta"><span class="dc-state">Acted on</span><span class="dc-risk" data-risk="low">Risk: <b>low</b></span><span>Worker iss-371 · orchard-api</span><span class="dc-age">answered 1 d ago</span></div>
+  <h3 class="dc-title" id="dc-s3-t">Merge the retry-limit test cleanup for the orchard-api import?</h3>
+  <p class="dc-result" data-only="acted"><span>You chose <strong>Merge</strong>; it was merged 1 d ago.</span><a href="#result-s3">See the result: PR 80, merged</a></p>
+</article>
+      <h3>Probably finished (confirm in one click)</h3>
+      <article class="dc" id="dc-s4" data-state="finished" tabindex="-1" aria-labelledby="dc-s4-t">
+  <div class="dc-meta"><span class="dc-state">Probably finished</span><span class="dc-risk" data-risk="medium">Risk: <b>medium</b></span><span>Worker iss-366 · ledger-sync</span><span class="dc-age">9 d</span></div>
+  <h3 class="dc-title" id="dc-s4-t">Rebase the account-import branch onto the new default branch, or start it again from scratch?</h3>
+  <p class="dc-bg">The question is older than the branch it asks about.</p>
+  <dl class="dc-why"><dt>Why it looks done</dt><dd><ul><li>The branch was merged 4 d ago by someone else.</li><li>The worker that asked has exited.</li></ul></dd><dt>AI verdict</dt><dd>Nothing is left to decide. Closing it loses nothing. <b>Confidence: high.</b></dd></dl>
+  <div class="dc-options" role="group" aria-label="Probably finished: confirm">
+      <button type="button" class="dc-opt" data-recommended data-close><small>Recommended</small><span>Yes, close it</span><kbd>1</kbd></button>
+      <button type="button" class="dc-opt" data-reopen><span>No, still needs an answer</span><kbd>2</kbd></button>
+  </div>
+  <p class="dc-evidence"><a href="#evidence-s4">Evidence: merged PR 79</a></p>
+</article>
+      <h3>Snoozed</h3>
+      <article class="dc" id="dc-s5" data-state="snoozed" tabindex="-1" aria-labelledby="dc-s5-t">
+  <div class="dc-meta"><span class="dc-state">Snoozed</span><span class="dc-risk" data-risk="medium">Risk: <b>medium</b></span><span>Worker iss-352 · civic-index</span><span class="dc-age">asked 12 d ago</span></div>
+  <h3 class="dc-title" id="dc-s5-t">Switch the civic-index nightly crawl from full to incremental, which skips pages that did not change?</h3>
+  <p class="dc-result" data-only="snoozed"><span>Snoozed until <strong>Mon 01-04</strong>; it comes back to the top then.</span><button type="button" class="dc-opt" data-wake>Wake now</button></p>
+</article>
+    </div>
+  </section>
+</div>
+
+<div class="dd-bar" id="dd-bar" role="status" aria-live="polite">
+  <span id="dd-bar-msg"></span>
+  <button type="button" class="dc-opt" id="dd-bar-undo">Undo <kbd>u</kbd></button>
+  <progress id="dd-bar-prog" max="100" value="100" aria-label="Time left to undo"></progress>
+</div>
+<script src="../js/keymap.js"></script>
+<script src="decision-card-kit.js"></script>
+</body>
+</html>
