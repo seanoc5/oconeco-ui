@@ -1323,6 +1323,14 @@ function isAllowlisted(allowlist, candidatePaths, ruleId) {
   return false;
 }
 
+// Set of changed new-file line numbers, plus `gaps`: new-file line numbers N such that lines
+// were deleted between line N and line N+1 (N = 0 means before the first line).
+function newChangedSet() {
+  const set = new Set();
+  set.gaps = new Set();
+  return set;
+}
+
 /**
  * Parse `git diff --unified=0` output into Map<repoRelativePosixPath, Set<lineNumber>>.
  */
@@ -1333,7 +1341,7 @@ export function parseUnifiedDiff(diffText) {
   for (const line of diffText.split('\n')) {
     if (line.startsWith('+++ b/')) {
       currentFile = line.slice(6).trim();
-      if (!changed.has(currentFile)) changed.set(currentFile, new Set());
+      if (!changed.has(currentFile)) changed.set(currentFile, newChangedSet());
       continue;
     }
     if (line.startsWith('+++ /dev/null')) {
@@ -1347,9 +1355,10 @@ export function parseUnifiedDiff(diffText) {
       const count = m[2] === undefined ? 1 : Number.parseInt(m[2], 10);
       const set = changed.get(currentFile);
       if (count <= 0) {
-        // Deletion-only hunk: `start` is the new-file line BEFORE the deletion point. Mark the
-        // line after it (the deletion anchor) so a violation created by the removal is in scope.
-        set.add(start + 1);
+        // Deletion-only hunk: `start` is the new-file line BEFORE the deletion point. A deletion
+        // is a point between two lines, not a changed line, so record it as a gap (see
+        // violationTouchesChangedLines) instead of marking a neighbouring line as edited.
+        set.gaps.add(start);
         continue;
       }
       for (let ln = start; ln < start + count; ln++) set.add(ln);
@@ -1416,7 +1425,7 @@ export function getChangedLinesByAbsPath(baseRef, cwd = process.cwd(), scopePath
   const relMap = parseUnifiedDiff(diffText);
   const absMap = new Map();
   for (const [relPath, lineSet] of relMap.entries()) {
-    if (!lineSet.size) continue;
+    if (!lineSet.size && !lineSet.gaps?.size) continue;
     const absPath = resolve(repoRoot, relPath);
     if (existsSync(absPath)) absMap.set(absPath, lineSet);
   }
@@ -1450,7 +1459,16 @@ function violationTouchesChangedLines(v, changedLines) {
   for (let ln = v.spanStart; ln <= v.spanEnd; ln++) {
     if (changedLines.has(ln)) return true;
   }
-  return changedLines.has(v.line);
+  if (changedLines.has(v.line)) return true;
+  // A deletion point counts only when it falls strictly inside the span: after the span's first
+  // line starts (gap N >= spanStart) and before its last line ends (N + 1 <= spanEnd). A
+  // deletion touching the span's edge cannot have changed what the element is.
+  if (changedLines.gaps) {
+    for (const n of changedLines.gaps) {
+      if (n >= v.spanStart && n < v.spanEnd) return true;
+    }
+  }
+  return false;
 }
 
 export function lintPaths(paths, options = {}) {

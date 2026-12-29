@@ -582,8 +582,23 @@ test('--base still ignores untouched legacy violations next to an unrelated dele
   const base = ['<p>gone</p>', '<span title="Legacy">old</span>', '<button type="button"><svg></svg></button>', ''].join('\n');
   const edited = base.replace('<p>gone</p>\n', '');
   const run = ratchetCase(base, edited);
-  // the deletion anchor lands on the legacy title line (line 1), so only that boundary is in scope
-  assert.doesNotMatch(run.stdout, /a11y-button-name/, run.stdout);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.doesNotMatch(run.stdout, /no-title-attr|a11y-button-name/, run.stdout);
+});
+
+test('--base ignores a legacy violation directly after each of two separate deletions', () => {
+  const base = [
+    '<p>gone</p>',
+    '<span title="Legacy">old</span>',
+    '<p>x</p>',
+    '<p>gone2</p>',
+    '<button type="button"><svg></svg></button>',
+    '',
+  ].join('\n');
+  const edited = base.replace('<p>gone</p>\n', '').replace('<p>gone2</p>\n', '');
+  const run = ratchetCase(base, edited);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.doesNotMatch(run.stdout, /no-title-attr|a11y-button-name/, run.stdout);
 });
 
 test('no-native-confirm: catches confirm() in th:attr onclick and javascript: URLs', () => {
