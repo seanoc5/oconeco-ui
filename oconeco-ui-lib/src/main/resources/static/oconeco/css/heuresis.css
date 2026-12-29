@@ -123,6 +123,10 @@ dialog.heuresis, dialog.heuresis * { box-sizing: border-box; }
 
 /* Group headers (Pages, Actions, Records, ...): a band with a strong rule, so the groups read as groups. */
 .heuresis-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
   padding: 0.3rem 1rem 0.25rem;
   margin-top: 0.25rem;
   font-size: 11px;
@@ -135,6 +139,17 @@ dialog.heuresis, dialog.heuresis * { box-sizing: border-box; }
   border-bottom: 1px solid var(--line);
 }
 #command-palette-results > .heuresis-group:first-child { margin-top: 0; border-top: 0; }
+.heuresis-group-link {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--link);
+  text-decoration: none;
+}
+.heuresis-group-link:hover { text-decoration: underline; }
+.heuresis-group-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 2px; }
 
 /* Section / type chip on the right: a tint of one theme colour behind ink text, picked from the label
    text in command-palette.js (heuresisChip), so a label is always the same colour. */

@@ -14,7 +14,7 @@ const src = fs.readFileSync(file, 'utf8');
 const m = src.match(/\/\/ BEGIN search[^\n]*\n([\s\S]*?)\/\/ END search/);
 assert.ok(m, 'BEGIN search / END search markers not found in command-palette.js');
 const ctx = {};
-vm.runInNewContext(m[1] + '\nthis.shouldAutoSearch = shouldAutoSearch; this.flattenSearchGroups = flattenSearchGroups; this.searchScope = searchScope; this.isModeOverride = isModeOverride; this.groupLabel = groupLabel; this.isQuestionShaped = isQuestionShaped; this.askContext = askContext; this.buildAskBody = buildAskBody; this.discoverAskUrl = discoverAskUrl; this.buildSearchBody = buildSearchBody; this.normalizeWebNotice = normalizeWebNotice; this.enterTarget = enterTarget; this.pickReport = pickReport;', ctx);
+vm.runInNewContext(m[1] + '\nthis.shouldAutoSearch = shouldAutoSearch; this.flattenSearchGroups = flattenSearchGroups; this.searchScope = searchScope; this.isModeOverride = isModeOverride; this.groupLabel = groupLabel; this.isQuestionShaped = isQuestionShaped; this.askContext = askContext; this.buildAskBody = buildAskBody; this.discoverAskUrl = discoverAskUrl; this.buildSearchBody = buildSearchBody; this.normalizeWebNotice = normalizeWebNotice; this.enterTarget = enterTarget; this.pickReport = pickReport; this.extractAllDocuments = extractAllDocuments; this.extractAllGlossary = extractAllGlossary; this.allTabShortcuts = allTabShortcuts; this.ALL_DOCUMENTS_CAP = ALL_DOCUMENTS_CAP; this.ALL_DOCUMENTS_TIMEOUT_MS = ALL_DOCUMENTS_TIMEOUT_MS; this.ALL_GLOSSARY_CAP = ALL_GLOSSARY_CAP;', ctx);
 
 const groups = [
   { key: 'content', label: 'Content', count: 8, capped: true, items: [
@@ -174,4 +174,71 @@ test('pickReport: nothing to report without a fragment id or for non-search rows
   assert.equal(ctx.pickReport({ kind: 'record', item: { route: '/forums/3' } }, 42), null);
   assert.equal(ctx.pickReport({ kind: 'ask', item: { query: 'q' } }, 42), null);
   assert.equal(ctx.pickReport(null, 42), null);
+});
+
+// --- Heuresis All-tab groups (issue #321) ---
+test('extractAllDocuments: caps at top 3 document rows and ignores web and non-document groups (#321)', () => {
+  assert.equal(ctx.ALL_DOCUMENTS_CAP, 3);
+  assert.equal(ctx.ALL_DOCUMENTS_TIMEOUT_MS, 1500);
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+  const answer = {
+    verdict: 'search',
+    groups: [
+      { key: 'web', label: 'Web', count: 1, items: [{ title: 'Outside web', url: 'https://example.org/w', channel: 'full-text', domain: 'example.org' }] },
+      { key: 'concepts', label: 'Concepts', count: 1, items: [{ title: 'Concept one', url: '/concepts/1', channel: 'solr' }] },
+      {
+        key: 'content', label: 'Content', count: 5, items: [
+          { id: 10, title: 'Doc 1', snippet: 'first', url: '/content/10', channel: 'solr', code: 'D1' },
+          { id: 11, title: 'Doc 2', snippet: 'second', url: '/content/11', channel: 'solr' },
+          { id: 12, title: 'Doc 3', snippet: null, url: '/content/12', channel: 'full-text' },
+          { id: 13, title: 'Doc 4', snippet: 'fourth', url: '/content/13', channel: 'solr' },
+        ],
+      },
+    ],
+  };
+  const docs = plain(ctx.extractAllDocuments(answer));
+  assert.equal(docs.length, 3);
+  assert.deepEqual(docs.map((r) => r.item.title), ['Doc 1', 'Doc 2', 'Doc 3']);
+  assert.equal(docs[0].kind, 'search');
+  assert.equal(docs[0].item.route, '/content/10');
+  assert.equal(docs[0].item.type, 'document');
+  assert.equal(docs[0].item.code, 'D1');
+  assert.deepEqual(plain(ctx.extractAllDocuments({ verdict: 'command', groups: [] })), []);
+  assert.deepEqual(plain(ctx.extractAllDocuments(null)), []);
+});
+
+test('extractAllGlossary: caps at top 2 concept entries and omits LLM fallback text (#321)', () => {
+  assert.equal(ctx.ALL_GLOSSARY_CAP, 2);
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+  const concepts = plain(ctx.extractAllGlossary({
+    source: 'concepts',
+    entries: [
+      { label: 'RFP', hierarchy: 'Procurement', definition: 'Request for Proposal', url: '/concepts/1' },
+      { label: 'RFQ', hierarchy: null, definition: 'Request for Quotation', url: '/concepts/2' },
+      { label: 'RFI', hierarchy: 'Procurement', definition: 'Request for Information', url: '/concepts/3' },
+    ],
+  }));
+  assert.equal(concepts.length, 2);
+  assert.equal(concepts[0].kind, 'glossary');
+  assert.equal(concepts[0].item.title, 'RFP · Procurement');
+  assert.equal(concepts[0].item.snippet, 'Request for Proposal');
+  assert.equal(concepts[0].item.route, '/concepts/1');
+  assert.equal(concepts[1].item.title, 'RFQ');
+  assert.deepEqual(plain(ctx.extractAllGlossary({ source: 'llm', entries: [], llmDefinition: 'Model text' })), []);
+  assert.deepEqual(plain(ctx.extractAllGlossary({ source: 'none', entries: [], notice: 'Nothing' })), []);
+});
+
+test('allTabShortcuts: 2+ chars only, fixed order Ask then Web, gated on opted-in features (#321)', () => {
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+  assert.deepEqual(plain(ctx.allTabShortcuts('', true, true)), []);
+  assert.deepEqual(plain(ctx.allTabShortcuts('a', true, true)), []);
+  assert.deepEqual(plain(ctx.allTabShortcuts('  a  ', true, true)), []);
+  const both = plain(ctx.allTabShortcuts('forum', true, true));
+  assert.deepEqual(both.map((r) => [r.kind, r.item.tab, r.item.title]), [
+    ['tab', 'ask', "Ask about 'forum'"],
+    ['tab', 'web', "Search the web for 'forum'"],
+  ]);
+  assert.deepEqual(plain(ctx.allTabShortcuts('forum', true, false)).map((r) => r.item.tab), ['ask']);
+  assert.deepEqual(plain(ctx.allTabShortcuts('forum', false, true)).map((r) => r.item.tab), ['web']);
+  assert.deepEqual(plain(ctx.allTabShortcuts('forum', false, false)), []);
 });
