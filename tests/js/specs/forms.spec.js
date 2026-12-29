@@ -493,6 +493,8 @@ test.describe('save status', () => {
     await page.dispatchEvent('#iw-i', 'change');
     await expect(slot(page, 'iw')).toHaveAttribute('data-state', 'invalid');
     await expect(slot(page, 'iw')).toContainText('Not saved');
+    // wait until the swap has really replaced the input (htmx 2 settles after afterRequest)
+    await page.waitForFunction(() => !document.querySelector('#iw .htmx-swapping, #iw .htmx-settling, #iw .htmx-request'));
     await page.fill('#iw-i', 'good');
     await page.dispatchEvent('#iw-i', 'change');
     await expect(slot(page, 'iw')).toHaveAttribute('data-state', 'saved');
