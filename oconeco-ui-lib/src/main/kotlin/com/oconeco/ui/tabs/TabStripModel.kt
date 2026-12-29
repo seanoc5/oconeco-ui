@@ -113,9 +113,11 @@ data class TabStripModel @JvmOverloads constructor(
     private val cleanActiveKey: String? = activeKey?.trim()?.takeIf { it.isNotEmpty() }
 
     private val focusOwnerKey: String? = run {
-        val visibleEnabled = items.filter { !it.disabled && !it.hidden }
-        visibleEnabled.firstOrNull { cleanActiveKey != null && it.key == cleanActiveKey }?.key
-            ?: visibleEnabled.firstOrNull()?.key
+        // Only button tabs live inside role="tablist"; keep one visible enabled button tab
+        // reachable via tabindex="0" even when a link item in a mixed strip is active.
+        val visibleEnabledTabs = items.filter { !it.isLink && !it.disabled && !it.hidden }
+        visibleEnabledTabs.firstOrNull { cleanActiveKey != null && it.key == cleanActiveKey }?.key
+            ?: visibleEnabledTabs.firstOrNull()?.key
     }
 
     fun isActive(item: TabItem): Boolean =

@@ -85,6 +85,7 @@
              th:class="${innerClass}"
              th:attr="aria-label=${tabs.ariaLabel},
                       data-tabs-variant=${tabs.variant.key},
+                      data-tabs-group=${(tabs.hasTabItems and tabs.hasLinkItems) ? tabs.id : null},
                       data-tab-param=${tabs.effectiveParamName},
                       data-tab-save-url=${tabs.saveUrl},
                       data-tab-save-param=${(tabs.saveUrl != null or tabs.savePanelId != null) ? tabs.saveParam : null},
@@ -97,6 +98,7 @@
              th:class="${innerClass}"
              th:attr="aria-label=${tabs.ariaLabel},
                       data-tabs-variant=${tabs.variant.key},
+                      data-tabs-group=${(tabs.hasTabItems and tabs.hasLinkItems) ? tabs.id : null},
                       data-tab-param=${tabs.effectiveParamName},
                       data-tab-save-url=${tabs.saveUrl},
                       data-tab-save-param=${(tabs.saveUrl != null or tabs.savePanelId != null) ? tabs.saveParam : null},

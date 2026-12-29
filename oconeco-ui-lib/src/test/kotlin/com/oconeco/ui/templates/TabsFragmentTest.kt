@@ -293,4 +293,48 @@ class TabsFragmentTest {
         assertTrue(stackedWork != null)
         assertContains(stackedWork.value, """tabindex="0"""")
     }
+
+    @Test
+    fun `mixed button-and-link strip pairs tablist and sibling nav and keeps tabindex 0 on an enabled button tab when a link is active (issue 334)`() {
+        val mixed = TabStripModel(
+            id = "mixed-tabs",
+            ariaLabel = "Mixed views",
+            activeKey = "reports",
+            paramName = "mixed_tab",
+            items = listOf(
+                TabItem(key = "locked", label = "Locked", disabled = true),
+                TabItem(key = "overview", label = "Overview", panelId = "pane-overview"),
+                TabItem(key = "details", label = "Details", panelId = "pane-details"),
+                TabItem(key = "reports", label = "Reports", href = "/mixed/reports", badge = "2"),
+                TabItem(key = "settings", label = "Settings", href = "/mixed/settings"),
+            ),
+        )
+        val html = render("plain", mapOf("tabs" to mixed)).replace(Regex("<!--.*?-->"), "")
+
+        assertContains(html, """<div id="mixed-tabs-bar"""")
+        assertContains(html, """<div id="mixed-tabs" role="tablist" data-oconeco-tabs""")
+        assertContains(html, """<nav id="mixed-tabs-nav" data-oconeco-tabs""")
+        assertEquals(2, Regex("""data-tabs-group="mixed-tabs"""").findAll(html).count(), "both halves must carry matching data-tabs-group: $html")
+
+        val tablistRegion = Regex("""<div id="mixed-tabs" role="tablist".*?</div>""").find(html)
+        assertTrue(tablistRegion != null, "tablist missing: $html")
+        assertFalse(tablistRegion.value.contains("<a "), "links must stay outside role=tablist: ${tablistRegion.value}")
+        assertFalse(tablistRegion.value.contains("""aria-selected="true""""), "no button tab should be selected while link is active: ${tablistRegion.value}")
+
+        // Even while a link is active, the tablist keeps tabindex="0" on the first visible enabled button tab ("overview")
+        val lockedBtn = Regex("""<button[^>]*id="mixed-tabs-tab-locked"[^>]*>""").find(html)
+        val overviewBtn = Regex("""<button[^>]*id="mixed-tabs-tab-overview"[^>]*>""").find(html)
+        val detailsBtn = Regex("""<button[^>]*id="mixed-tabs-tab-details"[^>]*>""").find(html)
+        assertTrue(lockedBtn != null && overviewBtn != null && detailsBtn != null)
+        assertContains(lockedBtn.value, """tabindex="-1"""")
+        assertContains(overviewBtn.value, """tabindex="0"""")
+        assertContains(detailsBtn.value, """tabindex="-1"""")
+
+        val reportsLink = Regex("""<a[^>]*id="mixed-tabs-tab-reports"[^>]*>.*?</a>""").find(html)
+        assertTrue(reportsLink != null, "reports nav link missing: $html")
+        assertContains(reportsLink.value, """aria-current="page"""")
+        assertContains(reportsLink.value, "bg-accent text-accent-ink font-semibold")
+        assertContains(reportsLink.value, """data-tab-badge class="text-xs font-normal tabular-nums text-accent-ink">2</span>""")
+        assertFalse(reportsLink.value.contains("""role="tab""""), reportsLink.value)
+    }
 }

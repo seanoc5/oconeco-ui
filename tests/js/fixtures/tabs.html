@@ -141,5 +141,65 @@
     <div id="cloud-pane-words" role="tabpanel" aria-labelledby="cloud-tabs-tab-words">Words cloud</div>
     <div id="cloud-pane-concepts" role="tabpanel" aria-labelledby="cloud-tabs-tab-concepts" hidden>Concepts cloud</div>
   </div>
+
+  <!-- Mixed strip (button tabs + sibling nav links inside ${tabs.id}-bar, oconeco-ui#334) -->
+  <div style="margin-top: 16px;">
+    <div id="mixed-tabs-bar" data-no-fold
+         class="flex flex-wrap items-center gap-1 rounded-md border border-line-strong bg-band p-1 text-sm">
+      <div id="mixed-tabs"
+           role="tablist"
+           aria-label="Mixed section"
+           data-oconeco-tabs
+           data-tabs-variant="bar"
+           data-tabs-group="mixed-tabs"
+           data-tab-param="mixed_tab"
+           class="flex flex-wrap items-center gap-1">
+        <button type="button" id="mixed-tabs-tab-locked" role="tab"
+                data-tab-key="locked" aria-selected="false" aria-disabled="true" disabled
+                tabindex="-1"
+                class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink-muted cursor-not-allowed">
+          <span data-tab-label>Locked</span>
+        </button>
+        <button type="button" id="mixed-tabs-tab-overview" role="tab"
+                data-tab-key="overview" aria-selected="false" aria-controls="mixed-pane-overview"
+                tabindex="0"
+                class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink hover:bg-surface">
+          <span data-tab-label>Overview</span>
+          <span data-tab-badge class="text-xs font-normal tabular-nums text-ink-muted">4</span>
+        </button>
+        <button type="button" id="mixed-tabs-tab-details" role="tab"
+                data-tab-key="details" aria-selected="false" aria-controls="mixed-pane-details"
+                tabindex="-1"
+                class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink hover:bg-surface">
+          <span data-tab-label>Details</span>
+          <span data-tab-badge class="text-xs font-normal tabular-nums text-ink-muted">9</span>
+        </button>
+      </div>
+      <nav id="mixed-tabs-nav"
+           aria-label="Mixed section"
+           data-oconeco-tabs
+           data-tabs-variant="bar"
+           data-tabs-group="mixed-tabs"
+           data-tab-param="mixed_tab"
+           class="flex flex-wrap items-center gap-1">
+        <a id="mixed-tabs-tab-reports" data-tab-key="reports" href="#reports" aria-current="page"
+           class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 bg-accent text-accent-ink font-semibold">
+          <span data-tab-label>Reports</span>
+          <span data-tab-badge class="text-xs font-normal tabular-nums text-accent-ink">2</span>
+        </a>
+        <a id="mixed-tabs-tab-settings" data-tab-key="settings" href="#settings"
+           class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink hover:bg-surface">
+          <span data-tab-label>Settings</span>
+          <span data-tab-badge class="text-xs font-normal tabular-nums text-ink-muted">1</span>
+        </a>
+        <a id="mixed-tabs-tab-admin" data-tab-key="admin" aria-disabled="true"
+           class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink-muted cursor-not-allowed">
+          <span data-tab-label>Admin</span>
+        </a>
+      </nav>
+    </div>
+    <div id="mixed-pane-overview" role="tabpanel" aria-labelledby="mixed-tabs-tab-overview" hidden>Mixed overview pane</div>
+    <div id="mixed-pane-details" role="tabpanel" aria-labelledby="mixed-tabs-tab-details" hidden>Mixed details pane</div>
+  </div>
 </body>
 </html>

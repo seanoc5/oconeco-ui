@@ -222,6 +222,83 @@ async function setupServer(page, testInfo) {
     <span data-tab-label>Locked</span>
   </a>
 </nav>
+
+<div id="mixed-tabs-bar" data-no-fold>
+  <div id="mixed-tabs" role="tablist" aria-label="Mixed views"
+       data-oconeco-tabs data-tabs-variant="bar" data-tabs-group="mixed-tabs"
+       data-tab-param="mixed_tab" data-tab-save-url="/mixed/tab-pref">
+    <button type="button" id="mixed-locked" role="tab" data-tab-key="locked"
+            aria-selected="false" aria-disabled="true" disabled tabindex="-1"
+            class="text-ink-muted cursor-not-allowed">Locked</button>
+    <button type="button" id="mixed-overview" role="tab" data-tab-key="overview"
+            aria-selected="true" aria-controls="mixed-pane-overview" tabindex="0"
+            class="bg-accent text-accent-ink font-semibold">
+      <span data-tab-label>Overview</span>
+      <span data-tab-badge class="text-xs font-normal tabular-nums text-accent-ink">4</span>
+    </button>
+    <button type="button" id="mixed-details" role="tab" data-tab-key="details"
+            aria-selected="false" aria-controls="mixed-pane-details" tabindex="-1"
+            class="text-ink hover:bg-surface">
+      <span data-tab-label>Details</span>
+      <span data-tab-badge class="text-xs font-normal tabular-nums text-ink-muted">9</span>
+    </button>
+  </div>
+  <nav id="mixed-tabs-nav" aria-label="Mixed views"
+       data-oconeco-tabs data-tabs-variant="bar" data-tabs-group="mixed-tabs"
+       data-tab-param="mixed_tab" data-tab-save-url="/mixed/tab-pref">
+    <a id="mixed-reports" data-tab-key="reports" href="/mixed/reports"
+       class="text-ink hover:bg-surface">
+      <span data-tab-label>Reports</span>
+      <span data-tab-badge class="text-xs font-normal tabular-nums text-ink-muted">2</span>
+    </a>
+    <a id="mixed-settings" data-tab-key="settings" href="/mixed/settings"
+       class="text-ink hover:bg-surface">
+      <span data-tab-label>Settings</span>
+      <span data-tab-badge class="text-xs font-normal tabular-nums text-ink-muted">1</span>
+    </a>
+    <a id="mixed-admin" data-tab-key="admin" aria-disabled="true"
+       class="text-ink-muted cursor-not-allowed">
+      <span data-tab-label>Admin</span>
+    </a>
+  </nav>
+</div>
+<div id="mixed-pane-overview" role="tabpanel">Mixed overview</div>
+<div id="mixed-pane-details" role="tabpanel" hidden>Mixed details</div>
+
+<div id="other-mixed-tabs-bar" data-no-fold>
+  <div id="other-mixed-tabs" role="tablist" aria-label="Secondary mixed views"
+       data-oconeco-tabs data-tabs-variant="bar"
+       data-tab-param="other_mixed_tab" data-tab-save-url="/other-mixed/tab-pref">
+    <button type="button" id="other-mixed-alpha" role="tab" data-tab-key="alpha"
+            aria-selected="false" aria-controls="other-mixed-pane-alpha" tabindex="-1"
+            class="text-ink hover:bg-surface">
+      <span data-tab-label>Alpha</span>
+      <span data-tab-badge class="text-xs font-normal tabular-nums text-ink-muted">7</span>
+    </button>
+    <button type="button" id="other-mixed-beta" role="tab" data-tab-key="beta"
+            aria-selected="false" aria-controls="other-mixed-pane-beta" tabindex="-1"
+            class="text-ink hover:bg-surface">
+      <span data-tab-label>Beta</span>
+      <span data-tab-badge class="text-xs font-normal tabular-nums text-ink-muted">3</span>
+    </button>
+  </div>
+  <nav id="other-mixed-tabs-nav" aria-label="Secondary mixed views"
+       data-oconeco-tabs data-tabs-variant="bar"
+       data-tab-param="other_mixed_tab" data-tab-save-url="/other-mixed/tab-pref">
+    <a id="other-mixed-gamma" data-tab-key="gamma" href="/other-mixed/gamma" aria-current="page"
+       class="bg-accent text-accent-ink font-semibold">
+      <span data-tab-label>Gamma</span>
+      <span data-tab-badge class="text-xs font-normal tabular-nums text-accent-ink">5</span>
+    </a>
+    <a id="other-mixed-delta" data-tab-key="delta" href="/other-mixed/delta"
+       class="text-ink hover:bg-surface">
+      <span data-tab-label>Delta</span>
+      <span data-tab-badge class="text-xs font-normal tabular-nums text-ink-muted">8</span>
+    </a>
+  </nav>
+</div>
+<div id="other-mixed-pane-alpha" role="tabpanel" hidden>Other alpha</div>
+<div id="other-mixed-pane-beta" role="tabpanel" hidden>Other beta</div>
 </body></html>`;
 
   await page.route(`${ORIGIN}/**`, (route) => {
@@ -481,6 +558,268 @@ test('nav link strip: unmatched or disabled URL param leaves server highlight in
   await expect(page.locator('#nav-history')).not.toHaveAttribute('tabindex', /.+/);
   expect(new URL(page.url()).searchParams.get('nav_tab')).toBe('history');
   expect(saves).toEqual([]);
+});
+
+test('mixed strip fixture: clicking or arrowing to a button tab clears the active sibling nav link and keeps links outside tablist (oconeco-ui#334)', async ({ page }, testInfo) => {
+  await page.goto(fixtureUrl('tabs.html', testInfo));
+
+  // Initial state: nav link "reports" is active; links stay outside role="tablist"; tablist has exactly one enabled tab with tabindex="0".
+  const structure = await page.evaluate(() => {
+    const tablist = document.getElementById('mixed-tabs');
+    const nav = document.getElementById('mixed-tabs-nav');
+    const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
+    const zeroTabs = tabs.filter((t) => t.getAttribute('tabindex') === '0');
+    return {
+      tablistContainsNav: tablist.contains(nav),
+      navLinksCount: nav.querySelectorAll('a[data-tab-key]').length,
+      tablistLinksCount: tablist.querySelectorAll('a').length,
+      zeroTabIds: zeroTabs.map((t) => t.id),
+      zeroTabDisabled: zeroTabs.map((t) => t.disabled || t.getAttribute('aria-disabled') === 'true'),
+    };
+  });
+  expect(structure.tablistContainsNav).toBe(false);
+  expect(structure.navLinksCount).toBe(3);
+  expect(structure.tablistLinksCount).toBe(0);
+  expect(structure.zeroTabIds).toEqual(['mixed-tabs-tab-overview']);
+  expect(structure.zeroTabDisabled).toEqual([false]);
+
+  const overview = page.locator('#mixed-tabs-tab-overview');
+  const details = page.locator('#mixed-tabs-tab-details');
+  const reports = page.locator('#mixed-tabs-tab-reports');
+  const settings = page.locator('#mixed-tabs-tab-settings');
+
+  await expect(reports).toHaveAttribute('aria-current', 'page');
+  await expect(reports).toHaveClass(/\bbg-accent\b/);
+  await expect(reports.locator('[data-tab-badge]')).toHaveClass(/\btext-accent-ink\b/);
+
+  // Clicking a button tab while a link is active clears the link highlight so only one item is filled.
+  await details.click();
+  await expect(details).toHaveAttribute('aria-selected', 'true');
+  await expect(details).toHaveClass(/\bbg-accent\b/);
+  await expect(details).toHaveClass(/\btext-accent-ink\b/);
+  await expect(details.locator('[data-tab-badge]')).toHaveClass(/\btext-accent-ink\b/);
+  await expect(page.locator('#mixed-pane-details')).toBeVisible();
+
+  await expect(reports).not.toHaveAttribute('aria-current', /.+/);
+  await expect(reports).not.toHaveClass(/\bbg-accent\b/);
+  await expect(reports).toHaveClass(/\btext-ink\b/);
+  await expect(reports.locator('[data-tab-badge]')).toHaveClass(/\btext-ink-muted\b/);
+  await expect(reports.locator('[data-tab-badge]')).not.toHaveClass(/\btext-accent-ink\b/);
+
+  const activeCountAfterClick = await page.locator('#mixed-tabs-bar .bg-accent').count();
+  expect(activeCountAfterClick).toBe(1);
+
+  // Programmatic activate on a link key switches highlight back to nav without navigating, and preserves one enabled tabindex="0" in tablist.
+  const urlBefore = page.url();
+  const apiOk = await page.evaluate(() => window.OconecoTabs.activate('mixed-tabs', 'settings', { updateUrl: false }));
+  expect(apiOk).toBe(true);
+  expect(page.url()).toBe(urlBefore);
+  await expect(settings).toHaveAttribute('aria-current', 'page');
+  await expect(settings).toHaveClass(/\bbg-accent\b/);
+  await expect(settings.locator('[data-tab-badge]')).toHaveClass(/\btext-accent-ink\b/);
+  await expect(details).toHaveAttribute('aria-selected', 'false');
+  await expect(details).not.toHaveClass(/\bbg-accent\b/);
+  await expect(details.locator('[data-tab-badge]')).toHaveClass(/\btext-ink-muted\b/);
+  expect(await page.locator('#mixed-tabs-bar .bg-accent').count()).toBe(1);
+
+  const rovingAfterLink = await page.evaluate(() => {
+    const tabs = Array.from(document.querySelectorAll('#mixed-tabs [role="tab"]'));
+    return tabs.filter((t) => t.getAttribute('tabindex') === '0').map((t) => ({ id: t.id, disabled: t.disabled }));
+  });
+  expect(rovingAfterLink.length).toBe(1);
+  expect(rovingAfterLink[0].disabled).toBe(false);
+
+  // Keyboard ArrowRight from the reachable tab activates the next button tab and clears the active link.
+  await page.locator(`#${rovingAfterLink[0].id}`).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(settings).not.toHaveAttribute('aria-current', /.+/);
+  await expect(settings).not.toHaveClass(/\bbg-accent\b/);
+  expect(await page.locator('#mixed-tabs-bar .bg-accent').count()).toBe(1);
+
+  // Separate strip (#forum-main-tabs) on the same fixture page stays completely untouched.
+  await expect(page.locator('#forum-main-tabs-tab-content')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#forum-main-tabs-tab-content')).toHaveClass(/\bbg-accent\b/);
+  await expect(overview).toHaveAttribute('aria-selected', 'true');
+});
+
+test('mixed strip: URL key matching a link clears server-selected button tab on load, Back/Forward, and htmx:historyRestore while preserving roving tabindex (oconeco-ui#334)', async ({ page }, testInfo) => {
+  const { saves } = await setupServer(page, testInfo);
+
+  const assertSingleActive = async (barId, expectedId, kind) => {
+    const state = await page.evaluate(({ barId: id }) => {
+      const bar = document.getElementById(id);
+      const tablist = bar.querySelector('[role="tablist"]');
+      const nav = bar.querySelector('nav[data-oconeco-tabs]');
+      const filled = Array.from(bar.querySelectorAll('.bg-accent')).map((el) => el.id);
+      const selectedTabs = Array.from(tablist.querySelectorAll('[role="tab"][aria-selected="true"]')).map((el) => el.id);
+      const currentLinks = Array.from(nav.querySelectorAll('a[aria-current="page"]')).map((el) => el.id);
+      const zeroTabs = Array.from(tablist.querySelectorAll('[role="tab"]'))
+        .filter((el) => el.getAttribute('tabindex') === '0')
+        .map((el) => ({ id: el.id, disabled: el.disabled || el.getAttribute('aria-disabled') === 'true' }));
+      const navLinkRoles = Array.from(nav.querySelectorAll('a')).map((a) => ({
+        id: a.id,
+        role: a.getAttribute('role'),
+        ariaSelected: a.getAttribute('aria-selected'),
+        tabindex: a.getAttribute('tabindex'),
+      }));
+      return {
+        tablistContainsNav: tablist.contains(nav),
+        filled,
+        selectedTabs,
+        currentLinks,
+        zeroTabs,
+        navLinkRoles,
+      };
+    }, { barId });
+
+    expect(state.tablistContainsNav).toBe(false);
+    expect(state.filled).toEqual([expectedId]);
+    if (kind === 'link') {
+      expect(state.currentLinks).toEqual([expectedId]);
+      expect(state.selectedTabs).toEqual([]);
+    } else {
+      expect(state.selectedTabs).toEqual([expectedId]);
+      expect(state.currentLinks).toEqual([]);
+    }
+    expect(state.zeroTabs.length, `${barId} tablist must keep exactly one tabindex="0"`).toBe(1);
+    expect(state.zeroTabs[0].disabled, `${barId} tabindex="0" owner must be enabled`).toBe(false);
+    for (const link of state.navLinkRoles) {
+      expect(link.role).toBeNull();
+      expect(link.ariaSelected).toBeNull();
+      expect(link.tabindex).toBeNull();
+    }
+  };
+
+  // Server renders #mixed-overview selected, but URL requests link key ?mixed_tab=reports (P7).
+  // Also #other-mixed-tabs starts with link #other-mixed-gamma active and all buttons tabindex="-1"; sync must give it one enabled tabindex="0".
+  await page.goto(`${ORIGIN}/forums/42?mixed_tab=reports`);
+  await assertSingleActive('mixed-tabs-bar', 'mixed-reports', 'link');
+  await expect(page.locator('#mixed-reports [data-tab-badge]')).toHaveClass(/\btext-accent-ink\b/);
+  await expect(page.locator('#mixed-overview [data-tab-badge]')).toHaveClass(/\btext-ink-muted\b/);
+  await expect(page.locator('#mixed-overview')).toHaveClass(/\btext-ink\b/);
+  // Independent second mixed strip stays on its own active link ("gamma") and gets valid roving tabindex="0" on "alpha".
+  await assertSingleActive('other-mixed-tabs-bar', 'other-mixed-gamma', 'link');
+  await expect(page.locator('#other-mixed-alpha')).toHaveAttribute('tabindex', '0');
+  await expect(page.locator('#other-mixed-beta')).toHaveAttribute('tabindex', '-1');
+  expect(saves).toEqual([]);
+
+  // Navigate forward in history to a button tab (?mixed_tab=details), then Back to ?mixed_tab=reports, then Forward to ?mixed_tab=details.
+  await page.evaluate(() => {
+    window.history.pushState({ step: 2 }, '', '/forums/42?mixed_tab=details');
+    window.OconecoTabs.sync(document);
+  });
+  await assertSingleActive('mixed-tabs-bar', 'mixed-details', 'tab');
+  await expect(page.locator('#mixed-details [data-tab-badge]')).toHaveClass(/\btext-accent-ink\b/);
+  await expect(page.locator('#mixed-reports [data-tab-badge]')).toHaveClass(/\btext-ink-muted\b/);
+  await expect(page.locator('#mixed-pane-details')).toBeVisible();
+  await assertSingleActive('other-mixed-tabs-bar', 'other-mixed-gamma', 'link');
+
+  await page.goBack();
+  await assertSingleActive('mixed-tabs-bar', 'mixed-reports', 'link');
+  await expect(page.locator('#mixed-details [data-tab-badge]')).toHaveClass(/\btext-ink-muted\b/);
+  await expect(page.locator('#mixed-reports [data-tab-badge]')).toHaveClass(/\btext-accent-ink\b/);
+  await assertSingleActive('other-mixed-tabs-bar', 'other-mixed-gamma', 'link');
+
+  await page.goForward();
+  await assertSingleActive('mixed-tabs-bar', 'mixed-details', 'tab');
+  await assertSingleActive('other-mixed-tabs-bar', 'other-mixed-gamma', 'link');
+
+  // htmx:historyRestore with a link URL key clears the active button tab and highlights the link.
+  await page.evaluate(() => {
+    window.history.replaceState(null, '', '/forums/42?mixed_tab=settings');
+    document.dispatchEvent(new CustomEvent('htmx:historyRestore', { bubbles: true }));
+  });
+  await assertSingleActive('mixed-tabs-bar', 'mixed-settings', 'link');
+  await expect(page.locator('#mixed-settings [data-tab-badge]')).toHaveClass(/\btext-accent-ink\b/);
+  await expect(page.locator('#mixed-details [data-tab-badge]')).toHaveClass(/\btext-ink-muted\b/);
+  await assertSingleActive('other-mixed-tabs-bar', 'other-mixed-gamma', 'link');
+  expect(saves).toEqual([]);
+
+  // URL key matching neither half (or disabled) changes nothing on either mixed strip.
+  await page.goto(`${ORIGIN}/forums/42?mixed_tab=nonexistent&other_mixed_tab=nonexistent`);
+  await assertSingleActive('mixed-tabs-bar', 'mixed-overview', 'tab');
+  await assertSingleActive('other-mixed-tabs-bar', 'other-mixed-gamma', 'link');
+
+  await page.goto(`${ORIGIN}/forums/42?mixed_tab=admin`);
+  await assertSingleActive('mixed-tabs-bar', 'mixed-overview', 'tab');
+  await expect(page.locator('#mixed-admin')).not.toHaveAttribute('aria-current', /.+/);
+  expect(saves).toEqual([]);
+});
+
+test('mixed strip: OconecoTabs.activate finds keys in either half without navigating and isolates two mixed strips on one page (oconeco-ui#334)', async ({ page }, testInfo) => {
+  const { saves } = await setupServer(page, testInfo);
+  await page.goto(`${ORIGIN}/forums/42`);
+
+  // Activate a link key via the tablist id ("mixed-tabs") -> clears button tab "overview", highlights "reports", does not navigate.
+  const firstCall = await page.evaluate(() => {
+    const events = [];
+    document.getElementById('mixed-tabs').addEventListener('oconeco:tab-change', (e) => events.push(e.detail));
+    const ok = window.OconecoTabs.activate('mixed-tabs', 'reports');
+    const disabledLinkOk = window.OconecoTabs.activate('mixed-tabs', 'admin');
+    const disabledTabOk = window.OconecoTabs.activate('mixed-tabs', 'locked');
+    const missingOk = window.OconecoTabs.activate('mixed-tabs', 'does-not-exist');
+    return { ok, disabledLinkOk, disabledTabOk, missingOk, events };
+  });
+  expect(firstCall.ok).toBe(true);
+  expect(firstCall.disabledLinkOk).toBe(false);
+  expect(firstCall.disabledTabOk).toBe(false);
+  expect(firstCall.missingOk).toBe(false);
+  expect(firstCall.events).toEqual([{ stripId: 'mixed-tabs', tab: 'reports', previousTab: 'overview', source: 'api' }]);
+  expect(new URL(page.url()).pathname).toBe('/forums/42');
+  expect(new URL(page.url()).searchParams.get('mixed_tab')).toBe('reports');
+  await expect(page.locator('#mixed-reports')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#mixed-reports')).toHaveClass(/\bbg-accent\b/);
+  await expect(page.locator('#mixed-overview')).toHaveAttribute('aria-selected', 'false');
+  await expect(page.locator('#mixed-overview')).not.toHaveClass(/\bbg-accent\b/);
+  expect(await page.locator('#mixed-tabs-bar .bg-accent').count()).toBe(1);
+  // Second mixed strip ("other-mixed-tabs") and plain strips remain completely unaffected.
+  await expect(page.locator('#other-mixed-gamma')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#other-mixed-gamma')).toHaveClass(/\bbg-accent\b/);
+  await expect(page.locator('#tab-content')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#nav-saved')).toHaveAttribute('aria-current', 'page');
+
+  // Activate a button key via the tablist id -> clears nav link "reports", highlights "details".
+  const secondCall = await page.evaluate(() => {
+    const events = [];
+    document.getElementById('mixed-tabs').addEventListener('oconeco:tab-change', (e) => events.push(e.detail));
+    const ok = window.OconecoTabs.activate('mixed-tabs', 'details');
+    return { ok, events };
+  });
+  expect(secondCall.ok).toBe(true);
+  expect(secondCall.events).toEqual([{ stripId: 'mixed-tabs', tab: 'details', previousTab: 'reports', source: 'api' }]);
+  await expect(page.locator('#mixed-details')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#mixed-details')).toHaveClass(/\bbg-accent\b/);
+  await expect(page.locator('#mixed-pane-details')).toBeVisible();
+  await expect(page.locator('#mixed-reports')).not.toHaveAttribute('aria-current', /.+/);
+  await expect(page.locator('#mixed-reports')).not.toHaveClass(/\bbg-accent\b/);
+  expect(await page.locator('#mixed-tabs-bar .bg-accent').count()).toBe(1);
+  expect(saves).toEqual([]);
+
+  // Click button tab "alpha" on the second mixed strip (#other-mixed-tabs, paired by id/-nav without data-tabs-group):
+  // clears its own active link "gamma" without affecting #mixed-tabs ("details" stays active).
+  await page.click('#other-mixed-alpha');
+  await expect(page.locator('#other-mixed-alpha')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#other-mixed-alpha')).toHaveClass(/\bbg-accent\b/);
+  await expect(page.locator('#other-mixed-alpha [data-tab-badge]')).toHaveClass(/\btext-accent-ink\b/);
+  await expect(page.locator('#other-mixed-gamma')).not.toHaveAttribute('aria-current', /.+/);
+  await expect(page.locator('#other-mixed-gamma')).not.toHaveClass(/\bbg-accent\b/);
+  await expect(page.locator('#other-mixed-gamma [data-tab-badge]')).toHaveClass(/\btext-ink-muted\b/);
+  expect(await page.locator('#other-mixed-tabs-bar .bg-accent').count()).toBe(1);
+
+  // First mixed strip still untouched on "details".
+  await expect(page.locator('#mixed-details')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#mixed-details')).toHaveClass(/\bbg-accent\b/);
+  expect(await page.locator('#mixed-tabs-bar .bg-accent').count()).toBe(1);
+
+  // Activate a link key on the second mixed strip via OconecoTabs.activate('other-mixed-tabs', 'delta') -> does not touch #mixed-tabs.
+  const otherOk = await page.evaluate(() => window.OconecoTabs.activate('other-mixed-tabs', 'delta'));
+  expect(otherOk).toBe(true);
+  await expect(page.locator('#other-mixed-delta')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#other-mixed-alpha')).toHaveAttribute('aria-selected', 'false');
+  await expect(page.locator('#other-mixed-alpha')).not.toHaveClass(/\bbg-accent\b/);
+  expect(await page.locator('#other-mixed-tabs-bar .bg-accent').count()).toBe(1);
+  await expect(page.locator('#mixed-details')).toHaveAttribute('aria-selected', 'true');
+  expect(await page.locator('#mixed-tabs-bar .bg-accent').count()).toBe(1);
 });
 
 test('rendered active-tab fill and text contrast meet UI-GEN-13 across all 9 themes', async ({ page }, testInfo) => {
