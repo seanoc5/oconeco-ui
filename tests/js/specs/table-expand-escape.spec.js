@@ -35,6 +35,12 @@ function detailHtml(id) {
     <ul id="sayt-list-${id}" class="hidden"><li>Suggestion A</li></ul>
   </div>
 
+  <div id="sayt-picker-${id}" class="sayt-combobox">
+    <input id="sayt-picker-val-${id}" class="sayt-value" type="hidden" name="conceptId" value="42">
+    <input id="sayt-picker-display-${id}" class="sayt-display" type="text" value="Contract Law">
+    <button id="sayt-picker-clear-${id}" class="sayt-clear" type="button">Clear</button>
+  </div>
+
   <div data-table-search data-table-search-url="/suggest">
     <input id="row-search-${id}" data-table-search-input type="text" role="combobox" aria-expanded="false">
     <div id="row-search-list-${id}" data-table-search-list role="listbox" hidden></div>
@@ -495,14 +501,133 @@ test.describe('Path 4: Esc in plain inputs inside an expanded lazy row & dirty-r
     await openFixture(page, testInfo);
     await expandLazyRow(page, 1);
 
-    // Simulate a widget script (e.g. date picker or reinitSaytComboboxes) populating value
-    // programmatically after lazy load without user input.
+    // Simulate a widget script (e.g. date picker or reinitSaytComboboxes / setValue) populating
+    // value programmatically after lazy load without user input or picker events.
     await page.evaluate(() => {
       document.getElementById('lazy-note-1').value = 'auto-populated by widget';
+      document.getElementById('sayt-picker-val-1').value = '77';
+      document.getElementById('sayt-picker-display-1').value = 'Programmatic Value';
     });
     await page.locator('#t-row-1').focus();
 
     await page.keyboard.press('Escape');
     await expect(page.locator('#t-detail-row-1')).toBeHidden();
+  });
+
+  test('prefilled picker cleared via sayt:clear (no input/change event) blocks Esc, e, and F2 collapse', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+
+    await page.evaluate(() => {
+      window.__blocked = [];
+      document.addEventListener('table:collapse-blocked', (e) => window.__blocked.push(e.detail));
+      // Mirror sayt-combobox.js clear(): mutates hidden + display values directly and dispatches
+      // only a bubbling sayt:clear CustomEvent on the combobox container.
+      const wrap = document.getElementById('sayt-picker-1');
+      document.getElementById('sayt-picker-clear-1').addEventListener('click', () => {
+        document.getElementById('sayt-picker-val-1').value = '';
+        document.getElementById('sayt-picker-display-1').value = '';
+        wrap.dispatchEvent(new CustomEvent('sayt:clear', { bubbles: true }));
+      });
+    });
+
+    await page.locator('#sayt-picker-clear-1').click();
+    await expect(page.locator('#sayt-picker-val-1')).toHaveValue('');
+    await expect(page.locator('#sayt-picker-display-1')).toHaveValue('');
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(page.locator('#sayt-picker-val-1')).toHaveValue('');
+    expect(await page.evaluate(() => window.__blocked.length)).toBeGreaterThanOrEqual(1);
+    await expect(page.locator('[data-table-expand-status][role="status"][aria-live="polite"]')).toContainText(/unsaved/i);
+
+    await page.locator('#t-row-1').focus();
+    await page.keyboard.press('e');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(page.locator('#sayt-picker-val-1')).toHaveValue('');
+
+    await page.keyboard.press('F2');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(page.locator('#sayt-picker-val-1')).toHaveValue('');
+  });
+
+  test('prefilled picker changed via sayt:select (no input/change event) blocks Esc, e, and F2 collapse', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+
+    // Mirror sayt-combobox.js _selectItem(): mutates hidden + display values directly and
+    // dispatches only a bubbling sayt:select on the container (even when display text is unchanged
+    // and only the hidden id differs).
+    await page.evaluate(() => {
+      const wrap = document.getElementById('sayt-picker-1');
+      document.getElementById('sayt-picker-val-1').value = '99';
+      document.getElementById('sayt-picker-display-1').value = 'Tax Law';
+      wrap.dispatchEvent(new CustomEvent('sayt:select', {
+        detail: { id: '99', label: 'Tax Law' },
+        bubbles: true,
+      }));
+    });
+
+    await page.locator('#t-row-1').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(page.locator('#sayt-picker-val-1')).toHaveValue('99');
+    await expect(page.locator('#sayt-picker-display-1')).toHaveValue('Tax Law');
+
+    await page.keyboard.press('e');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(page.locator('#sayt-picker-val-1')).toHaveValue('99');
+
+    await page.keyboard.press('F2');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(page.locator('#sayt-picker-val-1')).toHaveValue('99');
+
+    // Same-label pick where only the hidden value differs still counts as dirty.
+    await page.evaluate(() => {
+      const wrap = document.getElementById('sayt-picker-1');
+      document.getElementById('sayt-picker-val-1').value = '100';
+      document.getElementById('sayt-picker-display-1').value = 'Contract Law';
+      wrap.dispatchEvent(new CustomEvent('sayt:select', {
+        detail: { id: '100', label: 'Contract Law' },
+        bubbles: true,
+      }));
+    });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+
+    // Reverting to the original prefilled value allows Esc to collapse cleanly.
+    await page.evaluate(() => {
+      const wrap = document.getElementById('sayt-picker-1');
+      document.getElementById('sayt-picker-val-1').value = '42';
+      document.getElementById('sayt-picker-display-1').value = 'Contract Law';
+      wrap.dispatchEvent(new CustomEvent('sayt:select', {
+        detail: { id: '42', label: 'Contract Law' },
+        bubbles: true,
+      }));
+    });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
+  });
+
+  test('custom widget dispatching bubbling change on a hidden input blocks Esc, e, and F2 collapse', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+
+    await page.evaluate(() => {
+      const hidden = document.getElementById('sayt-picker-val-1');
+      hidden.value = '88';
+      hidden.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    await page.locator('#t-row-1').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(page.locator('#sayt-picker-val-1')).toHaveValue('88');
+
+    await page.keyboard.press('e');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+
+    await page.keyboard.press('F2');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
   });
 });

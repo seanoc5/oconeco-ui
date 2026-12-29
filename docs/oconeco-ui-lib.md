@@ -618,7 +618,8 @@ TableRow(..., panelHref = "/watchlist/${w.id}/panel")
   (ahead of `data-default-table`); on a folded panel's header they do nothing (decided in #164: no
   surprise unfold, no jump to another panel). `z` unfolds, then `j` enters. An app's action catalog should list the three ids
   (`KeymapScope.PANEL`) to keep them remappable.
-- Events: `table:expand`, `table:collapse` (as before) and `table:panel` bubble from the row.
+- Events: `table:expand`, `table:collapse`, `table:collapse-blocked` and `table:panel` bubble from the row.
+- **Unsaved edits in expanded rows** (`table-expand.js`, issue #331): `Esc` inside a typing target blurs it first; `Esc`, `e` and `F2` refuse to collapse a row with unsaved user edits (dispatching `table:collapse-blocked` and announcing via toast / ARIA-live). Native controls count as edited after a user `input`/`change` event, and CorpusMinder's `sayt-combobox` is handled via its bubbling `sayt:select` / `sayt:clear` events; untouched JS-populated fields stay clean. **Widget contract:** any custom widget that sets `.value` itself in response to user action must dispatch a bubbling `change` event on the control, or set `data-dirty="true"` on the widget or detail row, so keyboard collapse guards keep the row open.
 
 ## Field fragments (issue #136, UI policy section 6)
 

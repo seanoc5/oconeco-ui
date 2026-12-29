@@ -127,11 +127,41 @@
         }
     }
 
-    var NON_DIRTY_INPUT_TYPES = new Set(['hidden', 'button', 'submit', 'reset', 'image']);
+    var NON_DIRTY_INPUT_TYPES = new Set(['button', 'submit', 'reset', 'image']);
     var contentEditableInitials = typeof WeakMap === 'function' ? new WeakMap() : null;
-    // Tracks controls the user actually edited via input/change so fields populated programmatically
-    // by JS after a lazy load (e.g. date pickers, reinitSaytComboboxes) do not falsely lock Esc.
+    // Hidden inputs' .value mutates their value content attribute (.defaultValue) per the HTML
+    // spec, so snapshot their initial value when a row loads/expands instead of comparing against
+    // defaultValue.
+    var hiddenInitials = typeof WeakMap === 'function' ? new WeakMap() : null;
+    // Tracks controls the user actually edited via input/change or picker events (sayt:select,
+    // sayt:clear) so fields populated programmatically by JS after a lazy load (e.g. date pickers,
+    // reinitSaytComboboxes, setValue) do not falsely lock Esc.
     var touchedControls = typeof WeakSet === 'function' ? new WeakSet() : null;
+
+    function recordHiddenInitials(root) {
+        if (!hiddenInitials || !root) return;
+        if (root.matches && root.matches('input[type="hidden"]')) {
+            if (!hiddenInitials.has(root)) hiddenInitials.set(root, root.value);
+        }
+        if (root.querySelectorAll) {
+            root.querySelectorAll('input[type="hidden"]').forEach(function (el) {
+                if (!hiddenInitials.has(el)) hiddenInitials.set(el, el.value);
+            });
+        }
+    }
+
+    // Snapshot hidden-input initial values synchronously on htmx:afterSwap (before the settle
+    // delay and htmx.onLoad) so fast edits right after a lazy load compare against the server
+    // value rather than the post-edit value.
+    document.addEventListener('htmx:afterSwap', function (event) {
+        var target = (event.detail && event.detail.target) || event.target;
+        if (!target) return;
+        if (target.closest && target.closest('table[data-table-expand]')) {
+            recordHiddenInitials(target);
+        } else if (target.querySelectorAll) {
+            target.querySelectorAll('table[data-table-expand]').forEach(recordHiddenInitials);
+        }
+    });
 
     function contentEditableHost(el) {
         if (!el || !el.isContentEditable) return null;
@@ -169,8 +199,28 @@
             if (host) touchedControls.add(host);
         }
     }
+    // Custom picker widgets such as CorpusMinder's sayt-combobox mutate their hidden and display
+    // inputs without firing input/change, dispatching bubbling sayt:select / sayt:clear on the
+    // combobox container instead. initSaytComboboxes() and setValue() never dispatch these events,
+    // so untouched rows stay clean. Other custom widgets that set .value programmatically must
+    // dispatch a bubbling change event on the control or set data-dirty="true".
+    function markPickerTouched(event) {
+        if (!touchedControls) return;
+        var target = event.target;
+        if (!target || !target.closest || !target.closest('table[data-table-expand]')) return;
+        var tag = (target.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+            touchedControls.add(target);
+        } else if (target.querySelectorAll) {
+            target.querySelectorAll('input, textarea, select').forEach(function (el) {
+                touchedControls.add(el);
+            });
+        }
+    }
     document.addEventListener('input', markControlTouched);
     document.addEventListener('change', markControlTouched);
+    document.addEventListener('sayt:select', markPickerTouched);
+    document.addEventListener('sayt:clear', markPickerTouched);
     document.addEventListener('reset', function (event) {
         if (!touchedControls || !event.target || !event.target.querySelectorAll) return;
         event.target.querySelectorAll('input, textarea, select').forEach(function (el) {
@@ -214,12 +264,19 @@
         var fields = detailRow.querySelectorAll('input, textarea, select');
         for (var i = 0; i < fields.length; i++) {
             var el = fields[i];
-            if (el.disabled || el.readOnly) continue;
+            if (el.disabled) continue;
             if (touchedControls && !touchedControls.has(el)) continue;
             var tag = el.tagName.toLowerCase();
             if (tag === 'input') {
                 var type = (el.type || 'text').toLowerCase();
                 if (NON_DIRTY_INPUT_TYPES.has(type)) continue;
+                if (type === 'hidden') {
+                    if (!touchedControls) continue;
+                    var initialHidden = hiddenInitials && hiddenInitials.has(el) ? hiddenInitials.get(el) : '';
+                    if (el.value !== initialHidden) return true;
+                    continue;
+                }
+                if (el.readOnly && !touchedControls) continue;
                 if (type === 'checkbox' || type === 'radio') {
                     if (el.checked !== el.defaultChecked) return true;
                 } else if (type === 'file') {
@@ -230,6 +287,7 @@
                     return true;
                 }
             } else if (tag === 'textarea') {
+                if (el.readOnly && !touchedControls) continue;
                 if (el.value !== el.defaultValue) return true;
             } else if (tag === 'select') {
                 if (isSelectDirty(el)) return true;
@@ -387,6 +445,7 @@
             });
             triggerLazyLoad(getLazyContent(detailRow));
         }
+        recordHiddenInitials(detailRow);
         reinitSaytComboboxes(detailRow);
         dataRow.dispatchEvent(new CustomEvent('table:expand', { bubbles: true, detail: { rowId: rowId } }));
         focusFirstField(detailRow);
@@ -564,6 +623,7 @@
     function bindAllTables() {
         getTables().forEach(function (table) {
             bindRows(table);
+            recordHiddenInitials(table);
             restoreExpandedState(table);
             restoreSelectedState(table);
             watchSize(table);
@@ -853,6 +913,7 @@
     if (window.htmx) {
         window.htmx.onLoad(function (el) {
             bindAllTables();
+            recordHiddenInitials(el);
             reinitSaytComboboxes(el);
         });
     } else {
