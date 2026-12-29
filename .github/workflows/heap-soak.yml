@@ -1,0 +1,46 @@
+# Scheduled Chromium CDP heap soak for HTMX swap leak regressions (oconeco-ui#310).
+# Runs 3x/week (Mon/Wed/Fri) and on manual dispatch, separate from per-PR CI so PR runs stay
+# fast and free of heap-threshold variance.
+name: HTMX Heap Soak
+
+on:
+  schedule:
+    - cron: '30 7 * * 1,3,5'
+  workflow_dispatch:
+    inputs:
+      swaps:
+        description: 'Total HTMX swaps per HTMX version'
+        required: false
+        default: '200'
+      warmup:
+        description: 'Warmup swaps before baseline snapshot'
+        required: false
+        default: '50'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heap-soak-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cdp-heap-soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tests/js
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tests/js/package-lock.json
+      - run: npm ci
+      - name: Run Chromium CDP heap soak (htmx-2 and htmx-1)
+        run: >-
+          npm run test:soak --
+          --warmup=${{ github.event.inputs.warmup || '50' }}
+          --swaps=${{ github.event.inputs.swaps || '200' }}

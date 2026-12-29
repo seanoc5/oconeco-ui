@@ -25,6 +25,9 @@
 (function (global) {
     'use strict';
 
+    if (global.__ocoWorkingLoaded) { return; }
+    global.__ocoWorkingLoaded = true;
+
     var GLYPHS = ['·', '✢', '✳', '✶', '✻', '✽'];
     var GLYPH_MS = 140;
     var STALL_MS = 20000;
@@ -65,8 +68,33 @@
         return Math.floor(total / 60) + ' min ' + (s < 10 ? '0' : '') + s + ' s';
     }
 
+    var mountedByRoot = typeof WeakMap === 'function' ? new WeakMap() : null;
+
+    function destroyInSubtree(el) {
+        if (!mountedByRoot || !el) { return; }
+        var own = mountedByRoot.get(el);
+        if (own) { own.destroy(); }
+        if (el.querySelectorAll) {
+            el.querySelectorAll('[data-working]').forEach(function (node) {
+                var inst = mountedByRoot.get(node);
+                if (inst) { inst.destroy(); }
+            });
+        }
+    }
+
+    if (!global.__ocoWorkingCleanupBound && typeof document !== 'undefined') {
+        global.__ocoWorkingCleanupBound = true;
+        document.addEventListener('htmx:beforeCleanupElement', function (event) {
+            var el = (event.detail && event.detail.elt) || event.target;
+            destroyInSubtree(el);
+        });
+    }
+
     function mount(root, options) {
         options = options || {};
+        if (mountedByRoot && mountedByRoot.has(root)) {
+            mountedByRoot.get(root).destroy();
+        }
         if (!root.hasAttribute('data-working') || !root.querySelector('[data-working-step]')) {
             build(root);
         }
@@ -144,6 +172,19 @@
             stopBtn.hidden = true;
         }
 
+        var destroyed = false;
+        var onStopClick = function () { api.stop(); };
+        var onEscKeydown = options.escScope ? function (event) {
+            if (event.key === 'Escape' && api.canStop()) {
+                event.preventDefault();
+                event.stopPropagation();
+                api.stop();
+            }
+        } : null;
+        var onReducedChange = (reduced && reduced.addEventListener) ? function () {
+            if (state === 'running') { startGlyph(); }
+        } : null;
+
         var api = {
             get state() { return state; },
             start: function (text, count) {
@@ -185,7 +226,21 @@
                 return false;
             },
             canStop: function () { return state === 'running' && !!onStop; },
-            destroy: function () { stopTimers(); stopBtn.removeEventListener('click', api.stop); }
+            destroy: function () {
+                if (destroyed) { return; }
+                destroyed = true;
+                stopTimers();
+                stopBtn.removeEventListener('click', onStopClick);
+                if (options.escScope && onEscKeydown) {
+                    options.escScope.removeEventListener('keydown', onEscKeydown);
+                }
+                if (reduced && onReducedChange && reduced.removeEventListener) {
+                    reduced.removeEventListener('change', onReducedChange);
+                }
+                if (mountedByRoot && mountedByRoot.get(root) === api) {
+                    mountedByRoot.delete(root);
+                }
+            }
         };
 
         function finish(final, text) {
@@ -199,18 +254,15 @@
             glyphEl.textContent = final === 'done' ? '✓' : final === 'cancelled' ? '■' : '!';
         }
 
-        stopBtn.addEventListener('click', function () { api.stop(); });
-        if (options.escScope) {
-            options.escScope.addEventListener('keydown', function (event) {
-                if (event.key === 'Escape' && api.canStop()) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    api.stop();
-                }
-            });
+        stopBtn.addEventListener('click', onStopClick);
+        if (options.escScope && onEscKeydown) {
+            options.escScope.addEventListener('keydown', onEscKeydown);
         }
-        if (reduced && reduced.addEventListener) {
-            reduced.addEventListener('change', function () { if (state === 'running') { startGlyph(); } });
+        if (reduced && onReducedChange) {
+            reduced.addEventListener('change', onReducedChange);
+        }
+        if (mountedByRoot) {
+            mountedByRoot.set(root, api);
         }
         return api;
     }
