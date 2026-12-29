@@ -237,7 +237,7 @@
         var restoredPickers = new Set();
         var controls = form.querySelectorAll('input, textarea, select');
         controls.forEach(function (el) {
-            if (el.type === 'hidden' && hiddenInitials && hiddenInitials.has(el)) {
+            if (el.type === 'hidden' && el.form === form && hiddenInitials && hiddenInitials.has(el)) {
                 el.value = hiddenInitials.get(el);
                 var box = el.closest('.sayt-combobox');
                 if (box) restoredPickers.add(box);
@@ -288,8 +288,18 @@
     // inputs are left out, as in a submit.
     function snapshot(form) {
         var out = new Map();
+        // A control owned by another form was not saved with this one, so it stays out; the
+        // exception is a picker's display box beside a hidden input this form owns. (`form` may also be
+        // a plain container element: its controls have no form owner and all count as its own.)
+        var owns = function (el) { return !el.form || el.form === form; };
+        var ownedPickers = new Set();
+        form.querySelectorAll('input[type="hidden"]').forEach(function (el) {
+            var box = owns(el) ? el.closest('.sayt-combobox') : null;
+            if (box) ownedPickers.add(box);
+        });
         form.querySelectorAll('input, textarea, select').forEach(function (el) {
             if (el.matches(':disabled')) return;
+            if (!owns(el) && !ownedPickers.has(el.closest('.sayt-combobox'))) return;
             var type = (el.type || '').toLowerCase();
             if (type === 'file' || type === 'submit' || type === 'button' || type === 'image' || type === 'reset') return;
             if (type === 'checkbox' || type === 'radio') out.set(el, el.checked);

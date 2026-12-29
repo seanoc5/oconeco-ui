@@ -42,6 +42,7 @@ function detailHtml(id) {
       <button id="sayt-picker-clear-${id}" class="sayt-clear" type="button">Clear</button>
     </div>
     <input id="other-form-box-${id}" type="text" name="other" form="other-real-form" value="orig">
+    <input id="other-form-hidden-${id}" type="hidden" name="otherHidden" form="other-real-form" value="orig-h">
   </form>
 
   <div data-table-search data-table-search-url="/suggest">
@@ -897,6 +898,27 @@ test.describe('Path 4: Esc in plain inputs inside an expanded lazy row & dirty-r
     await page.locator('#t-row-1').focus();
     await page.keyboard.press('Escape');
     await expect(page.locator('#t-detail-row-1')).toBeVisible();
+  });
+
+  // issue #356 round 7: a control owned by another form was not saved with this form.
+  test('saved with a snapshot of this form keeps the row open when a control of another form was edited', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+    await page.locator('#other-form-box-1').fill('my edit');
+    await snapOf(page);
+    await savedWith(page);
+    await expect(page.locator('#other-form-box-1')).toHaveValue('my edit');
+    await page.locator('#t-row-1').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+  });
+
+  test('reset of a picker form leaves a hidden input owned by another form at its value', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+    await page.evaluate(() => { document.getElementById('other-form-hidden-1').value = 'changed'; });
+    await page.evaluate(() => document.getElementById('picker-form-1').reset());
+    await expect(page.locator('#other-form-hidden-1')).toHaveValue('changed');
   });
 
   test('saved without a snapshot, then reset, keeps the pair 99 / Tax Law', async ({ page }, testInfo) => {
