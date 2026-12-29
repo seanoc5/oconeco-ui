@@ -630,4 +630,23 @@ test.describe('Path 4: Esc in plain inputs inside an expanded lazy row & dirty-r
     await page.keyboard.press('F2');
     await expect(page.locator('#t-detail-row-1')).toBeVisible();
   });
+
+  test('opening ? help <dialog> over a dirty expanded lazy row and pressing Escape closes only the dialog (oconeco-ui#334)', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+
+    const note = page.locator('#lazy-note-1');
+    await note.click();
+    await note.fill('keep this draft');
+    // Move focus to the row so Shift+? opens the shortcut help <dialog>.
+    await page.locator('#t-row-1').focus();
+    await page.keyboard.press('Shift+?');
+    await expect(page.locator('#keymap-help-overlay')).toBeVisible();
+
+    // Escape closes the native <dialog> without collapsing the expanded row or wiping typed text.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#keymap-help-overlay')).toBeHidden();
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(note).toHaveValue('keep this draft');
+  });
 });

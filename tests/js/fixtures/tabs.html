@@ -50,53 +50,65 @@
   </style>
 </head>
 <body>
-  <!-- Mirrors oconeco/tabs :: stripAside (BAR variant, attached) -->
-  <div id="forum-main-tabs"
-       role="tablist"
-       aria-label="Forum content"
-       data-oconeco-tabs
-       data-no-fold
-       data-tabs-variant="bar"
-       data-tab-param="tab"
+  <!-- Mirrors oconeco/tabs :: stripAside (BAR variant, attached): outer wrapper gets ${tabs.id}-bar so aside sits OUTSIDE role="tablist" (oconeco-ui#334) -->
+  <div id="forum-main-tabs-bar" data-no-fold
        class="flex flex-wrap items-center gap-1 rounded-t-md border border-b-0 border-line-strong bg-band p-1 text-sm">
-    <button type="button" id="forum-main-tabs-tab-work" role="tab"
-            data-tab-key="work" aria-selected="false" aria-controls="pane-work"
-            aria-describedby="forum-main-tabs-help-work" data-hover-card-trigger="forum-main-tabs-help-work"
-            tabindex="-1"
-            class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink hover:bg-surface">
-      <span data-tab-label>Work</span>
-      <span data-tab-badge class="text-xs font-normal tabular-nums text-ink-muted">3 open</span>
-    </button>
-    <button type="button" id="forum-main-tabs-tab-content" role="tab"
-            data-tab-key="content" aria-selected="true" aria-controls="pane-content"
-            tabindex="0"
-            class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 bg-accent text-accent-ink font-semibold">
-      <span data-tab-label>Content</span>
-      <span data-tab-badge class="text-xs font-normal tabular-nums text-accent-ink">42</span>
-    </button>
-    <button type="button" id="forum-main-tabs-tab-hidden" role="tab"
-            data-tab-key="hidden-tab" aria-selected="false" aria-controls="pane-hidden"
-            hidden tabindex="-1"
-            class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink hover:bg-surface">
-      <span data-tab-label>Hidden</span>
-    </button>
-    <button type="button" id="forum-main-tabs-tab-discussion" role="tab"
-            data-tab-key="discussion" aria-selected="false" aria-controls="pane-discussion"
-            tabindex="-1"
-            class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink hover:bg-surface">
-      <span data-tab-label>Discussion</span>
-      <span data-tab-badge class="text-xs font-normal tabular-nums text-ink-muted">14</span>
-    </button>
-    <button type="button" id="forum-main-tabs-tab-disabled" role="tab"
-            data-tab-key="audit" aria-selected="false" aria-disabled="true" disabled
-            tabindex="-1"
-            class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink-muted cursor-not-allowed">
-      <span data-tab-label>Audit</span>
-    </button>
+    <div id="forum-main-tabs"
+         role="tablist"
+         aria-label="Forum content"
+         data-oconeco-tabs
+         data-tabs-variant="bar"
+         data-tab-param="tab"
+         class="flex flex-wrap items-center gap-1">
+      <button type="button" id="forum-main-tabs-tab-work" role="tab"
+              data-tab-key="work" aria-selected="false" aria-controls="pane-work"
+              aria-describedby="forum-main-tabs-help-work" data-hover-card-trigger="forum-main-tabs-help-work"
+              tabindex="-1"
+              class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink hover:bg-surface">
+        <span data-tab-label>Work</span>
+        <span data-tab-badge class="text-xs font-normal tabular-nums text-ink-muted">3 open</span>
+      </button>
+      <button type="button" id="forum-main-tabs-tab-content" role="tab"
+              data-tab-key="content" aria-selected="true" aria-controls="pane-content"
+              aria-describedby="forum-main-tabs-help-content" data-hover-card-trigger="forum-main-tabs-help-content"
+              tabindex="0"
+              class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 bg-accent text-accent-ink font-semibold">
+        <span data-tab-label>Content</span>
+        <span data-tab-badge class="text-xs font-normal tabular-nums text-accent-ink">42</span>
+      </button>
+      <button type="button" id="forum-main-tabs-tab-hidden" role="tab"
+              data-tab-key="hidden-tab" aria-selected="false" aria-controls="pane-hidden"
+              hidden tabindex="-1"
+              class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink hover:bg-surface">
+        <span data-tab-label>Hidden</span>
+      </button>
+      <button type="button" id="forum-main-tabs-tab-discussion" role="tab"
+              data-tab-key="discussion" aria-selected="false" aria-controls="pane-discussion"
+              tabindex="-1"
+              class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink hover:bg-surface">
+        <span data-tab-label>Discussion</span>
+        <span data-tab-badge class="text-xs font-normal tabular-nums text-ink-muted">14</span>
+      </button>
+      <button type="button" id="forum-main-tabs-tab-disabled" role="tab"
+              data-tab-key="audit" aria-selected="false" aria-disabled="true" disabled
+              tabindex="-1"
+              class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink-muted cursor-not-allowed">
+        <span data-tab-label>Audit</span>
+      </button>
+    </div>
+    <div id="forum-main-aside" class="ml-auto flex items-center gap-2 text-xs">
+      <button type="button" id="layout-toggle">Stack Content + Discussion</button>
+    </div>
   </div>
   <div id="forum-main-tabs-help-work" data-tab-help
        class="hidden fixed z-50 rounded-md border border-line-strong bg-surface px-3 py-2 text-xs text-ink"
        popover="auto" role="tooltip">Open action items filed in this forum.</div>
+  <div id="forum-main-tabs-help-content" data-tab-help
+       class="hidden fixed z-50 rounded-md border border-line-strong bg-surface px-3 py-2 text-xs text-ink"
+       popover="auto" role="group" aria-label="Content">
+    <p>Uploaded documents in this forum.</p>
+    <p><a id="content-help-link" href="#docs-content">Content guide</a></p>
+  </div>
 
   <div id="pane-work" role="tabpanel" aria-labelledby="forum-main-tabs-tab-work" hidden>Work pane</div>
   <div id="pane-content" role="tabpanel" aria-labelledby="forum-main-tabs-tab-content">Content pane</div>
@@ -128,6 +140,66 @@
     </div>
     <div id="cloud-pane-words" role="tabpanel" aria-labelledby="cloud-tabs-tab-words">Words cloud</div>
     <div id="cloud-pane-concepts" role="tabpanel" aria-labelledby="cloud-tabs-tab-concepts" hidden>Concepts cloud</div>
+  </div>
+
+  <!-- Mixed strip (button tabs + sibling nav links inside ${tabs.id}-bar, oconeco-ui#334) -->
+  <div style="margin-top: 16px;">
+    <div id="mixed-tabs-bar" data-no-fold
+         class="flex flex-wrap items-center gap-1 rounded-md border border-line-strong bg-band p-1 text-sm">
+      <div id="mixed-tabs"
+           role="tablist"
+           aria-label="Mixed section"
+           data-oconeco-tabs
+           data-tabs-variant="bar"
+           data-tabs-group="mixed-tabs"
+           data-tab-param="mixed_tab"
+           class="flex flex-wrap items-center gap-1">
+        <button type="button" id="mixed-tabs-tab-locked" role="tab"
+                data-tab-key="locked" aria-selected="false" aria-disabled="true" disabled
+                tabindex="-1"
+                class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink-muted cursor-not-allowed">
+          <span data-tab-label>Locked</span>
+        </button>
+        <button type="button" id="mixed-tabs-tab-overview" role="tab"
+                data-tab-key="overview" aria-selected="false" aria-controls="mixed-pane-overview"
+                tabindex="0"
+                class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink hover:bg-surface">
+          <span data-tab-label>Overview</span>
+          <span data-tab-badge class="text-xs font-normal tabular-nums text-ink-muted">4</span>
+        </button>
+        <button type="button" id="mixed-tabs-tab-details" role="tab"
+                data-tab-key="details" aria-selected="false" aria-controls="mixed-pane-details"
+                tabindex="-1"
+                class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink hover:bg-surface">
+          <span data-tab-label>Details</span>
+          <span data-tab-badge class="text-xs font-normal tabular-nums text-ink-muted">9</span>
+        </button>
+      </div>
+      <nav id="mixed-tabs-nav"
+           aria-label="Mixed section"
+           data-oconeco-tabs
+           data-tabs-variant="bar"
+           data-tabs-group="mixed-tabs"
+           data-tab-param="mixed_tab"
+           class="flex flex-wrap items-center gap-1">
+        <a id="mixed-tabs-tab-reports" data-tab-key="reports" href="#reports" aria-current="page"
+           class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 bg-accent text-accent-ink font-semibold">
+          <span data-tab-label>Reports</span>
+          <span data-tab-badge class="text-xs font-normal tabular-nums text-accent-ink">2</span>
+        </a>
+        <a id="mixed-tabs-tab-settings" data-tab-key="settings" href="#settings"
+           class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink hover:bg-surface">
+          <span data-tab-label>Settings</span>
+          <span data-tab-badge class="text-xs font-normal tabular-nums text-ink-muted">1</span>
+        </a>
+        <a id="mixed-tabs-tab-admin" data-tab-key="admin" aria-disabled="true"
+           class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-ink-muted cursor-not-allowed">
+          <span data-tab-label>Admin</span>
+        </a>
+      </nav>
+    </div>
+    <div id="mixed-pane-overview" role="tabpanel" aria-labelledby="mixed-tabs-tab-overview" hidden>Mixed overview pane</div>
+    <div id="mixed-pane-details" role="tabpanel" aria-labelledby="mixed-tabs-tab-details" hidden>Mixed details pane</div>
   </div>
 </body>
 </html>

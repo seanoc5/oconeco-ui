@@ -365,3 +365,51 @@ test('Back to a list restored from bfcache returns to full view and re-applies s
   await expect(page.locator('#exit')).toBeHidden();
   await expect(page.locator('#afmode')).toHaveValue('always');
 });
+
+// ---- Focus preservation on Focus Mode enter/exit (oconeco-ui#334) ---------------------------
+
+test('entering Focus Mode moves focus to focus-exit and exiting returns focus to focus-toggle', async ({ page }, testInfo) => {
+  await open(page, testInfo, null, WIDE);
+
+  // Keyboard activation of Focus button -> focus hands off to Exit focus (never drops to <body>).
+  await page.locator('#focus').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#focus')).toBeHidden();
+  await expect(page.locator('#exit')).toBeVisible();
+  await expect(page.locator('#exit')).toBeFocused();
+
+  // Keyboard activation of Exit focus -> focus returns to Focus button.
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#exit')).toBeHidden();
+  await expect(page.locator('#focus')).toBeVisible();
+  await expect(page.locator('#focus')).toBeFocused();
+
+  // Clicking Focus / Exit also hands focus cleanly to the visible counterpart.
+  await page.click('#focus');
+  await expect(page.locator('#exit')).toBeFocused();
+  await page.click('#exit');
+  await expect(page.locator('#focus')).toBeFocused();
+
+  // Ctrl+Shift+\ while focused inside sidebar or details (which become display: none) moves focus to focus-exit.
+  await page.locator('#i1').focus();
+  await page.keyboard.press('Control+Shift+Backslash');
+  await expect(page.locator('#exit')).toBeFocused();
+
+  // Ctrl+Shift+\ while focused on the autofocus selector (hidden on exit) returns focus to focus-toggle.
+  await page.locator('#afmode').focus();
+  await page.keyboard.press('Control+Shift+Backslash');
+  await expect(page.locator('#focus')).toBeFocused();
+
+  // Entering focus mode while editing a visible main-area input leaves focus on that input.
+  await page.locator('#field').focus();
+  await page.keyboard.press('Control+Shift+Backslash');
+  await expect(page.locator('#menu')).toBeHidden();
+  await expect(page.locator('#field')).toBeFocused();
+});
+
+test('auto-focus on data-frame-focus-on="work" keeps focus in the editor input', async ({ page }, testInfo) => {
+  await open(page, testInfo, null, NARROW);
+  await page.locator('#work-input').focus();
+  await expect(page.locator('#menu')).toBeHidden();
+  await expect(page.locator('#work-input')).toBeFocused();
+});

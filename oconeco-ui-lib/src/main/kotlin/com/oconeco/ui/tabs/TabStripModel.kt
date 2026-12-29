@@ -21,7 +21,12 @@ enum class TabStripVariant(val key: String) {
  *   in-DOM `[role="tabpanel"]` elements via [panelId] (`aria-controls`) or `data-tab-panel="<key>"`.
  * - **HTMX-switched** ([hxGet] set): `<button type="button" role="tab" hx-get="...">` swapping [hxTarget] (or
  *   [TabStripModel.hxTarget]) while `tabs.js` updates active state, `?tab=<key>` URL query param, and saved prefs.
- * - **Link-based** ([href] set, [hxGet] null): `<a role="tab" href="...">` for full-page tab routes.
+ * - **Link-based** ([href] set, [hxGet] null): plain `<a href="...">` navigation link (no `role="tab"`,
+ *   `aria-selected`, or roving `tabindex`) with `aria-current="page"` on the active link for full-page routes.
+ *   A strip made solely of links renders as `<nav id="${id}" data-oconeco-tabs>` (wrapped in `<div id="${id}-bar">`
+ *   when `stripAside` adds an aside slot); a mixed strip combining button tabs and links renders an outer
+ *   `<div id="${id}-bar">` containing `<div id="${id}" role="tablist" data-oconeco-tabs>` for the button tabs and a
+ *   sibling `<nav id="${id}-nav" data-oconeco-tabs>` for the links so `role="tablist"` only owns `role="tab"` items.
  *
  * Tooltips use native `popover` hover cards via [helpText] (escaped plain text) or [helpHtml] (structured HTML built
  * with [com.oconeco.ui.table.HoverCardHtml.of]), wired by `hover-card.js` — never `title=`.
@@ -51,6 +56,10 @@ data class TabItem @JvmOverloads constructor(
 
     val hasHelp: Boolean
         get() = !helpHtml.isNullOrBlank() || !helpText.isNullOrBlank()
+
+    /** ARIA role for this tab's help hover card: `"group"` when [helpHtml] holds links/controls, else `"tooltip"` (`oconeco-ui#334`). */
+    val helpRole: String
+        get() = com.oconeco.ui.table.HoverCardHtml.roleFor(helpHtml)
 
     val isHtmx: Boolean
         get() = !hxGet.isNullOrBlank()
@@ -91,12 +100,24 @@ data class TabStripModel @JvmOverloads constructor(
     val effectiveParamName: String?
         get() = paramName?.trim()?.takeIf { it.isNotEmpty() }
 
+    /** True when every item is a full-page navigation link ([TabItem.isLink]); renders as `<nav>` with `aria-current="page"` (`oconeco-ui#334`). */
+    val isNavStrip: Boolean
+        get() = items.all { it.isLink }
+
+    val hasLinkItems: Boolean
+        get() = items.any { it.isLink }
+
+    val hasTabItems: Boolean
+        get() = items.any { !it.isLink }
+
     private val cleanActiveKey: String? = activeKey?.trim()?.takeIf { it.isNotEmpty() }
 
     private val focusOwnerKey: String? = run {
-        val visibleEnabled = items.filter { !it.disabled && !it.hidden }
-        visibleEnabled.firstOrNull { cleanActiveKey != null && it.key == cleanActiveKey }?.key
-            ?: visibleEnabled.firstOrNull()?.key
+        // Only button tabs live inside role="tablist"; keep one visible enabled button tab
+        // reachable via tabindex="0" even when a link item in a mixed strip is active.
+        val visibleEnabledTabs = items.filter { !it.isLink && !it.disabled && !it.hidden }
+        visibleEnabledTabs.firstOrNull { cleanActiveKey != null && it.key == cleanActiveKey }?.key
+            ?: visibleEnabledTabs.firstOrNull()?.key
     }
 
     fun isActive(item: TabItem): Boolean =

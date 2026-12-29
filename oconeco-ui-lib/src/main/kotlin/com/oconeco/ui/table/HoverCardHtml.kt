@@ -92,6 +92,25 @@ object HoverCardHtml {
         }
     }
 
+    private val INTERACTIVE_TAG =
+        Regex("""<\s*(?:a\b[^>]*\bhref\s*=|button\b|input\b|select\b|textarea\b)""", RegexOption.IGNORE_CASE)
+
+    /**
+     * True when [html] contains an interactive descendant (`<a href=...>`, `<button>`, `<input>`,
+     * `<select>`, `<textarea>`). Hover cards with interactive elements must not use `role="tooltip"`
+     * (screen readers flatten tooltip content to plain text); use `role="group"` instead (`oconeco-ui#334`).
+     */
+    @JvmStatic
+    fun hasInteractiveContent(html: String?): Boolean =
+        !html.isNullOrBlank() && INTERACTIVE_TAG.containsMatchIn(html)
+
+    /**
+     * Returns `"group"` when [html] contains interactive elements (`<a href=...>`, `<button>`, etc.),
+     * otherwise `"tooltip"` (`oconeco-ui#334`).
+     */
+    @JvmStatic
+    fun roleFor(html: String?): String = if (hasInteractiveContent(html)) "group" else "tooltip"
+
     private fun isSafeHref(href: String): Boolean =
         href.startsWith("/") || href.startsWith("#") ||
             href.startsWith("http://", ignoreCase = true) ||

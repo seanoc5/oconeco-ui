@@ -100,7 +100,11 @@ data class TableColumn(
      * When non-null, takes precedence over plain-text [title].
      */
     val helpHtml: String? = null,
-)
+) {
+    /** ARIA role for this column's header hover card: `"group"` when [helpHtml] holds links/controls, else `"tooltip"` (`oconeco-ui#334`). */
+    val helpRole: String
+        get() = HoverCardHtml.roleFor(helpHtml)
+}
 
 /**
  * One row of the column chooser (issue #1283): every non-primary column, in declared order,
@@ -204,10 +208,12 @@ data class Cell(
             val escaped = HtmlUtils.htmlEscape(text)
             if (!hoverHtml.isNullOrBlank()) {
                 val id = nextCardId()
+                val role = HoverCardHtml.roleFor(hoverHtml)
+                val ariaLabel = if (role == "group") " aria-label=\"$escaped\"" else ""
                 return html(
                     "<span class=\"$classes\" tabindex=\"0\" data-hover-card-trigger=\"$id\" aria-describedby=\"$id\">$escaped</span>" +
                         "<div id=\"$id\" class=\"hidden fixed z-50 max-w-sm rounded-md border border-line-strong bg-surface px-3 py-2 text-left text-xs font-normal normal-case text-ink shadow-lg whitespace-normal break-words\" " +
-                        "popover=\"auto\" role=\"tooltip\">$hoverHtml</div>"
+                        "popover=\"auto\" role=\"$role\"$ariaLabel>$hoverHtml</div>"
                 )
             }
             if (!title.isNullOrBlank()) {
@@ -1162,6 +1168,10 @@ data class TableModel(
             oneLineRows -> "inline"
             else -> null
         }
+
+    /** ARIA role for the primary column's header hover card: `"group"` when [primaryColumnHelpHtml] holds links/controls, else `"tooltip"` (`oconeco-ui#334`). */
+    val primaryColumnHelpRole: String
+        get() = HoverCardHtml.roleFor(primaryColumnHelpHtml)
 
     /**
      * The primary column's `<th>` width in one-line mode: [primaryColumnWidthPercent] if set, else

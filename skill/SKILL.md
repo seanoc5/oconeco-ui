@@ -388,7 +388,10 @@ reference pages):
   and clickable inactive tabs use full `text-ink` — never `bg-surface` vs `bg-surface-2` + a thin
   border hairline, and never `text-ink-muted` on clickable tabs. Multi-tab pages support `?tab=<key>`
   (shareable URL deep-link) which always wins over the viewer's server-side remembered last tab on load
-  (P7), with `role="tablist"`/`role="tab"`/`aria-selected` and `←`/`→` keyboard navigation.
+  (P7); in-page button strips use `role="tablist"`/`role="tab"`/`aria-selected` with `←`/`→` roving-tabindex
+  navigation, while full-page link strips render `<nav data-oconeco-tabs>` with plain links and
+  `aria-current="page"` (mixed strips wrap a `role="tablist"` for buttons and a sibling `<nav>` for links
+  inside `<div id="...-bar">`).
 - **Fact grid uses the width:** 2–4 pairs per row, only the label column tinted, no coloured
   box around the grid. **Delete** is the quiet last action in the header band (muted `--bad`
   glyph or ghost button, Undo toast), never a filled red button at the foot of the page.

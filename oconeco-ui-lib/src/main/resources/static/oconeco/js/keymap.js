@@ -340,16 +340,16 @@
     }
 
     function buildOverlay() {
-        var overlay = document.createElement('div');
+        var overlay = document.createElement('dialog');
         overlay.id = 'keymap-help-overlay';
-        overlay.className = 'hidden fixed inset-0 z-[70] bg-black/40 items-start justify-center pt-24 px-4';
+        overlay.setAttribute('aria-labelledby', 'keymap-help-title');
+        overlay.className = 'p-0 m-auto mt-24 w-full max-w-lg bg-surface text-ink rounded-xl shadow-2xl border border-line-strong backdrop:bg-black/40';
         overlay.innerHTML =
-            '<div role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" tabindex="-1" ' +
-            'class="outline-none w-full max-w-lg bg-surface rounded-xl shadow-2xl overflow-hidden max-h-[70vh] flex flex-col">' +
+            '<div class="max-h-[70vh] flex flex-col overflow-hidden rounded-xl">' +
             '  <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-hairline">' +
-            '    <h2 class="text-sm font-semibold text-ink">Keyboard shortcuts</h2>' +
-            '    <button id="keymap-help-close" type="button" class="text-ink-muted hover:text-ink p-1 rounded hover:bg-row-hover">' +
-            '      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>' +
+            '    <h2 id="keymap-help-title" class="text-base font-bold text-ink">Keyboard shortcuts</h2>' +
+            '    <button id="keymap-help-close" type="button" aria-label="Close" class="text-ink-muted hover:text-ink p-1 rounded hover:bg-row-hover">' +
+            '      <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>' +
             '    </button>' +
             '  </div>' +
             '  <div id="keymap-help-body" class="flex-1 overflow-y-auto px-4 py-3 space-y-4 text-sm"></div>' +
@@ -359,41 +359,38 @@
             '  </div>' : '') +
             '</div>';
         overlay.addEventListener('click', function (event) {
-            if (event.target === overlay) {
+            if (event.target !== overlay) {
+                return;
+            }
+            var rect = overlay.getBoundingClientRect();
+            var inside = rect.width > 0 && rect.height > 0 &&
+                event.clientX >= rect.left && event.clientX <= rect.right &&
+                event.clientY >= rect.top && event.clientY <= rect.bottom;
+            if (!inside) {
                 hideOverlay();
             }
         });
-        // A plain div is not a native <dialog>, so keep Tab inside it ourselves (issue #955).
-        overlay.addEventListener('keydown', trapOverlayTab);
+        // Handle Escape inside the modal <dialog> before it reaches window's keymap.escape
+        // listener so closing this help dialog never also pops an outer layer (e.g. an expanded
+        // table row, oconeco-ui#331/#334).
+        overlay.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                hideOverlay();
+            }
+        });
+        overlay.addEventListener('cancel', function (event) {
+            event.preventDefault();
+            hideOverlay();
+        });
+        overlay.addEventListener('close', function () {
+            if (overlayOpen) {
+                finishHideOverlay();
+            }
+        });
         document.body.appendChild(overlay);
         overlay.querySelector('#keymap-help-close').addEventListener('click', hideOverlay);
         return overlay;
-    }
-
-    function overlayFocusables() {
-        return Array.prototype.slice.call(overlayEl.querySelectorAll('a[href], button:not([disabled])'));
-    }
-
-    function trapOverlayTab(event) {
-        if (event.key !== 'Tab') {
-            return;
-        }
-        var items = overlayFocusables();
-        var panel = overlayEl.firstChild;
-        var active = document.activeElement;
-        event.preventDefault();
-        if (!items.length) {
-            panel.focus();
-            return;
-        }
-        var idx = items.indexOf(active);
-        var next;
-        if (event.shiftKey) {
-            next = idx > 0 ? items[idx - 1] : items[items.length - 1];
-        } else {
-            next = idx >= 0 && idx < items.length - 1 ? items[idx + 1] : items[0];
-        }
-        next.focus();
     }
 
     function renderOverlayContent() {
@@ -439,22 +436,30 @@
     function showOverlay() {
         ensureOverlay();
         renderOverlayContent();
-        overlayEl.classList.remove('hidden');
-        overlayEl.classList.add('flex');
-        overlayOpen = true;
-        pushLayer('keymap.overlay', hideOverlay);
-        // Move focus into the dialog, remembering where it was so closing can put it back.
+        // Record return-focus target before showModal() moves focus into the dialog.
         if (!overlayReturnFocus) {
             overlayReturnFocus = document.activeElement;
         }
-        overlayEl.firstChild.focus();
+        if (!overlayEl.open) {
+            if (typeof overlayEl.showModal === 'function') {
+                try {
+                    overlayEl.showModal();
+                } catch (e) {
+                    overlayEl.setAttribute('open', '');
+                }
+            } else {
+                overlayEl.setAttribute('open', '');
+            }
+        }
+        overlayOpen = true;
+        pushLayer('keymap.overlay', hideOverlay);
+        var closeBtn = overlayEl.querySelector('#keymap-help-close');
+        if (closeBtn && !overlayEl.contains(document.activeElement)) {
+            closeBtn.focus();
+        }
     }
 
-    function hideOverlay() {
-        if (overlayEl) {
-            overlayEl.classList.add('hidden');
-            overlayEl.classList.remove('flex');
-        }
+    function finishHideOverlay() {
         var wasOpen = overlayOpen;
         overlayOpen = false;
         popLayer('keymap.overlay');
@@ -463,6 +468,21 @@
         if (wasOpen && back && back !== document.body && document.contains(back) && typeof back.focus === 'function') {
             back.focus();
         }
+    }
+
+    function hideOverlay() {
+        if (overlayEl) {
+            if (typeof overlayEl.close === 'function' && overlayEl.open) {
+                try {
+                    overlayEl.close();
+                } catch (e) {
+                    overlayEl.removeAttribute('open');
+                }
+            } else {
+                overlayEl.removeAttribute('open');
+            }
+        }
+        finishHideOverlay();
     }
 
     function toggleOverlay() {
