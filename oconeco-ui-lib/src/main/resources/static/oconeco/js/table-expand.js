@@ -222,22 +222,34 @@
     document.addEventListener('sayt:select', markPickerTouched);
     document.addEventListener('sayt:clear', markPickerTouched);
     // A native form reset restores text fields, checkboxes and selects to their defaults but never
-    // a hidden input (its value IS its default). So put hidden inputs back to the baseline recorded
-    // when the row loaded, then forget the touched flags: the row is genuinely clean again, and a
-    // changed picker id can no longer slip past the Escape guard (issue #356).
+    // a hidden input (its value IS its default). So, for a form inside an expandable table only,
+    // put hidden inputs back to the baseline recorded when the row loaded, then forget the touched
+    // flags: the row is genuinely clean again, and a changed picker id can no longer slip past the
+    // Escape guard (issue #356). Forms outside such tables behave as in the browser. A control inside
+    // the form that belongs to another form (form="...") is left alone, except a picker's display box
+    // whose hidden id was restored here (same .sayt-combobox): the browser skips it, and leaving it
+    // would show one choice beside another's id. It goes back to its default (the saved text after a save).
     document.addEventListener('reset', function (event) {
-        if (!touchedControls || !event.target || !event.target.querySelectorAll) return;
+        var form = event.target;
+        if (!touchedControls || !form || !form.querySelectorAll || !form.closest) return;
         if (event.defaultPrevented) return;
-        event.target.querySelectorAll('input, textarea, select').forEach(function (el) {
+        if (!form.closest('table[data-table-expand]')) return;
+        var restoredPickers = new Set();
+        var controls = form.querySelectorAll('input, textarea, select');
+        controls.forEach(function (el) {
             if (el.type === 'hidden' && hiddenInitials && hiddenInitials.has(el)) {
                 el.value = hiddenInitials.get(el);
+                var box = el.closest('.sayt-combobox');
+                if (box) restoredPickers.add(box);
             }
-            // The browser only resets controls owned by the form being reset. A control inside it
-            // that belongs to another form (form="..." attribute, e.g. a picker's display box) is
-            // skipped, so put it back to its defaults here: after a saved snapshot that is the saved
-            // text, which keeps it in step with the restored hidden id.
-            if (el.form !== event.target && el.type !== 'hidden') restoreDefault(el);
-            touchedControls.delete(el);
+        });
+        controls.forEach(function (el) {
+            if (el.form === form) {
+                touchedControls.delete(el);
+            } else if (el.type !== 'hidden' && restoredPickers.has(el.closest('.sayt-combobox'))) {
+                restoreDefault(el);
+                touchedControls.delete(el);
+            }
         });
     });
 
@@ -346,6 +358,10 @@
         scope.querySelectorAll('input[type="hidden"]').forEach(function (el) {
             if (hiddenInitials) hiddenInitials.set(el, el.value);
             if (touchedControls) touchedControls.delete(el);
+            // Keep a picker's display box matched to its new baseline id, so a later reset
+            // cannot show the old label beside the new id.
+            var box = el.closest('.sayt-combobox');
+            if (box) box.querySelectorAll('.sayt-display').forEach(function (d) { d.defaultValue = d.value; });
         });
         scope.querySelectorAll('[contenteditable]').forEach(function (el) {
             var host = contentEditableHost(el);

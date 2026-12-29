@@ -41,6 +41,7 @@ function detailHtml(id) {
       <input id="sayt-picker-display-${id}" class="sayt-display" type="text" name="q" form="sayt-detached-form" value="Contract Law">
       <button id="sayt-picker-clear-${id}" class="sayt-clear" type="button">Clear</button>
     </div>
+    <input id="other-form-box-${id}" type="text" name="other" form="other-real-form" value="orig">
   </form>
 
   <div data-table-search data-table-search-url="/suggest">
@@ -77,6 +78,13 @@ function pageHtml({ heuresis = false } = {}) {
   </div>
 
   <form id="sayt-detached-form"></form>
+  <form id="other-real-form"></form>
+  <form id="outside-form">
+    <div id="outside-picker" class="sayt-combobox">
+      <input id="outside-val" class="sayt-value" type="hidden" name="conceptId" value="42">
+      <input id="outside-display" class="sayt-display" type="text" name="q" form="sayt-detached-form" value="Contract Law">
+    </div>
+  </form>
 
   <table id="t" data-table-expand="kit" data-table-expand-lazy="true">
     <tbody>
@@ -866,6 +874,43 @@ test.describe('Path 4: Esc in plain inputs inside an expanded lazy row & dirty-r
     await page.locator('#t-row-1').focus();
     await page.keyboard.press('Escape');
     await expect(page.locator('#t-detail-row-1')).toBeHidden();
+  });
+
+  // issue #356 round 6: a form outside any expandable table resets exactly as the browser does.
+  test('reset of a form outside an expandable table leaves the hidden id and the detached box as the browser does', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await page.evaluate(() => {
+      document.getElementById('outside-val').value = '99';
+      document.getElementById('outside-display').value = 'Tax Law';
+      document.getElementById('outside-form').reset();
+    });
+    await expect(page.locator('#outside-val')).toHaveValue('99');
+    await expect(page.locator('#outside-display')).toHaveValue('Tax Law');
+  });
+
+  test('reset of a picker form keeps an edit in a control that belongs to another real form', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+    await page.locator('#other-form-box-1').fill('my edit');
+    await page.evaluate(() => document.getElementById('picker-form-1').reset());
+    await expect(page.locator('#other-form-box-1')).toHaveValue('my edit');
+    await page.locator('#t-row-1').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+  });
+
+  test('saved without a snapshot, then reset, keeps the pair 99 / Tax Law', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+    await page.evaluate(() => {
+      document.getElementById('sayt-picker-val-1').value = '99';
+      document.getElementById('sayt-picker-display-1').value = 'Tax Law';
+      document.getElementById('sayt-picker-1').dispatchEvent(new CustomEvent('sayt:select', { detail: { id: '99' }, bubbles: true }));
+      document.getElementById('picker-form-1').dispatchEvent(new CustomEvent('table-expand:saved', { bubbles: true }));
+      document.getElementById('picker-form-1').reset();
+    });
+    await expect(page.locator('#sayt-picker-val-1')).toHaveValue('99');
+    await expect(page.locator('#sayt-picker-display-1')).toHaveValue('Tax Law');
   });
 
   // issue #356 (comment): after Esc blurs a field, focus returns to the edited row so j continues from it.
