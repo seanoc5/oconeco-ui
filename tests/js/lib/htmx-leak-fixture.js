@@ -39,6 +39,7 @@ const WIDGET_SCRIPTS = [
   'type-chip.js',
   'markdown-lite.js',
   'command-palette.js',
+  'htmx-resilience.js',
 ];
 
 function buildTableRows(gen, rowCount) {
