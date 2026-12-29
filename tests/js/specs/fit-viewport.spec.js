@@ -387,6 +387,101 @@ for (const size of SIZES) {
       expect(afterBothScrolled.winScrollY).toBe(120);
       expect(afterBothScrolled.maxHeight).toBe(before);
     });
+
+    test('dragging a nested panel resize grip within 24px of the outer body corner does not pin, clamp, or save the outer panel (#324)', async ({ page }, testInfo) => {
+      await open(page, testInfo, size);
+      const result = await page.evaluate(() => {
+        window.__saves = [];
+        window.fetch = (u, o) => { window.__saves.push(JSON.parse(o.body)); return Promise.resolve({}); };
+        const m = document.createElement('meta'); m.name = 'oconeco-panel-prefs-url'; m.content = '/p'; document.head.appendChild(m);
+
+        const outer = document.getElementById('outer-grip-body');
+        const inner = document.getElementById('inner-grip-body');
+        const outerRect1 = outer.getBoundingClientRect();
+        const innerRect1 = inner.getBoundingClientRect();
+        const press1 = { x: innerRect1.right - 4, y: innerRect1.bottom - 4 };
+        const distFromOuterCorner = {
+          dx: outerRect1.right - press1.x,
+          dy: outerRect1.bottom - press1.y,
+        };
+
+        // 1. Shrink the nested panel via its bottom-right grip (event.target === inner body).
+        inner.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: press1.x, clientY: press1.y }));
+        const outerHeightDuringShrink = outer.style.height;
+        inner.style.height = '180px';
+        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+        const afterShrink = {
+          outerInlineHeight: outer.style.height,
+          outerFitUser: outer.dataset.fitUser,
+          outerOffsetHeight: outer.offsetHeight,
+          saves: [...window.__saves],
+        };
+
+        // 2. Grow the nested panel back up (dispatching on a child inside inner body to exercise
+        //    closest('[data-panel-body]') traversal); outer must expand with it, not pin or clamp.
+        const innerRect2 = inner.getBoundingClientRect();
+        inner.lastElementChild.dispatchEvent(new PointerEvent('pointerdown', {
+          bubbles: true, clientX: innerRect2.right - 4, clientY: innerRect2.bottom - 4,
+        }));
+        const outerHeightDuringGrow = outer.style.height;
+        inner.style.height = '320px';
+        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+        const afterGrow = {
+          outerInlineHeight: outer.style.height,
+          outerFitUser: outer.dataset.fitUser,
+          outerOffsetHeight: outer.offsetHeight,
+          saves: [...window.__saves],
+        };
+
+        // 3. Dragging the outer body's own resize corner directly still resizes and saves the outer panel.
+        const outerRect3 = outer.getBoundingClientRect();
+        outer.dispatchEvent(new PointerEvent('pointerdown', {
+          bubbles: true, clientX: outerRect3.right - 4, clientY: outerRect3.bottom - 4,
+        }));
+        outer.style.height = '260px';
+        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+        const afterOuterDrag = {
+          outerFitUser: outer.dataset.fitUser,
+          saves: [...window.__saves],
+        };
+
+        return {
+          distFromOuterCorner,
+          outerHeightDuringShrink,
+          afterShrink,
+          outerHeightDuringGrow,
+          afterGrow,
+          afterOuterDrag,
+        };
+      });
+
+      // Precondition: the nested grip press really was inside the outer body's 24x24 handle zone.
+      expect(result.distFromOuterCorner.dx).toBeGreaterThan(0);
+      expect(result.distFromOuterCorner.dx).toBeLessThan(24);
+      expect(result.distFromOuterCorner.dy).toBeGreaterThan(0);
+      expect(result.distFromOuterCorner.dy).toBeLessThan(24);
+
+      expect(result.outerHeightDuringShrink).toBe('');
+      expect(result.afterShrink.outerInlineHeight).toBe('');
+      expect(result.afterShrink.outerFitUser).toBeUndefined();
+      expect(result.afterShrink.saves).toEqual([{ panelId: 'inner-grip', heightPx: 181 }]);
+
+      expect(result.outerHeightDuringGrow).toBe('');
+      expect(result.afterGrow.outerInlineHeight).toBe('');
+      expect(result.afterGrow.outerFitUser).toBeUndefined();
+      expect(result.afterGrow.outerOffsetHeight).toBeGreaterThan(result.afterShrink.outerOffsetHeight + 120);
+      expect(result.afterGrow.saves).toEqual([
+        { panelId: 'inner-grip', heightPx: 181 },
+        { panelId: 'inner-grip', heightPx: 321 },
+      ]);
+
+      expect(result.afterOuterDrag.outerFitUser).toBe('1');
+      expect(result.afterOuterDrag.saves).toEqual([
+        { panelId: 'inner-grip', heightPx: 181 },
+        { panelId: 'inner-grip', heightPx: 321 },
+        { panelId: 'outer-grip', heightPx: 261 },
+      ]);
+    });
   });
 }
 
