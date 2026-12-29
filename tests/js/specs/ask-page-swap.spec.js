@@ -1,7 +1,7 @@
 // A swapped-in Ask page is set up even though its script tag no longer re-initialises globals (oconeco-ui#335):
 // ask-page.js has a load-once guard, so the new [data-ask-page] must be wired through htmx.onLoad.
 const { test, expect } = require('@playwright/test');
-const { fixtureUrl } = require('./helpers');
+const { fixtureUrl, swapIn } = require('./helpers');
 
 let pageErrors;
 test.beforeEach(({ page }) => {
@@ -40,7 +40,7 @@ async function open(page, testInfo) {
 }
 
 // Swaps new main content in (scripts in it are evaluated by htmx, as for a boosted navigation).
-const swap = (page, html) => page.evaluate((h) => { window.htmx.swap('#main', h, { swapStyle: 'innerHTML' }); }, html);
+const swap = (page, html) => swapIn(page, '#main', html);
 
 test('a swapped-in Ask page with its script tag is set up: a follow-up posts once to its own session', async ({ page }, testInfo) => {
   const log = await open(page, testInfo);
