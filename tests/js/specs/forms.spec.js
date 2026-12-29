@@ -478,6 +478,44 @@ test.describe('save status', () => {
     await expectFailThenSaved(page, 'cbw');
   });
 
+  // The wrapper stays put and the swap happens inside it, so the failed input is detached while its wrapper lives on.
+  const innerHtml = (id, name, mode) => `<div id="${id}-in"><input id="${id}-i" name="${name}" hx-patch="/save?mode=${mode}&id=${name}" hx-trigger="change" hx-target="#${id}-in" hx-swap="outerHTML"></div>`;
+
+  test('a 422 that swaps the field inside a wrapper that stays, then a corrected save, reads Saved', async ({ page }) => {
+    let n = 0;
+    await page.route('**/save?mode=ok&id=iv*', (route) => (++n === 1
+      ? route.fulfill({ status: 422, contentType: 'text/html', body: innerHtml('iw', 'iv', 'ok') })
+      : route.fulfill({ contentType: 'text/html', body: innerHtml('iw', 'iv', 'ok') })));
+    // htmx does not swap a 422 by default; the app does (the field is re-rendered with its message)
+    await page.evaluate(() => document.addEventListener('htmx:beforeSwap', (e) => { if (e.detail.xhr.status === 422) e.detail.shouldSwap = true; }));
+    await addWrapper(page, 'iw', innerHtml('iw', 'iv', 'ok'));
+    await page.fill('#iw-i', 'bad');
+    await page.dispatchEvent('#iw-i', 'change');
+    await expect(slot(page, 'iw')).toHaveAttribute('data-state', 'invalid');
+    await expect(slot(page, 'iw')).toContainText('Not saved');
+    await page.fill('#iw-i', 'good');
+    await page.dispatchEvent('#iw-i', 'change');
+    await expect(slot(page, 'iw')).toHaveAttribute('data-state', 'saved');
+  });
+
+  test('a 500, then a sibling save swaps the failed input out, and Retry still ends Saved', async ({ page }) => {
+    let n = 0;
+    await page.route('**/save?mode=ok&id=sb*', (route) => (++n === 1
+      ? route.fulfill({ status: 500, body: 'boom' })
+      : route.fulfill({ contentType: 'text/html', body: '' })));
+    await page.route('**/save?mode=ok&id=sa*', (route) => route.fulfill({ contentType: 'text/html',
+      body: '<div id="sw-b"><input id="sb" name="sb" hx-patch="/save?mode=ok&id=sb" hx-trigger="change" hx-swap="none"></div>' }));
+    await addWrapper(page, 'sw', '<div id="sw-b"><input id="sb" name="sb" hx-patch="/save?mode=ok&id=sb" hx-trigger="change" hx-swap="none"></div>'
+      + '<input id="sa" name="sa" hx-patch="/save?mode=ok&id=sa" hx-trigger="change" hx-target="#sw-b" hx-swap="outerHTML">');
+    await page.dispatchEvent('#sb', 'change');
+    await expect(slot(page, 'sw')).toHaveAttribute('data-state', 'failed');
+    await page.dispatchEvent('#sa', 'change');
+    await expect(page.locator('#sb')).toHaveCount(1);
+    await expect(slot(page, 'sw')).toHaveAttribute('data-state', 'failed');
+    await slot(page, 'sw').getByRole('button', { name: 'Retry' }).click();
+    await expect(slot(page, 'sw')).toHaveAttribute('data-state', 'saved');
+  });
+
   test('a request cancelled by another beforeRequest listener does not leave Saving… stuck', async ({ page }) => {
     await page.evaluate(() => {
       document.addEventListener('htmx:beforeRequest', (e) => { if (e.detail.elt.id === 'name') e.preventDefault(); });

@@ -127,6 +127,13 @@
         var replaced = st.failures.get(elt);
         st.count++;
         st.failures.delete(elt); // this request replaces that element's earlier failure (Retry, or a new edit)
+        // A swap may have replaced the field that failed with a fresh one: that failure belongs to this field too.
+        var name = elt.getAttribute('name');
+        st.failures.forEach(function (f, key) {
+            if (key.isConnected) return;
+            var fname = key.getAttribute('name');
+            if (!fname || fname === name) st.failures.delete(key);
+        });
         set(slotIn(wrapper), 'saving');
         // Finish exactly once. The event normally bubbles to the document, but when the swap has already detached
         // `elt` htmx may fire it elsewhere, so we listen on `elt` directly AND look the request up by its xhr.
