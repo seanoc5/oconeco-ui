@@ -1,0 +1,536 @@
+// Unit & git-diff ratchet tests for tests/templates/check.mjs (oconeco-ui#265, C8):
+//   - all 5 addendum AST/JS rules (6 rule IDs): no-title-attr, no-thyme-if-replace-combo,
+//     a11y-button-name, no-interactive-in-tooltip, no-native-confirm, no-literal-colour;
+//   - inline `<!-- ui-lint-ignore: <rule> <reason> -->` and JS `// ui-lint-ignore:` markers;
+//   - `--allowlist <file>` (path globs and per-rule allowlist entries);
+//   - `--base <git-ref>` diff-scoped ratcheting (catches newly added lines, ignores untouched
+//     legacy violations, handles untracked files, multi-line tags, and `--files`).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { lintSourceEntries, LITERAL_COLOUR_RE } from './check.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const checkScript = join(here, 'check.mjs');
+const repoRoot = join(here, '..', '..');
+
+function runCheck(args, cwd = here) {
+  return spawnSync(process.execPath, [checkScript, ...args], { encoding: 'utf8', cwd });
+}
+
+function withTempDir(fn) {
+  const dir = mkdtempSync(join(tmpdir(), 'oc-ui-ratchet-'));
+  try {
+    return fn(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function git(dir, args) {
+  return execFileSync('git', args, {
+    cwd: dir,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: 'Test',
+      GIT_AUTHOR_EMAIL: 'test@example.com',
+      GIT_COMMITTER_NAME: 'Test',
+      GIT_COMMITTER_EMAIL: 'test@example.com',
+    },
+  });
+}
+
+test('no-title-attr: flags title=/th:title=/th:attr title= while sparing <title>, <abbr>, and data-title', () => {
+  const html = `<!DOCTYPE html>
+<html>
+  <head><title>Page Title</title></head>
+  <body>
+    <abbr title="Universal Unique Identifier">UUID</abbr>
+    <abbr th:title="\${full}">ID</abbr>
+    <svg><title>Icon title</title><path d="M0 0"/></svg>
+    <div data-title="ok" th:attr="data-title=\${x}">ok</div>
+    <span title="Bad native tooltip">Hover</span>
+    <button type="button" th:title="\${row.tip}">Open</button>
+    <a th:attr="title=\${x},data-id=\${y}" href="/x">Link</a>
+  </body>
+</html>`;
+  const hits = lintSourceEntries(html, 'sample.html').filter((v) => v.rule === 'no-title-attr');
+  assert.deepEqual(
+    hits.map((h) => h.line),
+    [9, 10, 11],
+  );
+  assert.match(hits[0].message, /hover-card/);
+});
+
+test('no-thyme-if-replace-combo: flags th:if/th:unless + th:replace on same tag, allows split or th:insert', () => {
+  const html = `
+<th:block th:if="\${meta != null}">
+  <div th:replace="~{oconeco/hover-card :: card(\${meta})}"></div>
+</th:block>
+<th:block th:if="\${empty}" th:insert="~{oconeco/empty :: empty('None', null, null, null, null, null)}"></th:block>
+<th:block th:if="\${meta != null}" th:replace="~{oconeco/hover-card :: card(\${meta})}"></th:block>
+<div
+  th:unless="\${hidden}"
+  th:replace="~{frag :: body}"></div>
+`;
+  const hits = lintSourceEntries(html, 'sample.html').filter((v) => v.rule === 'no-thyme-if-replace-combo');
+  assert.deepEqual(
+    hits.map((h) => h.line),
+    [6, 7],
+  );
+  assert.equal(hits[1].spanStart, 7);
+  assert.equal(hits[1].spanEnd, 9);
+});
+
+test('a11y-button-name: catches unnamed icon buttons and accepts text, aria-label, labelledby, sr-only, th:text', () => {
+  const html = `
+<button type="button">Save</button>
+<button type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M0 0"/></svg></button>
+<button type="button" th:aria-label="\${label}"><svg viewBox="0 0 24 24"/></svg></button>
+<button type="button" aria-labelledby="hdr-1"><svg viewBox="0 0 24 24"/></svg></button>
+<button type="button" th:attr="aria-label='Delete ' + \${name}">&times;</button>
+<button type="button"><svg aria-hidden="true"></svg><span class="sr-only">Delete</span></button>
+<button type="button" th:text="\${btnLabel}"></button>
+<button type="button"><svg><title>Expand row</title></svg></button>
+<button type="button" th:replace="~{oconeco/button :: primary('Go')}"></button>
+<button type="button"><svg viewBox="0 0 24 24"><path d="M6 18L18 6"/></svg></button>
+<button type="button">&times;</button>
+<button type="button" aria-label=""><svg viewBox="0 0 24 24"></svg></button>
+<button type="button"><span aria-hidden="true">Close</span></button>
+`;
+  const hits = lintSourceEntries(html, 'sample.html').filter((v) => v.rule === 'a11y-button-name');
+  assert.deepEqual(
+    hits.map((h) => h.line),
+    [11, 12, 13, 14],
+  );
+});
+
+test('no-interactive-in-tooltip: catches links/buttons/inputs inside role="tooltip", allows role="group"', () => {
+  const html = `
+<div popover="auto" role="tooltip">
+  <p>Plain <strong>formatted</strong> help with <kbd>i</kbd>.</p>
+  <input type="hidden" name="x" value="1">
+</div>
+<div popover="auto" role="group" aria-label="Details">
+  <a href="/docs">More</a>
+  <button type="button">Copy</button>
+</div>
+<div popover="auto" role="tooltip">
+  <p>Panel help</p>
+  <a th:href="\${help.moreHref}">More</a>
+  <button type="button">Copy</button>
+</div>
+`;
+  const hits = lintSourceEntries(html, 'sample.html').filter((v) => v.rule === 'no-interactive-in-tooltip');
+  assert.deepEqual(
+    hits.map((h) => h.line),
+    [12, 13],
+  );
+  assert.match(hits[0].message, /role="group"/);
+});
+
+test('no-native-confirm: catches hx-confirm, inline handlers, <script>, and .js confirm/alert', () => {
+  const html = `
+<button type="button" hx-delete="/x" hx-confirm="Delete?">Delete</button>
+<button type="button" data-hx-confirm="Sure?">Remove</button>
+<button type="button" th:hx-confirm="\${msg}">Purge</button>
+<button type="button" th:attr="hx-confirm='Really?'">Drop</button>
+<button type="button" onclick="return confirm('Delete?')">Old delete</button>
+<button type="button" onclick="window.alert('Done')">Notify</button>
+<button type="button" onclick="dialog.confirm('Safe custom dialog')">Custom</button>
+<script>
+  // window.confirm('commented out is fine');
+  window.confirm('Inline script confirm');
+  window.alert('Inline script alert');
+</script>
+`;
+  const htmlHits = lintSourceEntries(html, 'sample.html').filter((v) => v.rule === 'no-native-confirm');
+  assert.deepEqual(
+    htmlHits.map((h) => h.line),
+    [2, 3, 4, 5, 6, 7, 11, 12],
+  );
+
+  const js = `
+// window.confirm('ignored comment');
+/* window.alert('ignored block comment'); */
+const ok = dialog.confirm('ok');
+if (window.confirm('really?')) {
+  window.alert('done');
+}
+el.setAttribute('hx-confirm', 'Are you sure?');
+`;
+  const jsHits = lintSourceEntries(js, 'app.js').filter((v) => v.rule === 'no-native-confirm');
+  assert.deepEqual(
+    jsHits.map((h) => h.line),
+    [5, 6, 8],
+  );
+});
+
+test('no-native-confirm: catches bare confirm()/alert() in .js and inline <script> while sparing methods, definitions, comments, and strings', () => {
+  const html = `<script>
+  // confirm('commented out')
+  /* alert('block comment') */
+  const s1 = "confirm('in double quotes')";
+  const s2 = 'alert("in single quotes")';
+  const s3 = \`template confirm('nope') alert('nope')\`;
+  dialog.confirm('custom dialog');
+  toast.alert('custom toast');
+  function confirm(msg) { return msg; }
+  const helper = { confirm(msg) { return true; }, alert(msg) { return msg; } };
+  class Modal { confirm(msg) { return true; } async alert(msg) { return msg; } }
+  // ui-lint-ignore: no-native-confirm local helper shadowed in script
+  confirm('allowed via ignore');
+  if (confirm('Delete?')) go();
+  alert('Saved');
+  const t = \`status=\${confirm('Template expr')}\`;
+</script>`;
+  const htmlHits = lintSourceEntries(html, 'inline.html').filter((v) => v.rule === 'no-native-confirm');
+  assert.deepEqual(
+    htmlHits.map((h) => h.line),
+    [14, 15, 16],
+  );
+
+  const js = `// confirm('line comment'); alert('line comment');
+/* confirm('block comment');
+   alert('block comment'); */
+const str1 = "confirm('double') window.alert('double')";
+const str2 = 'alert("single")';
+const str3 = \`template text confirm('nope') alert('nope')\`;
+const re = /confirm\\(|alert\\(/;
+dialog.confirm('method call');
+toast?.alert('optional method call');
+dialog
+  .confirm('multiline method call');
+this.alert('this method');
+foo.window.confirm('nested property named window');
+function confirm(msg) { return msg; }
+async function alert(msg) { return msg; }
+function* confirm(msg) { yield msg; }
+const namedExpr = function alert(msg) { return msg; };
+const api = {
+  confirm(msg) { return true; },
+  async alert(msg) { return msg; },
+  *confirm(msg) { yield msg; },
+  get alert() { return null; },
+  set confirm(v) {},
+};
+class Dialog {
+  confirm(msg, opts = { ok: 'Yes' }) { return opts; }
+  static alert(msg) { return msg; }
+  async confirm(msg) { return true; }
+  #alert(msg) { return msg; }
+  confirm(msg)
+  {
+    return msg;
+  }
+}
+// ui-lint-ignore: no-native-confirm file-local confirm helper
+confirm('documented local helper');
+if (confirm('Delete?')) go();
+alert('Done');
+confirm?.('Optional call');
+const ok = cond ? confirm('a') : alert('b');
+const templ = \`val=\${alert('Inside template')}\`;
+const obj = { ok: confirm('Property value') };
+window.confirm('Qualified');
+globalThis.alert('Global');
+self.confirm('Self');
+`;
+  const jsHits = lintSourceEntries(js, 'bare.js').filter((v) => v.rule === 'no-native-confirm');
+  assert.deepEqual(
+    jsHits.map((h) => h.line),
+    [37, 38, 39, 40, 40, 41, 42, 43, 44, 45],
+  );
+});
+
+test('no-literal-colour: matches NoLiteralPaletteClassesTest.kt parity in HTML and JS, plus dark:* in class attrs', () => {
+  for (const bad of [
+    'bg-green-600',
+    'hover:bg-gray-50',
+    'text-white',
+    'bg-white',
+    'border-red-700',
+    'dark:bg-slate-900',
+    'bg-white/20',
+    'border-t-gray-200',
+    'ring-offset-white',
+    '!bg-indigo-600',
+  ]) {
+    LITERAL_COLOUR_RE.lastIndex = 0;
+    assert.ok(LITERAL_COLOUR_RE.test(`class="x ${bad} y"`), `should flag ${bad}`);
+  }
+
+  for (const ok of [
+    'bg-surface',
+    'text-ink-muted',
+    'bg-black/40',
+    'border-line',
+    'bg-ok-soft',
+    'text-accent-ink',
+    'hover:bg-ink/10',
+  ]) {
+    LITERAL_COLOUR_RE.lastIndex = 0;
+    assert.ok(!LITERAL_COLOUR_RE.test(`class="x ${ok} y"`), `should allow ${ok}`);
+  }
+
+  const html = `
+<div class="bg-surface text-ink border-line bg-black/40" data-slug="bg-white-paper">
+  <p>Never use bg-white or text-gray-700 in templates.</p>
+  <span class="bg-white text-gray-700">Bad literal</span>
+  <span th:classappend="\${on} ? 'bg-indigo-600' : 'bg-surface'">Expr</span>
+  <span class="dark:bg-surface">Dark variant</span>
+  <span class="dark:bg-slate-900">Dark literal (reported once)</span>
+</div>
+`;
+  const htmlHits = lintSourceEntries(html, 'sample.html').filter((v) => v.rule === 'no-literal-colour');
+  assert.deepEqual(
+    htmlHits.map((h) => h.line),
+    [4, 4, 5, 6, 7],
+  );
+
+  const js = `
+// Previously used bg-white and text-gray-500
+const url = 'https://example.com/bg-surface';
+const scrim = 'fixed inset-0 bg-black/40';
+el.className = 'bg-surface text-red-700';
+`;
+  const jsHits = lintSourceEntries(js, 'widget.js').filter((v) => v.rule === 'no-literal-colour');
+  assert.deepEqual(
+    jsHits.map((h) => h.line),
+    [5],
+  );
+});
+
+test('inline ui-lint-ignore markers honor reasoned ignores and reject empty reasons', () => {
+  const html = `
+<!-- ui-lint-ignore: no-title-attr iframe requires native title for screen readers -->
+<iframe title="Preview" src="/preview"></iframe>
+<span title="Same-line opt-out">x</span> <!-- ui-lint-ignore: no-title-attr legacy print fallback -->
+<!-- ui-lint-ignore: no-title-attr -->
+<span title="Missing reason">y</span>
+<!-- ui-lint-ignore: no-title-attr, no-literal-colour third-party embed -->
+<div
+  class="bg-white"
+  title="Multi-line element">embed</div>
+`;
+  const hits = lintSourceEntries(html, 'sample.html');
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].line, 6);
+  assert.equal(hits[0].rule, 'no-title-attr');
+  assert.match(hits[0].message, /ui-lint-ignore needs a reason/);
+
+  const js = `
+const a = 'bg-white'; // ui-lint-ignore: no-literal-colour canvas export backdrop
+// ui-lint-ignore: no-native-confirm
+window.alert('missing reason');
+`;
+  const jsHits = lintSourceEntries(js, 'sample.js');
+  assert.equal(jsHits.length, 1);
+  assert.equal(jsHits[0].line, 4);
+  assert.match(jsHits[0].message, /ui-lint-ignore needs a reason/);
+});
+
+test('--allowlist supports full-path globs and per-rule entries', () => {
+  withTempDir((dir) => {
+    mkdirSync(join(dir, 'templates', 'legacy'), { recursive: true });
+    writeFileSync(join(dir, 'templates', 'legacy', 'old.html'), '<span title="old" class="bg-white">old</span>\n');
+    writeFileSync(
+      join(dir, 'templates', 'partial.html'),
+      '<span class="bg-white">literal</span>\n<span title="tip">tip</span>\n',
+    );
+    writeFileSync(
+      join(dir, 'allowlist.txt'),
+      [
+        '# Legacy directory skipped entirely',
+        'templates/legacy/**',
+        '# Partial file allows literal colour only',
+        'templates/partial.html:no-literal-colour',
+      ].join('\n'),
+    );
+
+    const r = runCheck(['--allowlist', 'allowlist.txt', 'templates'], dir);
+    assert.equal(r.status, 1);
+    const lines = r.stdout.trim().split('\n');
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], /^templates\/partial\.html:2: \[no-title-attr\]/);
+  });
+});
+
+test('--base diff-scoped ratchet catches added violations and ignores untouched legacy lines', () => {
+  withTempDir((dir) => {
+    git(dir, ['init', '-b', 'main']);
+    mkdirSync(join(dir, 'templates'), { recursive: true });
+    mkdirSync(join(dir, 'js'), { recursive: true });
+
+    const legacyHtml = [
+      '<section>',
+      '  <span title="Legacy title">old</span>',
+      '  <th:block th:if="${a}" th:replace="~{frag :: x}"></th:block>',
+      '  <button type="button"><svg></svg></button>',
+      '  <div role="tooltip"><a href="/old">Old link</a></div>',
+      '  <button type="button" hx-confirm="Old?">Old delete</button>',
+      '  <div class="bg-white text-gray-700">Old card</div>',
+      '  <p>Clean line</p>',
+      '</section>',
+      '',
+    ].join('\n');
+    writeFileSync(join(dir, 'templates', 'page.html'), legacyHtml);
+    writeFileSync(join(dir, 'js', 'legacy.js'), "if (window.confirm('legacy')) {}\n");
+
+    git(dir, ['add', '.']);
+    git(dir, ['commit', '-m', 'base with legacy debt']);
+
+    // 1. Touching only a clean line in a legacy-debt file passes `--base main`
+    writeFileSync(join(dir, 'templates', 'page.html'), legacyHtml.replace('<p>Clean line</p>', '<p class="text-ink">Updated clean line</p>'));
+    const cleanRun = runCheck(['--base', 'main', 'templates', 'js'], dir);
+    assert.equal(cleanRun.status, 0, cleanRun.stdout + cleanRun.stderr);
+    assert.equal(cleanRun.stdout, '');
+
+    // 2. Adding new violations on new lines fails ONLY on those new lines
+    const withNewViolations = legacyHtml.replace(
+      '</section>',
+      [
+        '  <span title="New title">new</span>',
+        '  <div class="text-red-700">new colour</div>',
+        '  <!-- ui-lint-ignore: no-title-attr documented exception -->',
+        '  <iframe title="Allowed iframe" src="/f"></iframe>',
+        '</section>',
+      ].join('\n'),
+    );
+    writeFileSync(join(dir, 'templates', 'page.html'), withNewViolations);
+    writeFileSync(
+      join(dir, 'js', 'legacy.js'),
+      "if (window.confirm('legacy')) {}\nwindow.alert('new alert');\n",
+    );
+
+    const failRun = runCheck(['--base', 'main', '--files', 'templates', 'js'], dir);
+    assert.equal(failRun.status, 1);
+    const lines = failRun.stdout.trim().split('\n');
+    assert.equal(lines.length, 3, failRun.stdout);
+    assert.match(lines[0], /^js\/legacy\.js:2: \[no-native-confirm\]/);
+    assert.match(lines[1], /^templates\/page\.html:9: \[no-title-attr\]/);
+    assert.match(lines[2], /^templates\/page\.html:10: \[no-literal-colour\]/);
+
+    // 3. Untracked new template file is also caught in --base mode
+    writeFileSync(join(dir, 'templates', 'brand-new.html'), '<button type="button"><svg></svg></button>\n');
+    const untrackedRun = runCheck(['--base', 'main', 'templates'], dir);
+    assert.equal(untrackedRun.status, 1);
+    assert.match(untrackedRun.stdout, /templates\/brand-new\.html:1: \[a11y-button-name\]/);
+
+    // 4. Branch behind main: upstream commits on main are not blamed on the feature branch (merge-base)
+    rmSync(join(dir, 'templates', 'brand-new.html'));
+    writeFileSync(join(dir, 'templates', 'page.html'), legacyHtml);
+    writeFileSync(join(dir, 'js', 'legacy.js'), "if (window.confirm('legacy')) {}\n");
+    git(dir, ['checkout', '-q', '-b', 'feature']);
+    writeFileSync(join(dir, 'templates', 'clean-feature.html'), '<p class="text-ink">Clean feature</p>\n');
+    git(dir, ['add', 'templates/clean-feature.html']);
+    git(dir, ['commit', '-m', 'clean feature commit']);
+
+    git(dir, ['checkout', '-q', 'main']);
+    writeFileSync(join(dir, 'templates', 'upstream.html'), '<span title="upstream bad">u</span>\n');
+    git(dir, ['add', 'templates/upstream.html']);
+    git(dir, ['commit', '-m', 'upstream commit after fork']);
+
+    git(dir, ['checkout', '-q', 'feature']);
+    const behindRun = runCheck(['--base', 'main', 'templates'], dir);
+    assert.equal(behindRun.status, 0, behindRun.stdout + behindRun.stderr);
+  });
+});
+
+test('--base diff-scoped ratchet ignores user git diff config (noprefix, mnemonicPrefix, external diff, color, interHunkContext)', () => {
+  withTempDir((dir) => {
+    git(dir, ['init', '-b', 'main']);
+    mkdirSync(join(dir, 'templates'), { recursive: true });
+    mkdirSync(join(dir, 'js'), { recursive: true });
+
+    const baseHtml = [
+      '<section>',
+      '  <p>Top line</p>',
+      '  <span title="Untouched legacy title">legacy</span>',
+      '  <p>Bottom line</p>',
+      '</section>',
+      '',
+    ].join('\n');
+    writeFileSync(join(dir, 'templates', 'page.html'), baseHtml);
+    writeFileSync(join(dir, 'js', 'app.js'), "const clean = true;\n");
+
+    git(dir, ['add', '.']);
+    git(dir, ['commit', '-m', 'base commit']);
+
+    // Edit lines 2 and 4 (surrounding untouched legacy line 3) + add new JS violation
+    const editedHtml = [
+      '<section>',
+      '  <p class="text-ink">Top line edited</p>',
+      '  <span title="Untouched legacy title">legacy</span>',
+      '  <span title="New violation">new</span>',
+      '</section>',
+      '',
+    ].join('\n');
+    writeFileSync(join(dir, 'templates', 'page.html'), editedHtml);
+    writeFileSync(join(dir, 'js', 'app.js'), "const clean = true;\nwindow.alert('new');\n");
+
+    const assertDetectsBothNewViolations = (label) => {
+      const res = runCheck(['--base', 'main', 'templates', 'js'], dir);
+      assert.equal(res.status, 1, `${label}: expected exit 1, got ${res.status}\nstdout=${res.stdout}\nstderr=${res.stderr}`);
+      const lines = res.stdout.trim().split('\n');
+      assert.deepEqual(
+        lines.map((l) => l.split(': ').slice(0, 1)[0]),
+        ['js/app.js:2', 'templates/page.html:4'],
+        `${label}: unexpected violations:\n${res.stdout}`,
+      );
+    };
+
+    // 1. diff.noprefix=true
+    git(dir, ['config', 'diff.noprefix', 'true']);
+    assertDetectsBothNewViolations('diff.noprefix=true');
+    git(dir, ['config', '--unset', 'diff.noprefix']);
+
+    // 2. diff.mnemonicPrefix=true
+    git(dir, ['config', 'diff.mnemonicPrefix', 'true']);
+    assertDetectsBothNewViolations('diff.mnemonicPrefix=true');
+    git(dir, ['config', '--unset', 'diff.mnemonicPrefix']);
+
+    // 3. diff.external + color.diff + color.ui + diff.interHunkContext + diff.relative
+    git(dir, ['config', 'diff.external', 'false']);
+    git(dir, ['config', 'color.diff', 'always']);
+    git(dir, ['config', 'color.ui', 'always']);
+    git(dir, ['config', 'diff.interHunkContext', '20']);
+    git(dir, ['config', 'diff.relative', 'true']);
+    assertDetectsBothNewViolations('external+color+interHunkContext+relative');
+  });
+});
+
+test('CLI flags --list-rules, --rules, --exclude-rules, and unknown rule handling', () => {
+  const list = runCheck(['--list-rules']);
+  assert.equal(list.status, 0);
+  for (const id of [
+    'whitespace-pre-children',
+    'no-title-attr',
+    'no-thyme-if-replace-combo',
+    'a11y-button-name',
+    'no-interactive-in-tooltip',
+    'no-native-confirm',
+    'no-literal-colour',
+  ]) {
+    assert.match(list.stdout, new RegExp(`^${id}\\t`, 'm'));
+  }
+
+  const badRule = runCheck(['--rules', 'nonexistent', 'fixtures/good.html']);
+  assert.equal(badRule.status, 2);
+});
+
+test('oconeco-ui-lib JS passes all rules cleanly and templates pass all rules except known panel.html #334', () => {
+  const jsRes = runCheck(['oconeco-ui-lib/src/main/resources/static/oconeco/js'], repoRoot);
+  assert.equal(jsRes.status, 0, jsRes.stdout + jsRes.stderr);
+
+  const tplRes = runCheck(
+    ['--exclude-rules', 'no-interactive-in-tooltip', 'oconeco-ui-lib/src/main/resources/templates'],
+    repoRoot,
+  );
+  assert.equal(tplRes.status, 0, tplRes.stdout + tplRes.stderr);
+});
