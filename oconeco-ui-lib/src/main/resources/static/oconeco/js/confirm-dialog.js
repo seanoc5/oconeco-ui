@@ -13,6 +13,9 @@
  *   - `data-oconeco-confirm="<specific object and consequence>"` on an `hx-*` element, a `<form>`,
  *     a `<button type="submit">` inside a form, an `<a href>`, or a `<button type="button">`.
  *     Must name the exact object and consequence (never generic "Are you sure?").
+ *     Modifier clicks (Ctrl/Meta/Shift/Alt) on confirm buttons/links and middle-clicks (`auxclick`)
+ *     on confirm links still prompt and run the confirmed action in the current page; native
+ *     listeners only defer to `htmx:confirm` when htmx has a live trigger listener for the event.
  *   - `data-oconeco-confirm-title="Delete corpus"`          (optional; default "Confirm action")
  *   - `data-oconeco-confirm-detail="142 documents..."`      (optional muted explanation line)
  *   - `data-oconeco-confirm-ok="Delete corpus"`             (optional right-button label; default "Confirm")
@@ -57,6 +60,7 @@
     var mountedDialogs = typeof WeakMap === 'function' ? new WeakMap() : null;
     var confirmedForms = typeof WeakSet === 'function' ? new WeakSet() : null;
     var confirmedClicks = typeof WeakSet === 'function' ? new WeakSet() : null;
+    var htmxConfirmedEvents = typeof WeakSet === 'function' ? new WeakSet() : null;
 
     function isFocusable(el) {
         if (!el || !el.isConnected || el.disabled) { return false; }
@@ -273,7 +277,7 @@
         return opts;
     }
 
-    function confirm(messageOrOptions, extraOptions) {
+    function openConfirm(messageOrOptions, extraOptions) {
         var opts = normalizeOptions(messageOrOptions, extraOptions);
         var message = typeof opts.message === 'string' ? opts.message.trim() : '';
         if (!message) {
@@ -355,34 +359,48 @@
         return Boolean(activeSession && activeSession.dialog && activeSession.dialog.open);
     }
 
-    // ---- Declarative attribute lookup helpers ----
-    function hasHtmxTrigger(el) {
-        if (!el || !el.hasAttribute) { return false; }
-        return el.hasAttribute('hx-get') || el.hasAttribute('hx-post') ||
-            el.hasAttribute('hx-put') || el.hasAttribute('hx-patch') || el.hasAttribute('hx-delete') ||
-            el.hasAttribute('data-hx-get') || el.hasAttribute('data-hx-post') ||
-            el.hasAttribute('data-hx-put') || el.hasAttribute('data-hx-patch') || el.hasAttribute('data-hx-delete');
+    // ---- Runtime HTMX ownership checks (evidence over attribute guessing) ----
+    function isHtmxDisabled(el) {
+        if (!el || !el.closest) { return false; }
+        var selector = (global.htmx && global.htmx.config && global.htmx.config.disableSelector)
+            || '[hx-disable], [data-hx-disable]';
+        try {
+            return Boolean(el.closest(selector));
+        } catch (e) {
+            return Boolean(el.closest('[hx-disable], [data-hx-disable]'));
+        }
     }
 
-    function isBoostedByHtmx(el) {
-        if (!global.htmx || !el || !el.closest) { return false; }
-        var booster = el.closest('[hx-boost],[data-hx-boost]');
-        if (!booster) { return false; }
-        var val = booster.getAttribute('hx-boost');
-        if (val === null) { val = booster.getAttribute('data-hx-boost'); }
-        if (val !== 'true') { return false; }
-        if (el.tagName === 'A') {
-            var rawHref = el.getAttribute('href') || '';
-            if (!rawHref || rawHref.charAt(0) === '#') { return false; }
-            var target = el.getAttribute('target') || '';
-            if (target && target !== '_self') { return false; }
-            try {
-                return el.origin === global.location.origin;
-            } catch (e) {
-                return false;
+    function isHandledByHtmx(el, eventType, evt) {
+        // Defer to htmx:confirm only with live runtime evidence that htmx is loaded, enabled on
+        // this element, has an active HTTP/boost trigger listener for this exact event type on el,
+        // and will not ignore this event. On any uncertainty, return false so the native listener
+        // asks (asking twice is acceptable; running unconfirmed is not).
+        if (!global.htmx || !el || !el.isConnected) { return false; }
+        if (document.body && !document.body.contains(el)) { return false; }
+        if (isHtmxDisabled(el)) { return false; }
+
+        var data = el['htmx-internal-data'];
+        if (!data || (!data.verb && !data.boosted)) { return false; }
+
+        // htmx skips Ctrl/Meta clicks on boosted anchors (ignoreBoostedAnchorCtrlClick) and
+        // modifier clicks on links can otherwise open new tabs/windows/downloads unconfirmed.
+        if (el.tagName === 'A' && eventType === 'click' && evt &&
+            (evt.ctrlKey || evt.metaKey || evt.shiftKey || evt.altKey)) {
+            return false;
+        }
+
+        if (data.triggeredOnce) { return false; }
+
+        var infos = data.listenerInfos;
+        if (!Array.isArray(infos) || !infos.length) { return false; }
+        for (var i = 0; i < infos.length; i++) {
+            var info = infos[i];
+            if (info && info.trigger === eventType && info.on === el) {
+                return true;
             }
         }
-        return el.tagName === 'FORM';
+        return false;
     }
 
     function readAttr(primary, fallback, name) {
@@ -450,100 +468,46 @@
         return false;
     }
 
-    // ---- Delegated capture-phase click listener (links, plain buttons, submitter tracking) ----
-    document.addEventListener('click', function (e) {
-        if (e.target && e.target.closest && e.target.closest('[data-oc-confirm-dialog]')) {
-            return;
+    function promptLinkClick(link, e) {
+        if (confirmedClicks && confirmedClicks.has(link)) {
+            return true;
         }
-        var btn = e.target && e.target.closest ? e.target.closest('button, input[type="submit"], input[type="image"]') : null;
-        if (btn && btn.form) {
-            lastClickedSubmitter = btn;
-            lastClickedAt = Date.now();
-        }
-        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
-            return;
-        }
-
-        // Standard (non-HTMX) link with data-oconeco-confirm
-        var link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-        if (link && !hasHtmxTrigger(link) && !isBoostedByHtmx(link)) {
-            if (confirmedClicks && confirmedClicks.has(link)) {
-                confirmedClicks.delete(link);
-                return;
-            }
-            var linkSpec = readConfirmSpec(link, null);
-            if (!linkSpec) { return; }
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            confirm({
-                message: linkSpec.message,
-                title: linkSpec.title,
-                detail: linkSpec.detail,
-                confirmLabel: linkSpec.confirmLabel,
-                cancelLabel: linkSpec.cancelLabel,
-                kind: linkSpec.kind,
-                triggerEl: link
-            }).then(function (ok) {
-                if (!ok || !link.isConnected) { return; }
-                if (confirmedClicks) { confirmedClicks.add(link); }
+        var linkSpec = readConfirmSpec(link, null);
+        if (!linkSpec) { return false; }
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        openConfirm({
+            message: linkSpec.message,
+            title: linkSpec.title,
+            detail: linkSpec.detail,
+            confirmLabel: linkSpec.confirmLabel,
+            cancelLabel: linkSpec.cancelLabel,
+            kind: linkSpec.kind,
+            triggerEl: link
+        }).then(function (ok) {
+            if (!ok || !link.isConnected) { return; }
+            if (confirmedClicks) { confirmedClicks.add(link); }
+            try {
                 link.click();
-            });
-            return;
-        }
-
-        // Standalone non-HTMX button (not a form submitter) with data-oconeco-confirm
-        if (btn && !isFormSubmitButton(btn) && !hasHtmxTrigger(btn)) {
-            if (confirmedClicks && confirmedClicks.has(btn)) {
-                confirmedClicks.delete(btn);
-                return;
+            } finally {
+                if (confirmedClicks) { confirmedClicks.delete(link); }
             }
-            var btnSpec = readConfirmSpec(btn, null);
-            if (!btnSpec) { return; }
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            confirm({
-                message: btnSpec.message,
-                title: btnSpec.title,
-                detail: btnSpec.detail,
-                confirmLabel: btnSpec.confirmLabel,
-                cancelLabel: btnSpec.cancelLabel,
-                kind: btnSpec.kind,
-                triggerEl: btn
-            }).then(function (ok) {
-                if (!ok || !btn.isConnected) { return; }
-                if (confirmedClicks) { confirmedClicks.add(btn); }
-                btn.click();
-            });
-        }
-    }, true);
+        });
+        return true;
+    }
 
-    // ---- Delegated capture-phase submit listener (standard non-HTMX forms) ----
-    // Capture phase ensures confirm runs BEFORE bubble-phase submit listeners such as busy-dialog.js.
-    document.addEventListener('submit', function (e) {
-        if (e.defaultPrevented) { return; }
-        var form = e.target;
-        if (!form || form.tagName !== 'FORM') { return; }
-        var submitter = e.submitter || null;
-        var method = (submitter && submitter.getAttribute('formmethod')) || form.getAttribute('method');
-        if (method && method.toLowerCase() === 'dialog') { return; }
-
-        // HTMX-powered or boosted forms go through htmx:confirm so issueRequest(true) runs cleanly.
-        if (hasHtmxTrigger(form) || hasHtmxTrigger(submitter) || isBoostedByHtmx(form)) { return; }
-
+    function promptFormSubmit(form, submitter, e) {
         if (confirmedForms && confirmedForms.has(form)) {
-            confirmedForms.delete(form);
-            return;
+            return true;
         }
-
         var spec = readConfirmSpec(submitter, form);
-        if (!spec) { return; }
-
+        if (!spec) { return false; }
         e.preventDefault();
         e.stopImmediatePropagation();
         var focusTarget = (submitter && isFocusable(submitter)) ? submitter
             : (document.activeElement && isFocusable(document.activeElement) ? document.activeElement : form);
 
-        confirm({
+        openConfirm({
             message: spec.message,
             title: spec.title,
             detail: spec.detail,
@@ -554,17 +518,139 @@
         }).then(function (ok) {
             if (!ok || !form.isConnected) { return; }
             if (confirmedForms) { confirmedForms.add(form); }
-            if (typeof form.requestSubmit === 'function') {
-                if (submitter && submitter.isConnected && submitter.form === form) {
-                    form.requestSubmit(submitter);
+            try {
+                if (typeof form.requestSubmit === 'function') {
+                    if (submitter && submitter.isConnected && submitter.form === form) {
+                        form.requestSubmit(submitter);
+                    } else {
+                        form.requestSubmit();
+                    }
                 } else {
-                    form.requestSubmit();
+                    form.submit();
                 }
-            } else {
-                form.submit();
+            } finally {
+                if (confirmedForms) { confirmedForms.delete(form); }
             }
         });
+        return true;
+    }
+
+    // ---- Delegated capture-phase click listener (links, plain buttons, submitter tracking) ----
+    document.addEventListener('click', function (e) {
+        if (e.target && e.target.closest && e.target.closest('[data-oc-confirm-dialog]')) {
+            return;
+        }
+        var btn = e.target && e.target.closest ? e.target.closest('button, input[type="submit"], input[type="image"]') : null;
+        if (btn && btn.form) {
+            lastClickedSubmitter = btn;
+            lastClickedAt = Date.now();
+        }
+        if (e.defaultPrevented || e.button !== 0) {
+            return;
+        }
+
+        // Link with data-oconeco-confirm: modifier clicks (Ctrl/Meta/Shift/Alt) are never
+        // exempted; confirming navigates in the current page rather than opening unconfirmed tabs.
+        var link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+        if (link) {
+            if (confirmedClicks && confirmedClicks.has(link)) {
+                return;
+            }
+            if (!isHandledByHtmx(link, 'click', e)) {
+                promptLinkClick(link, e);
+            }
+            return;
+        }
+
+        // Standalone button (not a form submitter) with data-oconeco-confirm: always ask on any
+        // primary click (including Ctrl/Meta/Shift/Alt) unless htmx actively handles this click.
+        if (btn && !isFormSubmitButton(btn)) {
+            if (confirmedClicks && confirmedClicks.has(btn)) {
+                return;
+            }
+            if (!isHandledByHtmx(btn, 'click', e)) {
+                var btnSpec = readConfirmSpec(btn, null);
+                if (!btnSpec) { return; }
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                openConfirm({
+                    message: btnSpec.message,
+                    title: btnSpec.title,
+                    detail: btnSpec.detail,
+                    confirmLabel: btnSpec.confirmLabel,
+                    cancelLabel: btnSpec.cancelLabel,
+                    kind: btnSpec.kind,
+                    triggerEl: btn
+                }).then(function (ok) {
+                    if (!ok || !btn.isConnected) { return; }
+                    if (confirmedClicks) { confirmedClicks.add(btn); }
+                    try {
+                        btn.click();
+                    } finally {
+                        if (confirmedClicks) { confirmedClicks.delete(btn); }
+                    }
+                });
+            }
+        }
     }, true);
+
+    // Middle-click (auxclick, button === 1) opens <a href> in a new tab without firing 'click'
+    // or htmx:confirm; intercept it and ask in the current page instead (leave right-click alone).
+    document.addEventListener('auxclick', function (e) {
+        if (e.defaultPrevented || e.button !== 1) { return; }
+        if (e.target && e.target.closest && e.target.closest('[data-oc-confirm-dialog]')) {
+            return;
+        }
+        var link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+        if (!link) { return; }
+        promptLinkClick(link, e);
+    }, true);
+
+    // Bubble-phase backstop for links: if capture deferred to htmx yet htmx neither prevented
+    // default nor raised htmx:confirm (e.g. filtered trigger on a hash link), still ask.
+    document.addEventListener('click', function (e) {
+        if (e.defaultPrevented || e.button !== 0) { return; }
+        if (htmxConfirmedEvents && htmxConfirmedEvents.has(e)) { return; }
+        if (e.target && e.target.closest && e.target.closest('[data-oc-confirm-dialog]')) {
+            return;
+        }
+        var link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+        if (!link) { return; }
+        promptLinkClick(link, e);
+    });
+
+    // ---- Delegated capture-phase submit listener (standard and non-HTMX-handled forms) ----
+    // Capture phase ensures confirm runs BEFORE bubble-phase submit listeners such as busy-dialog.js.
+    document.addEventListener('submit', function (e) {
+        if (e.defaultPrevented) { return; }
+        var form = e.target;
+        if (!form || form.tagName !== 'FORM') { return; }
+        var submitter = e.submitter || null;
+        var method = (submitter && submitter.getAttribute('formmethod')) || form.getAttribute('method');
+        if (method && method.toLowerCase() === 'dialog') { return; }
+
+        if (confirmedForms && confirmedForms.has(form)) {
+            return;
+        }
+
+        // Only defer to htmx:confirm when htmx has an active submit listener on this form.
+        if (isHandledByHtmx(form, 'submit', e)) { return; }
+
+        promptFormSubmit(form, submitter, e);
+    }, true);
+
+    // Bubble-phase backstop for forms: if capture deferred to htmx yet htmx neither prevented
+    // default nor raised htmx:confirm, intercept before native submission runs.
+    document.addEventListener('submit', function (e) {
+        if (e.defaultPrevented) { return; }
+        if (htmxConfirmedEvents && htmxConfirmedEvents.has(e)) { return; }
+        var form = e.target;
+        if (!form || form.tagName !== 'FORM') { return; }
+        var submitter = e.submitter || null;
+        var method = (submitter && submitter.getAttribute('formmethod')) || form.getAttribute('method');
+        if (method && method.toLowerCase() === 'dialog') { return; }
+        promptFormSubmit(form, submitter, e);
+    });
 
     // ---- HTMX integration: intercept htmx:confirm cleanly (zero window.confirm calls) ----
     document.addEventListener('htmx:confirm', function (e) {
@@ -572,6 +658,20 @@
         var detail = e.detail || {};
         var elt = detail.elt || e.target;
         if (!elt) { return; }
+
+        if (detail.triggeringEvent && htmxConfirmedEvents) {
+            htmxConfirmedEvents.add(detail.triggeringEvent);
+        }
+
+        // If the user just confirmed this element in our capture-phase handler (for example, a
+        // Ctrl-click or middle-click on a boosted link), proceed immediately without asking twice.
+        if ((confirmedClicks && confirmedClicks.has(elt)) || (confirmedForms && confirmedForms.has(elt))) {
+            e.preventDefault();
+            if (typeof detail.issueRequest === 'function') {
+                detail.issueRequest(true);
+            }
+            return;
+        }
 
         var submitter = (detail.triggeringEvent && detail.triggeringEvent.submitter) || null;
         if (!submitter && lastClickedSubmitter && (Date.now() - lastClickedAt) < 1000 &&
@@ -590,7 +690,7 @@
         var focusTarget = (submitter && isFocusable(submitter)) ? submitter
             : (isFocusable(elt) ? elt : document.activeElement);
 
-        confirm({
+        openConfirm({
             message: spec.message,
             title: spec.title,
             detail: spec.detail,
@@ -648,7 +748,7 @@
     });
 
     global.OconecoConfirmDialog = {
-        confirm: confirm,
+        confirm: openConfirm,
         close: close,
         isOpen: isOpen
     };

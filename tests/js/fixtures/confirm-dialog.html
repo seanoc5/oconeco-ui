@@ -49,12 +49,15 @@
     <a id="plain-form-help" href="#help-inside-form" data-no-busy-dialog>Help</a>
   </form>
 
-  <!-- Standard non-HTMX link with confirm -->
+  <!-- Standard non-HTMX link with confirm (hash + real HTTP href) -->
   <a id="plain-link" href="#purged-via-link"
      data-oconeco-confirm="Publish draft 'Annual Report 2026' to all external subscribers?"
      data-oconeco-confirm-title="Publish report"
      data-oconeco-confirm-ok="Publish report"
      data-oconeco-confirm-kind="primary">Publish report</a>
+  <a id="plain-http-link" href="/action/plain-http-link"
+     data-oconeco-confirm="Permanently purge export '2026-Q1'? This cannot be undone."
+     data-oconeco-confirm-ok="Purge export">Purge export</a>
 
   <!-- Standalone non-HTMX button with JS click listener -->
   <button id="plain-btn" type="button"
@@ -77,7 +80,30 @@
     <a id="boosted-link" href="/action/boosted-link"
        data-oconeco-confirm="Reset boosted view 'Workspace'? Unsaved layout changes will be lost."
        data-oconeco-confirm-ok="Reset view">Reset view</a>
+
+    <!-- Boosted form and link nested inside hx-disable / data-hx-disable (htmx will NOT handle these) -->
+    <div id="disabled-boosted-form-wrap" hx-disable>
+      <form id="disabled-boosted-form" method="post" action="/slow-submit"
+            data-oconeco-confirm="Permanently purge disabled-boosted archive '2025'? This cannot be undone."
+            data-oconeco-confirm-ok="Purge archive">
+        <button id="disabled-boosted-form-submit" type="submit" name="op" value="disabled-form">Purge disabled form</button>
+      </form>
+    </div>
+    <div id="disabled-boosted-link-wrap" data-hx-disable>
+      <a id="disabled-boosted-link" href="/action/disabled-boosted-link"
+         data-oconeco-confirm="Permanently reset disabled-boosted view? This cannot be undone."
+         data-oconeco-confirm-ok="Reset view">Reset disabled link</a>
+    </div>
   </div>
+
+  <!-- Form with non-submit hx-trigger (htmx listens to 'change', not 'submit', so submit runs natively) -->
+  <form id="non-submit-hx-form" method="post" action="/slow-submit"
+        hx-get="/action/non-submit-preview" hx-trigger="change" hx-target="#out"
+        data-oconeco-confirm="Permanently delete batch 'Import #7'? This cannot be undone."
+        data-oconeco-confirm-ok="Delete batch">
+    <input id="non-submit-hx-input" type="text" name="note" value="batch-7">
+    <button id="non-submit-hx-submit" type="submit" name="op" value="native-submit">Delete batch</button>
+  </form>
 
   <!-- Swappable region for HTMX cleanup / leak test -->
   <div id="swap-region">

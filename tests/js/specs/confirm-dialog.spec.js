@@ -21,6 +21,24 @@ test.beforeAll(async () => {
   requests = [];
   server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/no-htmx-fixture') {
+      res.setHeader('Content-Type', 'text/html');
+      res.end(
+        '<!doctype html><html><head><meta charset="utf-8"><title>no-htmx</title>' +
+        '<script src="/oconeco-ui-lib/src/main/resources/static/oconeco/js/confirm-dialog.js"></script>' +
+        '</head><body>' +
+        '<form id="no-htmx-form" method="post" action="/slow-submit" hx-post="/action/no-htmx-form" ' +
+        'data-oconeco-confirm="Permanently purge offline batch? This cannot be undone." data-oconeco-confirm-ok="Purge">' +
+        '<button id="no-htmx-form-submit" type="submit" name="op" value="offline">Purge</button></form>' +
+        '<a id="no-htmx-link" href="/action/no-htmx-link" hx-get="/action/no-htmx-link" ' +
+        'data-oconeco-confirm="Permanently reset offline view? This cannot be undone." data-oconeco-confirm-ok="Reset">Reset</a>' +
+        '<button id="no-htmx-btn" type="button" hx-delete="/action/no-htmx-btn" ' +
+        'data-oconeco-confirm="Revoke offline token? This cannot be undone." data-oconeco-confirm-ok="Revoke">Revoke</button>' +
+        '<script>window.__noHtmxBtnClicks = 0; document.getElementById("no-htmx-btn").addEventListener("click", function () { window.__noHtmxBtnClicks++; });</script>' +
+        '</body></html>'
+      );
+      return;
+    }
     if (url.pathname.startsWith('/action/') || url.pathname === '/slow-submit' || url.pathname === '/swap-region') {
       let body = '';
       req.on('data', (chunk) => { body += chunk; });
@@ -348,6 +366,233 @@ test('double-load guard and HTMX swap cleanup leave zero duplicate or leaked lis
   await expect(dlg).toBeVisible();
   await dlg.locator('.oc-confirm-dialog__confirm').click();
   await expect(page.locator('#out')).toHaveText('done:POST:/action/swap-confirm');
+  expect(requests).toHaveLength(1);
+});
+
+test('Ctrl-click and Shift-click on a confirm button still require confirmation', async ({ page }) => {
+  const btn = page.locator('#plain-btn');
+  const dlg = page.locator('dialog[data-oc-confirm-dialog]');
+
+  // Ctrl-click: must open dialog and not run click handler until confirmed.
+  await btn.click({ modifiers: ['Control'] });
+  await expect(dlg).toBeVisible();
+  expect(await page.evaluate(() => window.__plainBtnClicks)).toBe(0);
+  await dlg.locator('.oc-confirm-dialog__cancel').click();
+  await expect(dlg).toBeHidden();
+  expect(await page.evaluate(() => window.__plainBtnClicks)).toBe(0);
+
+  await btn.click({ modifiers: ['Control'] });
+  await expect(dlg).toBeVisible();
+  await dlg.locator('.oc-confirm-dialog__confirm').click();
+  await expect(page.locator('#log')).toHaveText('plain-btn:1');
+
+  // Shift-click: must open dialog and not run click handler until confirmed.
+  await btn.click({ modifiers: ['Shift'] });
+  await expect(dlg).toBeVisible();
+  expect(await page.evaluate(() => window.__plainBtnClicks)).toBe(1);
+  await dlg.locator('.oc-confirm-dialog__cancel').click();
+  await expect(dlg).toBeHidden();
+  expect(await page.evaluate(() => window.__plainBtnClicks)).toBe(1);
+
+  await btn.click({ modifiers: ['Shift'] });
+  await expect(dlg).toBeVisible();
+  await dlg.locator('.oc-confirm-dialog__confirm').click();
+  await expect(page.locator('#log')).toHaveText('plain-btn:2');
+});
+
+test('modifier clicks and middle click on confirm links (plain and boosted) never navigate unconfirmed', async ({ page, context }) => {
+  const dlg = page.locator('dialog[data-oc-confirm-dialog]');
+  const popups = [];
+  context.on('page', (p) => popups.push(p));
+
+  // Plain link: Ctrl/Shift/Alt/Meta clicks and middle-click must ask, open zero new tabs, and fire zero requests on cancel.
+  const plainLink = page.locator('#plain-http-link');
+  for (const opts of [
+    { modifiers: ['Control'] },
+    { modifiers: ['Shift'] },
+    { modifiers: ['Alt'] },
+    { modifiers: ['Meta'] },
+    { button: 'middle' }
+  ]) {
+    await plainLink.click(opts);
+    await expect(dlg).toBeVisible();
+    expect(requests).toHaveLength(0);
+    expect(popups).toHaveLength(0);
+    await dlg.locator('.oc-confirm-dialog__cancel').click();
+    await expect(dlg).toBeHidden();
+    expect(requests).toHaveLength(0);
+    expect(popups).toHaveLength(0);
+  }
+
+  // Right-click (context menu) must not open the confirm dialog.
+  await plainLink.click({ button: 'right' });
+  await expect(dlg).toBeHidden();
+  expect(requests).toHaveLength(0);
+
+  // Boosted link: Ctrl-click (ignored by htmx) and middle-click (auxclick) must also ask and never bypass.
+  const boostedLink = page.locator('#boosted-link');
+  for (const opts of [{ modifiers: ['Control'] }, { button: 'middle' }]) {
+    await boostedLink.click(opts);
+    await expect(dlg).toBeVisible();
+    expect(requests).toHaveLength(0);
+    expect(popups).toHaveLength(0);
+    await dlg.locator('.oc-confirm-dialog__cancel').click();
+    await expect(dlg).toBeHidden();
+    expect(requests).toHaveLength(0);
+    expect(popups).toHaveLength(0);
+  }
+
+  // Confirming a Ctrl-click on a boosted link runs the action once without opening a second tab or prompting twice.
+  await page.evaluate(() => {
+    window.__confirmOpens = 0;
+    const orig = HTMLDialogElement.prototype.showModal;
+    HTMLDialogElement.prototype.showModal = function () {
+      if (this.hasAttribute('data-oc-confirm-dialog')) window.__confirmOpens++;
+      return orig.apply(this, arguments);
+    };
+  });
+  await boostedLink.click({ modifiers: ['Control'] });
+  await expect(dlg).toBeVisible();
+  await dlg.locator('.oc-confirm-dialog__confirm').click();
+  await expect(page.locator('#out')).toHaveText('done:GET:/action/boosted-link');
+  expect(requests).toHaveLength(1);
+  expect(popups).toHaveLength(0);
+  expect(await page.evaluate(() => window.__confirmOpens)).toBe(1);
+
+  // Confirming a middle-click on a plain link navigates in the current tab only after Confirm.
+  requests = [];
+  await plainLink.click({ button: 'middle' });
+  await expect(dlg).toBeVisible();
+  await dlg.locator('.oc-confirm-dialog__confirm').click();
+  await expect(page).toHaveURL(/\/action\/plain-http-link$/);
+  expect(requests).toHaveLength(1);
+  expect(popups).toHaveLength(0);
+});
+
+test('boosted form and link inside hx-disable / data-hx-disable still require confirmation', async ({ page }) => {
+  const dlg = page.locator('dialog[data-oc-confirm-dialog]');
+
+  // Boosted form inside hx-disable
+  await page.locator('#disabled-boosted-form-submit').click();
+  await expect(dlg).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await dlg.locator('.oc-confirm-dialog__cancel').click();
+  await expect(dlg).toBeHidden();
+  expect(requests).toHaveLength(0);
+
+  // Boosted link inside data-hx-disable
+  await page.locator('#disabled-boosted-link').click();
+  await expect(dlg).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await dlg.locator('.oc-confirm-dialog__cancel').click();
+  await expect(dlg).toBeHidden();
+  expect(requests).toHaveLength(0);
+
+  // Confirming the disabled boosted form submits natively with submitter payload intact.
+  await page.locator('#disabled-boosted-form-submit').click();
+  await expect(dlg).toBeVisible();
+  await dlg.locator('.oc-confirm-dialog__confirm').click();
+  await expect(page.locator('#landed')).toHaveText('op=disabled-form');
+  expect(requests).toHaveLength(1);
+});
+
+test('elements inserted without htmx.process still require confirmation', async ({ page }) => {
+  const dlg = page.locator('dialog[data-oc-confirm-dialog]');
+
+  // Insert unprocessed elements dynamically (button with hx-delete + JS listener, boosted link, boosted form).
+  await page.evaluate(() => {
+    window.__unprocBtnClicks = 0;
+    const region = document.getElementById('boosted-region');
+    const wrap = document.createElement('div');
+    wrap.innerHTML =
+      '<button id="unproc-hx-btn" type="button" hx-delete="/action/unproc-btn" ' +
+      'data-oconeco-confirm="Delete unprocessed item? This cannot be undone." data-oconeco-confirm-ok="Delete">Delete</button>' +
+      '<a id="unproc-boosted-link" href="/action/unproc-link" ' +
+      'data-oconeco-confirm="Reset unprocessed view? This cannot be undone." data-oconeco-confirm-ok="Reset">Reset</a>' +
+      '<form id="unproc-boosted-form" method="post" action="/slow-submit" ' +
+      'data-oconeco-confirm="Purge unprocessed batch? This cannot be undone." data-oconeco-confirm-ok="Purge">' +
+      '<button id="unproc-boosted-submit" type="submit" name="op" value="unproc">Purge</button></form>';
+    region.appendChild(wrap);
+    document.getElementById('unproc-hx-btn').addEventListener('click', () => {
+      window.__unprocBtnClicks++;
+    });
+  });
+
+  // 1. Unprocessed button with hx-delete
+  await page.locator('#unproc-hx-btn').click();
+  await expect(dlg).toBeVisible();
+  expect(await page.evaluate(() => window.__unprocBtnClicks)).toBe(0);
+  await dlg.locator('.oc-confirm-dialog__cancel').click();
+  expect(await page.evaluate(() => window.__unprocBtnClicks)).toBe(0);
+
+  await page.locator('#unproc-hx-btn').click();
+  await expect(dlg).toBeVisible();
+  await dlg.locator('.oc-confirm-dialog__confirm').click();
+  expect(await page.evaluate(() => window.__unprocBtnClicks)).toBe(1);
+
+  // 2. Unprocessed boosted link
+  await page.locator('#unproc-boosted-link').click();
+  await expect(dlg).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await dlg.locator('.oc-confirm-dialog__cancel').click();
+  expect(requests).toHaveLength(0);
+
+  // 3. Unprocessed boosted form
+  await page.locator('#unproc-boosted-submit').click();
+  await expect(dlg).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await dlg.locator('.oc-confirm-dialog__cancel').click();
+  expect(requests).toHaveLength(0);
+
+  await page.locator('#unproc-boosted-submit').click();
+  await expect(dlg).toBeVisible();
+  await dlg.locator('.oc-confirm-dialog__confirm').click();
+  await expect(page.locator('#landed')).toHaveText('op=unproc');
+  expect(requests).toHaveLength(1);
+});
+
+test('form with non-submit hx-trigger (hx-get hx-trigger="change") still confirms native submit', async ({ page }) => {
+  const dlg = page.locator('dialog[data-oc-confirm-dialog]');
+
+  await page.locator('#non-submit-hx-submit').click();
+  await expect(dlg).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await dlg.locator('.oc-confirm-dialog__cancel').click();
+  await expect(dlg).toBeHidden();
+  expect(requests).toHaveLength(0);
+
+  await page.locator('#non-submit-hx-submit').click();
+  await expect(dlg).toBeVisible();
+  await dlg.locator('.oc-confirm-dialog__confirm').click();
+  await expect(page.locator('#landed')).toHaveText('note=batch-7&op=native-submit');
+  expect(requests).toHaveLength(1);
+});
+
+test('elements carrying hx-* attributes still confirm when htmx is absent from the page', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'htmx-2.0.11', 'no-htmx check is htmx-independent');
+  await page.goto(origin + '/no-htmx-fixture');
+  const dlg = page.locator('dialog[data-oc-confirm-dialog]');
+
+  // Button with hx-delete when htmx is absent
+  await page.locator('#no-htmx-btn').click();
+  await expect(dlg).toBeVisible();
+  expect(await page.evaluate(() => window.__noHtmxBtnClicks)).toBe(0);
+  await dlg.locator('.oc-confirm-dialog__cancel').click();
+  expect(await page.evaluate(() => window.__noHtmxBtnClicks)).toBe(0);
+
+  // Link with hx-get when htmx is absent
+  await page.locator('#no-htmx-link').click();
+  await expect(dlg).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await dlg.locator('.oc-confirm-dialog__cancel').click();
+  expect(requests).toHaveLength(0);
+
+  // Form with hx-post when htmx is absent
+  await page.locator('#no-htmx-form-submit').click();
+  await expect(dlg).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await dlg.locator('.oc-confirm-dialog__confirm').click();
+  await expect(page.locator('#landed')).toHaveText('op=offline');
   expect(requests).toHaveLength(1);
 });
 
