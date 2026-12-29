@@ -31,7 +31,7 @@
           th:hx-post="${hxPostUrl}" th:hx-target="${hxTarget}" hx-swap="outerHTML"
           hx-on::after-request="this.reset()"
           th:class="${formClass}">
-        <h3 th:if="${heading != null}" class="text-sm font-semibold text-ink mb-1.5" th:text="${heading}">Your answer</h3>
+        <h3 th:if="${heading != null}" class="text-base font-bold text-ink mb-1.5" th:text="${heading}">Your answer</h3>
         <textarea th:id="${textareaId}" name="text" required
                   th:rows="${rows} ?: 4"
                   th:placeholder="${placeholder}"
