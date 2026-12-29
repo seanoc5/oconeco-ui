@@ -518,6 +518,62 @@ test.describe('save status', () => {
     await expect(slot(page, 'sw')).toHaveAttribute('data-state', 'saved');
   });
 
+  // Reversed order: the field that fails comes AFTER the sibling whose save swaps it out.
+  const revFields = (p) => `<input id="${p}a" name="${p}a" hx-patch="/save?mode=ok&id=${p}a" hx-trigger="change" hx-target="#${p}-b" hx-swap="outerHTML">`
+    + `<div id="${p}-b"><input id="${p}b" name="${p}b" hx-patch="/save?mode=ok&id=${p}b" hx-trigger="change" hx-swap="none"></div>`;
+  const revSetup = async (page, p, bStatuses) => {
+    const hits = { a: 0, b: 0 };
+    await page.route(`**/save?mode=ok&id=${p}b*`, (route) => {
+      const status = bStatuses[Math.min(hits.b++, bStatuses.length - 1)];
+      return route.fulfill(status === 200 ? { contentType: 'text/html', body: '' } : { status, body: 'boom' });
+    });
+    await page.route(`**/save?mode=ok&id=${p}a*`, (route) => { hits.a++; return route.fulfill({ contentType: 'text/html',
+      body: `<div id="${p}-b"><input id="${p}b" name="${p}b" hx-patch="/save?mode=ok&id=${p}b" hx-trigger="change" hx-swap="none"></div>` }); });
+    await addWrapper(page, p + 'w', revFields(p));
+    await page.dispatchEvent(`#${p}b`, 'change');
+    await expect(slot(page, p + 'w')).toHaveAttribute('data-state', 'failed');
+    await page.dispatchEvent(`#${p}a`, 'change');
+    await expect.poll(() => hits.a).toBe(1);
+    await page.waitForFunction((q) => !document.querySelector(`#${q}w .htmx-swapping, #${q}w .htmx-settling, #${q}w .htmx-request`), p);
+    await expect(slot(page, p + 'w')).toHaveAttribute('data-state', 'failed');
+    return hits;
+  };
+
+  test('reversed order: Retry resends the failed field (not the first field in the wrapper) and ends Saved', async ({ page }) => {
+    const hits = await revSetup(page, 'rv', [500, 200]);
+    await slot(page, 'rvw').getByRole('button', { name: 'Retry' }).click();
+    await expect(slot(page, 'rvw')).toHaveAttribute('data-state', 'saved');
+    expect(hits.b).toBe(2);
+    expect(hits.a).toBe(1);
+  });
+
+  test('a detached failed field with no name or id keeps its failure when a sibling saves', async ({ page }) => {
+    const bare = (p) => `<div id="${p}-b"><input hx-patch="/save?mode=ok&id=${p}n" hx-trigger="change" hx-swap="none"></div>`;
+    await page.route('**/save?mode=ok&id=nnn*', (route) => route.fulfill({ status: 500, body: 'boom' }));
+    await page.route('**/save?mode=ok&id=nna*', (route) => route.fulfill({ contentType: 'text/html', body: bare('nn') }));
+    await addWrapper(page, 'nnw', '<input id="nna" name="nna" hx-patch="/save?mode=ok&id=nna" hx-trigger="change" hx-target="#nn-b" hx-swap="outerHTML">' + bare('nn'));
+    await page.dispatchEvent('#nn-b input', 'change');
+    await expect(slot(page, 'nnw')).toHaveAttribute('data-state', 'failed');
+    // the first sibling save swaps the failed field out; the failure is only at risk on the sibling's NEXT save
+    const settled = () => page.waitForFunction(() => !document.querySelector('#nnw .htmx-swapping, #nnw .htmx-settling, #nnw .htmx-request'));
+    await page.dispatchEvent('#nna', 'change');
+    await settled();
+    await page.dispatchEvent('#nna', 'change');
+    await settled();
+    await expect(slot(page, 'nnw')).toHaveAttribute('data-state', 'failed');
+    await expect(slot(page, 'nnw').getByRole('button', { name: 'Retry' })).toBeVisible();
+  });
+
+  test('Retry from a replacement field that fails again stays Save failed; a second Retry reaches Saved', async ({ page }) => {
+    const hits = await revSetup(page, 'rf', [500, 500, 200]);
+    await slot(page, 'rfw').getByRole('button', { name: 'Retry' }).click();
+    await expect.poll(() => hits.b).toBe(2);
+    await expect(slot(page, 'rfw')).toHaveAttribute('data-state', 'failed');
+    await slot(page, 'rfw').getByRole('button', { name: 'Retry' }).click();
+    await expect.poll(() => hits.b).toBe(3);
+    await expect(slot(page, 'rfw')).toHaveAttribute('data-state', 'saved');
+  });
+
   test('a request cancelled by another beforeRequest listener does not leave Saving… stuck', async ({ page }) => {
     await page.evaluate(() => {
       document.addEventListener('htmx:beforeRequest', (e) => { if (e.detail.elt.id === 'name') e.preventDefault(); });

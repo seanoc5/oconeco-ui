@@ -97,6 +97,20 @@
 
     var VERBS = ['get', 'post', 'put', 'patch', 'delete'];
     var VERB_SELECTOR = VERBS.map(function (v) { return '[hx-' + v + '],[data-hx-' + v + ']'; }).join(',');
+    function urlOf(el) {
+        for (var i = 0; i < VERBS.length; i++) {
+            var u = el.getAttribute('hx-' + VERBS[i]) || el.getAttribute('data-hx-' + VERBS[i]);
+            if (u) return VERBS[i] + ' ' + u;
+        }
+        return '';
+    }
+    // Is `b` the re-rendered copy of `a`? By name, else id, else the request it declares.
+    function sameField(a, b) {
+        var an = a.getAttribute('name'), bn = b.getAttribute('name');
+        if (an || bn) return an === bn;
+        if (a.id || b.id) return a.id === b.id;
+        return !!urlOf(a) && urlOf(a) === urlOf(b);
+    }
     function currentWrapper(wrapper) {
         return wrapper.isConnected ? wrapper : (wrapper.id ? document.getElementById(wrapper.id) : null);
     }
@@ -128,12 +142,7 @@
         st.count++;
         st.failures.delete(elt); // this request replaces that element's earlier failure (Retry, or a new edit)
         // A swap may have replaced the field that failed with a fresh one: that failure belongs to this field too.
-        var name = elt.getAttribute('name');
-        st.failures.forEach(function (f, key) {
-            if (key.isConnected) return;
-            var fname = key.getAttribute('name');
-            if (!fname || fname === name) st.failures.delete(key);
-        });
+        st.failures.forEach(function (f, key) { if (!key.isConnected && sameField(key, elt)) st.failures.delete(key); });
         set(slotIn(wrapper), 'saving');
         // Finish exactly once. The event normally bubbles to the document, but when the swap has already detached
         // `elt` htmx may fire it elsewhere, so we listen on `elt` directly AND look the request up by its xhr.
@@ -179,7 +188,14 @@
         var cfg = f.cfg;
         if (!global.htmx || !cfg.path) return;
         var w = currentWrapper(wrapper);
-        var source = f.elt.isConnected ? f.elt : ((w && w.querySelector(VERB_SELECTOR)) || w || f.elt);
+        var source = f.elt;
+        if (!source.isConnected && w) {
+            source = Array.prototype.filter.call(w.querySelectorAll(VERB_SELECTOR), function (el) { return sameField(f.elt, el); })[0] || w;
+            // hand the failure over to the element that resends it, so its beforeRequest clears (or restores) it
+            var st = stateOf(w);
+            st.failures.delete(f.elt);
+            st.failures.set(source, f);
+        }
         global.htmx.ajax(cfg.verb || 'get', cfg.path, {
             source: source,
             // without a target htmx reads the source's own hx-target, which is what a replacement input needs
