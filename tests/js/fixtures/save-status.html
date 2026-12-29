@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>save-status fixture</title>
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/field.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/forms.css">
+<script>document.documentElement.setAttribute('data-theme', 'charcoal');</script>
+<script src="load.js" data-widgets="save-status"></script>
+<body>
+  <!-- The server (forms.spec.js) swaps this wrapper for a fresh copy on success, as a real PATCH-field endpoint does. -->
+  <div id="f-name" class="ui-field" data-autosave>
+    <label for="name" class="ui-label">Name</label>
+    <input id="name" name="name" class="ui-control" hx-patch="/save?mode=ok&amp;id=name" hx-trigger="change"
+           hx-target="#f-name" hx-swap="outerHTML">
+    <span id="name-save-status" class="ui-save-status" data-save-status data-state="idle" role="status"
+          aria-live="polite" aria-atomic="true"></span>
+  </div>
+  <div id="f-other" class="ui-field" data-autosave>
+    <label for="other" class="ui-label">Other</label>
+    <input id="other" name="other" class="ui-control" hx-patch="/save?mode=flaky&amp;id=other" hx-trigger="change"
+           hx-target="#f-other" hx-swap="outerHTML">
+    <span id="other-save-status" class="ui-save-status" data-save-status data-state="idle" role="status"
+          aria-live="polite" aria-atomic="true"></span>
+  </div>
+</body>

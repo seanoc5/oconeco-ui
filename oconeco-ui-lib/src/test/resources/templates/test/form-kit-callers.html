@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<form th:fragment="summary">
+    <div th:replace="~{oconeco/form-kit :: formSummary()}"></div>
+</form>
+<div th:fragment="status">
+    <span th:replace="~{oconeco/form-kit :: saveStatus('name')}"></span>
+</div>
+</body>
+</html>

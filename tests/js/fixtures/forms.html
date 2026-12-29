@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>forms fixture</title>
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/field.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/forms.css">
+<script>document.documentElement.setAttribute('data-theme', 'charcoal');</script>
+<script src="load.js" data-widgets="form-validate,dirty-guard"></script>
+<body>
+  <a id="away" href="forms-away.html">Leave</a>
+  <!-- The same markup oconeco/form-kit :: formSummary() renders. -->
+  <form id="f" action="/submit" method="post" data-form-validate data-dirty-guard>
+    <div class="ui-form-summary" data-form-summary hidden tabindex="-1">
+      <p class="ui-form-summary-title" data-form-summary-title></p>
+      <ul data-form-summary-list></ul>
+    </div>
+    <div class="ui-form-grid" id="grid">
+      <div class="ui-field">
+        <label for="name" class="ui-label"><span>Name</span><span class="ui-required" aria-hidden="true"> *</span></label>
+        <input id="name" name="name" type="text" required class="ui-control">
+      </div>
+      <div class="ui-field">
+        <label for="email" class="ui-label"><span>Email</span><span class="ui-required" aria-hidden="true"> *</span></label>
+        <input id="email" name="email" type="email" required class="ui-control">
+      </div>
+      <div class="ui-field">
+        <label for="age" class="ui-label">Age</label>
+        <input id="age" name="age" type="number" min="18" class="ui-control" data-error-message="Must be 18 or older">
+      </div>
+      <div class="ui-field ui-field-wide" id="notes-wrap">
+        <label for="notes" class="ui-label">Notes</label>
+        <textarea id="notes" name="notes" class="ui-control"></textarea>
+      </div>
+      <div class="ui-field">
+        <label for="q" class="ui-label">Filter (ignored)</label>
+        <input id="q" name="q" type="text" class="ui-control" data-dirty-ignore>
+      </div>
+    </div>
+    <button id="go" type="submit">Save</button>
+    <button id="rst" type="reset">Reset</button>
+  </form>
+</body>

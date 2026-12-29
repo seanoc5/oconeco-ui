@@ -1,0 +1,279 @@
+const { test, expect } = require('@playwright/test');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+// Covers forms.css, form-validate.js, dirty-guard.js and save-status.js (oconeco-ui#262, UI policy section 6
+// "Forms and autosave certainty"): 2-col desktop / 1-col mobile grid, validate on blur and submit, the error summary
+// only for 2+ failures, the dirty-leave guard, and the Saving / Saved / Failed-Retry status transitions.
+// Needs a server for the autosave PATCH, so it serves the repo root plus /submit and /save.
+
+const ROOT = path.join(__dirname, '..', '..', '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+let server;
+let origin;
+let hits;
+
+function field(id, mode, value) {
+  const hide = mode === 'ok' ? ' data-save-status-hide="1200"' : '';
+  return `<div id="f-${id}" class="ui-field" data-autosave>
+    <input id="${id}" name="${id}" value="${value}" class="ui-control" hx-patch="/save?mode=${mode}&amp;id=${id}"
+           hx-trigger="change" hx-target="#f-${id}" hx-swap="outerHTML">
+    <span id="${id}-save-status" class="ui-save-status" data-save-status data-state="idle" role="status" aria-live="polite"${hide}></span></div>`;
+}
+
+test.beforeAll(async () => {
+  server = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/submit') { res.setHeader('Content-Type', 'text/html'); res.end('<!doctype html><title>done</title>done'); return; }
+    if (url.pathname === '/save') {
+      const mode = url.searchParams.get('mode');
+      const id = url.searchParams.get('id') || 'name';
+      hits = (hits || 0) + 1;
+      const n = hits;
+      const reply = () => {
+        res.setHeader('Content-Type', 'text/html');
+        if (mode === 'fail' || (mode === 'flaky' && n === 1)) { res.statusCode = 500; res.end('boom'); return; }
+        if (mode === 'invalid') { res.statusCode = 422; res.end(field(id, 'invalid', 'bad') + '<div class="ui-error">must not be bad</div>'); return; }
+        res.end(field(id, mode === 'flaky' ? 'ok' : mode, 'saved'));
+      };
+      const ms = Number(url.searchParams.get('ms') || 0);
+      if (ms > 0) setTimeout(reply, ms).unref(); else reply();
+      return;
+    }
+    const file = path.join(ROOT, decodeURIComponent(url.pathname));
+    if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.statusCode = 404; res.end('nf'); return; }
+    res.setHeader('Content-Type', TYPES[path.extname(file)] || 'application/octet-stream');
+    res.end(fs.readFileSync(file));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  origin = 'http://127.0.0.1:' + server.address().port;
+});
+test.afterAll(() => server.close());
+
+let pageErrors;
+test.beforeEach(({ page }) => {
+  hits = 0;
+  pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+});
+test.afterEach(() => { expect(pageErrors).toEqual([]); });
+
+const url = (name, testInfo) => `${origin}/tests/js/fixtures/${name}?htmx=${testInfo.project.metadata.htmxDir}`;
+
+test.describe('layout', () => {
+  test('two columns on desktop, one on a phone, wide fields span both', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await page.goto(url('forms.html', testInfo));
+    const cols = () => page.$eval('#grid', (g) => getComputedStyle(g).gridTemplateColumns.trim().split(/\s+/).length);
+    expect(await cols()).toBe(2);
+    const w = await page.$eval('#grid', (g) => g.getBoundingClientRect().width);
+    const wide = await page.$eval('#notes-wrap', (e) => e.getBoundingClientRect().width);
+    expect(wide).toBeGreaterThan(w - 2);
+    const { name, email } = await page.evaluate(() => ({
+      name: document.getElementById('name').getBoundingClientRect().top,
+      email: document.getElementById('email').getBoundingClientRect().top,
+    }));
+    expect(Math.abs(name - email)).toBeLessThan(2);
+
+    await page.setViewportSize({ width: 390, height: 800 });
+    expect(await cols()).toBe(1);
+    const tops = await page.evaluate(() => ['name', 'email'].map((i) => document.getElementById(i).getBoundingClientRect().top));
+    expect(tops[1]).toBeGreaterThan(tops[0] + 10);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+});
+
+test.describe('validation rhythm', () => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await page.goto(url('forms.html', testInfo));
+  });
+
+  test('blur validates one field and shows inline error text, no summary', async ({ page }) => {
+    await expect(page.locator('#name-error')).toHaveCount(0);
+    await page.focus('#name');
+    await page.focus('#email');
+    const err = page.locator('#name-error');
+    await expect(err).toBeVisible();
+    await expect(err).toHaveClass(/text-bad/);
+    await expect(err).not.toHaveText('');
+    await expect(page.locator('#name')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#name')).toHaveAttribute('aria-describedby', 'name-error');
+    // the other field has not been visited, so it shows nothing yet
+    await expect(page.locator('#email-error')).toHaveCount(0);
+    await expect(page.locator('[data-form-summary]')).toBeHidden();
+  });
+
+  test('the error clears as soon as the value is fixed, without another blur', async ({ page }) => {
+    await page.focus('#name');
+    await page.focus('#email');
+    await expect(page.locator('#name-error')).toBeVisible();
+    await page.fill('#name', 'Acme');
+    await expect(page.locator('#name-error')).toHaveCount(0);
+    await expect(page.locator('#name')).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  test('submit with ONE failing field: inline error, focus on it, no summary banner', async ({ page }) => {
+    await page.fill('#name', 'Acme');          // email is the only failure
+    await page.click('#go');
+    await expect(page.locator('#email-error')).toBeVisible();
+    await expect(page.locator('#email')).toBeFocused();
+    await expect(page.locator('[data-form-summary]')).toBeHidden();
+    expect(page.url()).toContain('forms.html'); // the submit was stopped
+  });
+
+  test('submit with TWO failing fields shows the summary with a jump link per field', async ({ page }) => {
+    await page.fill('#age', '5');              // name, email and age all fail: 3
+    await page.click('#go');
+    const summary = page.locator('[data-form-summary]');
+    await expect(summary).toBeVisible();
+    await expect(summary.locator('[data-form-summary-title]')).toHaveText('3 fields need attention');
+    await expect(summary.locator('a')).toHaveCount(3);
+    await expect(page.locator('#age-error')).toHaveText('Must be 18 or older');
+    await expect(page.locator('#name')).toBeFocused();
+    // a jump link moves focus to its field
+    await summary.locator('a', { hasText: 'Email' }).click();
+    await expect(page.locator('#email')).toBeFocused();
+    // fixing everything down to one failure hides the banner on the next submit
+    await page.fill('#name', 'Acme');
+    await page.fill('#age', '30');
+    await page.click('#go');
+    await expect(summary).toBeHidden();
+    await expect(page.locator('#email-error')).toBeVisible();
+  });
+
+  test('a valid form submits', async ({ page }) => {
+    await page.fill('#name', 'Acme');
+    await page.fill('#email', 'a@b.co');
+    await Promise.all([page.waitForURL('**/submit'), page.click('#go')]);
+  });
+});
+
+test.describe('dirty-leave guard', () => {
+  const beforeUnloadPrevented = (page) => page.evaluate(() => {
+    const e = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(e);
+    return e.defaultPrevented;
+  });
+
+  test.beforeEach(async ({ page }, testInfo) => {
+    await page.goto(url('forms.html', testInfo));
+  });
+
+  test('clean form does not warn; an edited one does; typing the value back is clean again', async ({ page }) => {
+    expect(await beforeUnloadPrevented(page)).toBe(false);
+    await page.fill('#notes', 'x');
+    await expect(page.locator('#f')).toHaveAttribute('data-dirty', 'true');
+    expect(await beforeUnloadPrevented(page)).toBe(true);
+    await page.fill('#notes', '');
+    await expect(page.locator('#f')).not.toHaveAttribute('data-dirty', 'true');
+    expect(await beforeUnloadPrevented(page)).toBe(false);
+  });
+
+  test('data-dirty-ignore controls never count; reset restores clean', async ({ page }) => {
+    await page.fill('#q', 'search');
+    expect(await beforeUnloadPrevented(page)).toBe(false);
+    await page.fill('#notes', 'x');
+    await page.click('#rst');
+    await expect(page.locator('#f')).not.toHaveAttribute('data-dirty', 'true');
+    expect(await beforeUnloadPrevented(page)).toBe(false);
+  });
+
+  test('leaving a dirty page raises the browser leave prompt', async ({ page }) => {
+    const types = [];
+    page.on('dialog', (d) => { types.push(d.type()); d.dismiss(); });
+    await page.fill('#notes', 'x');
+    await page.click('#away', { noWaitAfter: true });
+    await expect.poll(() => types).toContain('beforeunload');
+    expect(page.url()).toContain('forms.html');
+  });
+
+  test('submitting clears the guard: no prompt on the way out', async ({ page }) => {
+    const types = [];
+    page.on('dialog', (d) => { types.push(d.type()); d.accept(); });
+    await page.fill('#name', 'Acme');
+    await page.fill('#email', 'a@b.co');
+    await Promise.all([page.waitForURL('**/submit'), page.click('#go')]);
+    expect(types).toEqual([]);
+  });
+
+  test('an invalid submit does not clear the guard', async ({ page }) => {
+    await page.fill('#notes', 'x');
+    await page.click('#go');                 // name and email missing: stopped by form-validate
+    expect(await beforeUnloadPrevented(page)).toBe(true);
+  });
+
+  test('markClean takes a new baseline', async ({ page }) => {
+    await page.fill('#notes', 'x');
+    await page.evaluate(() => window.dirtyGuard.markClean(document.getElementById('f')));
+    expect(await beforeUnloadPrevented(page)).toBe(false);
+  });
+});
+
+test.describe('save status', () => {
+  const slot = (page, id = 'name') => page.locator(`#${id}-save-status`);
+
+  test.beforeEach(async ({ page }, testInfo) => {
+    await page.goto(url('save-status.html', testInfo));
+  });
+
+  test('wrappers are marked so the panel error card stays out of the way', async ({ page }) => {
+    await expect(page.locator('#f-name')).toHaveAttribute('data-no-error-card', '');
+  });
+
+  test('Saving…, then Saved, then back to empty', async ({ page }) => {
+    await page.evaluate(() => document.getElementById('name').setAttribute('hx-patch', '/save?mode=ok&id=name&ms=300'));
+    await page.evaluate(() => window.htmx.process(document.getElementById('name')));
+    await page.fill('#name', 'Acme');
+    await page.press('#name', 'Tab');
+    await expect(slot(page)).toHaveAttribute('data-state', 'saving');
+    await expect(slot(page)).toHaveText('Saving…');
+    await expect(slot(page)).toHaveAttribute('aria-live', 'polite');
+    await expect(slot(page)).toHaveAttribute('data-state', 'saved');
+    await expect(slot(page)).toContainText('Saved');
+    await expect(slot(page)).toHaveAttribute('data-state', 'idle', { timeout: 3000 });
+    await expect(slot(page)).toHaveText('');
+  });
+
+  test('a failed save shows Save failed with Retry; Retry replays it and ends Saved', async ({ page }) => {
+    await page.fill('#other', 'Acme');
+    await page.press('#other', 'Tab');
+    await expect(slot(page, 'other')).toHaveAttribute('data-state', 'failed');
+    await expect(slot(page, 'other')).toContainText('Save failed');
+    const retry = slot(page, 'other').getByRole('button', { name: 'Retry' });
+    await expect(retry).toBeVisible();
+    await retry.click();
+    await expect(slot(page, 'other')).toHaveAttribute('data-state', 'saved');
+    expect(hits).toBe(2);
+  });
+
+  test('a 422 says Not saved and offers no Retry', async ({ page }) => {
+    await page.evaluate(() => document.getElementById('name').setAttribute('hx-patch', '/save?mode=invalid&id=name'));
+    await page.evaluate(() => window.htmx.process(document.getElementById('name')));
+    await page.fill('#name', 'bad');
+    await page.press('#name', 'Tab');
+    await expect(slot(page)).toHaveAttribute('data-state', 'invalid');
+    await expect(slot(page)).toContainText('Not saved');
+    await expect(slot(page).getByRole('button')).toHaveCount(0);
+  });
+
+  test('set() drives the same states for a save that does not use htmx', async ({ page }) => {
+    const s = await page.evaluate(() => {
+      const el = document.getElementById('name-save-status');
+      const out = [];
+      let retried = 0;
+      window.saveStatus.set(el, 'saving'); out.push([el.dataset.state, el.textContent]);
+      window.saveStatus.set(el, 'failed', { onRetry: () => { retried++; } });
+      out.push([el.dataset.state, el.textContent]);
+      el.querySelector('button').click();
+      window.saveStatus.set(el, 'saved', { hideMs: 10000 }); out.push([el.dataset.state, el.textContent]);
+      return { out, retried };
+    });
+    expect(s.out[0]).toEqual(['saving', 'Saving…']);
+    expect(s.out[1][0]).toBe('failed');
+    expect(s.out[1][1]).toContain('Retry');
+    expect(s.out[2][0]).toBe('saved');
+    expect(s.retried).toBe(1);
+  });
+});
