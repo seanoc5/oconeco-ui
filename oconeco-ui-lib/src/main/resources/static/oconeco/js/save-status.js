@@ -85,7 +85,7 @@
     }
 
     // Per-wrapper bookkeeping, keyed by the wrapper's id (the wrapper itself is usually swapped out on success):
-    // how many requests are running, and the latest unresolved failure per field.
+    // how many requests are running, and the latest unresolved failure per field key (name, else id).
     var regions = new Map();
     function region(wrapper) {
         var key = wrapper.id || wrapper;
@@ -94,47 +94,91 @@
         return r;
     }
 
+    var VERBS = ['get', 'post', 'put', 'patch', 'delete'];
+    function currentWrapper(wrapper) {
+        return wrapper.isConnected ? wrapper : (wrapper.id ? document.getElementById(wrapper.id) : null);
+    }
+    // The live field for a failure's key inside the wrapper as it is now (the old input is detached after an outerHTML swap).
+    function findField(w, key) {
+        if (!key) return null;
+        if (w.id === key) return w;
+        var q = '[name="' + CSS.escape(key) + '"],[id="' + CSS.escape(key) + '"]';
+        return w.querySelector(q);
+    }
+    function sendsTo(el, path) {
+        return VERBS.some(function (v) { return el.getAttribute('hx-' + v) === path || el.getAttribute('data-hx-' + v) === path; });
+    }
+    // Drop failures that no longer belong to the page: the field is gone, or the wrapper id now holds a different
+    // record (its field does not send to the failed request's path).
+    function prune(wrapper, r) {
+        var w = currentWrapper(wrapper);
+        r.failures.forEach(function (f, key) {
+            var el = w && findField(w, key);
+            if (!el || !sendsTo(el, f.cfg.path)) r.failures.delete(key);
+        });
+    }
+    function release(wrapper, r) {
+        if (r.count === 0 && r.failures.size === 0 && regions.get(wrapper.id || wrapper) === r) regions.delete(wrapper.id || wrapper);
+    }
+
     // One status per wrapper, derived from all of its requests: Saving while any is running; else the most recent
-    // unresolved failure (a later success of a different field never hides it); else Saved.
-    function render(wrapper, r) {
+    // unresolved failure (a later success of a different field never hides it); else Saved (idle when `quiet`).
+    function render(wrapper, r, quiet) {
+        prune(wrapper, r);
         var s = currentSlot(wrapper);
-        if (!s) return;
-        if (r.count > 0) { set(s, 'saving'); return; }
-        var last = null;
-        r.failures.forEach(function (f) { last = f; });
-        if (!last) { set(s, 'saved'); return; }
-        if (last.invalid) set(s, 'invalid');
-        else set(s, 'failed', { onRetry: function () { retry(wrapper, last.elt, last.cfg); } });
+        if (s) {
+            var last = null;
+            r.failures.forEach(function (f) { last = f; });
+            if (r.count > 0) set(s, 'saving');
+            else if (!last) set(s, quiet ? 'idle' : 'saved');
+            else if (last.invalid) set(s, 'invalid');
+            else set(s, 'failed', { onRetry: function () { retry(wrapper, last); } });
+        }
+        release(wrapper, r);
     }
 
     document.addEventListener('htmx:beforeRequest', function (e) {
         var d = e.detail || {};
         var elt = d.elt;
         var wrapper = wrapperOf(elt);
-        if (!wrapper) return;
+        if (!wrapper || e.defaultPrevented) return;
         wrapper.setAttribute('data-no-error-card', '');
         var r = region(wrapper);
         var field = elt.name || elt.id || '';
+        var replaced = r.failures.get(field);
         r.count++;
         r.failures.delete(field); // this request replaces that field's earlier failure (Retry, or a new edit)
         set(slotIn(wrapper), 'saving');
         // Finish exactly once. The event normally bubbles to the document, but when the swap has already detached
         // `elt` htmx may fire it elsewhere, so we listen on `elt` directly AND look the request up by its xhr.
         var done = false;
+        function onAfter(ev) { finish(ev.detail || {}); }
         function finish(dd) {
             if (done) return;
             done = true;
             pending.delete(d.xhr);
+            elt.removeEventListener('htmx:afterRequest', onAfter);
             r.count = Math.max(0, r.count - 1);
             var status = dd.xhr ? dd.xhr.status : 0;
             if (!dd.successful) {
                 var cfg = dd.requestConfig || d.requestConfig || {};
-                r.failures.set(field, { elt: elt, cfg: cfg, invalid: status === 422 || status === 400 });
+                r.failures.set(field, { key: field, elt: elt, cfg: cfg, invalid: status === 422 || status === 400 });
             }
             render(wrapper, r);
         }
         pending.set(d.xhr, finish);
-        elt.addEventListener('htmx:afterRequest', function (ev) { finish(ev.detail || {}); }, { once: true });
+        elt.addEventListener('htmx:afterRequest', onAfter);
+        // A later listener may cancel the request with preventDefault(); htmx then sends nothing and fires no
+        // afterRequest, so undo our count (and restore the failure we cleared) once every listener has run.
+        Promise.resolve().then(function () {
+            if (!e.defaultPrevented || done) return;
+            done = true;
+            pending.delete(d.xhr);
+            elt.removeEventListener('htmx:afterRequest', onAfter);
+            r.count = Math.max(0, r.count - 1);
+            if (replaced) r.failures.set(field, replaced);
+            render(wrapper, r, true);
+        });
     });
 
     document.addEventListener('htmx:afterRequest', function (e) {
@@ -142,15 +186,30 @@
         if (f) f(e.detail);
     });
 
-    function retry(wrapper, elt, cfg) {
-        var source = elt.isConnected ? elt : (wrapper.id && document.getElementById(wrapper.id)) || elt;
+    // Retry replays the failed request from the field's replacement input when the swap detached the old one, so the
+    // new request is keyed (and its failure cleared) under the same field.
+    function retry(wrapper, f) {
+        var cfg = f.cfg;
         if (!global.htmx || !cfg.path) return;
+        var w = currentWrapper(wrapper);
+        var source = f.elt.isConnected ? f.elt : ((w && findField(w, f.key)) || w || f.elt);
         global.htmx.ajax(cfg.verb || 'get', cfg.path, {
             source: source,
-            target: (cfg.target && cfg.target.isConnected) ? cfg.target : source,
+            // without a target htmx reads the source's own hx-target, which is what a replacement input needs
+            target: (cfg.target && cfg.target.isConnected) ? cfg.target : (source === f.elt ? source : undefined),
             values: cfg.parameters
         });
     }
+
+    // Forget regions whose wrapper left the page (nothing running) and failures that no longer match their field.
+    function sweep() {
+        regions.forEach(function (r, key) {
+            var w = typeof key === 'string' ? document.getElementById(key) : (key.isConnected ? key : null);
+            if (!w && r.count === 0) { regions.delete(key); return; }
+            if (w) { prune(w, r); release(w, r); }
+        });
+    }
+    document.addEventListener('htmx:load', sweep);
 
     document.addEventListener('htmx:beforeCleanupElement', function (e) {
         var s = e.target && e.target.querySelector ? e.target.querySelector('[data-save-status]') : null;
