@@ -221,11 +221,41 @@
     document.addEventListener('change', markControlTouched);
     document.addEventListener('sayt:select', markPickerTouched);
     document.addEventListener('sayt:clear', markPickerTouched);
+    // A native form reset restores text fields, checkboxes and selects to their defaults but never
+    // a hidden input (its value IS its default). So put hidden inputs back to the baseline recorded
+    // when the row loaded, then forget the touched flags: the row is genuinely clean again, and a
+    // changed picker id can no longer slip past the Escape guard (issue #356).
     document.addEventListener('reset', function (event) {
         if (!touchedControls || !event.target || !event.target.querySelectorAll) return;
+        if (event.defaultPrevented) return;
         event.target.querySelectorAll('input, textarea, select').forEach(function (el) {
+            if (el.type === 'hidden' && hiddenInitials && hiddenInitials.has(el)) {
+                el.value = hiddenInitials.get(el);
+            }
             touchedControls.delete(el);
         });
+    });
+
+    // Supported "this row is saved" signal for saves that do not swap the form (hx-swap="none",
+    // fetch-based saves): dispatch a bubbling `table-expand:saved` on the form or any element in the
+    // row. Hidden inputs take their current value as the new clean baseline and every control in
+    // scope stops counting as touched (issue #356). Scope: the closest detail row, else the target.
+    document.addEventListener('table-expand:saved', function (event) {
+        var target = event.target;
+        if (!target || !target.closest || !target.closest('table[data-table-expand]')) return;
+        var scope = target.closest('tr') || target;
+        if (scope.querySelectorAll) {
+            scope.querySelectorAll('input[type="hidden"]').forEach(function (el) {
+                if (hiddenInitials) hiddenInitials.set(el, el.value);
+            });
+            scope.querySelectorAll('input, textarea, select').forEach(function (el) {
+                if (touchedControls) touchedControls.delete(el);
+            });
+            scope.querySelectorAll('[contenteditable]').forEach(function (el) {
+                var host = contentEditableHost(el);
+                if (host && contentEditableInitials) contentEditableInitials.set(host, host.textContent);
+            });
+        }
     });
 
     function isSelectDirty(select) {
@@ -391,6 +421,13 @@
                 : (event && event.target && isTypingTarget(event.target) ? event.target : null);
             if (typingEl) {
                 if (typeof typingEl.blur === 'function') typingEl.blur();
+                // Blurring drops focus on <body>, so j/k would restart at the first row. Hand focus
+                // back to the row being edited so the cursor keys continue from it (issue #356).
+                var ae = document.activeElement;
+                if (!ae || ae === document.body) {
+                    var editedRow = getDataRow(live, rowId);
+                    if (editedRow) focusRow(live, editedRow);
+                }
                 pushExpandLayer(tableId, rowId);
                 return;
             }

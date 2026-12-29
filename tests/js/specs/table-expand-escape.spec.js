@@ -35,11 +35,13 @@ function detailHtml(id) {
     <ul id="sayt-list-${id}" class="hidden"><li>Suggestion A</li></ul>
   </div>
 
-  <div id="sayt-picker-${id}" class="sayt-combobox">
-    <input id="sayt-picker-val-${id}" class="sayt-value" type="hidden" name="conceptId" value="42">
-    <input id="sayt-picker-display-${id}" class="sayt-display" type="text" value="Contract Law">
-    <button id="sayt-picker-clear-${id}" class="sayt-clear" type="button">Clear</button>
-  </div>
+  <form id="picker-form-${id}">
+    <div id="sayt-picker-${id}" class="sayt-combobox">
+      <input id="sayt-picker-val-${id}" class="sayt-value" type="hidden" name="conceptId" value="42">
+      <input id="sayt-picker-display-${id}" class="sayt-display" type="text" value="Contract Law">
+      <button id="sayt-picker-clear-${id}" class="sayt-clear" type="button">Clear</button>
+    </div>
+  </form>
 
   <div data-table-search data-table-search-url="/suggest">
     <input id="row-search-${id}" data-table-search-input type="text" role="combobox" aria-expanded="false">
@@ -648,5 +650,85 @@ test.describe('Path 4: Esc in plain inputs inside an expanded lazy row & dirty-r
     await expect(page.locator('#keymap-help-overlay')).toBeHidden();
     await expect(page.locator('#t-detail-row-1')).toBeVisible();
     await expect(note).toHaveValue('keep this draft');
+  });
+
+  // issue #356 case 1: a save that does not swap the form (hx-swap="none") must be able to say
+  // "this row is saved" so the changed picker stops locking Esc / e / F2.
+  test('table-expand:saved re-baselines a changed picker after a save that does not swap the form', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+
+    await page.evaluate(() => {
+      document.getElementById('sayt-picker-val-1').value = '99';
+      document.getElementById('sayt-picker-display-1').value = 'Tax Law';
+      document.getElementById('sayt-picker-1').dispatchEvent(new CustomEvent('sayt:select', {
+        detail: { id: '99', label: 'Tax Law' }, bubbles: true,
+      }));
+    });
+    await page.locator('#t-row-1').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+
+    // The page saved (no swap) and announces it.
+    await page.evaluate(() => {
+      document.getElementById('picker-form-1').dispatchEvent(new CustomEvent('table-expand:saved', { bubbles: true }));
+    });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
+
+    // The new value is the baseline: editing again from it still counts as unsaved.
+    await expandLazyRow(page, 1);
+    await page.evaluate(() => {
+      document.getElementById('sayt-picker-val-1').value = '7';
+      document.getElementById('sayt-picker-1').dispatchEvent(new CustomEvent('sayt:select', { detail: { id: '7' }, bubbles: true }));
+    });
+    await page.locator('#t-row-1').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+  });
+
+  // issue #356 case 2: native reset does not restore hidden inputs, so the guard restores them.
+  test('native form reset puts a changed picker back to its loaded value and the row counts as clean', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+
+    await page.evaluate(() => {
+      document.getElementById('sayt-picker-val-1').value = '99';
+      document.getElementById('sayt-picker-display-1').value = 'Tax Law';
+      document.getElementById('sayt-picker-1').dispatchEvent(new CustomEvent('sayt:select', {
+        detail: { id: '99', label: 'Tax Law' }, bubbles: true,
+      }));
+    });
+    await page.locator('#t-row-1').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+
+    await page.evaluate(() => document.getElementById('picker-form-1').reset());
+    await expect(page.locator('#sayt-picker-val-1')).toHaveValue('42');
+    await expect(page.locator('#sayt-picker-display-1')).toHaveValue('Contract Law');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
+  });
+
+  // issue #356 (comment): after Esc blurs a field, focus returns to the edited row so j continues from it.
+  test('Escape out of a field returns focus to its row so j continues from there; j with nothing focused lands on row 1', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+
+    // Nothing ever focused: j lands on the first row.
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
+    await page.keyboard.press('j');
+    await expect(page.locator('#t-row-1')).toBeFocused();
+
+    await page.keyboard.press('j');
+    await expect(page.locator('#t-row-2')).toBeFocused();
+    await page.locator('#t-row-2 [data-table-expand-toggle]').click();
+    await expect(page.locator('#lazy-note-2')).toBeVisible();
+    await page.locator('#lazy-note-2').click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-row-2')).toBeFocused();
+    await expect(page.locator('#t-detail-row-2')).toBeVisible();
+
+    await page.keyboard.press('k');
+    await expect(page.locator('#t-row-1')).toBeFocused();
   });
 });
