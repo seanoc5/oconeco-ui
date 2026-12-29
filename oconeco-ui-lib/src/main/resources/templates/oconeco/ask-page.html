@@ -15,7 +15,8 @@
  - Answers render as markdown when js/markdown-lite.js is loaded before ask-page.js (#249); the host layout also renders
    <meta name="oconeco-ask-markdown" content="on|off"> from PanelState.askMarkdown (absent = on). The turn's `answer` stays plain text.
  - The working line (oconeco/working, #204) sits above the conversation; the host layout loads css/working.css and
-   js/working.js next to ask-page.js (without them the page still works, with no progress line).
+   js/working.js next to ask-page.js (without them the page still works, with no progress line). While an answer runs,
+   ask-page.js also renders a collapsible live step log (#322) per turn inside [data-ask-log] that folds on the first token.
  - contextPath / contextLabel: the page Ask was opened from (a site-relative path, anything else is not linked)
    and its name; null for neither. The chip links back to it.
 -->
