@@ -1044,8 +1044,10 @@
                     entry.dimmed = false;
                     releaseDim(entry.target);
                 }
-                // Keep non-dimmed metadata briefly only until responseError/sendError finishes?
-                // In HTMX, responseError/sendError fire BEFORE afterRequest, so safe to delete now.
+                // Order differs by event: responseError fires before afterRequest, but sendError,
+                // timeout and sendAbort fire AFTER it (htmx 2 xhr.onerror/ontimeout/onabort call
+                // afterRequest first). Those handlers therefore cannot rely on this entry and
+                // rebuild what they need from the event detail (see handleFailureEvent).
                 activeRequests.delete(key);
             }
         }
@@ -1116,23 +1118,20 @@
         handleFailureEvent('timeout', e);
     });
 
-    document.addEventListener('htmx:xhr:abort', function (e) {
-        // htmx 2 aborts carry no xhr in detail, so match entries by the aborting element instead.
-        var aborted = [];
-        activeRequests.forEach(function (item, k) {
-            if (item.elt === e.target || item.target === e.target || item.toggleEl === e.target) {
-                aborted.push(k);
-            }
-        });
-        aborted.forEach(function (k) {
-            var item = activeRequests.get(k);
-            if (item && item.toggleEl) {
-                // Restore the confirmed state silently (a newer request owns the toggle if htmx
-                // replaced this one, in which case the rollback is a no-op).
-                rollbackOptimisticToggle(k, item.toggleEl, 'abort', null, true);
-            }
-            finishRequest(k);
-        });
+    // htmx fires htmx:sendAbort from xhr.onabort AFTER htmx:afterRequest, so by now the
+    // afterRequest handler has already dropped the activeRequests entry. Roll back from the
+    // toggle itself (found from detail.elt) keyed by detail.xhr: rollbackOptimisticToggle ignores
+    // the call when a newer request on the same toggle has replaced this one, so the newer
+    // request keeps ownership. Silent: an abort is the user/navigation, not a failure.
+    document.addEventListener('htmx:sendAbort', function (e) {
+        var detail = e.detail || {};
+        var key = requestKey(e);
+        var entry = activeRequests.get(key);
+        var toggleEl = entry ? entry.toggleEl : findOptimisticToggle(detail.elt || e.target, detail);
+        if (entry) finishRequest(key);
+        if (toggleEl) {
+            rollbackOptimisticToggle(key, toggleEl, 'abort', null, true);
+        }
     });
 
     document.addEventListener('htmx:beforeCleanupElement', function (e) {

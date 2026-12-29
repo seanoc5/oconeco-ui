@@ -19,6 +19,7 @@ const ROOT = path.join(__dirname, '..', '..', '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 
 let server;
+const openSockets = new Set();
 let origin;
 let state;
 
@@ -35,6 +36,7 @@ function resetServerState() {
     toggleCheckboxStatus: 500,
     toggleFormStatus: 500,
     lastGetQuery: null,
+    bodyReceived: [],
   };
 }
 
@@ -124,6 +126,23 @@ test.beforeAll(async () => {
       return;
     }
 
+    // Real-server endpoints for non-empty-body optimistic toggles: each reads the WHOLE request
+    // body first, so the upload has finished before the failure (page.route cannot model this).
+    if (url.pathname === '/stall-body' || url.pathname === '/reset-body' || url.pathname === '/hang-body') {
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => {
+        state.bodyReceived.push(Buffer.concat(chunks).toString());
+        if (url.pathname === '/reset-body') {
+          req.socket.destroy();
+        } else if (url.pathname === '/stall-body') {
+          res.writeHead(200, { 'Content-Type': 'text/plain' });
+          res.write('x'); // headers + one byte, then never finish
+        } // /hang-body: never answer at all
+      });
+      return;
+    }
+
     if (url.pathname === '/toggle-checkbox') {
       respond(state.toggleCheckboxStatus, state.toggleCheckboxStatus === 200 ? 'ok' : 'fail', 'text/plain');
       return;
@@ -156,11 +175,18 @@ test.beforeAll(async () => {
     res.end(fs.readFileSync(file));
   });
 
+  server.on('connection', (sock) => {
+    openSockets.add(sock);
+    sock.on('close', () => openSockets.delete(sock));
+  });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   origin = 'http://127.0.0.1:' + server.address().port;
 });
 
-test.afterAll(() => server.close());
+test.afterAll(() => {
+  openSockets.forEach((sock) => sock.destroy()); // stalled responses would keep close() waiting
+  server.close();
+});
 
 test.beforeEach(async ({ page }, testInfo) => {
   resetServerState();
@@ -495,4 +521,84 @@ test('aborting an in-flight optimistic request restores the toggle without an er
   await expect(pill).toHaveAttribute('aria-pressed', 'false', { timeout: 2000 });
   await expect(pill).not.toHaveAttribute('data-optimistic-pending', 'true');
   await expect(page.locator('#toast-container')).toHaveCount(0);
+});
+
+// ---- Optimistic toggle with a non-empty body, against a real server --------------------------
+// The request body has been fully received by the server before the failure, so the upload's own
+// abort/error events never fire: only htmx's xhr-level events (afterRequest, then sendAbort /
+// sendError / timeout) report it. page.route cannot model this.
+
+async function addBodyToggle(page, path, extra = '', sync = '') {
+  await page.evaluate(({ path, extra, sync }) => {
+    const b = document.createElement('button');
+    b.id = 'body-toggle';
+    b.type = 'button';
+    b.className = 'ui-badge ui-badge-neutral';
+    b.setAttribute('aria-pressed', 'false');
+    b.setAttribute('aria-label', 'Body toggle');
+    b.setAttribute('data-optimistic-toggle', '');
+    b.setAttribute('hx-post', path);
+    b.setAttribute('hx-swap', 'none');
+    b.setAttribute('hx-vals', '{"on":"true"}');
+    if (extra) b.setAttribute('hx-request', extra);
+    if (sync) b.setAttribute('hx-sync', sync);
+    b.textContent = 'Off';
+    document.getElementById('toggles-section').appendChild(b);
+    window.htmx.process(b);
+  }, { path, extra, sync });
+  return page.locator('#body-toggle');
+}
+
+test('abort after the server received the request body rolls the toggle back silently', async ({ page }) => {
+  const pill = await addBodyToggle(page, '/stall-body');
+  await pill.click();
+  await expect(pill).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => state.bodyReceived.length).toBe(1);
+  expect(state.bodyReceived[0]).toContain('on=true');
+  await page.waitForTimeout(150);
+  await pill.evaluate((el) => window.htmx.trigger(el, 'htmx:abort'));
+  await expect(pill).toHaveAttribute('aria-pressed', 'false', { timeout: 2000 });
+  await expect(pill).not.toHaveAttribute('data-optimistic-pending', 'true');
+  await expect(page.locator('#toast-container')).toHaveCount(0);
+});
+
+test('a newer request on the same toggle owns the state when the older one is aborted', async ({ page }) => {
+  // hx-sync replace: the second click aborts request 1 (its sendAbort fires after request 2 has
+  // taken over the toggle), so the older abort must not roll back request 2's flip.
+  const pill = await addBodyToggle(page, '/stall-body', '', 'this:replace');
+  await pill.click(); // request 1: flips to true
+  await expect.poll(() => state.bodyReceived.length).toBe(1);
+  await pill.click(); // request 2: aborts request 1, then starts its own optimistic flip
+  await expect.poll(() => state.bodyReceived.length).toBe(2);
+  // Request 1's abort restores the confirmed state first; request 2 then flips from it. Request 2
+  // must keep ownership: still flipped and pending after request 1's abort has fully settled.
+  await expect(pill).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(300);
+  await expect(pill).toHaveAttribute('aria-pressed', 'true');
+  await expect(pill).toHaveAttribute('data-optimistic-pending', 'true');
+  await page.evaluate(() => window.htmx.trigger(document.getElementById('body-toggle'), 'htmx:abort'));
+  // Aborting request 2 too restores the confirmed (original) state; never an error toast.
+  await expect(pill).toHaveAttribute('aria-pressed', 'false', { timeout: 2000 });
+  await expect(pill).not.toHaveAttribute('data-optimistic-pending', 'true');
+  await expect(page.locator('#toast-container')).toHaveCount(0);
+});
+
+test('connection reset after the request body was sent rolls the toggle back with an error toast', async ({ page }) => {
+  const pill = await addBodyToggle(page, '/reset-body');
+  await pill.click();
+  // Chromium may transparently retry a POST on a reset reused connection: at least one arrival.
+  await expect.poll(() => state.bodyReceived.length).toBeGreaterThanOrEqual(1);
+  await expect(pill).toHaveAttribute('aria-pressed', 'false', { timeout: 3000 });
+  await expect(pill).not.toHaveAttribute('data-optimistic-pending', 'true');
+  await expect(page.locator('#toast-container')).toHaveCount(1);
+});
+
+test('timeout after the request body was sent rolls the toggle back with an error toast', async ({ page }) => {
+  const pill = await addBodyToggle(page, '/hang-body', '{"timeout":400}');
+  await pill.click();
+  await expect(pill).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => state.bodyReceived.length).toBe(1);
+  await expect(pill).toHaveAttribute('aria-pressed', 'false', { timeout: 4000 });
+  await expect(pill).not.toHaveAttribute('data-optimistic-pending', 'true');
+  await expect(page.locator('#toast-container')).toHaveCount(1);
 });
