@@ -13,6 +13,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 let server;
 let origin;
 let hits;
+let bodies;
 
 function field(id, mode, value) {
   const hide = mode === 'ok' ? ' data-save-status-hide="1200"' : '';
@@ -31,14 +32,17 @@ test.beforeAll(async () => {
       const id = url.searchParams.get('id') || 'name';
       hits = (hits || 0) + 1;
       const n = hits;
+      let body = '';
+      req.on('data', (c) => { body += c; });
       const reply = () => {
+        bodies.push(body);
         res.setHeader('Content-Type', 'text/html');
         if (mode === 'fail' || (mode === 'flaky' && n === 1)) { res.statusCode = 500; res.end('boom'); return; }
         if (mode === 'invalid') { res.statusCode = 422; res.end(field(id, 'invalid', 'bad') + '<div class="ui-error">must not be bad</div>'); return; }
         res.end(field(id, mode === 'flaky' ? 'ok' : mode, 'saved'));
       };
       const ms = Number(url.searchParams.get('ms') || 0);
-      if (ms > 0) setTimeout(reply, ms).unref(); else reply();
+      req.on('end', () => { if (ms > 0) setTimeout(reply, ms).unref(); else reply(); });
       return;
     }
     const file = path.join(ROOT, decodeURIComponent(url.pathname));
@@ -54,6 +58,7 @@ test.afterAll(() => server.close());
 let pageErrors;
 test.beforeEach(({ page }) => {
   hits = 0;
+  bodies = [];
   pageErrors = [];
   page.on('pageerror', (e) => pageErrors.push(e.message));
 });
@@ -143,6 +148,18 @@ test.describe('validation rhythm', () => {
     await expect(page.locator('#email-error')).toBeVisible();
   });
 
+  test('a required radio group is ONE field: one error, no banner, error clears on choosing', async ({ page }) => {
+    await page.evaluate(() => document.querySelectorAll('input[name=kind]').forEach((r) => { r.required = true; }));
+    await page.fill('#name', 'Acme');
+    await page.fill('#email', 'a@b.co');
+    await page.click('#go');
+    await expect(page.locator('[data-form-error]')).toHaveCount(1);
+    await expect(page.locator('[data-form-summary]')).toBeHidden();
+    await expect(page.locator('#kind-a')).toBeFocused();
+    await page.check('#kind-b');
+    await expect(page.locator('[data-form-error]')).toHaveCount(0);
+  });
+
   test('a valid form submits', async ({ page }) => {
     await page.fill('#name', 'Acme');
     await page.fill('#email', 'a@b.co');
@@ -204,6 +221,24 @@ test.describe('dirty-leave guard', () => {
     expect(await beforeUnloadPrevented(page)).toBe(true);
   });
 
+  test('a boosted htmx link asks before dropping edits, and not when the form is clean', async ({ page }) => {
+    const seen = [];
+    page.on('dialog', (d) => { seen.push(d.type()); d.dismiss(); });
+    await page.click('#boosted');                    // clean: no dialog, boosted swap happens
+    await expect(page.locator('#f')).toHaveCount(0);
+    expect(seen).toEqual([]);
+  });
+
+  test('a boosted htmx link on a dirty form raises one confirm; dismissing keeps the page', async ({ page }) => {
+    const seen = [];
+    page.on('dialog', (d) => { seen.push(d.type()); d.dismiss(); });
+    await page.fill('#notes', 'x');
+    await page.click('#boosted');
+    await expect.poll(() => seen).toEqual(['confirm']);
+    await expect(page.locator('#f')).toHaveCount(1);
+    await expect(page.locator('#notes')).toHaveValue('x');
+  });
+
   test('markClean takes a new baseline', async ({ page }) => {
     await page.fill('#notes', 'x');
     await page.evaluate(() => window.dirtyGuard.markClean(document.getElementById('f')));
@@ -246,6 +281,9 @@ test.describe('save status', () => {
     await retry.click();
     await expect(slot(page, 'other')).toHaveAttribute('data-state', 'saved');
     expect(hits).toBe(2);
+    // Retry resends the same value, not an empty request
+    expect(bodies[0]).toContain('other=Acme');
+    expect(bodies[1]).toContain('other=Acme');
   });
 
   test('a 422 says Not saved and offers no Retry', async ({ page }) => {

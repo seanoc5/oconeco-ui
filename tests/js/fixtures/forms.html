@@ -9,6 +9,7 @@
 <script src="load.js" data-widgets="form-validate,dirty-guard"></script>
 <body>
   <a id="away" href="forms-away.html">Leave</a>
+  <a id="boosted" href="forms-away.html" hx-boost="true">Boosted leave</a>
   <!-- The same markup oconeco/form-kit :: formSummary() renders. -->
   <form id="f" action="/submit" method="post" data-form-validate data-dirty-guard>
     <div class="ui-form-summary" data-form-summary hidden tabindex="-1">
@@ -37,6 +38,12 @@
         <input id="q" name="q" type="text" class="ui-control" data-dirty-ignore>
       </div>
     </div>
+    <fieldset id="kinds">
+      <legend>Kind</legend>
+      <label><input type="radio" name="kind" value="a" id="kind-a"> A</label>
+      <label><input type="radio" name="kind" value="b" id="kind-b"> B</label>
+      <label><input type="radio" name="kind" value="c" id="kind-c"> C</label>
+    </fieldset>
     <button id="go" type="submit">Save</button>
     <button id="rst" type="reset">Reset</button>
   </form>

@@ -26,9 +26,16 @@
     var FORM = 'form[data-form-validate]';
     var seq = 0;
 
+    // A radio group is ONE field: the first radio stands for the group (every radio of a required group reports
+    // invalid, which would otherwise give one error and one banner entry per button).
+    function rep(field) {
+        if (field.type !== 'radio' || !field.name || !field.form) return field;
+        return field.form.querySelector('input[type="radio"][name="' + field.name.replace(/"/g, '\\"') + '"]') || field;
+    }
+
     function controls(form) {
         return Array.prototype.filter.call(form.elements, function (el) {
-            return el.willValidate && el.tagName !== 'BUTTON' && el.type !== 'hidden' && el.type !== 'submit';
+            return el.willValidate && el.tagName !== 'BUTTON' && el.type !== 'hidden' && el.type !== 'submit' && rep(el) === el;
         });
     }
 
@@ -45,7 +52,8 @@
             el.id = id;
             el.className = 'ui-error text-bad';
             el.setAttribute('data-form-error', '');
-            field.insertAdjacentElement('afterend', el);
+            var host = (field.type === 'radio' || field.type === 'checkbox') && field.closest('.ui-field, .ui-check');
+            if (host) host.appendChild(el); else field.insertAdjacentElement('afterend', el);
         }
         return el;
     }
@@ -81,6 +89,7 @@
     }
 
     function validateField(field) {
+        field = rep(field);
         if (field.checkValidity()) {
             if (field.hasAttribute('data-form-invalid')) clearError(field);
             field.removeAttribute('data-form-invalid');
@@ -150,7 +159,12 @@
     });
     document.addEventListener('input', function (e) {
         var f = e.target;
-        if (f && f.hasAttribute && f.hasAttribute('data-form-invalid')) validateField(f);
+        if (f && f.hasAttribute && f.type !== 'radio' && f.hasAttribute('data-form-invalid')) validateField(f);
+        else if (f && f.type === 'radio' && rep(f).hasAttribute('data-form-invalid')) validateField(f);
+    });
+    document.addEventListener('change', function (e) {
+        var f = e.target;
+        if (f && f.type === 'radio' && rep(f).hasAttribute('data-form-invalid')) validateField(f);
     });
     // Capture phase: stopping here keeps the submit away from htmx's listener on the form as well.
     document.addEventListener('submit', function (e) {
