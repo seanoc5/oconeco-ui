@@ -187,6 +187,14 @@ test('d3-cloud loads lazily on the first cloud render only', async ({ page }, te
   expect(await page.evaluate(() => typeof window.d3.layout.cloud)).toBe('function');
 });
 
+// Fallback chips must carry the three real sizes, not a class like oc-cloud-undefined (oconeco-ui#395).
+async function expectRankedChipSizes(page) {
+  const out = await page.evaluate(() => [...document.querySelectorAll('#box .oc-cloud-chip')].map((c) => ({
+    size: parseFloat(getComputedStyle(c).fontSize), cls: c.className })));
+  expect(out.map((o) => o.size)).toEqual([19, 19, 15, 15, 12]);
+  expect(out.some((o) => o.cls.includes('undefined'))).toBe(false);
+}
+
 test('when d3-cloud cannot load, words fall back to chips and nothing throws', async ({ page }, testInfo) => {
   await open(page, testInfo);
   await page.evaluate(async (rows) => {
@@ -194,6 +202,7 @@ test('when d3-cloud cannot load, words fall back to chips and nothing throws', a
     await window.OconecoCloud.render(document.getElementById('box'), rows);
   }, ROWS);
   await expect(page.locator('#box li')).toHaveCount(5);
+  await expectRankedChipSizes(page);
 });
 
 test('fetchAndRender maps rows, shows loading, and an older response cannot overwrite a newer one', async ({ page }, testInfo) => {
@@ -284,6 +293,7 @@ test('without keymap.js, clickable words are drawn as native-button chips', asyn
     await window.OconecoCloud.render(document.getElementById('box'), rows, { onClick: (r) => window.__clicks.push(r.text) });
   }, ROWS);
   await expect(page.locator('#box svg')).toHaveCount(0);
+  await expectRankedChipSizes(page);
   await page.locator('#box button', { hasText: 'gamma' }).focus();
   await page.keyboard.press(' ');
   expect(await page.evaluate(() => window.__clicks)).toEqual(['gamma']);

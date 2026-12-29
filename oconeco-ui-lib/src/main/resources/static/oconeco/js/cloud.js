@@ -132,12 +132,12 @@
         var n = list.length, max = n ? list[0].w : 0, first = 0;
         return list.map(function (e, i) {
             var w = { text: String(e.row.text), row: e.row };
-            if (!o.continuous) {
-                // Size by RANK, not count (counts are skewed: value thirds would leave nearly every word in
-                // the bottom one). Equal counts share the rank of the first of them, so they share a size.
-                if (i > 0 && e.w !== list[i - 1].w) first = i;
-                w.tier = TIER_CLASSES[Math.floor(first * 3 / n)];
-            } else {
+            // Size class by RANK, not count (counts are skewed: value thirds would leave nearly every word in
+            // the bottom one). Equal counts share the rank of the first of them, so they share a size.
+            // Set for both views: view 'cloud' falls back to chips when d3 or keymap.js is missing.
+            if (i > 0 && e.w !== list[i - 1].w) first = i;
+            w.tier = TIER_CLASSES[Math.floor(first * 3 / n)];
+            if (o.continuous) {
                 var t = max > 0 ? Math.sqrt(e.w / max) : 1;
                 w.size = Math.round(o.minPx + (o.maxPx - o.minPx) * t);
                 w.top = t >= TOP_SHARE;
