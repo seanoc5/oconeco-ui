@@ -277,19 +277,18 @@ window.toast = (function() {
         if (!badge) {
             badge = document.createElement('span');
             badge.setAttribute('data-toast-unread-badge', '');
-            badge.className = 'ml-1 inline-flex items-center justify-center min-w-[1.125rem] h-[1.125rem] px-1 rounded-full text-[10px] font-semibold leading-none bg-accent text-accent-ink hidden';
+            badge.className = 'ml-1 inline-flex items-center justify-center min-w-[1.125rem] h-[1.125rem] px-1 rounded-full text-[10px] font-semibold leading-none bg-accent text-accent-ink';
+            badge.hidden = true;
             btn.appendChild(badge);
         }
 
         if (count > 0) {
             badge.textContent = count > 99 ? '99+' : String(count);
             badge.hidden = false;
-            badge.classList.remove('hidden');
             badge.setAttribute('aria-label', count + ' unread ' + (count === 1 ? 'notification' : 'notifications'));
         } else {
             badge.textContent = '';
             badge.hidden = true;
-            badge.classList.add('hidden');
             badge.removeAttribute('aria-label');
         }
     }

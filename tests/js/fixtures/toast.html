@@ -3,9 +3,20 @@
 <title>toast fixture</title>
 <link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css">
 <style>
-  .hidden { display: none !important; }
+  /* Mirrors Tailwind 4 Preflight so [hidden] wins over display utilities like .inline-flex. */
+  [hidden]:where(:not([hidden="until-found"])) { display: none !important; }
 </style>
-<script>document.documentElement.setAttribute('data-theme', 'charcoal');</script>
+<script>
+  (function () {
+    document.documentElement.setAttribute('data-theme', 'charcoal');
+    var order = new URLSearchParams(location.search).get('cssOrder');
+    var s = document.createElement('style');
+    s.textContent = order === 'hidden-first'
+      ? '.hidden { display: none; }\n.inline-flex { display: inline-flex; }'
+      : '.inline-flex { display: inline-flex; }\n.hidden { display: none; }';
+    document.head.appendChild(s);
+  })();
+</script>
 <script src="load.js" data-widgets="toast"></script>
 <body>
   <button id="toast-history-btn" type="button" onclick="window.toast.showHistoryPanel()">Notifications</button>
@@ -19,7 +30,8 @@
       if (q.get('customBadge') === '1') {
         var b = document.createElement('span');
         b.setAttribute('data-toast-unread-badge', '');
-        b.className = 'custom-badge hidden';
+        b.className = 'custom-badge inline-flex';
+        b.hidden = true;
         btn.appendChild(b);
       }
       if (window.toast && window.toast.updateUnreadBadge) {
