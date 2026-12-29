@@ -237,7 +237,7 @@
         th:style="${table.oneLineRows} ? 'max-width:0;' : null">
         <!-- One-line rows: the label line and the snippet line are each one clip box (truncate, and
              max-height one line so a <br/> or stacked <div>s in app markup can't add lines; the
-             rest shows in the hover card). leading-[var(--row-h,28px)] -my-[var(--cell-py,4px)] borrows the cell's verticalical padding
+             rest shows in the hover card). leading-[var(--row-h,28px)] -my-[var(--cell-py,4px)] borrows the cell's vertical padding
              into 1lh (--row-h) so bordered inline badges/chips (.badge, .ui-badge, .type-chip) fit
              whole without growing the 28px row or tripping vertical-clip detection, while a second
              line still starts at >= 1lh. While collapsed (tr:not([data-expanded=true])), descendant
