@@ -188,6 +188,7 @@
         var api = {
             get state() { return state; },
             start: function (text, count) {
+                if (destroyed) { return; }
                 stopTimers();
                 startedAt = now();
                 lastEventAt = startedAt;

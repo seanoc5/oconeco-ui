@@ -137,4 +137,8 @@ test('htmx:beforeCleanupElement on an ancestor container destroys mounted workin
   assert.equal(activeIntervals.size, 0);
   assert.equal(doc.listenerCount('keydown'), 0);
   assert.equal(reducedMql.listenerCount('change'), 0);
+
+  // A late callback from an in-flight stream after HTMX teardown must not restart orphan timers.
+  w.start('Late stream event');
+  assert.equal(activeIntervals.size, 0);
 });

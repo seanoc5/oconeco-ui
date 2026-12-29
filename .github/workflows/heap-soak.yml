@@ -40,7 +40,7 @@ jobs:
           cache-dependency-path: tests/js/package-lock.json
       - run: npm ci
       - name: Run Chromium CDP heap soak (htmx-2 and htmx-1)
-        run: >-
-          npm run test:soak --
-          --warmup=${{ github.event.inputs.warmup || '50' }}
-          --swaps=${{ github.event.inputs.swaps || '200' }}
+        env:
+          SOAK_WARMUP: ${{ github.event.inputs.warmup || '50' }}
+          SOAK_SWAPS: ${{ github.event.inputs.swaps || '200' }}
+        run: npm run test:soak -- "--warmup=$SOAK_WARMUP" "--swaps=$SOAK_SWAPS"
