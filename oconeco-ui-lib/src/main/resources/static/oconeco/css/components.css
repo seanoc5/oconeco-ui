@@ -3,10 +3,15 @@
  *
  * Who loads it: only an app that has no button, badge or input styles of its own (SAMlytics first).
  *   <link rel="stylesheet" th:href="@{/oconeco/css/components.css}">
- * Load order: after themes.css and BEFORE the app's Tailwind or other utility stylesheet. The templates
- * put utilities on these controls (btn-quiet px-1 text-xs, ui-input w-full); a single-class rule here has
- * the same specificity as a utility, so if this file loaded later its font: inherit and padding would win
- * and those small buttons would grow (tests/js/specs/components-order.spec.js).
+ * Cascade layer: every rule below sits in `@layer components`, and the first line declares the layer
+ * order (theme, base, components, utilities, the same order Tailwind 4 uses). The templates put
+ * utilities on these controls (btn-quiet px-1 text-xs, ui-input w-full); a utility in `@layer utilities`
+ * beats any rule in `@layer components` whichever file loads first, so those small buttons stay small.
+ * Without the order line, loading this file first would rank `components` below Tailwind's `base`.
+ * Limit: CSS that is NOT in a layer beats this file. That includes an app's own unlayered rules and
+ * Tailwind 3's reset and utilities (Tailwind 3 uses no layers in its output), so an app on Tailwind 3 may
+ * lose button padding and backgrounds to the reset. Use Tailwind 4, or put the app's CSS in layers.
+ * Checked in both load orders by tests/js/specs/components-order.spec.js.
  * No library template, layout or stylesheet loads or @imports this file, and a test fails if one
  * does (tests/colour/components.test.mjs). CorpusMinder, CivicStrata and fand-app define these
  * class names themselves with different looks; loading this file there would restyle them.
@@ -24,8 +29,12 @@
  *   - borders of buttons and inputs >= 3:1, a 2px --accent focus ring (>= 3:1) on :focus-visible;
  *   - every button, input and select is at least 24px (1.5rem) tall.
  * Every selector starts with one of these class names, so loading the file never touches a bare
- * element. Utility classes the templates add (text-xs, px-1, w-full ...) come from the app's Tailwind, which must load after this file.
+ * element. Utility classes the templates add (text-xs, px-1, w-full ...) come from the app's Tailwind.
  */
+
+@layer theme, base, components, utilities;
+
+@layer components {
 
 /* ---- Buttons ------------------------------------------------------------------------------ */
 .btn-primary,
@@ -138,4 +147,6 @@
     padding: 1.5rem 1rem;
     text-align: center;
     color: var(--ink-muted);
+}
+
 }

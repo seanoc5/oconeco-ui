@@ -28,16 +28,33 @@ const cssText = strip(readFileSync(file, "utf8"));
 export const APP_SUPPLIED = {};
 
 // ---- Parsing ------------------------------------------------------------------------------------
-/** [{selectors: [".a", ".a:hover"], decls: {color: "var(--ink)"}}] in source order. */
+/**
+ * [{selectors: [".a", ".a:hover"], decls: {color: "var(--ink)"}}] in source order.
+ * components.css is `@layer theme, base, components, utilities;` plus one `@layer components { ... }`
+ * wrapper (oconeco-ui#394): the statement is dropped and the wrapper unwrapped, so every rule inside is
+ * returned. Any other at-rule throws, so a new construct cannot silently hide rules from the checks.
+ */
 export function parseRules(css) {
   const rules = [];
-  for (const m of strip(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  const body = strip(css).replace(/@layer\s+[\w\s,.-]+;/g, "");
+  let i = 0;
+  while (i < body.length) {
+    const open = body.indexOf("{", i);
+    if (open < 0) break;
+    const head = body.slice(i, open).trim();
+    if (/^@layer\s+components$/.test(head)) { i = open + 1; continue; } // enter the wrapper
+    if (head.startsWith("@")) throw new Error(`parseRules: unsupported at-rule "${head}"`);
+    const close = body.indexOf("}", open);
+    const inner = body.slice(open + 1, close);
+    if (inner.includes("{")) throw new Error(`parseRules: nested block after "${head}"`);
     const decls = {};
-    for (const d of m[2].split(";")) {
-      const i = d.indexOf(":");
-      if (i > 0) decls[d.slice(0, i).trim()] = d.slice(i + 1).trim();
+    for (const d of inner.split(";")) {
+      const j = d.indexOf(":");
+      if (j > 0) decls[d.slice(0, j).trim()] = d.slice(j + 1).trim();
     }
-    rules.push({ selectors: m[1].split(",").map((s) => s.trim()).filter(Boolean), decls });
+    rules.push({ selectors: head.split(",").map((x) => x.trim()).filter(Boolean), decls });
+    i = close + 1;
+    while (/^\s*}/.test(body.slice(i))) i = body.indexOf("}", i) + 1; // the wrapper's closing brace
   }
   return rules;
 }
@@ -203,9 +220,23 @@ test("components.css defines every component class the library emits", () => {
 
 test("self-test: removing a class from the file fails the coverage check", () => {
   const weakened = cssText.replace(/\.btn-danger\b/g, ".btn-dangerous").replace(/\.badge-warn\b/g, ".badge-warning");
+  assert.notEqual(weakened, cssText, "self-test weakening changed nothing");
   const missing = missingClasses(weakened);
   assert.ok(missing.some((m) => m.startsWith(".btn-danger ")), `expected .btn-danger to be reported, got ${missing}`);
   assert.ok(missing.some((m) => m.startsWith(".badge-warn ")), `expected .badge-warn to be reported, got ${missing}`);
+});
+
+test("layer: order statement first, every rule inside @layer components, parser sees every rule", () => {
+  assert.match(cssText.trim(), /^@layer theme, base, components, utilities;/, "the layer order line must come first");
+  assert.equal((cssText.match(/@layer components\s*\{/g) ?? []).length, 1, "exactly one @layer components wrapper");
+  assert.equal(cssText.match(/@[a-z-]+/g).filter((a) => a !== "@layer").length, 0, "no other at-rule");
+  // Every `{` is either the wrapper's or a rule's: if the parser dropped a rule the counts differ.
+  const braces = (cssText.match(/\{/g) ?? []).length;
+  assert.equal(parseRules(cssText).length, braces - 1, "parseRules lost a rule");
+  const tail = cssText.trim();
+  assert.ok(tail.endsWith("}") && !/}\s*@layer/.test(tail), "nothing after the wrapper");
+  assert.equal(parseRules("a { color: red } .b { color: blue }").length, 2);
+  assert.throws(() => parseRules("@media print { .a { color: red } }"), /unsupported at-rule/);
 });
 
 test("opt-in: no library template, script, stylesheet or Kotlin file loads components.css", () => {
@@ -246,6 +277,8 @@ test("self-test: a weak focus ring, a low-contrast pair and a short control are 
     .replace(/outline: 2px solid var\(--accent\)/, "outline: 1px solid var(--line)")
     .replace(/\.btn-secondary \{ background: var\(--surface\); color: var\(--ink\);/, ".btn-secondary { background: var(--surface); color: var(--surface);")
     .replace(/min-height: 2rem;\n    padding: 0\.25rem 0\.5rem;/, "min-height: 1rem;\n    padding: 0.25rem 0.5rem;");
+  for (const [what, re] of [["outline", /outline: 2px solid var\(--accent\)/], ["colour", /\.btn-secondary \{ background: var\(--surface\); color: var\(--ink\);/], ["height", /min-height: 2rem;\n    padding: 0\.25rem 0\.5rem;/]])
+    assert.match(cssText, re, `self-test: the ${what} weakening no longer matches components.css`);
   const found = Object.entries(themes).flatMap(([id, t]) => themeProblems(weak, id, t));
   assert.ok(found.some((p) => /focus-visible/.test(p)), "weak focus ring not reported");
   assert.ok(found.some((p) => /\.btn-secondary text .* \(< 4\.5:1\)/.test(p)), "low-contrast pair not reported");

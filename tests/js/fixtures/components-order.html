@@ -5,18 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>components.css load order fixture</title>
 <!--
-  Load order the docs prescribe (oconeco-ui#394): themes.css, components.css, then the app's utility
-  stylesheet (here a two-rule stand-in for Tailwind's text-xs and px-1).
+  Stand-in for a Tailwind 4 app (oconeco-ui#394): the layer order line, a base-layer button reset, and
+  two utilities in the utilities layer. ?order=last loads components.css after the app's stylesheet,
+  default loads it first. The spec runs both. The scripts below add the link in the chosen position.
 -->
 <link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css">
-<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/components.css">
+<script>
+  // document.write keeps the link in parse order, so "first" and "last" really differ.
+  var last = new URLSearchParams(location.search).get('order') === 'last';
+  window.__link = '<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/components.css">';
+  if (!last) document.write(window.__link);
+</script>
 <style>
-  .text-xs { font-size: 0.75rem; line-height: 1rem; }
-  .px-1 { padding-left: 0.25rem; padding-right: 0.25rem; }
+  @layer theme, base, components, utilities;
+  @layer base { button { padding: 0; background: transparent; font: inherit; } }
+  @layer utilities {
+    .text-xs { font-size: 0.75rem; line-height: 1rem; }
+    .px-1 { padding-left: 0.25rem; padding-right: 0.25rem; }
+  }
 </style>
 </head>
 <body>
 <button id="quiet" type="button" class="btn-quiet px-1 text-xs">Quiet</button>
 <button id="secondary" type="button" class="btn-secondary">Secondary</button>
+<script>if (new URLSearchParams(location.search).get("order") === "last") document.write(window.__link);</script>
 </body>
 </html>
