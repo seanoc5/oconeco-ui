@@ -292,7 +292,9 @@ class PanelFragmentTest {
         assertContains(html, """data-hover-card-trigger="p15-help"""")
         assertContains(html, """tabindex="0"""")
         assertContains(html, """<div id="p15-help" data-panel-help""")
-        assertContains(html, """popover="auto" role="tooltip"""")
+        // Interactive More link inside the card uses role="group", never role="tooltip" (oconeco-ui#334).
+        assertContains(html, """popover="auto" role="group" aria-label="Jobs help"""")
+        assertFalse(html.contains("""role="tooltip""""), html)
         assertContains(html, "Background jobs for this corpus.")
         assertContains(html, """<kbd class="font-mono rounded border border-line-strong px-1">z</kbd>""")
         assertContains(html, """<kbd class="font-mono rounded border border-line-strong px-1">Shift+J</kbd>""")
@@ -304,6 +306,7 @@ class PanelFragmentTest {
     @Test
     fun `help with only text has no keys line and no More link, and null help has no card`() {
         val html = render("help-full", mapOf("help" to com.oconeco.ui.panel.PanelHelp("Just text.")))
+        assertContains(html, """popover="auto" role="tooltip"""")
         assertContains(html, "Just text.")
         assertFalse(html.contains("<kbd"), html)
         assertFalse(html.contains(">More<"), html)

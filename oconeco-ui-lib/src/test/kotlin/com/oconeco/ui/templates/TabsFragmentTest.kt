@@ -102,6 +102,8 @@ class TabsFragmentTest {
         assertFalse(Regex("""\btitle=""").containsMatchIn(noComments), "tabs must never render title= tooltips: $noComments")
         assertFalse(noComments.contains("opacity-"), "tabs must never dim items with opacity-*: $noComments")
 
+        // Outer bar wrapper gets predictable ${tabs.id}-bar id when an aside is present, while tabs.id stays on the inner tablist (oconeco-ui#334)
+        assertContains(noComments, """<div id="forum-main-tabs-bar" data-no-fold class="flex flex-wrap items-center gap-1 rounded-t-md border border-b-0 border-line-strong bg-band p-1 text-sm">""")
         // Tablist attributes & attached bar shell
         assertContains(noComments, """id="forum-main-tabs"""")
         assertContains(noComments, """role="tablist"""")
@@ -150,8 +152,19 @@ class TabsFragmentTest {
         assertContains(lensesMatch.value, """tabindex="-1"""")
         assertContains(lensesMatch.value, "text-ink-muted cursor-not-allowed")
 
-        // Trailing aside control rendered inside the strip
+        // Trailing aside control rendered inside the visual bar, but OUTSIDE role="tablist" (oconeco-ui#334)
         assertContains(noComments, """data-main-layout class="btn-quiet text-xs">Stack Content + Discussion</button>""")
+        val tablistRegion = Regex("""<div id="forum-main-tabs" role="tablist".*?</div>""").find(noComments)
+        assertTrue(tablistRegion != null, "tablist missing: $noComments")
+        assertFalse(
+            tablistRegion.value.contains("data-main-layout"),
+            "aside slot must sit outside role=tablist: ${tablistRegion.value}",
+        )
+
+        // Plain strip without an aside renders a single element with tabs.id and no -bar wrapper (oconeco-ui#334)
+        val plainHtml = render("plain", mapOf("tabs" to strip)).replace(Regex("<!--.*?-->"), "")
+        assertContains(plainHtml, """<div id="forum-main-tabs" role="tablist"""")
+        assertFalse(plainHtml.contains("""id="forum-main-tabs-bar""""), "plain strip without wrapper must not emit -bar id: $plainHtml")
 
         // Native popover hover cards rendered for both plain helpText and structured helpHtml
         assertContains(noComments, """id="forum-main-tabs-help-work" data-tab-help""")
@@ -159,6 +172,39 @@ class TabsFragmentTest {
         assertContains(noComments, """id="forum-main-tabs-help-discussion" data-tab-help""")
         assertContains(noComments, "Questions, topics, and thread replies in this forum.")
         assertContains(noComments, "<kbd")
+    }
+
+    @Test
+    fun `tab help card with interactive link uses role group instead of role tooltip (issue 334)`() {
+        val strip = TabStripModel(
+            id = "help-tabs",
+            ariaLabel = "Help tabs",
+            items = listOf(
+                TabItem(
+                    key = "docs",
+                    label = "Docs",
+                    helpHtml = HoverCardHtml.of(
+                        heading = "Docs",
+                        body = "Documents in this corpus.",
+                        linkText = "Read guide",
+                        linkHref = "/docs/corpora",
+                    ),
+                ),
+                TabItem(key = "plain", label = "Plain", helpText = "Plain explanation."),
+            ),
+        )
+        val html = render("plain", mapOf("tabs" to strip)).replace(Regex("<!--.*?-->"), "")
+        val docsStart = html.indexOf("""<div id="help-tabs-help-docs"""")
+        val plainStart = html.indexOf("""<div id="help-tabs-help-plain"""")
+        assertTrue(docsStart >= 0 && plainStart > docsStart, "help cards missing: $html")
+        val interactiveCard = html.substring(docsStart, plainStart)
+        assertContains(interactiveCard, """role="group"""")
+        assertContains(interactiveCard, """aria-label="Docs"""")
+        assertFalse(interactiveCard.contains("""role="tooltip""""), interactiveCard)
+        assertContains(interactiveCard, """href="/docs/corpora"""")
+
+        val plainCard = html.substring(plainStart)
+        assertContains(plainCard, """role="tooltip"""")
     }
 
     @Test
@@ -179,6 +225,7 @@ class TabsFragmentTest {
             ),
         )
         val htmxHtml = render("plain", mapOf("tabs" to segmentedHtmx)).replace(Regex("<!--.*?-->"), "")
+        assertFalse(htmxHtml.contains("""id="corpus-tabs-bar""""), "plain segmented strip must not emit -bar wrapper id: $htmxHtml")
         assertContains(htmxHtml, """data-tabs-variant="segmented"""")
         assertContains(htmxHtml, """data-tab-param="corpus_tab"""")
         assertContains(htmxHtml, """data-tab-save-panel-id="corpus-tabs-pref"""")
@@ -187,6 +234,7 @@ class TabsFragmentTest {
         assertContains(htmxHtml, """hx-get="/corpora/7/sources" hx-target="#corpus-tab-body" hx-swap="innerHTML"""")
         assertFalse(htmxHtml.contains("""hx-get="/corpora/7/audit""""), "disabled HTMX tab must not emit hx-get")
 
+        // Full-page navigation link strip renders <nav> + aria-current="page" instead of role="tablist"/"tab" (oconeco-ui#334)
         val linkStrip = TabStripModel(
             id = "search-nav-tabs",
             ariaLabel = "Search views",
@@ -198,14 +246,35 @@ class TabsFragmentTest {
             ),
         )
         val linkHtml = render("plain", mapOf("tabs" to linkStrip)).replace(Regex("<!--.*?-->"), "")
-        assertContains(linkHtml, """<a id="search-nav-tabs-tab-saved" role="tab"""")
-        assertContains(linkHtml, """href="/search/list?tab=saved"""")
-        assertContains(linkHtml, """<a id="search-nav-tabs-tab-history" role="tab"""")
-        assertContains(linkHtml, """href="/search/history?tab=history"""")
+        assertContains(linkHtml, """<nav id="search-nav-tabs"""")
+        assertFalse(linkHtml.contains("""id="search-nav-tabs-bar""""), "plain link nav strip must not emit -bar wrapper id: $linkHtml")
+        assertContains(linkHtml, """aria-label="Search views"""")
+        assertFalse(linkHtml.contains("""role="tablist""""), "link nav strip must not use role=tablist: $linkHtml")
+        assertFalse(linkHtml.contains("""role="tab""""), "link nav strip must not use role=tab: $linkHtml")
+        assertFalse(linkHtml.contains("""aria-selected="""), "link nav strip must not use aria-selected: $linkHtml")
+
+        val savedLink = Regex("""<a[^>]*id="search-nav-tabs-tab-saved"[^>]*>""").find(linkHtml)
+        assertTrue(savedLink != null, "saved nav link missing: $linkHtml")
+        assertContains(savedLink.value, """href="/search/list?tab=saved"""")
+        assertContains(savedLink.value, """aria-current="page"""")
+
+        val historyLink = Regex("""<a[^>]*id="search-nav-tabs-tab-history"[^>]*>""").find(linkHtml)
+        assertTrue(historyLink != null, "history nav link missing: $linkHtml")
+        assertContains(historyLink.value, """href="/search/history?tab=history"""")
+        assertFalse(historyLink.value.contains("aria-current="), "inactive nav link must not emit aria-current: ${historyLink.value}")
+
         val lockedLink = Regex("""<a[^>]*id="search-nav-tabs-tab-locked"[^>]*>""").find(linkHtml)
-        assertTrue(lockedLink != null, "disabled link tab should still render as role=tab without href")
-        assertFalse(lockedLink.value.contains("href="), "disabled link tab must omit href: ${lockedLink.value}")
+        assertTrue(lockedLink != null, "disabled nav link should still render without href")
+        assertFalse(lockedLink.value.contains("href="), "disabled nav link must omit href: ${lockedLink.value}")
         assertContains(lockedLink.value, """aria-disabled="true"""")
+
+        // Link strip with aside keeps aside outside <nav> and gives the outer wrapper ${tabs.id}-bar
+        val linkAsideHtml = render("with-aside", mapOf("tabs" to linkStrip)).replace(Regex("<!--.*?-->"), "")
+        assertContains(linkAsideHtml, """id="search-nav-tabs-bar"""")
+        val navRegion = Regex("""<nav id="search-nav-tabs".*?</nav>""").find(linkAsideHtml)
+        assertTrue(navRegion != null, "nav missing in stripAside: $linkAsideHtml")
+        assertFalse(navRegion.value.contains("data-main-layout"), "aside must sit outside <nav>: ${navRegion.value}")
+        assertContains(linkAsideHtml, "data-main-layout")
 
         // Stacked/no-active-tab mode (activeKey = null, or pointing at a hidden tab): zero tabs selected, roving tabindex=0 on first visible tab
         val stackedStrip = TabStripModel(
@@ -223,5 +292,49 @@ class TabsFragmentTest {
         val stackedWork = Regex("""<button[^>]*id="stacked-tabs-tab-work"[^>]*>""").find(stackedHtml)
         assertTrue(stackedWork != null)
         assertContains(stackedWork.value, """tabindex="0"""")
+    }
+
+    @Test
+    fun `mixed button-and-link strip pairs tablist and sibling nav and keeps tabindex 0 on an enabled button tab when a link is active (issue 334)`() {
+        val mixed = TabStripModel(
+            id = "mixed-tabs",
+            ariaLabel = "Mixed views",
+            activeKey = "reports",
+            paramName = "mixed_tab",
+            items = listOf(
+                TabItem(key = "locked", label = "Locked", disabled = true),
+                TabItem(key = "overview", label = "Overview", panelId = "pane-overview"),
+                TabItem(key = "details", label = "Details", panelId = "pane-details"),
+                TabItem(key = "reports", label = "Reports", href = "/mixed/reports", badge = "2"),
+                TabItem(key = "settings", label = "Settings", href = "/mixed/settings"),
+            ),
+        )
+        val html = render("plain", mapOf("tabs" to mixed)).replace(Regex("<!--.*?-->"), "")
+
+        assertContains(html, """<div id="mixed-tabs-bar"""")
+        assertContains(html, """<div id="mixed-tabs" role="tablist" data-oconeco-tabs""")
+        assertContains(html, """<nav id="mixed-tabs-nav" data-oconeco-tabs""")
+        assertEquals(2, Regex("""data-tabs-group="mixed-tabs"""").findAll(html).count(), "both halves must carry matching data-tabs-group: $html")
+
+        val tablistRegion = Regex("""<div id="mixed-tabs" role="tablist".*?</div>""").find(html)
+        assertTrue(tablistRegion != null, "tablist missing: $html")
+        assertFalse(tablistRegion.value.contains("<a "), "links must stay outside role=tablist: ${tablistRegion.value}")
+        assertFalse(tablistRegion.value.contains("""aria-selected="true""""), "no button tab should be selected while link is active: ${tablistRegion.value}")
+
+        // Even while a link is active, the tablist keeps tabindex="0" on the first visible enabled button tab ("overview")
+        val lockedBtn = Regex("""<button[^>]*id="mixed-tabs-tab-locked"[^>]*>""").find(html)
+        val overviewBtn = Regex("""<button[^>]*id="mixed-tabs-tab-overview"[^>]*>""").find(html)
+        val detailsBtn = Regex("""<button[^>]*id="mixed-tabs-tab-details"[^>]*>""").find(html)
+        assertTrue(lockedBtn != null && overviewBtn != null && detailsBtn != null)
+        assertContains(lockedBtn.value, """tabindex="-1"""")
+        assertContains(overviewBtn.value, """tabindex="0"""")
+        assertContains(detailsBtn.value, """tabindex="-1"""")
+
+        val reportsLink = Regex("""<a[^>]*id="mixed-tabs-tab-reports"[^>]*>.*?</a>""").find(html)
+        assertTrue(reportsLink != null, "reports nav link missing: $html")
+        assertContains(reportsLink.value, """aria-current="page"""")
+        assertContains(reportsLink.value, "bg-accent text-accent-ink font-semibold")
+        assertContains(reportsLink.value, """data-tab-badge class="text-xs font-normal tabular-nums text-accent-ink">2</span>""")
+        assertFalse(reportsLink.value.contains("""role="tab""""), reportsLink.value)
     }
 }

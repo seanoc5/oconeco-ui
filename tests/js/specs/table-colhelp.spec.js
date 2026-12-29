@@ -19,6 +19,21 @@ test('focus + i on a non-sortable header label opens its help card', async ({ pa
   await page.locator('#plain-label').focus();
   await page.keyboard.press('i');
   await expect(page.locator('#forums-colhelp-owner')).toBeVisible();
+  await expect(page.locator('#forums-colhelp-owner')).toHaveAttribute('role', 'tooltip');
   await page.keyboard.press('Escape');
   await expect(page.locator('#forums-colhelp-owner')).toBeHidden();
+});
+
+test('column header hover card with interactive link uses role="group" and keeps link reachable (oconeco-ui#334)', async ({ page }) => {
+  const card = page.locator('#forums-colhelp-guide');
+  await expect(card).toHaveAttribute('role', 'group');
+  await expect(card).not.toHaveAttribute('role', 'tooltip');
+  await page.locator('#linked-label').focus();
+  await page.keyboard.press('i');
+  await expect(card).toBeVisible();
+  await page.locator('#colhelp-guide-link').focus();
+  await expect(page.locator('#colhelp-guide-link')).toBeFocused();
+  await expect(card).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card).toBeHidden();
 });

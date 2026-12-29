@@ -128,13 +128,43 @@ test('Clear button empties history, renders 24h empty state, and individual dism
 
 test('updates an existing [data-toast-unread-badge] child without injecting a second badge', async ({ page }, testInfo) => {
   await page.goto(fixtureUrl('toast.html', testInfo) + '&customBadge=1');
+  const badges = page.locator('#toast-history-btn [data-toast-unread-badge]');
+  await expect(badges).toHaveCount(1);
+  await expect(badges).toHaveClass(/custom-badge/);
+  await expect(badges).not.toHaveClass(/\bhidden\b/);
+  await expect(badges).toBeHidden();
+
   await page.evaluate(() => {
     localStorage.clear();
     window.toast.success('Custom badge test', 0);
   });
-  const badges = page.locator('#toast-history-btn [data-toast-unread-badge]');
   await expect(badges).toHaveCount(1);
-  await expect(badges).toHaveClass(/custom-badge/);
+  await expect(badges).not.toHaveClass(/\bhidden\b/);
   await expect(badges).toBeVisible();
   await expect(badges).toHaveText('1');
 });
+
+for (const cssOrder of ['flex-first', 'hidden-first']) {
+  test(`fallback unread badge uses hidden attribute only regardless of utility order (${cssOrder})`, async ({ page }, testInfo) => {
+    await page.goto(fixtureUrl('toast.html', testInfo) + `&cssOrder=${cssOrder}`);
+    await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    await page.reload();
+
+    const badge = page.locator('#toast-history-btn [data-toast-unread-badge]');
+    await expect(badge).toHaveAttribute('hidden', '');
+    await expect(badge).not.toHaveClass(/\bhidden\b/);
+    await expect(badge).toBeHidden();
+
+    await page.evaluate(() => window.toast.info('Unread notice', 0));
+    await expect(badge).not.toHaveAttribute('hidden', '');
+    await expect(badge).not.toHaveClass(/\bhidden\b/);
+    await expect(badge).toBeVisible();
+    await expect(badge).toHaveCSS('display', 'inline-flex');
+    await expect(badge).toHaveText('1');
+
+    await page.evaluate(() => window.toast.markAllSeen());
+    await expect(badge).toHaveAttribute('hidden', '');
+    await expect(badge).not.toHaveClass(/\bhidden\b/);
+    await expect(badge).toBeHidden();
+  });
+}

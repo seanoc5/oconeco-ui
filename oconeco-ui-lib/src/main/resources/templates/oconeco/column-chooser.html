@@ -18,11 +18,13 @@
  and its JS make no ajax call of their own.
 -->
 <div th:fragment="chooser(table)" th:if="${not #lists.isEmpty(table.columnChoices)}"
-     class="relative" data-column-chooser th:attr="data-table-id=${table.tableId}">
+     class="relative" data-column-chooser th:attr="data-table-id=${table.tableId}"
+     th:with="panelId=${table.tableId + '-column-chooser-panel'}">
     <button type="button" class="btn-quiet text-sm" data-column-chooser-toggle
-            aria-haspopup="true" aria-expanded="false">Columns</button>
-    <div class="hidden absolute right-0 z-50 mt-1 w-56 max-h-80 overflow-y-auto rounded-lg border border-line-strong bg-surface p-2 shadow-lg space-y-0.5"
-         role="menu" aria-label="Choose columns" data-column-chooser-panel>
+            aria-expanded="false" th:attr="aria-controls=${panelId}">Columns</button>
+    <div th:id="${panelId}"
+         class="hidden absolute right-0 z-50 mt-1 w-56 max-h-80 overflow-y-auto rounded-lg border border-line-strong bg-surface p-2 shadow-lg space-y-0.5"
+         role="region" aria-label="Choose columns" data-column-chooser-panel>
         <!-- Ordering (issue #66): rows render in current order (visible first, then hidden). Each row
              is focusable (tabindex) so Alt+Up/Down moves it; the buttons do the same by pointer. -->
         <div th:each="choice : ${table.columnChoices}" data-column-chooser-row th:attr="data-key=${choice.key},data-default-visible=${choice.defaultVisible},data-declared-index=${choice.declaredIndex}"

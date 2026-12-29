@@ -210,8 +210,15 @@
         fire('sidebar', collapsed);
     }
 
-    function setFocus(on, auto) {
+    function isElementHidden(el) {
+        if (!el || el === document.body || el === ROOT) return false;
+        if (!document.contains(el)) return true;
+        return el.getClientRects().length === 0;
+    }
+
+    function setFocus(on, auto, fromControl) {
         if (!isLarge() || on === isFocus()) return;
+        var active = document.activeElement;
         if (on) {
             autoEntered = !!auto;
             if (auto) rememberOrigin();
@@ -226,6 +233,14 @@
             restoreAuxiliaryPanels();
         }
         sync();
+        // Entering/exiting focus mode hides the clicked control (display: none) and/or the
+        // sidebar/details/folded panels. Hand focus to the opposite focus control whenever the
+        // toggle button was used or the previously focused element became hidden, while leaving
+        // focus untouched on visible main-area controls (e.g. auto-focus on a workspace input).
+        if (fromControl || isElementHidden(active)) {
+            var nextFocus = document.querySelector(on ? '[data-frame="focus-exit"]' : '[data-frame="focus-toggle"]');
+            if (nextFocus && typeof nextFocus.focus === 'function') nextFocus.focus();
+        }
         fire('focus', on);
     }
 
@@ -403,8 +418,8 @@
         var target = event.target;
         if (!target || !target.closest) return;
         if (target.closest('[data-frame="toggle"]')) { setCollapsed(!isCollapsed()); return; }
-        if (target.closest('[data-frame="focus-toggle"]')) { setFocus(true, false); return; }
-        if (target.closest('[data-frame="focus-exit"]')) { setFocus(false); return; }
+        if (target.closest('[data-frame="focus-toggle"]')) { setFocus(true, false, true); return; }
+        if (target.closest('[data-frame="focus-exit"]')) { setFocus(false, false, true); return; }
 
         var trigger = target.closest('[data-frame-focus-on]');
         if (!trigger) return;

@@ -14,7 +14,7 @@ const src = fs.readFileSync(file, 'utf8');
 const m = src.match(/\/\/ BEGIN search[^\n]*\n([\s\S]*?)\/\/ END search/);
 assert.ok(m, 'BEGIN search / END search markers not found in command-palette.js');
 const ctx = {};
-vm.runInNewContext(m[1] + '\nthis.shouldAutoSearch = shouldAutoSearch; this.flattenSearchGroups = flattenSearchGroups; this.searchScope = searchScope; this.isModeOverride = isModeOverride; this.groupLabel = groupLabel; this.isQuestionShaped = isQuestionShaped; this.askContext = askContext; this.buildAskBody = buildAskBody; this.discoverAskUrl = discoverAskUrl; this.buildSearchBody = buildSearchBody; this.normalizeWebNotice = normalizeWebNotice; this.enterTarget = enterTarget; this.pickReport = pickReport; this.extractAllDocuments = extractAllDocuments; this.extractAllGlossary = extractAllGlossary; this.allTabShortcuts = allTabShortcuts; this.ALL_DOCUMENTS_CAP = ALL_DOCUMENTS_CAP; this.ALL_DOCUMENTS_TIMEOUT_MS = ALL_DOCUMENTS_TIMEOUT_MS; this.ALL_GLOSSARY_CAP = ALL_GLOSSARY_CAP;', ctx);
+vm.runInNewContext(m[1] + '\nthis.shouldAutoSearch = shouldAutoSearch; this.flattenSearchGroups = flattenSearchGroups; this.searchScope = searchScope; this.isModeOverride = isModeOverride; this.groupLabel = groupLabel; this.isQuestionShaped = isQuestionShaped; this.askContext = askContext; this.buildAskBody = buildAskBody; this.askScopeLabel = askScopeLabel; this.discoverAskUrl = discoverAskUrl; this.buildSearchBody = buildSearchBody; this.normalizeWebNotice = normalizeWebNotice; this.enterTarget = enterTarget; this.pickReport = pickReport; this.extractAllDocuments = extractAllDocuments; this.extractAllGlossary = extractAllGlossary; this.allTabShortcuts = allTabShortcuts; this.ALL_DOCUMENTS_CAP = ALL_DOCUMENTS_CAP; this.ALL_DOCUMENTS_TIMEOUT_MS = ALL_DOCUMENTS_TIMEOUT_MS; this.ALL_GLOSSARY_CAP = ALL_GLOSSARY_CAP;', ctx);
 
 const groups = [
   { key: 'content', label: 'Content', count: 8, capped: true, items: [
@@ -87,15 +87,28 @@ test('Open in Discover for an Ask ticks channel 3 and keeps the scope', () => {
   assert.equal(ctx.discoverAskUrl('why & how?', { forumId: 12 }), '/discover?q=why%20%26%20how%3F&channels=3&forumId=12');
   assert.equal(ctx.discoverAskUrl('x', null), '/discover?q=x&channels=3');
 });
-test('buildAskBody: single-forum Ask keeps pageContext.forumId and omits allForums/forumIds (issue #154)', () => {
+test('buildAskBody: forum page sends top-level forumId, keeps pageContext.path, and omits allForums/forumIds (issue #350)', () => {
   const pageCtx = { forumId: 12, contextId: 3, path: '/forums/12' };
   const body = JSON.parse(JSON.stringify(ctx.buildAskBody('what changed?', pageCtx, null)));
-  assert.deepEqual(body, { task: 'what changed?', pageContext: { forumId: 12, contextId: 3, path: '/forums/12' } });
+  assert.deepEqual(body, {
+    task: 'what changed?',
+    forumId: 12,
+    pageContext: { forumId: 12, contextId: 3, path: '/forums/12' },
+  });
   assert.equal('allForums' in body, false);
   assert.equal('forumIds' in body, false);
-  assert.equal('forumId' in body, false);
 });
-test('buildAskBody: all-forums Ask sets top-level allForums/forumIds and removes forumId without mutating inputs (issue #154)', () => {
+test('buildAskBody: page or app with no forum sends unchanged body without forumId or allForums (issue #350)', () => {
+  const pageCtx = { path: '/dashboard' };
+  const body = JSON.parse(JSON.stringify(ctx.buildAskBody('what changed?', pageCtx, null)));
+  assert.deepEqual(body, { task: 'what changed?', pageContext: { path: '/dashboard' } });
+  assert.equal('forumId' in body, false);
+  assert.equal('allForums' in body, false);
+  assert.equal('forumIds' in body, false);
+  assert.equal('forumId' in ctx.buildAskBody('q', { forumId: 0, path: '/' }, null), false);
+  assert.equal('forumId' in ctx.buildAskBody('q', { forumId: 'abc', path: '/' }, null), false);
+});
+test('buildAskBody: all-forums Ask sets top-level allForums/forumIds and removes forumId without mutating inputs (issues #154, #350)', () => {
   const pageCtx = { forumId: 12, contextId: 3, path: '/forums/12' };
   const allBody = JSON.parse(JSON.stringify(ctx.buildAskBody('what changed?', pageCtx, [])));
   assert.deepEqual(allBody, {
@@ -116,8 +129,19 @@ test('buildAskBody: all-forums Ask sets top-level allForums/forumIds and removes
     allForums: true,
     forumIds: [10, 11],
   });
+  assert.equal('forumId' in subsetBody, false);
+  assert.equal('forumId' in subsetBody.pageContext, false);
   chosen.push(99);
   assert.deepEqual(subsetBody.forumIds, [10, 11], 'forumIds array is copied');
+});
+test('askScopeLabel: formats single forum, all forums, subsets, and hides when unscoped (issue #350)', () => {
+  assert.equal(ctx.askScopeLabel({ task: 'q', forumId: 12, pageContext: { path: '/forums/12' } }), 'Forum #12');
+  assert.equal(ctx.askScopeLabel({ task: 'q', forumId: 12, pageContext: { path: '/forums/12' } }, { 12: 'Zoning' }), 'Zoning');
+  assert.equal(ctx.askScopeLabel({ task: 'q', allForums: true, forumIds: [], pageContext: { path: '/forums/12' } }), 'All forums');
+  assert.equal(ctx.askScopeLabel({ task: 'q', allForums: true, forumIds: [10, 12], pageContext: {} }, { 10: 'Alpha', 12: 'Gamma' }), 'Alpha, Gamma');
+  assert.equal(ctx.askScopeLabel({ task: 'q', allForums: true, forumIds: [1, 2, 3, 4, 5], pageContext: {} }, { 1: 'A', 2: 'B', 3: 'C' }), 'A, B, C +2 more');
+  assert.equal(ctx.askScopeLabel({ task: 'q', pageContext: { path: '/dashboard' } }), '');
+  assert.equal(ctx.askScopeLabel(null), '');
 });
 
 test('Web rows carry their source site through flattening; own-content rows carry none (issue #2303)', () => {

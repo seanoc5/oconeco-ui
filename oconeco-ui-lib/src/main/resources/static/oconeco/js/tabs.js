@@ -1,24 +1,34 @@
 /**
- * tabs.js -- shared client behaviour for `oconeco/tabs` (issue #314, UI-GEN-13).
+ * tabs.js -- shared client behaviour for `oconeco/tabs` (issue #314, UI-GEN-13, oconeco-ui#334).
  *
  * Responsibilities:
  *   1. Widget-scoped roving-tabindex keyboard navigation on `[role="tablist"][data-oconeco-tabs]`:
  *      ArrowLeft / ArrowRight (wrapping) and Home / End move roving focus (`tabindex="0"` on one tab,
  *      `"-1"` on siblings), skipping `hidden` and `disabled` / `aria-disabled="true"` tabs.
- *      Client-switched tabs activate immediately on arrow keys; link (`<a href>`) and HTMX (`hx-get`)
- *      tabs move focus on arrow keys and activate on Enter / Space so arrowing past a tab never
- *      fires intermediate HTTP requests or unloads the page.
+ *      Client-switched button tabs activate immediately on arrow keys; HTMX (`hx-get`) button tabs
+ *      (and any legacy `<a role="tab" href>` inside a tablist) move focus on arrow keys and activate
+ *      on Enter / Space so arrowing past a tab never fires intermediate HTTP requests or unloads the
+ *      page. Full-page link strips render as `<nav data-oconeco-tabs>` with plain `<a>` links and
+ *      `aria-current="page"` (no `role="tab"`, `aria-selected`, or roving `tabindex`) and keep
+ *      native Tab / Enter link navigation.
  *   2. Shareable URL query parameter (`data-tab-param`, default `tab`):
  *      On load (and Back/Forward `popstate` / `htmx:historyRestore`), the URL query param always
  *      overrides the server-rendered saved preference for that page view without overwriting the
- *      viewer's saved server preference (policy P7).
- *   3. Tab activation & server-side persistence:
- *      Clicking (or keyboard-selecting) a tab updates `aria-selected`, swaps the `UI-GEN-13` active
- *      fill (`bg-accent text-accent-ink font-semibold`) and full-ink inactive classes (`text-ink`),
- *      reveals the controlled `[role="tabpanel"]` (and dispatches `oconeco:tab-show` on it for lazy
- *      HTMX content), updates `?tab=<key>` via `history.replaceState`, and persists the choice to
- *      `data-tab-save-url` (form POST) or `oconeco-panel-prefs-url` (JSON PUT when
- *      `data-tab-save-panel-id` is set). Never uses `localStorage`.
+ *      viewer's saved server preference (policy P7). For `[role="tablist"][data-oconeco-tabs]` this
+ *      activates the matching tab; for `nav[data-oconeco-tabs]` it moves `aria-current="page"` and
+ *      the active/inactive fill and badge classes to the matching link (without adding tab roles or
+ *      persisting, and leaving the strip untouched when the URL has no matching key).
+ *   3. Tab activation, nav highlight, & server-side persistence:
+ *      Clicking (or keyboard-selecting) a button tab updates `aria-selected`, swaps the `UI-GEN-13`
+ *      active fill (`bg-accent text-accent-ink font-semibold`) and full-ink inactive classes
+ *      (`text-ink`), reveals the controlled `[role="tabpanel"]` (and dispatches `oconeco:tab-show`
+ *      on it for lazy HTMX content), updates `?tab=<key>` via `history.replaceState`, and persists
+ *      the choice to `data-tab-save-url` (form POST) or `oconeco-panel-prefs-url` (JSON PUT when
+ *      `data-tab-save-panel-id` is set). Clicking a link in `nav[data-oconeco-tabs]` persists the
+ *      choice and dispatches `oconeco:tab-change` without hijacking native navigation (preserving
+ *      Ctrl/Cmd/Shift/middle-click). `OconecoTabs.activate(stripOrId, key, options)` activates a
+ *      button tab or moves the highlight (`aria-current="page"` + active classes) on a nav strip
+ *      without navigating. Never uses `localStorage`.
  */
 (function () {
     'use strict';
@@ -28,11 +38,74 @@
 
     var ACTIVE_CLASSES = ['bg-accent', 'text-accent-ink', 'font-semibold'];
     var INACTIVE_CLASSES = ['text-ink', 'hover:bg-surface', 'hover:bg-band'];
+    var STRIP_SELECTOR = '[role="tablist"][data-oconeco-tabs], nav[data-oconeco-tabs]';
+
+    function isNavStrip(strip) {
+        return !!(strip && (strip.tagName || '').toUpperCase() === 'NAV'
+            && strip.hasAttribute('data-oconeco-tabs')
+            && strip.getAttribute('role') !== 'tablist');
+    }
+
+    function directChildMatch(parent, selector, filterFn) {
+        if (!parent || !parent.children) return null;
+        for (var i = 0; i < parent.children.length; i++) {
+            var child = parent.children[i];
+            if (child.matches && child.matches(selector) && (!filterFn || filterFn(child))) {
+                return child;
+            }
+        }
+        return null;
+    }
+
+    // Mixed strips render <div id="${id}" role="tablist"> and <nav id="${id}-nav"> as direct
+    // siblings inside <div id="${id}-bar"> (carrying data-tabs-group="${id}" when rendered by
+    // oconeco/tabs.html). Pair only direct siblings matching either data-tabs-group or the
+    // id / ${id}-nav convention so separate strips on one page never affect each other.
+    function siblingNav(strip) {
+        if (!strip || isNavStrip(strip) || !strip.parentElement) return null;
+        var group = strip.getAttribute('data-tabs-group');
+        if (group) {
+            return directChildMatch(strip.parentElement, 'nav[data-oconeco-tabs]', function (el) {
+                return el !== strip && isNavStrip(el) && el.getAttribute('data-tabs-group') === group;
+            });
+        }
+        if (strip.id) {
+            var expectedId = strip.id + '-nav';
+            return directChildMatch(strip.parentElement, 'nav[data-oconeco-tabs]', function (el) {
+                return el !== strip && isNavStrip(el) && el.id === expectedId;
+            });
+        }
+        return null;
+    }
+
+    function siblingTablist(nav) {
+        if (!nav || !isNavStrip(nav) || !nav.parentElement) return null;
+        var group = nav.getAttribute('data-tabs-group');
+        if (group) {
+            return directChildMatch(nav.parentElement, '[role="tablist"][data-oconeco-tabs]', function (el) {
+                return el !== nav && !isNavStrip(el) && el.getAttribute('data-tabs-group') === group;
+            });
+        }
+        if (nav.id && nav.id.length > 4 && nav.id.slice(-4) === '-nav') {
+            var expectedId = nav.id.slice(0, -4);
+            return directChildMatch(nav.parentElement, '[role="tablist"][data-oconeco-tabs]', function (el) {
+                return el !== nav && !isNavStrip(el) && el.id === expectedId;
+            });
+        }
+        return null;
+    }
 
     function ownTabs(strip) {
         if (!strip || !strip.querySelectorAll) return [];
         return Array.prototype.slice.call(strip.querySelectorAll('[role="tab"]')).filter(function (tab) {
             return tab.closest('[role="tablist"]') === strip;
+        });
+    }
+
+    function ownNavLinks(nav) {
+        if (!nav || !nav.querySelectorAll) return [];
+        return Array.prototype.slice.call(nav.querySelectorAll('a[data-tab-key]')).filter(function (link) {
+            return link.closest('nav[data-oconeco-tabs]') === nav;
         });
     }
 
@@ -47,6 +120,12 @@
     function selectableTabs(strip) {
         return ownTabs(strip).filter(function (tab) {
             return !isDisabled(tab) && !isHidden(tab);
+        });
+    }
+
+    function selectableNavLinks(nav) {
+        return ownNavLinks(nav).filter(function (link) {
+            return !isDisabled(link) && !isHidden(link);
         });
     }
 
@@ -71,6 +150,23 @@
         return null;
     }
 
+    function findNavLinkByKey(nav, key) {
+        if (!key) return null;
+        var list = selectableNavLinks(nav);
+        for (var i = 0; i < list.length; i++) {
+            if (tabKey(list[i]) === key) return list[i];
+        }
+        return null;
+    }
+
+    function currentNavLink(nav) {
+        var list = selectableNavLinks(nav);
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].getAttribute('aria-current') === 'page') return list[i];
+        }
+        return null;
+    }
+
     function selectedTab(strip) {
         var list = selectableTabs(strip);
         for (var i = 0; i < list.length; i++) {
@@ -80,7 +176,13 @@
     }
 
     function rovingOwnerTab(strip) {
-        return selectedTab(strip) || selectableTabs(strip)[0] || null;
+        var sel = selectedTab(strip);
+        if (sel) return sel;
+        var tabs = selectableTabs(strip);
+        for (var i = 0; i < tabs.length; i++) {
+            if (tabs[i].getAttribute('tabindex') === '0') return tabs[i];
+        }
+        return tabs[0] || null;
     }
 
     function syncRovingTabindex(strip, focusOwner) {
@@ -116,6 +218,34 @@
             tab.querySelectorAll('[data-tab-badge]').forEach(function (badge) {
                 badge.classList.toggle('text-accent-ink', selected);
                 badge.classList.toggle('text-ink-muted', !selected);
+            });
+        });
+    }
+
+    function syncNavClasses(nav, activeLink) {
+        var variant = nav.getAttribute('data-tabs-variant') || 'bar';
+        var inactiveHover = variant === 'segmented' ? 'hover:bg-band' : 'hover:bg-surface';
+
+        ownNavLinks(nav).forEach(function (link) {
+            if (isDisabled(link)) {
+                link.removeAttribute('aria-current');
+                ACTIVE_CLASSES.forEach(function (c) { link.classList.remove(c); });
+                return;
+            }
+            var current = link === activeLink;
+            if (current) {
+                link.setAttribute('aria-current', 'page');
+                INACTIVE_CLASSES.forEach(function (c) { link.classList.remove(c); });
+                ACTIVE_CLASSES.forEach(function (c) { link.classList.add(c); });
+            } else {
+                link.removeAttribute('aria-current');
+                ACTIVE_CLASSES.forEach(function (c) { link.classList.remove(c); });
+                link.classList.remove('hover:bg-surface', 'hover:bg-band');
+                link.classList.add('text-ink', inactiveHover);
+            }
+            link.querySelectorAll('[data-tab-badge]').forEach(function (badge) {
+                badge.classList.toggle('text-accent-ink', current);
+                badge.classList.toggle('text-ink-muted', !current);
             });
         });
     }
@@ -233,13 +363,18 @@
     function activateTab(strip, targetTab, options) {
         if (!strip || !targetTab || isDisabled(targetTab) || isHidden(targetTab)) return false;
         var opts = options || {};
+        var nav = siblingNav(strip);
         var prevTab = selectedTab(strip);
-        var prevKey = tabKey(prevTab);
+        var prevLink = nav ? currentNavLink(nav) : null;
+        var prevKey = tabKey(prevTab) || tabKey(prevLink);
         var nextKey = tabKey(targetTab);
-        var changed = prevTab !== targetTab;
+        var changed = prevTab !== targetTab || !!prevLink;
 
         syncTabClasses(strip, targetTab);
         syncRovingTabindex(strip, targetTab);
+        if (nav) {
+            syncNavClasses(nav, null);
+        }
         syncPanels(strip, targetTab);
 
         if (opts.updateUrl) {
@@ -270,6 +405,107 @@
         return true;
     }
 
+    function activateNavLink(nav, targetLink, options) {
+        if (!nav || !targetLink || isDisabled(targetLink) || isHidden(targetLink)) return false;
+        var opts = options || {};
+        var tablist = siblingTablist(nav);
+        var prevLink = currentNavLink(nav);
+        var prevTab = tablist ? selectedTab(tablist) : null;
+        var prevKey = tabKey(prevLink) || tabKey(prevTab);
+        var nextKey = tabKey(targetLink);
+        var changed = prevLink !== targetLink || !!prevTab;
+
+        syncNavClasses(nav, targetLink);
+        if (tablist) {
+            syncTabClasses(tablist, null);
+            syncRovingTabindex(tablist, null);
+        }
+
+        var urlSource = (nav.hasAttribute('data-tab-param') || !tablist) ? nav : tablist;
+        var saveSource = (nav.hasAttribute('data-tab-save-url') || nav.hasAttribute('data-tab-save-panel-id') || !tablist) ? nav : tablist;
+        if (opts.updateUrl) {
+            writeUrlParam(urlSource, nextKey);
+        }
+        if (opts.persist) {
+            persistTab(saveSource, nextKey);
+        }
+        if (changed || opts.emitAlways) {
+            var eventTarget = tablist || nav;
+            eventTarget.dispatchEvent(new CustomEvent('oconeco:tab-change', {
+                bubbles: true,
+                detail: {
+                    stripId: eventTarget.id || '',
+                    tab: nextKey,
+                    previousTab: prevKey,
+                    source: opts.source || 'api'
+                }
+            }));
+        }
+        return true;
+    }
+
+    function syncNavStripOnLoad(nav) {
+        var urlKey = readUrlParam(nav);
+        var urlLink = findNavLinkByKey(nav, urlKey);
+        if (!urlLink) return;
+        // Policy P7: URL query param overrides server-rendered nav highlight without persisting
+        // or adding role="tab" / aria-selected / roving tabindex.
+        syncNavClasses(nav, urlLink);
+    }
+
+    function syncMixedStripOnLoad(tablist, nav) {
+        var urlKey = readUrlParam(tablist);
+        if (urlKey === null) {
+            urlKey = readUrlParam(nav);
+        }
+        var urlTab = findTabByKey(tablist, urlKey);
+        if (urlTab) {
+            var alreadySelected = urlTab.getAttribute('aria-selected') === 'true';
+            if (isLinkTab(urlTab)) {
+                syncTabClasses(tablist, urlTab);
+                syncRovingTabindex(tablist, urlTab);
+                syncNavClasses(nav, null);
+            } else {
+                activateTab(tablist, urlTab, {
+                    updateUrl: false,
+                    persist: false,
+                    triggerHtmx: !alreadySelected,
+                    source: 'url'
+                });
+            }
+            return;
+        }
+        var urlLink = findNavLinkByKey(nav, urlKey);
+        if (urlLink) {
+            // Policy P7: URL query param overrides server-rendered button tab or nav highlight
+            // without persisting or adding tab roles to links, while keeping one enabled tab reachable.
+            syncNavClasses(nav, urlLink);
+            syncTabClasses(tablist, null);
+            syncRovingTabindex(tablist, null);
+            return;
+        }
+        // URL key absent or matches neither half: preserve current highlight (at most one active)
+        // and guarantee the tablist keeps exactly one enabled visible tab with tabindex="0".
+        var activeTab = selectedTab(tablist);
+        var activeLink = currentNavLink(nav);
+        if (activeTab) {
+            syncTabClasses(tablist, activeTab);
+            syncRovingTabindex(tablist, activeTab);
+            if (activeLink) {
+                syncNavClasses(nav, null);
+            }
+            if (!isLinkTab(activeTab)) {
+                syncPanels(tablist, activeTab);
+            }
+        } else {
+            syncTabClasses(tablist, null);
+            syncRovingTabindex(tablist, null);
+            if (activeLink) {
+                syncNavClasses(nav, activeLink);
+            }
+        }
+    }
+
     function syncStripOnLoad(strip) {
         var urlKey = readUrlParam(strip);
         var urlTab = findTabByKey(strip, urlKey);
@@ -298,13 +534,40 @@
         }
     }
 
+    function syncStrip(strip, seen) {
+        if (!strip) return;
+        if (seen && seen.indexOf(strip) !== -1) return;
+        if (isNavStrip(strip)) {
+            var tablist = siblingTablist(strip);
+            if (tablist) {
+                if (seen) { seen.push(tablist); seen.push(strip); }
+                syncMixedStripOnLoad(tablist, strip);
+                return;
+            }
+            if (seen) seen.push(strip);
+            syncNavStripOnLoad(strip);
+        } else {
+            var nav = siblingNav(strip);
+            if (nav) {
+                if (seen) { seen.push(strip); seen.push(nav); }
+                syncMixedStripOnLoad(strip, nav);
+                return;
+            }
+            if (seen) seen.push(strip);
+            syncStripOnLoad(strip);
+        }
+    }
+
     function syncAll(root) {
         var scope = root || document;
-        if (scope.matches && scope.matches('[role="tablist"][data-oconeco-tabs]')) {
-            syncStripOnLoad(scope);
+        var seen = [];
+        if (scope.matches && scope.matches(STRIP_SELECTOR)) {
+            syncStrip(scope, seen);
         }
         if (scope.querySelectorAll) {
-            scope.querySelectorAll('[role="tablist"][data-oconeco-tabs]').forEach(syncStripOnLoad);
+            scope.querySelectorAll(STRIP_SELECTOR).forEach(function (strip) {
+                syncStrip(strip, seen);
+            });
         }
     }
 
@@ -362,7 +625,36 @@
     }
 
     function handleClick(event) {
-        var tab = event.target && event.target.closest ? event.target.closest('[role="tab"]') : null;
+        var target = event.target;
+        if (!target || !target.closest) return;
+
+        // Full-page navigation link strip (<nav data-oconeco-tabs>, oconeco-ui#334): persist
+        // preference and emit oconeco:tab-change without hijacking native navigation semantics.
+        var navLink = target.closest('nav[data-oconeco-tabs] a[data-tab-key]');
+        if (navLink) {
+            var nav = navLink.closest('nav[data-oconeco-tabs]');
+            if (isDisabled(navLink)) {
+                event.preventDefault();
+                return;
+            }
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                return;
+            }
+            var navKey = tabKey(navLink);
+            var tablist = siblingTablist(nav);
+            var currentLink = currentNavLink(nav);
+            var prevKey = tabKey(currentLink) || (tablist ? tabKey(selectedTab(tablist)) : '');
+            var eventTarget = tablist || nav;
+            var saveSource = (nav.hasAttribute('data-tab-save-url') || nav.hasAttribute('data-tab-save-panel-id') || !tablist) ? nav : tablist;
+            persistTab(saveSource, navKey);
+            eventTarget.dispatchEvent(new CustomEvent('oconeco:tab-change', {
+                bubbles: true,
+                detail: { stripId: eventTarget.id || '', tab: navKey, previousTab: prevKey, source: 'click' }
+            }));
+            return;
+        }
+
+        var tab = target.closest('[role="tab"]');
         if (!tab) return;
         var strip = tab.closest('[role="tablist"][data-oconeco-tabs]');
         if (!strip || tab.closest('[role="tablist"]') !== strip) return;
@@ -413,13 +705,44 @@
         activate: function (stripOrId, key, options) {
             var strip = typeof stripOrId === 'string' ? document.getElementById(stripOrId) : stripOrId;
             if (!strip) return false;
-            var target = findTabByKey(strip, key);
-            if (!target) return false;
             var opts = options || {};
-            return activateTab(strip, target, {
+            if (isNavStrip(strip)) {
+                var targetLink = findNavLinkByKey(strip, key);
+                if (targetLink) {
+                    return activateNavLink(strip, targetLink, {
+                        updateUrl: opts.updateUrl !== false,
+                        persist: !!opts.persist,
+                        emitAlways: !!opts.emitAlways,
+                        source: opts.source || 'api'
+                    });
+                }
+                var pairedTablist = siblingTablist(strip);
+                var pairedTab = pairedTablist ? findTabByKey(pairedTablist, key) : null;
+                if (!pairedTab) return false;
+                return activateTab(pairedTablist, pairedTab, {
+                    updateUrl: opts.updateUrl !== false,
+                    persist: !!opts.persist,
+                    triggerHtmx: opts.triggerHtmx !== false,
+                    emitAlways: !!opts.emitAlways,
+                    source: opts.source || 'api'
+                });
+            }
+            var target = findTabByKey(strip, key);
+            if (target) {
+                return activateTab(strip, target, {
+                    updateUrl: opts.updateUrl !== false,
+                    persist: !!opts.persist,
+                    triggerHtmx: opts.triggerHtmx !== false,
+                    emitAlways: !!opts.emitAlways,
+                    source: opts.source || 'api'
+                });
+            }
+            var pairedNav = siblingNav(strip);
+            var pairedLink = pairedNav ? findNavLinkByKey(pairedNav, key) : null;
+            if (!pairedLink) return false;
+            return activateNavLink(pairedNav, pairedLink, {
                 updateUrl: opts.updateUrl !== false,
                 persist: !!opts.persist,
-                triggerHtmx: opts.triggerHtmx !== false,
                 emitAlways: !!opts.emitAlways,
                 source: opts.source || 'api'
             });

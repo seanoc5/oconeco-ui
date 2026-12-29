@@ -698,16 +698,61 @@ For the palette, put the same map on the input: `data-omnibar-kind-aliases='{"th
 
 - **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add a "Record kinds" section there with two rows (Places, Content) of `Cell.recordKind(key)` for all 15 keys, a row of the same with `iconOnly = true`, one `bare` chip, and one unknown key (`Podcast`) for the neutral case; view it in the three supported themes. `TypeChipFragmentTest` and `test/type-chip-callers.html` show the exact calls, and `tests/js/fixtures/type-chip.html` renders the same grid for a visual check (`docs/evidence/iss-234/chips-three-themes.png`).
 
-## Template lint: `whitespace-pre*` on containers (oconeco-ui#160)
+## Template & UI policy AST linter (`tests/templates/check.mjs`, oconeco-ui#160, #265)
 
-`tests/templates/check.mjs` fails when an element with `whitespace-pre`, `whitespace-pre-wrap` or `whitespace-pre-line` (as a `class` token, with or without a variant prefix such as `md:`, inside `th:class`/`th:classappend`, or as `white-space: pre*` in `style`) also has child elements (a `th:block` counts). The browser renders the template's own newlines and indentation inside such an element, so rows grow tall with the value floating mid-box. Move the class to the leaf element that holds the text.
+`tests/templates/check.mjs` is the shared `parse5`-based HTML/Thymeleaf AST (and JS) linter (Node 22; single dependency `parse5`). It supports both **full-tree checks** and **`--base <git-ref>` diff-scoped ratcheting** so the four Spring Boot apps (`corpusminder`, `fand-app`, `SAMlytics`, `civicstrata`) can block new UI-policy drift on added/modified lines without cleaning up untouched legacy templates first.
 
-- **Run it in an app** (needs Node 22; one dependency, `parse5`). From a checkout of this repo or the app's submodule:
-  `cd tests/templates && npm ci && node check.mjs ../../src/main/resources/templates`
-  Several directories or files can be passed. Output is one `file:line: <tag class=...> has whitespace-pre* and child tags; move it to the text element` per hit; exit 1 on any hit, 0 when clean, 2 on a usage error.
-- **Exempt:** `<pre>` elements. **Opt out** on a real need with `data-allow-pre-children="<reason>"`; an empty reason still fails.
-- **Self-test** (CI job `templates`): `cd tests/templates && npm ci && npm test` runs the checker over `fixtures/bad.html` (must report each hit by line) and `fixtures/good.html` (must pass).
-- Wiring it into each app's CI is per-app work, not done here.
+### Rules enforced (`--list-rules`)
+
+| Rule ID | Policy | What it flags | Exemptions / opt-out |
+|---|---|---|---|
+| `whitespace-pre-children` | `UI-DET-15` (#160) | `whitespace-pre*` (`class`, `th:class*`, `th:attr*`, or `white-space: pre*` in `style`) on an element that contains child tags (including `<th:block>`) | `<pre>`, `data-allow-pre-children="<reason>"`, or inline `ui-lint-ignore` |
+| `no-title-attr` | `UI-GEN-06` | Native `title=` / `th:title=` / `th:attr="...title=..."` (and JS `.setAttribute('title', ...)`) instead of `oconeco/hover-card` | `<title>` and `<abbr>` elements only |
+| `no-thyme-if-replace-combo` | `UI-TPL` | `th:if` or `th:unless` combined with `th:replace` on the same element (Thymeleaf runs `th:replace` first, silently ignoring the condition) | Split onto an outer `<th:block th:if="...">`, or use `th:insert` |
+| `a11y-button-name` | `UI-GEN-05` | `<button>` with no accessible name (e.g. icon-only `<svg>` or bare glyph `×` with no label) | Visible text, `aria-label` / `th:aria-label`, `aria-labelledby`, `th:attr="...aria-label=..."`, `.sr-only` text, `th:text`, `<svg><title>`, `<img alt>`, `th:replace`, or `aria-hidden="true"` |
+| `no-interactive-in-tooltip` | `UI-GEN-06` | Interactive elements (`<a>`, `<button>`, visible `<input>`, `<select>`, `<textarea>`, `tabindex>=0`) inside `role="tooltip"` | Change the interactive popover container to `role="group"` with `aria-label` |
+| `no-native-confirm` | `UI-FRS-03` | `hx-confirm` / `data-hx-confirm` / `th:hx-confirm`, and `confirm()` / `alert()` (bare or `window.`/`globalThis.`/`self.`) in inline `on*` handlers, inline `<script>`, and `.js`/`.mjs` files (method calls, definitions, comments, and strings are skipped) | Soft delete + Undo toast, or native `<dialog>`; use `// ui-lint-ignore: no-native-confirm <reason>` for a file-local helper |
+| `no-literal-colour` | `UI-COL-01` (#245) | Literal Tailwind palette classes (`bg-white`, `text-gray-*`, `bg-indigo-*`, `text-red-*`, etc. — ported from `NoLiteralPaletteClassesTest.kt`) in HTML and JS, plus `dark:*` variants in HTML class attributes | Theme tokens (`bg-surface`, `text-ink`, `bg-ok-soft`, `hover:bg-ink/10`), black opacity scrims (`bg-black/40`) |
+
+### CLI usage, ignore markers, and allowlists
+
+- **Full-tree run:** `node oconeco-ui/tests/templates/check.mjs src/main/resources/templates src/main/resources/static/js`
+- **Diff-scoped ratchet (PR / local):** `node oconeco-ui/tests/templates/check.mjs --base origin/main src/main/resources/templates src/main/resources/static/js`
+  - Uses `git merge-base <ref> HEAD` (falling back to `<ref>` in shallow clones) so upstream commits on `main` are never blamed on a feature branch. Untracked files are also checked locally before `git add`.
+  - Use `--files <path...>` (or positional paths), `--allowlist <file>`, `--rules <r1,r2>`, or `--exclude-rules <r1,r2>`.
+  - Output: one `file:line: [rule-id] <detail>; <fix hint>` line per violation. Exit `0` when clean, `1` on violations, `2` on usage/git error.
+- **Inline opt-out (reason required):**
+  - HTML (same line or immediately preceding line): `<!-- ui-lint-ignore: no-title-attr iframe requires native title -->`
+  - JS: `// ui-lint-ignore: no-literal-colour canvas export backdrop`
+  - Omitting the reason still fails with `(ui-lint-ignore needs a reason)`.
+- **Allowlist file (`--allowlist <file>`):** one glob or path per line (`#` comments allowed), optionally scoped to specific rules with `:rule1,rule2` (e.g. `src/main/resources/templates/admin/ui-kit.html:no-literal-colour`).
+- **GitHub Actions CI snippet for downstream Spring Boot apps** (pinning `oconeco-ui/` as a submodule):
+
+```yaml
+  ui-lint-ratchet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: oconeco-ui/tests/templates/package-lock.json
+      - run: npm --prefix oconeco-ui/tests/templates ci
+      - name: UI template & JS diff ratchet
+        run: >
+          node oconeco-ui/tests/templates/check.mjs
+          --base "origin/${{ github.base_ref || 'main' }}"
+          src/main/resources/templates
+          src/main/resources/static/js
+```
+
+- **Self-test** (CI job `templates`): `cd tests/templates && npm ci && npm test` runs `selftest.test.mjs`, `ratchet.test.mjs`, `ui-lint-metrics.test.mjs`, `template-edit-reminder.test.mjs`, and `rules-index.test.mjs`; PRs also run `check.mjs --base` over `oconeco-ui-lib` templates and JS.
+- **Coexistence with `scripts/ui-lint-metrics.sh`:** the Perl baseline ratchet in `scripts/ui-lint-metrics.sh` stays untouched until `check.mjs` reaches full metric parity so existing app baselines never shift silently.
 
 ## Template guardrails: edit-reminder hook and shared UI lint ratchets (oconeco-ui#282)
 
@@ -955,8 +1000,8 @@ val forumTabs = TabStripModel(
 - **Three switching modes (`TabItem`):**
   - **Client-switched** (`panelId` set, `href` and `hxGet` null): `<button type="button" role="tab" aria-controls="...">` toggles `[role="tabpanel"]` elements in place and fires a bubbling `oconeco:tab-show` event on a newly revealed panel (for `hx-trigger="oconeco:tab-show once"` lazy loads).
   - **HTMX-switched** (`hxGet` set, with strip or per-item `hxTarget` / `hxSwap`): `<button type="button" role="tab" hx-get="...">` swaps the target container while `tabs.js` updates active state, URL query parameter, and saved prefs.
-  - **Link-based** (`href` set, `hxGet` null): `<a role="tab" href="...">` for full-page tab routes (Ctrl/Cmd/middle-click opens a new tab untouched).
+  - **Link-based** (`href` set, `hxGet` null): plain `<a href="...">` navigation links (no `role="tab"`, `aria-selected`, or roving `tabindex`) with `aria-current="page"` on the active link for full-page routes (Ctrl/Cmd/middle-click opens a new tab untouched). A link-only strip renders `<nav id="${tabs.id}" data-oconeco-tabs>` (wrapped in `<div id="${tabs.id}-bar">` when `stripAside` provides an aside slot). A mixed strip combining button tabs and links renders an outer visual wrapper `<div id="${tabs.id}-bar">` containing `<div id="${tabs.id}" role="tablist" data-oconeco-tabs>` for the button tabs and a sibling `<nav id="${tabs.id}-nav" data-oconeco-tabs>` for the links, keeping links and trailing aside controls outside `role="tablist"`.
 - **Hover-card help (`TabItem.helpText` / `TabItem.helpHtml`):** renders a native `popover="auto"` tooltip wired by `hover-card.js` (~400ms hover or focus + `i`, Esc closes; supports structured HTML from `HoverCardHtml.of(...)`), never `title=`.
-- **Keyboard & URL state (`tabs.js`):** widget-scoped `←`/`→` (wrapping) and `Home`/`End` roving-tabindex navigation (`tabindex="0"` on one tab, `"-1"` on siblings, skipping `hidden` and `disabled` tabs; marked `// keymap-exempt` per `UI-KEY-02`). Client-switched tabs activate immediately on arrow keys; HTMX and link tabs move roving focus on arrow keys and activate on `Enter`/`Space`. On load, `?tab=<key>` (or a prefixed `paramName = "cloud_tab"`, or `paramName = null` to opt out) always wins over the saved preference without overwriting the server setting (P7); clicking a tab updates the URL via `history.replaceState` and persists via `saveUrl` (`POST`, `application/x-www-form-urlencoded` + CSRF) or `savePanelId` (`PUT` JSON `{panelId, tab}` to `<meta name="oconeco-panel-prefs-url">`). Dispatches `oconeco:tab-change` (`{stripId, tab, previousTab, source}`) and exposes `OconecoTabs.activate(stripOrId, key)` / `OconecoTabs.sync(root)`.
+- **Keyboard & URL state (`tabs.js`):** widget-scoped `←`/`→` (wrapping) and `Home`/`End` roving-tabindex navigation on `[role="tablist"][data-oconeco-tabs]` button strips (`tabindex="0"` on one tab, `"-1"` on siblings, skipping `hidden` and `disabled` tabs; marked `// keymap-exempt` per `UI-KEY-02`). Client-switched tabs activate immediately on arrow keys; HTMX tabs move roving focus on arrow keys and activate on `Enter`/`Space`; link strips (`<nav data-oconeco-tabs>`) keep native `Tab` focus order and `Enter` link navigation. On load (and `popstate` / `htmx:historyRestore`), `?tab=<key>` (or a prefixed `paramName = "cloud_tab"`, or `paramName = null` to opt out) always wins over the saved preference without overwriting the server setting (P7) — activating the matching button tab or moving `aria-current="page"` and active fill/badge classes onto the matching nav link (leaving the nav strip alone when the URL has no matching key). Clicking a button tab updates the URL via `history.replaceState` and persists via `saveUrl` (`POST`, `application/x-www-form-urlencoded` + CSRF) or `savePanelId` (`PUT` JSON `{panelId, tab}` to `<meta name="oconeco-panel-prefs-url">`); clicking a nav link persists and navigates natively. Dispatches `oconeco:tab-change` (`{stripId, tab, previousTab, source}`) and exposes `OconecoTabs.activate(stripOrId, key)` (activating a button tab or moving the nav-strip highlight without navigating) / `OconecoTabs.sync(root)`.
 - **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add a "Tabs & segmented controls" section there rendering one `TabStripVariant.BAR` strip (4 tabs: active with badge, clickable inactive with badge and `HoverCardHtml.of(...)` help, plain clickable inactive, and `disabled = true`) over matching `role="tabpanel"` panes, plus one `TabStripVariant.SEGMENTED` strip (`paramName = "seg_tab"`) inside an `oconeco/panel :: panelx` `titleAside`, so active fill contrast, `?tab=` deep-linking, `←`/`→`/`Home`/`End` roving focus, and `i` hover cards can be checked in every theme. `TabsFragmentTest`, `test/tabs-callers.html`, and `tests/js/fixtures/tabs.html` show the exact calls and markup.
 - **Tests:** `TabsFragmentTest`, `ThemesCssContrastTest`, `tests/colour/active-tab-contrast.test.mjs`, `tests/colour/template-text-guard.test.mjs`, and `tests/js/specs/tabs.spec.js`.

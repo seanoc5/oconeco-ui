@@ -117,7 +117,8 @@
                               th:classappend="${hasPrimaryHelp} ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent' : ''">Name</span>
                         <div th:if="${hasPrimaryHelp}" th:id="${table.tableId + '-colhelp-primary'}" data-column-help
                              th:class="${table.primaryColumnHelpHtml != null} ? 'hidden fixed z-50 max-w-sm rounded-md border border-line-strong bg-surface px-3 py-2 text-xs font-normal normal-case text-ink shadow-lg whitespace-normal break-words' : 'hidden fixed z-50 max-w-xs rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs font-normal normal-case text-ink shadow-lg whitespace-normal break-words'"
-                             popover="auto" role="tooltip">
+                             popover="auto"
+                             th:attr="role=${table.primaryColumnHelpRole},aria-label=${table.primaryColumnHelpRole == 'group' ? table.primaryColumnLabel : null}">
                             <th:block th:if="${table.primaryColumnHelpHtml != null}" th:utext="${table.primaryColumnHelpHtml}"></th:block>
                             <th:block th:if="${table.primaryColumnHelpHtml == null}" th:text="${table.primaryColumnTitle}"></th:block>
                         </div>
@@ -140,7 +141,8 @@
                              focus + 'i' open it; the <th> itself never takes focus. -->
                         <div th:if="${hasColHelp}" th:id="${table.tableId + '-colhelp-' + col.key}" data-column-help
                              th:class="${col.helpHtml != null} ? 'hidden fixed z-50 max-w-sm rounded-md border border-line-strong bg-surface px-3 py-2 text-xs font-normal normal-case text-ink shadow-lg whitespace-normal break-words' : 'hidden fixed z-50 max-w-xs rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs font-normal normal-case text-ink shadow-lg whitespace-normal break-words'"
-                             popover="auto" role="tooltip">
+                             popover="auto"
+                             th:attr="role=${col.helpRole},aria-label=${col.helpRole == 'group' ? (!#strings.isEmpty(col.label) ? col.label : col.chooserLabel) : null}">
                             <th:block th:if="${col.helpHtml != null}" th:utext="${col.helpHtml}"></th:block>
                             <th:block th:if="${col.helpHtml == null}" th:text="${col.title}"></th:block>
                         </div>

@@ -167,7 +167,8 @@
          text, keys, moreHref). -->
     <div th:if="${help != null}" th:id="${id + '-help'}" data-panel-help
          class="hidden fixed z-50 max-w-xs rounded-md border border-line-strong bg-surface px-3 py-2 text-xs font-normal text-ink shadow-lg whitespace-normal break-words"
-         popover="auto" role="tooltip">
+         popover="auto"
+         th:attr="role=${help.moreHref != null ? 'group' : 'tooltip'},aria-label=${help.moreHref != null ? (title + ' help') : null}">
         <p th:text="${help.text}">What this panel is for.</p>
         <p th:if="${help.keys != null and not #lists.isEmpty(help.keys)}" class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-muted">
             <span th:each="key : ${help.keys}"><kbd class="font-mono rounded border border-line-strong px-1" th:text="${key}">z</kbd></span>

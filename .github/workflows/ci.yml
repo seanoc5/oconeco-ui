@@ -127,8 +127,9 @@ jobs:
       - name: Self-test the mobile baseline check
         run: npm run selftest
 
-  # Template lint self-test (issue #160): whitespace-pre* on an element with child tags. Apps run
-  # tests/templates/check.mjs over their own Thymeleaf templates; see docs/oconeco-ui-lib.md.
+  # Template & UI policy AST lint self-test + diff-scoped ratchet (issues #160, #265):
+  # runs parse5 AST checks over templates and JS. Apps run the same `tests/templates/check.mjs
+  # --base origin/main` command over their own templates and JS; see docs/oconeco-ui-lib.md.
   templates:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -137,6 +138,8 @@ jobs:
         working-directory: tests/templates
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -145,3 +148,10 @@ jobs:
       - run: npm ci
       - name: Self-test the template lint
         run: npm test
+      - name: Diff-scoped template & JS ratchet on PR
+        if: github.event_name == 'pull_request'
+        run: >
+          node check.mjs
+          --base "origin/${{ github.base_ref }}"
+          ../../oconeco-ui-lib/src/main/resources/templates
+          ../../oconeco-ui-lib/src/main/resources/static/oconeco/js
