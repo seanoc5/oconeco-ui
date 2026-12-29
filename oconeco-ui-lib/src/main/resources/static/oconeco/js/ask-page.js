@@ -139,6 +139,15 @@
         return out;
     }
 
+    var NETWORK_ERROR_TEXT = 'Connection interrupted or your session expired — reload the page and try again.';
+
+    function networkErrorText(err) {
+        if (err && (err.name === 'TypeError' || /NetworkError|Failed to fetch|Load failed/i.test(String(err.message || '')))) {
+            return NETWORK_ERROR_TEXT;
+        }
+        return err && err.message ? err.message : 'Ask is unavailable right now.';
+    }
+
     function init(root) {
         if (root.hasAttribute('data-ask-bound')) {
             return;
@@ -608,7 +617,7 @@
                     finalizeStepLog(runLog, true);
                     if (live) { live.removeAttribute('data-ask-live'); }
                     finishAnswer();
-                    addNote('The connection dropped. Send a follow-up to try again.');
+                    addNote(NETWORK_ERROR_TEXT);
                 }
             };
         }
@@ -639,7 +648,7 @@
                         workEnd();
                         setBusy(false);
                     }
-                    addNote(e && e.message ? e.message : 'Ask is unavailable right now.');
+                    addNote(networkErrorText(e));
                 });
             });
         }

@@ -1,6 +1,6 @@
 # Reading mode
 
-Reading mode is the "elegant" half of the OconEco style guide: how public, long-form pages look and read. [Working mode](oconeco-ui-policy.md) (dense, keyboard-first, 12.5px tables, 44px header) covers the signed-in apps. Until now Reading mode existed only implicitly in the oconeco.com stylesheet; this file writes it down. Closes the finding F8 ("Reading mode is undocumented") of the fresh-look review (PR #9, `docs/proposals/2026-11-01-fresh-look-review.md` on branch `review/2026-11-01-fresh-look`).
+Reading mode is the "elegant" half of the OconEco style guide: how public, long-form pages look and read. [Working mode](oconeco-ui-policy.md) (dense, keyboard-first, tables from 14px, 44px header) covers the signed-in apps. Until now Reading mode existed only implicitly in the oconeco.com stylesheet; this file writes it down. Closes the finding F8 ("Reading mode is undocumented") of the fresh-look review (PR #9, `docs/proposals/2026-11-01-fresh-look-review.md` on branch `review/2026-11-01-fresh-look`).
 
 **Source of every value.** Read from `seanoc5/oconeco-site` at commit `437cc9821a05909c8b12b982500d2077535742c1` (main on 2026-11-08), fetched with `gh api`. Citations are `file:line` at that commit: `site.css` is `src/styles/site.css`, `SiteLayout` is `src/layouts/SiteLayout.astro`, `two-col` is `src/styles/two-col-trial.css`. Line numbers drift; if a value looks wrong, re-read the file at HEAD and update this doc. Pixel figures assume the browser default 16px root, because the site sets sizes in `rem` (`site.css:36` and the scale below), so they follow the reader's browser setting.
 
@@ -118,7 +118,7 @@ Working mode defines the same ideas as theme tokens (`--surface`, `--ink`, `--li
 
 **Colour meanings.** Accent green means "this is the live thing": link, current page, focus, primary action, and the production badge (`site.css:108`, `:566`, `:576`, `:373`). Amber `#a06a12` marks experimental (`site.css:374`). Success is a pale green panel `#e8f3ec` with `#b6dcc1` border; error is a pale red `#fceaea` with `#e8b4b4` border (`site.css:598-599`, `:602-603`). These are the same warn/ok/bad roles as Working mode. Never use status colour for decoration (policy P3).
 
-**What does not carry over.** Density, the type scale (11 to 20px, nothing larger), the 44px frame and the tinted-never-white main area are Working-mode rules. Reading mode keeps pages white with soft tinted bands, and has no dark mode today (no `prefers-color-scheme` or theme block in `site.css`).
+**What does not carry over.** Density, the type scale (12 to 20px, nothing larger), the 44px frame and the tinted-never-white main area are Working-mode rules. Reading mode keeps pages white with soft tinted bands, and has no dark mode today (no `prefers-color-scheme` or theme block in `site.css`).
 
 ## 6 · Known gaps in the source (not fixed here)
 

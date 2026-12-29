@@ -279,3 +279,23 @@ test('htmx:beforeCleanupElement closes the stream and stops working timers when 
   await page.clock.runFor(10_000);
   expect(await workLine(page).locator('[data-working-elapsed]').textContent()).toBe(elapsedBefore);
 });
+
+test('network drop mid-answer shows the friendly message and ends the step log (no step left running)', async ({ page }, testInfo) => {
+  await openPage(page, testInfo, { fakeClock: true });
+
+  await emit(page, 'status', { message: 'Step 2: calling the model...', step: 2, maxSteps: 8, phase: 'model' });
+  await emit(page, 'tool_call', { toolName: 'search', args: { query: 'rivers' }, step: 2 });
+  await page.evaluate(() => {
+    const es = window.__sources[window.__sources.length - 1];
+    es.readyState = 2; // a dropped connection the browser gave up reconnecting
+    es.onerror();
+  });
+
+  await expect(page.locator('[data-ask-note]')).toContainText('Connection interrupted or your session expired — reload the page and try again.');
+  const summary = stepsBox(page).locator('[data-ask-steps-summary]');
+  await expect(summary).not.toBeEmpty();
+  await expect(page.locator('#ask-page-working')).toBeHidden();
+  const before = await summary.textContent();
+  await page.clock.runFor(30_000);
+  await expect(summary).toHaveText(before); // finalized: the elapsed time no longer ticks
+});
