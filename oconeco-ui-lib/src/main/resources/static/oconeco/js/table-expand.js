@@ -631,14 +631,18 @@
         });
     }
 
+    function focusedTable() {
+        var active = document.activeElement;
+        return active && active.closest ? active.closest('table[data-table-expand]') : null;
+    }
+
     // Resolves which table a keyboard shortcut should act on: the table containing the
     // currently focused element, or (with no ambiguity) the page's one expandable table.
     // With several tables and none focused, Enter/e/o still do nothing (they act on a row the
     // user is already on); only the j/k cursor keys reach in, via cursorTable() below (issue #162).
     function currentTable(tables) {
         if (tables.length === 0) return null;
-        var active = document.activeElement;
-        var closestTable = active && active.closest ? active.closest('table[data-table-expand]') : null;
+        var closestTable = focusedTable();
         if (closestTable) return closestTable;
         return tables.length === 1 ? tables[0] : null;
     }
@@ -666,17 +670,18 @@
         return tables[0] || null;
     }
 
-    // Table for the j/k cursor keys. Same as currentTable() whenever focus is in a table or the page
-    // has one table (so a single-table page behaves exactly as before). On a multi-table page with
-    // nothing focused, only the plain letters j/k reach in -- the arrows keep scrolling the page --
-    // and the cursor starts on the first row of the focused panel's table, else the default table
-    // (`entered` tells the caller to do that).
+    // Table for the row-cursor keys (j/k and ArrowDown/ArrowUp). When focus is already inside a
+    // table, all four keys move within that table. When nothing inside a table is focused, only
+    // the plain letters j/k reach in -- ArrowDown/ArrowUp keep scrolling the page on both
+    // single-table and multi-table pages (issue #333) -- and the cursor starts on the first
+    // visible row of the focused panel's table, else the default/first visible table (`entered`
+    // tells the caller to focus that row directly).
     function cursorTable(event) {
-        var tables = getTables();
-        var table = currentTable(tables);
+        var table = focusedTable();
         if (table) return { table: table, entered: false };
-        if (tables.length < 2 || (event.key !== 'j' && event.key !== 'k')) return null;
+        if (event.key !== 'j' && event.key !== 'k') return null;
         var visible = visibleTables();
+        if (visible.length === 0) return null;
         // Focus on a panel (e.g. after the panel jump key) means "this panel's table", ahead of the default.
         var active = document.activeElement;
         var panel = active && active.closest ? active.closest('[data-panel]') : null;
@@ -743,7 +748,7 @@
         var from = st.activeIndex;
         while (from > 0 && all[from] && all[from].classList.contains('hidden')) from--;
         var at = rows.indexOf(all[from]);
-        var next = (at < 0 ? 0 : at) + delta;
+        var next = at < 0 ? 0 : at + delta;
         if (at >= 0 && (next < 0 || next > rows.length - 1) && crossTables(table, delta)) return;
         if (next < 0) next = 0;
         if (next > rows.length - 1) next = rows.length - 1;
