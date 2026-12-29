@@ -814,4 +814,104 @@ test.describe('Path 4: Esc in plain inputs inside an expanded lazy row & dirty-r
     await page.keyboard.press('k');
     await expect(page.locator('#t-row-1')).toBeFocused();
   });
+
+  // issue #356 round 2: the saved signal must never change what the user sees.
+  const addControls = (page) => page.evaluate(() => {
+    document.getElementById('picker-form-1').insertAdjacentHTML('beforeend', `
+      <input type="checkbox" id="cb-alerts" name="alerts" value="on" checked>
+      <input type="checkbox" id="cb-locked" name="locked" value="on" checked disabled>
+      <input type="checkbox" id="cb-tag-a" name="tag" value="a" checked>
+      <input type="checkbox" id="cb-tag-b" name="tag" value="b" checked>
+      <input type="checkbox" id="cb-new" name="newbox" value="y">`);
+  });
+  const savedWith = (page, values) => page.evaluate((v) => {
+    document.getElementById('picker-form-1').dispatchEvent(new CustomEvent('table-expand:saved', { bubbles: true, detail: { values: v } }));
+  }, values);
+  const ticked = (page) => page.evaluate(() => ['alerts', 'locked', 'tag-a', 'tag-b'].map((k) => document.getElementById('cb-' + k).checked));
+
+  test('table-expand:saved with values that omit a checkbox leaves every untouched box ticked', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+    await addControls(page);
+    await savedWith(page, { conceptId: '42' });
+    expect(await ticked(page)).toEqual([true, true, true, true]);
+  });
+
+  test('table-expand:saved with Object.fromEntries(FormData) leaves disabled and repeated-name boxes ticked', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+    await addControls(page);
+    await page.evaluate(() => {
+      const form = document.getElementById('picker-form-1');
+      form.dispatchEvent(new CustomEvent('table-expand:saved', { bubbles: true, detail: { values: Object.fromEntries(new FormData(form)) } }));
+    });
+    expect(await ticked(page)).toEqual([true, true, true, true]);
+  });
+
+  test('table-expand:saved with formValues: a box the user ticked and saved unlocks the row', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+    await addControls(page);
+    await page.locator('#cb-new').check();
+    await page.locator('#t-row-1').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    const values = await page.evaluate(() => window.tableExpand.formValues(document.getElementById('picker-form-1')));
+    expect(values.tag).toEqual(['a', 'b']);
+    expect(values.newbox).toEqual(['y']);
+    expect(values.locked).toBeUndefined();
+    await savedWith(page, values);
+    expect(await ticked(page)).toEqual([true, true, true, true]);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
+  });
+
+  test('table-expand:saved: a box changed again after the save was sent keeps the row open', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+    await addControls(page);
+    await page.locator('#cb-new').check();
+    const values = await page.evaluate(() => window.tableExpand.formValues(document.getElementById('picker-form-1')));
+    await page.locator('#cb-new').uncheck();
+    await savedWith(page, values);
+    await page.locator('#t-row-1').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(page.locator('#cb-new')).not.toBeChecked();
+  });
+
+  test('table-expand:saved: an unticked-everywhere name given as [] unticks nothing the user sees', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+    await addControls(page);
+    await page.locator('#cb-alerts').uncheck();
+    await savedWith(page, { alerts: [] });
+    await page.locator('#t-row-1').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
+  });
+
+  test('table-expand:saved keeps the visible value of untouched text fields and selects whose saved value differs', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+    await page.evaluate(() => {
+      document.getElementById('picker-form-1').insertAdjacentHTML('beforeend', `
+        <input id="txt-x" name="txt" type="text" value="original">
+        <textarea id="ta-x" name="ta">orig area</textarea>
+        <select id="sel-x" name="sel"><option value="1" selected>One</option><option value="2">Two</option></select>
+        <select id="msel-x" name="msel" multiple><option value="1" selected>One</option><option value="2">Two</option></select>`);
+    });
+    await savedWith(page, { txt: 'other', ta: 'other area', sel: '2', msel: ['2'] });
+    const state = await page.evaluate(() => ({
+      txt: document.getElementById('txt-x').value,
+      ta: document.getElementById('ta-x').value,
+      sel: document.getElementById('sel-x').value,
+      msel: Array.from(document.getElementById('msel-x').selectedOptions).map((o) => o.value),
+    }));
+    expect(state).toEqual({ txt: 'original', ta: 'orig area', sel: '1', msel: ['1'] });
+    // Untouched, so the row is still clean.
+    await page.locator('#t-row-1').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
+  });
 });

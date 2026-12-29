@@ -239,10 +239,17 @@
     // Supported "this row is saved" signal for saves that do not swap the form (hx-swap="none",
     // fetch-based saves): dispatch a bubbling `table-expand:saved` on the form, the detail row, the
     // data row or any element in them (issue #356). A control only counts as clean when its CURRENT
-    // value is the value that was saved, so text typed while the request was in flight is never
-    // forgotten. The page says what it saved with `detail.values`, a map of control name (or id,
-    // for a nameless control or a contenteditable) to the submitted string, or an array of strings
-    // for multi-value controls: Object.fromEntries(new FormData(form)) works for single values.
+    // value is the value that was saved, so edits made while the request was in flight are never
+    // forgotten. The signal never changes what the user sees: no control's value, checked or selected
+    // state moves (setting a default can move an untouched control, so the current state is put back).
+    // The page says what it saved with `detail.values`, a map of control name (or id, for a nameless
+    // text control or a contenteditable) to the submitted string, or an array of strings for
+    // multi-value controls. Build it with `tableExpand.formValues(form)` in `htmx:beforeRequest`,
+    // which keeps repeated names as arrays, skips disabled controls and lists unticked checkbox
+    // names as [].
+    //   A name missing from values means "not stated": that control keeps its baseline and its
+    //     edited mark. An explicit [] means "submitted with nothing ticked". Disabled controls are
+    //     skipped.
     //   With detail.values: each listed control takes the saved value as its baseline (text fields
     //     get defaultValue, checkboxes defaultChecked, selects defaultSelected, hidden inputs and
     //     contenteditables their recorded baseline) and stays marked as edited if it now differs.
@@ -266,33 +273,84 @@
         return Array.isArray(v) ? v.map(String) : [String(v)];
     }
 
+    // What a form submits, as a map for `table-expand:saved`: single values are strings, repeated
+    // names, checkboxes, radios and multi-selects are arrays, and a checkbox or radio name with
+    // nothing ticked is []. Disabled controls, buttons and file inputs are left out, as in a submit.
+    function formValues(form) {
+        var out = {};
+        function add(name, v) {
+            if (!Object.prototype.hasOwnProperty.call(out, name)) out[name] = v;
+            else out[name] = [].concat(out[name], v);
+        }
+        form.querySelectorAll('input, textarea, select').forEach(function (el) {
+            var name = el.getAttribute('name');
+            if (!name || el.disabled) return;
+            var type = (el.type || '').toLowerCase();
+            if (type === 'checkbox' || type === 'radio') {
+                if (!Object.prototype.hasOwnProperty.call(out, name)) out[name] = [];
+                if (el.checked) out[name].push(el.value);
+            } else if (type === 'file' || type === 'submit' || type === 'button' || type === 'image' || type === 'reset') {
+                return;
+            } else if (el.tagName.toLowerCase() === 'select' && el.multiple) {
+                if (!Object.prototype.hasOwnProperty.call(out, name)) out[name] = [];
+                Array.prototype.forEach.call(el.selectedOptions, function (o) { out[name].push(o.value); });
+            } else {
+                add(name, el.value);
+            }
+        });
+        return out;
+    }
+
     function applySavedValues(scope, values) {
+        // Setting a default can move an untouched control's current state, so remember every current
+        // state first and put it back at the end.
+        var restore = [];
         scope.querySelectorAll('input, textarea, select').forEach(function (el) {
+            if (el.disabled) return;
             var saved = savedValueFor(values, el);
             var type = (el.type || '').toLowerCase();
             if (type === 'checkbox' || type === 'radio') {
-                // Unlisted means not submitted, i.e. unchecked. Only controls with a name can be listed.
-                var named = el.getAttribute('name');
-                if (!named) return;
-                el.defaultChecked = !!saved && saved.indexOf(el.value) >= 0;
-                if (el.checked === el.defaultChecked && touchedControls) touchedControls.delete(el);
+                // Only a control with a name that the page listed is stated; the rest is not stated.
+                if (!el.getAttribute('name') || !saved) return;
+                var checked = el.checked;
+                restore.push(function () { if (el.checked !== checked) el.checked = checked; });
+                el.defaultChecked = saved.indexOf(el.value) >= 0;
                 return;
             }
             if (!saved) return;
             if (el.tagName.toLowerCase() === 'select') {
-                var same = true;
                 Array.prototype.forEach.call(el.options, function (o) {
+                    var sel = o.selected;
+                    restore.push(function () { if (o.selected !== sel) o.selected = sel; });
                     o.defaultSelected = saved.indexOf(o.value) >= 0;
-                    if (o.selected !== o.defaultSelected) same = false;
                 });
-                if (same && touchedControls) touchedControls.delete(el);
             } else if (type === 'hidden') {
                 if (hiddenInitials) hiddenInitials.set(el, saved[0]);
-                if (el.value === saved[0] && touchedControls) touchedControls.delete(el);
             } else if (type !== 'file') {
+                var cur = el.value;
+                restore.push(function () { if (el.value !== cur) el.value = cur; });
                 el.defaultValue = saved[0];
-                if (el.value === saved[0] && touchedControls) touchedControls.delete(el);
             }
+        });
+        restore.forEach(function (fn) { fn(); });
+        // Now judge each stated control against its new baseline.
+        scope.querySelectorAll('input, textarea, select').forEach(function (el) {
+            if (el.disabled || !touchedControls) return;
+            var saved = savedValueFor(values, el);
+            if (!saved) return;
+            var type = (el.type || '').toLowerCase();
+            var clean;
+            if (type === 'checkbox' || type === 'radio') {
+                if (!el.getAttribute('name')) return;
+                clean = el.checked === el.defaultChecked;
+            } else if (el.tagName.toLowerCase() === 'select') {
+                clean = Array.prototype.every.call(el.options, function (o) { return o.selected === o.defaultSelected; });
+            } else if (type === 'file') {
+                return;
+            } else {
+                clean = el.value === saved[0];
+            }
+            if (clean) touchedControls.delete(el);
         });
         scope.querySelectorAll('[contenteditable]').forEach(function (el) {
             var host = contentEditableHost(el);
@@ -1202,6 +1260,7 @@
     // the exact original row-resolution instead of a document.activeElement guess that misses
     // whenever the cursor is on a row the browser hasn't literally focused.
     window.tableExpand = {
+        formValues: formValues,
         expand: expand,
         collapse: collapse,
         activeRow: function (table) {
