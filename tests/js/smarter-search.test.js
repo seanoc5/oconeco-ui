@@ -28,11 +28,13 @@ test('a frozen mode reads as that mode', () => {
   assert.equal(ctx.chipLabel('command', true, MODES, AUTO), '⌘ Command');
   assert.equal(ctx.chipLabel('ask', true, MODES, AUTO), '✦ Ask');
 });
-test('menu choice: auto when unfrozen, web for frozen Search with the web flag, ask-all when forum picker is active', () => {
+test('menu choice: auto when unfrozen, web for frozen Search with the web flag, ask-general or ask-all for Ask', () => {
   assert.equal(ctx.menuChoice('search', false, true), 'auto');
   assert.equal(ctx.menuChoice('search', true, true), 'web');
   assert.equal(ctx.menuChoice('search', true, false), 'search');
   assert.equal(ctx.menuChoice('ask', true, false), 'ask');
   assert.equal(ctx.menuChoice('ask', true, false, false), 'ask');
   assert.equal(ctx.menuChoice('ask', true, false, true), 'ask-all');
+  assert.equal(ctx.menuChoice('ask', true, false, false, true), 'ask-general');
+  assert.equal(ctx.menuChoice('ask', true, false, true, true), 'ask-general');
 });
