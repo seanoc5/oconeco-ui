@@ -845,6 +845,7 @@
     var askStarting = false; // the first question's session POST is in flight; cleared on every exit (success, failure, abort)
     var askStoppedRun = 0; // the run Stop was pressed on, so its late POST response opens no stream
     var askPanel = null;
+    var askScopeEl = null; // shows which forum(s) the active Ask session targets (issue #350)
     var askLog = null;
     var askInput = null;
     var askSendBtn = null;
@@ -859,6 +860,7 @@
     var forumPicker = null;
     var forumPickerSelected = null; // null = single-forum/page Ask; [] = all readable forums; [id, ...] = chosen subset
     var forumPickerReq = 0; // bumped on each open so a late fetch response never overwrites a newer list
+    var forumLabelsById = {}; // cached { [id]: label } from GET /api/agent/sessions/forums or session responses
 
     // BEGIN failure (extracted and run by tests/js/omnibar-failure.test.js; keep it free of DOM and page globals)
     // A failed omnibar/palette call used to vanish into an empty list (corpusminder#2973: an expired
@@ -933,11 +935,14 @@
         return ctx;
     }
 
-    // The POST body for `POST /api/agent/sessions` (issue #154, corpusminder-spring#3797).
-    // `selectedForumIds` is null for a regular single-forum/page Ask (keeps pageContext.forumId, omits allForums/forumIds),
-    // [] when every checkbox in the forum picker is ticked (every readable forum), or [id, ...] for a chosen subset.
-    // The backend rejects `allForums: true` together with top-level `forumId` as HTTP 400, and pageContext.forumId is
-    // stripped too so the prompt hint never names a single forum on a multi-forum ask.
+    // The POST body for `POST /api/agent/sessions` (issues #154, #350; corpusminder-spring#3797).
+    // `selectedForumIds` is null for a regular single-forum/page Ask: when `pageContext.forumId` is present,
+    // send it as top-level `forumId` (so the server picks that forum's expert and limits retrieval to its
+    // corpora) while keeping `pageContext` (including `pageContext.path`) and omitting `allForums`/`forumIds`.
+    // When `selectedForumIds` is [] (every readable forum) or [id, ...] (chosen subset), send top-level
+    // `allForums: true` and `forumIds`, and strip both top-level and `pageContext.forumId` — the backend
+    // rejects `allForums: true` together with top-level `forumId` as HTTP 400, and the prompt hint should not
+    // name a single forum on a multi-forum ask. Apps with no forum on the page send no `forumId` at all.
     function buildAskBody(query, pageContext, selectedForumIds) {
         var ctx = Object.assign({}, pageContext);
         var payload = { task: query, pageContext: ctx };
@@ -946,8 +951,40 @@
             payload.forumIds = selectedForumIds.slice();
             delete payload.forumId;
             delete ctx.forumId;
+        } else {
+            var forumId = ctx.forumId !== undefined && ctx.forumId !== null && ctx.forumId !== '' ? Number(ctx.forumId) : NaN;
+            if (isFinite(forumId) && forumId > 0) {
+                payload.forumId = forumId;
+            }
         }
         return payload;
+    }
+
+    // Human-readable scope for the Ask panel header bar (issue #350): names the forum(s) being asked,
+    // or returns '' when the request carries neither a forumId nor allForums (non-forum pages / apps).
+    function askScopeLabel(payload, forumNames) {
+        if (!payload || typeof payload !== 'object') {
+            return '';
+        }
+        var names = forumNames || {};
+        function labelFor(id) {
+            var n = names[id] || names[String(id)];
+            return typeof n === 'string' && n.trim() !== '' ? n.trim() : ('Forum #' + id);
+        }
+        if (payload.allForums === true) {
+            var ids = Array.isArray(payload.forumIds) ? payload.forumIds : [];
+            if (ids.length === 0) {
+                return 'All forums';
+            }
+            var shown = ids.slice(0, 3).map(labelFor);
+            var extra = ids.length > 3 ? ' +' + (ids.length - 3) + ' more' : '';
+            return shown.join(', ') + extra;
+        }
+        var singleId = payload.forumId !== undefined && payload.forumId !== null && payload.forumId !== '' ? Number(payload.forumId) : NaN;
+        if (isFinite(singleId) && singleId > 0) {
+            return labelFor(singleId);
+        }
+        return '';
     }
 
     // "Open in Discover" for an Ask: the query in Discover's search box with channel 3 (RAG / Chat,
@@ -1305,6 +1342,9 @@
                     cb.type = 'checkbox';
                     cb.value = f.id;
                     var idNum = Number(f.id);
+                    if (isFinite(idNum) && idNum > 0 && f.label) {
+                        forumLabelsById[idNum] = String(f.label).trim();
+                    }
                     cb.checked = !forumPickerSelected || forumPickerSelected.length === 0 || forumPickerSelected.indexOf(idNum) !== -1;
                     label.appendChild(cb);
                     label.appendChild(document.createTextNode(f.label || f.id));
@@ -5120,6 +5160,11 @@
         }
         head.appendChild(close);
 
+        askScopeEl = document.createElement('div');
+        askScopeEl.id = 'omnibar-ask-scope';
+        askScopeEl.setAttribute('data-ask-scope', '');
+        askScopeEl.className = 'hidden px-3 py-1 border-b border-line-strong bg-surface-2 text-xs text-ink-muted flex items-center gap-1';
+
         askLog = document.createElement('div');
         askLog.setAttribute('role', 'log');
         askLog.setAttribute('aria-live', 'polite');
@@ -5153,6 +5198,7 @@
         });
 
         panel.appendChild(head);
+        panel.appendChild(askScopeEl);
         panel.appendChild(askWorkEl);
         panel.appendChild(askLog);
         panel.appendChild(form);
@@ -5417,6 +5463,65 @@
         };
     }
 
+    function currentForumNames() {
+        var names = Object.assign({}, forumLabelsById);
+        var ds = document.body ? document.body.dataset : null;
+        if (ds) {
+            var fid = searchScope(ds).forumId;
+            var bodyName = (ds.forumName || ds.forumLabel || '').trim();
+            if (fid && bodyName) {
+                names[fid] = bodyName;
+            }
+        }
+        return names;
+    }
+
+    function updateAskScope(payload) {
+        if (!askScopeEl) {
+            return;
+        }
+        var label = askScopeLabel(payload, currentForumNames());
+        if (!label) {
+            askScopeEl.textContent = '';
+            askScopeEl.classList.add('hidden');
+            return;
+        }
+        askScopeEl.textContent = '';
+        var prefix = document.createElement('span');
+        prefix.textContent = 'Scope:';
+        var value = document.createElement('span');
+        value.className = 'font-medium text-ink';
+        value.setAttribute('data-ask-scope-label', '');
+        value.textContent = label;
+        askScopeEl.appendChild(prefix);
+        askScopeEl.appendChild(value);
+        askScopeEl.classList.remove('hidden');
+    }
+
+    function addAskForumForbiddenNote(message, query) {
+        var note = document.createElement('div');
+        note.className = 'text-xs text-ink-muted flex flex-wrap items-center gap-2';
+        note.setAttribute('data-ask-forum-forbidden', '');
+        var text = document.createElement('span');
+        text.className = 'text-bad';
+        text.textContent = message;
+        note.appendChild(text);
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = ASK_BTN_CLASS;
+        btn.setAttribute('data-ask-retry-all-forums', '');
+        btn.textContent = 'Ask all forums';
+        btn.addEventListener('click', function () {
+            btn.disabled = true;
+            forumPickerSelected = [];
+            syncModeMenu();
+            openAskPanel(query);
+        });
+        note.appendChild(btn);
+        askLog.appendChild(note);
+        askLog.scrollTop = askLog.scrollHeight;
+    }
+
     function askFailureText(response) {
         if (response.status === 503) {
             return 'Ask is not switched on for this server.';
@@ -5435,6 +5540,20 @@
             return 'The previous answer is still running.';
         }
         return 'Ask failed (' + response.status + ').';
+    }
+
+    function askFailureError(response, payload) {
+        if (response.status === 403 && payload && payload.forumId) {
+            var target = askScopeLabel(payload, currentForumNames()) || ('Forum #' + payload.forumId);
+            var forumErr = new Error('You don’t have access to ask in ' + target + '.');
+            forumErr.status = 403;
+            forumErr.offerAllForums = true;
+            return forumErr;
+        }
+        var err = new Error(askFailureText(response));
+        err.status = response.status;
+        err.offerAllForums = false;
+        return err;
     }
 
     function postJson(url, payload) {
@@ -5470,19 +5589,21 @@
     /** Page mode: creates the session, then lands on its page, where the answer streams. A failure falls back to the panel to say why. */
     function startAskOnPage(query) {
         closeOmnibar();
+        var payload = askPayload(query);
         var body = document.body;
         if (body) {
             body.style.cursor = 'progress';
         }
-        postJson(AGENT_ENDPOINT, askPayload(query))
+        postJson(AGENT_ENDPOINT, payload)
             .then(function (response) {
                 if (!response.ok) {
-                    throw new Error(askFailureText(response));
+                    throw askFailureError(response, payload);
                 }
                 return response.json();
             })
             .then(function (created) {
                 if (body) { body.style.cursor = ''; } // cleared first, so Back (bfcache) or a cancelled navigation never shows a stuck cursor
+                closeAskPanel();
                 window.location.assign(askPageUrl(created.sessionId));
             })
             .catch(function (e) {
@@ -5492,12 +5613,18 @@
                 showAskPanel();
                 askSessionId = null;
                 askLog.innerHTML = '';
+                updateAskScope(payload);
+                askDiscoverLink.href = discoverAskUrl(query, payload.allForums ? payload.pageContext : searchScope(document.body ? document.body.dataset : null));
                 if (askFullPageBtn) {
                     askFullPageBtn.disabled = true; // nothing to hand over: the session was never created
                 }
                 addAskTurn(query);
                 setAskBusy(false);
-                addAskNote(e && e.message ? e.message : 'Ask is unavailable right now.');
+                if (e && e.offerAllForums) {
+                    addAskForumForbiddenNote(e.message, query);
+                } else {
+                    addAskNote(e && e.message ? e.message : 'Ask is unavailable right now.');
+                }
             });
     }
 
@@ -5514,6 +5641,7 @@
         closeOmnibar();
         closeAskStream();
         showAskPanel();
+        var payload = askPayload(query);
         askSessionId = null;
         askStarting = true;
         var run = ++askRun;
@@ -5523,20 +5651,26 @@
         }
         askLastQuery = query;
         askLog.innerHTML = '';
-        askDiscoverLink.href = discoverAskUrl(query, searchScope(document.body ? document.body.dataset : null));
+        updateAskScope(payload);
+        askDiscoverLink.href = discoverAskUrl(query, payload.allForums ? payload.pageContext : searchScope(document.body ? document.body.dataset : null));
         addAskTurn(query);
         setAskBusy(true);
         askWorkStart('Starting');
-        postJson(AGENT_ENDPOINT, askPayload(query))
+        postJson(AGENT_ENDPOINT, payload)
             .then(function (response) {
                 if (!response.ok) {
-                    throw new Error(askFailureText(response));
+                    throw askFailureError(response, payload);
                 }
                 return response.json();
             })
             .then(function (created) {
                 if (run !== askRun) {
                     return; // a newer question owns the panel now
+                }
+                var serverForumName = created && (created.forumName || created.forumLabel);
+                if (payload.forumId && typeof serverForumName === 'string' && serverForumName.trim() !== '') {
+                    forumLabelsById[payload.forumId] = serverForumName.trim();
+                    updateAskScope(payload);
                 }
                 askSessionId = created.sessionId; // kept even after Stop, so a follow-up continues this session
                 if (askStoppedRun === run) {
@@ -5562,7 +5696,11 @@
                     setAskBusy(false);
                 }
                 // A start that failed after Stop still says why; the panel is already free.
-                addAskNote(e && e.message ? e.message : 'Ask is unavailable right now.');
+                if (e && e.offerAllForums) {
+                    addAskForumForbiddenNote(e.message, query);
+                } else {
+                    addAskNote(e && e.message ? e.message : 'Ask is unavailable right now.');
+                }
             })
             .finally(function () {
                 if (run === askRun) {

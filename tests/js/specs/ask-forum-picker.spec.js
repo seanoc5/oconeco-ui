@@ -175,7 +175,7 @@ test('failed forum fetch renders text-bad error token (never text-danger) and ke
   await expect(page.locator('#omnibar-forum-picker button', { hasText: 'Apply' })).toBeDisabled();
 });
 
-test('switching back to regular Ask (menu or shortcut) resets forumPickerSelected and sends pageContext.forumId without allForums', async ({ page }, testInfo) => {
+test('switching back to regular Ask (menu or shortcut) resets forumPickerSelected and sends top-level forumId without allForums', async ({ page }, testInfo) => {
   const log = await open(page, testInfo, { forumId: '12' });
 
   // 1. Enter all-forums Ask with subset [10] and ask a question
@@ -189,6 +189,7 @@ test('switching back to regular Ask (menu or shortcut) resets forumPickerSelecte
   await expect.poll(() => log.creates.length).toBe(1);
   expect(log.creates[0].allForums).toBe(true);
   expect(log.creates[0].forumIds).toEqual([10]);
+  await expect(page.locator('#omnibar-ask-scope [data-ask-scope-label]')).toHaveText('Alpha');
 
   // Close the side panel so we can use the header mode chip again
   await page.getByLabel('Close the Ask panel (Esc)').click();
@@ -202,7 +203,9 @@ test('switching back to regular Ask (menu or shortcut) resets forumPickerSelecte
   await expect.poll(() => log.creates.length).toBe(2);
   expect('allForums' in log.creates[1]).toBe(false);
   expect('forumIds' in log.creates[1]).toBe(false);
+  expect(log.creates[1].forumId).toBe(12);
   expect(log.creates[1].pageContext.forumId).toBe(12);
+  await expect(page.locator('#omnibar-ask-scope [data-ask-scope-label]')).toHaveText('Gamma');
 
   // 3. Re-enter all-forums Ask, then switch away via Ctrl+J (regular Ask shortcut) after closing omnibar
   await page.getByLabel('Close the Ask panel (Esc)').click();
@@ -220,5 +223,7 @@ test('switching back to regular Ask (menu or shortcut) resets forumPickerSelecte
   await expect.poll(() => log.creates.length).toBe(3);
   expect('allForums' in log.creates[2]).toBe(false);
   expect('forumIds' in log.creates[2]).toBe(false);
+  expect(log.creates[2].forumId).toBe(12);
   expect(log.creates[2].pageContext.forumId).toBe(12);
+  await expect(page.locator('#omnibar-ask-scope [data-ask-scope-label]')).toHaveText('Gamma');
 });
