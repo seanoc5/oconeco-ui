@@ -244,9 +244,10 @@ test("every theme: text >= 4.5:1, borders >= 3:1, 2px focus ring >= 3:1, control
 test("self-test: a weak focus ring, a low-contrast pair and a short control are all reported", () => {
   const weak = cssText
     .replace(/outline: 2px solid var\(--accent\)/, "outline: 1px solid var(--line)")
-    .replace(/\.btn-secondary \{ background: var\(--surface\); color: var\(--ink\);/, ".btn-secondary { background: var(--surface); color: var(--ink-muted);")
+    .replace(/\.btn-secondary \{ background: var\(--surface\); color: var\(--ink\);/, ".btn-secondary { background: var(--surface); color: var(--surface);")
     .replace(/min-height: 2rem;\n    padding: 0\.25rem 0\.5rem;/, "min-height: 1rem;\n    padding: 0.25rem 0.5rem;");
   const found = Object.entries(themes).flatMap(([id, t]) => themeProblems(weak, id, t));
   assert.ok(found.some((p) => /focus-visible/.test(p)), "weak focus ring not reported");
+  assert.ok(found.some((p) => /\.btn-secondary text .* \(< 4\.5:1\)/.test(p)), "low-contrast pair not reported");
   assert.ok(found.some((p) => /min-height/.test(p)), "short control not reported");
 });
