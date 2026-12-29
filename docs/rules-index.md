@@ -305,9 +305,9 @@
 
 | Id | Rule | Where | Date | From |
 |---|---|---|---|---|
-| UI-VIZ-01 | Compact chip clouds use three sizes by rank (thirds by rank, not count value; equal counts share a tier): 12, 15, 19 px (`tiers: [12, 15, 19]`); the smallest stays at 12px. `tiers: false` opts out (continuous 12–26px). | POL §5 Word cloud sizing | 2026-12-07 | #168 |
-| UI-VIZ-02 | Inside each tier, split by rank again: bottom third muted ink (`--ink-muted`, never 50% opacity), middle regular, top third semibold; 9+ words show 9 distinct looks; fewer than 3 words still render. | POL §5 Word cloud sizing | 2026-12-07 | #168 |
-| UI-VIZ-03 | The full-size `view: 'cloud'` keeps the continuous square-root scale (11–33px, top quarter semibold); words use the theme accent (`--oc-cloud-fill`); count and bottom step use `--ink-muted`, both ≥4.5:1 on every theme. | POL §5 Word cloud sizing | 2026-12-07 | #168 |
+| UI-VIZ-01 | Compact chip clouds use three sizes by rank (thirds by rank, not count value; equal counts share a size), set in CSS classes `oc-cloud-sm` / `-md` / `-lg`: 12, 15, 19 px; the smallest stays at 12px. No inline font size. The `tiers` option is deprecated (`tiers: false` still gives the continuous 12–26px scale). | POL §5 Word cloud sizing | 2026-12-07; changed 2026-12-29 | #168, #395 |
+| UI-VIZ-02 | Chips carry no weight or ink step inside a size: every chip is the regular weight in the theme accent. (Was: muted / regular / semibold thirds inside each size, nine looks; readers could not tell them apart.) Fewer than 3 words still render; all-equal counts all get the largest size. | POL §5 Word cloud sizing | 2026-12-07; changed 2026-12-29 | #168, #395 |
+| UI-VIZ-03 | The full-size `view: 'cloud'` keeps the continuous square-root scale (11–33px, top quarter semibold); words use the theme accent (`--oc-cloud-fill`); the count uses `--ink-muted`, both ≥4.5:1 on every theme. | POL §5 Word cloud sizing | 2026-12-07 | #168 |
 | UI-VIZ-04 | The tooltip always reads `text (count)`; `showCount: true` adds a small muted count after each chip, opt-in. | POL §5 Word cloud sizing | 2026-12-07 | #168 |
 
 ## Mobile (MOB)

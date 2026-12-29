@@ -308,7 +308,7 @@ through data attributes.
 One renderer for SAMlytics and corpusminder-spring. `cloud.js` works from a plain `<script>`; the panel fragment is optional.
 
 ```js
-OconecoCloud.render(box, rows, { view: 'cloud', height: 160, minPx: 11, maxPx: 33, maxWords: 50, tiers: [12, 15, 19], showCount: false,
+OconecoCloud.render(box, rows, { view: 'cloud', height: 160, minPx: 11, maxPx: 33, maxWords: 50, showCount: false,
   label: 'Term cloud', emptyMessage: 'Nothing to show yet.',
   onClick: row => {}, classOf: row => '', datasetFor: row => null, onRendered: svg => {} });
 OconecoCloud.fetchAndRender(box, url, { toRows: json => rows, ...sameOptions });
