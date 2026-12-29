@@ -405,37 +405,10 @@ test.describe('save status', () => {
     await expect(slot(page, 'pair')).toContainText('Save failed');
   });
 
-  // Shared wrapper swapped with outerHTML (the documented pattern): the server replies to either field with the whole
-  // wrapper, A passes and B fails the first time.
   const sharedHtml = (id, a, b) => `<div id="${id}" class="ui-field" data-autosave>`
-    + `<input id="${a}" name="${a}" hx-patch="/save?mode=ok&id=${a}&ms=${a === 'fa' ? 700 : 0}" hx-trigger="change" hx-target="#${id}" hx-swap="outerHTML">`
+    + `<input id="${a}" name="${a}" hx-patch="/save?mode=ok&id=${a}" hx-trigger="change" hx-target="#${id}" hx-swap="outerHTML">`
     + `<input id="${b}" name="${b}" hx-patch="/save?mode=flaky&id=${b}" hx-trigger="change" hx-target="#${id}" hx-swap="outerHTML">`
     + `<span id="${id}-save-status" data-save-status data-state="idle" role="status" aria-live="polite" data-save-status-hide="60000"></span></div>`;
-
-  test('Retry after a sibling replaced the shared wrapper clears the failure it retried', async ({ page }) => {
-    await page.route('**/save?mode=flaky&id=fb*', async (route) => {
-      const n = ++hits;
-      if (n === 1) return route.fulfill({ status: 500, body: 'boom' });
-      return route.fulfill({ contentType: 'text/html', body: sharedHtml('swap', 'fa', 'fb') });
-    });
-    await page.route('**/save?mode=ok&id=fa*', async (route) => {
-      await page.waitForTimeout(100);
-      return route.fulfill({ contentType: 'text/html', body: sharedHtml('swap', 'fa', 'fb') });
-    });
-    await page.evaluate((h) => { document.body.insertAdjacentHTML('beforeend', h); window.htmx.process(document.getElementById('swap')); },
-      sharedHtml('swap', 'fa', 'fb'));
-    await page.fill('#fb', '2');
-    await page.dispatchEvent('#fb', 'change');
-    await expect(slot(page, 'swap')).toHaveAttribute('data-state', 'failed');
-    // set A without focusing it: a real blur of B would fire B's native change and resend it
-    await page.evaluate(() => { document.getElementById('fa').value = '1'; });
-    await page.dispatchEvent('#fa', 'change');
-    await expect(slot(page, 'swap')).toHaveAttribute('data-state', 'saving');
-    await expect(slot(page, 'swap')).toHaveAttribute('data-state', 'failed');      // A saved, B's failure still shown
-    await expect(page.locator('#swap input#fb')).toHaveCount(1);
-    await slot(page, 'swap').getByRole('button', { name: 'Retry' }).click();
-    await expect(slot(page, 'swap')).toHaveAttribute('data-state', 'saved');
-  });
 
   test('a different record reusing a wrapper id does not inherit the old failure or its Retry', async ({ page }) => {
     await page.route('**/save?mode=ok&id=fc*', (route) => route.fulfill({ contentType: 'text/html', body: sharedHtml('rec', 'fc', 'fd') }));
@@ -456,6 +429,53 @@ test.describe('save status', () => {
     await page.dispatchEvent('#fc', 'change');
     await expect(slot(page, 'rec')).toHaveAttribute('data-state', 'saved');
     await expect(slot(page, 'rec').getByRole('button')).toHaveCount(0);
+  });
+
+  // A 500 must read "Save failed" with a working Retry whatever the sending element looks like.
+  const failThenOk = async (page, glob) => {
+    let n = 0;
+    await page.route(glob, (route) => (++n === 1
+      ? route.fulfill({ status: 500, body: 'boom' })
+      : route.fulfill({ contentType: 'text/html', body: '' })));
+  };
+  const addWrapper = (page, id, inner) => page.evaluate(({ id, inner }) => {
+    const w = document.createElement('div');
+    w.id = id;
+    w.setAttribute('data-autosave', '');
+    w.innerHTML = inner + `<span id="${id}-save-status" data-save-status data-state="idle" role="status" aria-live="polite" data-save-status-hide="60000"></span>`;
+    document.body.appendChild(w);
+    window.htmx.process(w);
+  }, { id, inner });
+  const expectFailThenSaved = async (page, id) => {
+    await expect(slot(page, id)).toHaveAttribute('data-state', 'failed');
+    await expect(slot(page, id)).toContainText('Save failed');
+    await slot(page, id).getByRole('button', { name: 'Retry' }).click();
+    await expect(slot(page, id)).toHaveAttribute('data-state', 'saved');
+  };
+
+  test('a 500 on an element with no name or id still shows Save failed, and Retry reaches Saved', async ({ page }) => {
+    await failThenOk(page, '**/save?mode=ok&id=anon*');
+    await addWrapper(page, 'anon', '<input hx-patch="/save?mode=ok&id=anon" hx-trigger="change" hx-swap="none">');
+    await page.dispatchEvent('#anon input', 'change');
+    await expectFailThenSaved(page, 'anon');
+  });
+
+  test('a 500 on a path rewritten in htmx:configRequest still shows Save failed, and Retry reaches Saved', async ({ page }) => {
+    await failThenOk(page, '**/save?mode=ok&id=cr2*');
+    await page.evaluate(() => document.addEventListener('htmx:configRequest', (e) => {
+      if (e.detail.elt.id === 'cr') e.detail.path = '/save?mode=ok&id=cr2';
+    }));
+    await addWrapper(page, 'crw', '<input id="cr" name="cr" hx-patch="/save?mode=ok&id=cr" hx-trigger="change" hx-swap="none">');
+    await page.dispatchEvent('#cr', 'change');
+    await expectFailThenSaved(page, 'crw');
+  });
+
+  test('a 500 on a checkbox with a same-name hidden input before it still shows Save failed, and Retry reaches Saved', async ({ page }) => {
+    await failThenOk(page, '**/save?mode=ok&id=cb*');
+    await addWrapper(page, 'cbw', '<input type="hidden" name="cb" value="0">'
+      + '<input id="cb" type="checkbox" name="cb" value="1" hx-patch="/save?mode=ok&id=cb" hx-trigger="change" hx-swap="none">');
+    await page.check('#cb');
+    await expectFailThenSaved(page, 'cbw');
   });
 
   test('a request cancelled by another beforeRequest listener does not leave Saving… stuck', async ({ page }) => {
