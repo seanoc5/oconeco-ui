@@ -173,6 +173,14 @@ example `<html data-theme="fand-dark" data-oc-scheme="dark">`, or copies the two
 
 Without that, `fand-dark` keeps the light hues at 2.4:1 and 2.3:1.
 
+**Nested containers.** Because custom properties inherit, every shared light theme (`charcoal`, `ledger-green`,
+`public-record-blue`, `federal-teal`, `slate-indigo`, `honey-gold`, `paper`) and `high-contrast` explicitly reset
+`--oc-origin-source` and `--oc-origin-calculated` to the light hues, while `[data-theme="night"]` sets the dark hues
+on any element. A light-themed container nested inside a `night` page (such as a theme preview card) therefore keeps
+readable light-mode hues, and a `night` container nested inside a light page gets dark hues. The light-theme reset sits
+before `[data-oc-scheme="dark"]` at equal specificity, so an `<html>` carrying `data-oc-scheme="dark"` next to its
+theme name still gets the dark hues.
+
 ## Cross-app convention: adopted (opt-in)
 
 Decided 2026-11-08 (operator's call on PR #22, option A): **the standing border is a shared convention, opt-in per

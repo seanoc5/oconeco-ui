@@ -169,28 +169,32 @@ class ThemesCssContrastTest {
         }
     }
 
-    @Test
-    fun `display-taxonomy origin hues meet 4_5 to 1 under night and light themes (issue 332)`() {
+    private data class OriginRule(val index: Int, val selectors: List<String>, val hues: Map<String, String>)
+
+    private fun parseDisplayTaxonomyOriginRules(): List<OriginRule> {
         val taxCss = checkNotNull(javaClass.getResource("/static/oconeco/css/display-taxonomy.css")) {
             "display-taxonomy.css missing from the lib's resources"
         }.readText().replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "")
 
-        fun parseOriginBlock(selectorPattern: Regex): Map<String, String> {
-            val out = linkedMapOf<String, String>()
-            val ruleRe = Regex("([^{}@]+)\\{([^}]*)\\}")
-            for (m in ruleRe.findAll(taxCss)) {
-                val selectors = m.groupValues[1].split(",").map { it.trim() }
-                if (selectors.any { selectorPattern.matches(it) }) {
-                    for (d in Regex("--(oc-origin-(?:source|calculated))\\s*:\\s*(#[0-9A-Fa-f]{6})\\s*;").findAll(m.groupValues[2])) {
-                        out[d.groupValues[1]] = d.groupValues[2].uppercase()
-                    }
-                }
-            }
-            return out
-        }
+        val ruleRe = Regex("([^{}@]+)\\{([^}]*)\\}")
+        val declRe = Regex("--(oc-origin-(?:source|calculated))\\s*:\\s*(#[0-9A-Fa-f]{6})\\s*;")
+        return ruleRe.findAll(taxCss).mapIndexedNotNull { idx, m ->
+            val hues = declRe.findAll(m.groupValues[2])
+                .associate { it.groupValues[1] to it.groupValues[2].uppercase() }
+            if (hues.isEmpty()) null
+            else OriginRule(idx, m.groupValues[1].split(",").map { it.trim() }, hues)
+        }.toList()
+    }
 
-        val lightHues = parseOriginBlock(Regex(":root"))
-        val nightHues = parseOriginBlock(Regex(":root\\[data-theme=\"night\"\\]"))
+    private fun originHuesFor(rules: List<OriginRule>, selector: String): Map<String, String> = buildMap {
+        for (rule in rules) if (selector in rule.selectors) putAll(rule.hues)
+    }
+
+    @Test
+    fun `display-taxonomy origin hues meet 4_5 to 1 under night and light themes (issue 332)`() {
+        val rules = parseDisplayTaxonomyOriginRules()
+        val lightHues = originHuesFor(rules, ":root")
+        val nightHues = originHuesFor(rules, ":root[data-theme=\"night\"]")
         val originTokens = listOf("oc-origin-source", "oc-origin-calculated")
         for (tok in originTokens) {
             assertTrue(tok in lightHues, "display-taxonomy.css :root must define --$tok")
@@ -222,6 +226,53 @@ class ThemesCssContrastTest {
             }
         }
         assertTrue(failures.isEmpty(), "display-taxonomy contrast failures:\n" + failures.joinToString("\n"))
+    }
+
+    @Test
+    fun `display-taxonomy resets origin hues on every non-dark theme without overriding data-oc-scheme dark (issue 355)`() {
+        val rules = parseDisplayTaxonomyOriginRules()
+        val originTokens = listOf("oc-origin-source", "oc-origin-calculated")
+        val lightHues = originHuesFor(rules, ":root")
+        val nightHues = originHuesFor(rules, ":root[data-theme=\"night\"]")
+
+        val darkSchemeRules = rules.filter { "[data-oc-scheme=\"dark\"]" in it.selectors }
+        assertTrue(darkSchemeRules.isNotEmpty(), "display-taxonomy.css must define origin hues on [data-oc-scheme=\"dark\"]")
+        val darkSchemeHues = originHuesFor(rules, "[data-oc-scheme=\"dark\"]")
+        val darkSchemeIndex = darkSchemeRules.maxOf { it.index }
+        for (tok in originTokens) {
+            assertEquals(
+                nightHues.getValue(tok),
+                darkSchemeHues[tok],
+                "display-taxonomy.css [data-oc-scheme=\"dark\"] must set --$tok to the dark hue",
+            )
+        }
+
+        for (t in OconEcoThemes.ALL.filter { !it.dark }) {
+            val selector = "[data-theme=\"${t.id}\"]"
+            val rootSelector = ":root$selector"
+            val matchingRules = rules.filter { selector in it.selectors }
+            assertTrue(
+                matchingRules.isNotEmpty(),
+                "display-taxonomy.css must reset origin hues on $selector for nested containers inside a dark page",
+            )
+            assertTrue(
+                rules.none { rootSelector in it.selectors },
+                "display-taxonomy.css must not use $rootSelector for light origin hues (higher specificity would override [data-oc-scheme=\"dark\"] on <html>)",
+            )
+            val themeHues = originHuesFor(rules, selector)
+            for (tok in originTokens) {
+                assertEquals(
+                    lightHues.getValue(tok),
+                    themeHues[tok],
+                    "display-taxonomy.css $selector must reset --$tok to the light hue",
+                )
+            }
+            val lastResetIndex = matchingRules.maxOf { it.index }
+            assertTrue(
+                lastResetIndex < darkSchemeIndex,
+                "display-taxonomy.css $selector reset must appear before [data-oc-scheme=\"dark\"] so <html data-theme=\"${t.id}\" data-oc-scheme=\"dark\"> keeps dark hues",
+            )
+        }
     }
 
     @Test
