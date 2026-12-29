@@ -669,8 +669,9 @@ test.describe('Path 4: Esc in plain inputs inside an expanded lazy row & dirty-r
     await page.keyboard.press('Escape');
     await expect(page.locator('#t-detail-row-1')).toBeVisible();
 
-    // The page saved (no swap) and announces it.
+    // The page saved (no swap), syncs the text field's default to what it sent, and announces it.
     await page.evaluate(() => {
+      document.getElementById('sayt-picker-display-1').defaultValue = 'Tax Law';
       document.getElementById('picker-form-1').dispatchEvent(new CustomEvent('table-expand:saved', { bubbles: true }));
     });
     await page.keyboard.press('Escape');
@@ -685,6 +686,88 @@ test.describe('Path 4: Esc in plain inputs inside an expanded lazy row & dirty-r
     await page.locator('#t-row-1').focus();
     await page.keyboard.press('Escape');
     await expect(page.locator('#t-detail-row-1')).toBeVisible();
+  });
+
+  // issue #356 (coordinator test): text typed while a save ran must survive the saved signal.
+  test('table-expand:saved keeps newer typed text marked as edited (defaultValue = what the save sent)', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+
+    const note = page.locator('#lazy-note-1');
+    await note.fill('first text plus newer unsaved words');
+    await page.locator('#t-row-1').focus();
+    await page.evaluate(() => {
+      const n = document.getElementById('lazy-note-1');
+      n.defaultValue = 'first text';
+      n.dispatchEvent(new CustomEvent('table-expand:saved', { bubbles: true }));
+    });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+    await expect(note).toHaveValue('first text plus newer unsaved words');
+
+    // detail.values says the same without the page touching defaultValue.
+    await page.evaluate(() => {
+      const n = document.getElementById('lazy-note-1');
+      n.defaultValue = '';
+      n.setAttribute('name', 'note');
+      n.dispatchEvent(new CustomEvent('table-expand:saved', { bubbles: true, detail: { values: { note: 'first text' } } }));
+    });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+
+    // Once the field holds exactly what was saved, the row is clean.
+    await page.evaluate(() => {
+      const n = document.getElementById('lazy-note-1');
+      n.value = 'first text';
+      n.dispatchEvent(new CustomEvent('table-expand:saved', { bubbles: true, detail: { values: { note: 'first text' } } }));
+    });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
+  });
+
+  test('table-expand:saved with values keeps a picker changed after the save was sent marked as edited', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+
+    const pick = (id) => page.evaluate((v) => {
+      document.getElementById('sayt-picker-val-1').value = v;
+      document.getElementById('sayt-picker-1').dispatchEvent(new CustomEvent('sayt:select', { detail: { id: v }, bubbles: true }));
+    }, id);
+    await pick('99');
+    // The save sent 99; the user then picked 100 before the response arrived.
+    await pick('100');
+    await page.locator('#t-row-1').focus();
+    await page.evaluate(() => {
+      document.getElementById('picker-form-1').dispatchEvent(new CustomEvent('table-expand:saved', {
+        bubbles: true, detail: { values: { conceptId: '99' } },
+      }));
+    });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+
+    // Back to the saved value: clean.
+    await pick('99');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
+  });
+
+  test('table-expand:saved fired on the main data row unlocks its detail row', async ({ page }, testInfo) => {
+    await openFixture(page, testInfo);
+    await expandLazyRow(page, 1);
+
+    await page.evaluate(() => {
+      document.getElementById('sayt-picker-val-1').value = '99';
+      document.getElementById('sayt-picker-1').dispatchEvent(new CustomEvent('sayt:select', { detail: { id: '99' }, bubbles: true }));
+    });
+    await page.locator('#t-row-1').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeVisible();
+
+    await page.evaluate(() => {
+      document.getElementById('t-row-1').dispatchEvent(new CustomEvent('table-expand:saved', { bubbles: true }));
+    });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#t-detail-row-1')).toBeHidden();
   });
 
   // issue #356 case 2: native reset does not restore hidden inputs, so the guard restores them.

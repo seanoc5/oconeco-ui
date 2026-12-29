@@ -237,25 +237,94 @@
     });
 
     // Supported "this row is saved" signal for saves that do not swap the form (hx-swap="none",
-    // fetch-based saves): dispatch a bubbling `table-expand:saved` on the form or any element in the
-    // row. Hidden inputs take their current value as the new clean baseline and every control in
-    // scope stops counting as touched (issue #356). Scope: the closest detail row, else the target.
+    // fetch-based saves): dispatch a bubbling `table-expand:saved` on the form, the detail row, the
+    // data row or any element in them (issue #356). A control only counts as clean when its CURRENT
+    // value is the value that was saved, so text typed while the request was in flight is never
+    // forgotten. The page says what it saved with `detail.values`, a map of control name (or id,
+    // for a nameless control or a contenteditable) to the submitted string, or an array of strings
+    // for multi-value controls: Object.fromEntries(new FormData(form)) works for single values.
+    //   With detail.values: each listed control takes the saved value as its baseline (text fields
+    //     get defaultValue, checkboxes defaultChecked, selects defaultSelected, hidden inputs and
+    //     contenteditables their recorded baseline) and stays marked as edited if it now differs.
+    //   Without detail: text fields, checkboxes and selects compare against their native defaults,
+    //     so they stay marked as edited unless the page also synced defaultValue / defaultChecked /
+    //     defaultSelected. Hidden inputs and contenteditables have no such default, so they take
+    //     their current value as the baseline; pass detail.values when the user can keep editing
+    //     during the save.
+    function savedScope(table, target) {
+        var row = target.closest('tr');
+        if (!row) return target;
+        var rowId = rowIdFromElement(table, row);
+        if (rowId !== null) return getDetailRow(table, rowId) || row;
+        return row;
+    }
+
+    function savedValueFor(values, el) {
+        var key = el.getAttribute('name') || el.id;
+        if (!key || !Object.prototype.hasOwnProperty.call(values, key)) return undefined;
+        var v = values[key];
+        return Array.isArray(v) ? v.map(String) : [String(v)];
+    }
+
+    function applySavedValues(scope, values) {
+        scope.querySelectorAll('input, textarea, select').forEach(function (el) {
+            var saved = savedValueFor(values, el);
+            var type = (el.type || '').toLowerCase();
+            if (type === 'checkbox' || type === 'radio') {
+                // Unlisted means not submitted, i.e. unchecked. Only controls with a name can be listed.
+                var named = el.getAttribute('name');
+                if (!named) return;
+                el.defaultChecked = !!saved && saved.indexOf(el.value) >= 0;
+                if (el.checked === el.defaultChecked && touchedControls) touchedControls.delete(el);
+                return;
+            }
+            if (!saved) return;
+            if (el.tagName.toLowerCase() === 'select') {
+                var same = true;
+                Array.prototype.forEach.call(el.options, function (o) {
+                    o.defaultSelected = saved.indexOf(o.value) >= 0;
+                    if (o.selected !== o.defaultSelected) same = false;
+                });
+                if (same && touchedControls) touchedControls.delete(el);
+            } else if (type === 'hidden') {
+                if (hiddenInitials) hiddenInitials.set(el, saved[0]);
+                if (el.value === saved[0] && touchedControls) touchedControls.delete(el);
+            } else if (type !== 'file') {
+                el.defaultValue = saved[0];
+                if (el.value === saved[0] && touchedControls) touchedControls.delete(el);
+            }
+        });
+        scope.querySelectorAll('[contenteditable]').forEach(function (el) {
+            var host = contentEditableHost(el);
+            var saved = host && host === el ? savedValueFor(values, el) : undefined;
+            if (!saved || !contentEditableInitials) return;
+            contentEditableInitials.set(host, saved[0]);
+            if (host.textContent === saved[0] && touchedControls) touchedControls.delete(host);
+        });
+    }
+
     document.addEventListener('table-expand:saved', function (event) {
         var target = event.target;
-        if (!target || !target.closest || !target.closest('table[data-table-expand]')) return;
-        var scope = target.closest('tr') || target;
-        if (scope.querySelectorAll) {
-            scope.querySelectorAll('input[type="hidden"]').forEach(function (el) {
-                if (hiddenInitials) hiddenInitials.set(el, el.value);
-            });
-            scope.querySelectorAll('input, textarea, select').forEach(function (el) {
-                if (touchedControls) touchedControls.delete(el);
-            });
-            scope.querySelectorAll('[contenteditable]').forEach(function (el) {
-                var host = contentEditableHost(el);
-                if (host && contentEditableInitials) contentEditableInitials.set(host, host.textContent);
-            });
+        if (!target || !target.closest) return;
+        var table = target.closest('table[data-table-expand]');
+        if (!table) return;
+        var scope = savedScope(table, target);
+        if (!scope.querySelectorAll) return;
+        var values = event.detail && event.detail.values;
+        if (values && typeof values === 'object') {
+            applySavedValues(scope, values);
+            return;
         }
+        scope.querySelectorAll('input[type="hidden"]').forEach(function (el) {
+            if (hiddenInitials) hiddenInitials.set(el, el.value);
+            if (touchedControls) touchedControls.delete(el);
+        });
+        scope.querySelectorAll('[contenteditable]').forEach(function (el) {
+            var host = contentEditableHost(el);
+            if (!host) return;
+            if (contentEditableInitials) contentEditableInitials.set(host, host.textContent);
+            if (touchedControls) touchedControls.delete(host);
+        });
     });
 
     function isSelectDirty(select) {
