@@ -698,16 +698,61 @@ For the palette, put the same map on the input: `data-omnibar-kind-aliases='{"th
 
 - **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add a "Record kinds" section there with two rows (Places, Content) of `Cell.recordKind(key)` for all 15 keys, a row of the same with `iconOnly = true`, one `bare` chip, and one unknown key (`Podcast`) for the neutral case; view it in the three supported themes. `TypeChipFragmentTest` and `test/type-chip-callers.html` show the exact calls, and `tests/js/fixtures/type-chip.html` renders the same grid for a visual check (`docs/evidence/iss-234/chips-three-themes.png`).
 
-## Template lint: `whitespace-pre*` on containers (oconeco-ui#160)
+## Template & UI policy AST linter (`tests/templates/check.mjs`, oconeco-ui#160, #265)
 
-`tests/templates/check.mjs` fails when an element with `whitespace-pre`, `whitespace-pre-wrap` or `whitespace-pre-line` (as a `class` token, with or without a variant prefix such as `md:`, inside `th:class`/`th:classappend`, or as `white-space: pre*` in `style`) also has child elements (a `th:block` counts). The browser renders the template's own newlines and indentation inside such an element, so rows grow tall with the value floating mid-box. Move the class to the leaf element that holds the text.
+`tests/templates/check.mjs` is the shared `parse5`-based HTML/Thymeleaf AST (and JS) linter (Node 22; single dependency `parse5`). It supports both **full-tree checks** and **`--base <git-ref>` diff-scoped ratcheting** so the four Spring Boot apps (`corpusminder`, `fand-app`, `SAMlytics`, `civicstrata`) can block new UI-policy drift on added/modified lines without cleaning up untouched legacy templates first.
 
-- **Run it in an app** (needs Node 22; one dependency, `parse5`). From a checkout of this repo or the app's submodule:
-  `cd tests/templates && npm ci && node check.mjs ../../src/main/resources/templates`
-  Several directories or files can be passed. Output is one `file:line: <tag class=...> has whitespace-pre* and child tags; move it to the text element` per hit; exit 1 on any hit, 0 when clean, 2 on a usage error.
-- **Exempt:** `<pre>` elements. **Opt out** on a real need with `data-allow-pre-children="<reason>"`; an empty reason still fails.
-- **Self-test** (CI job `templates`): `cd tests/templates && npm ci && npm test` runs the checker over `fixtures/bad.html` (must report each hit by line) and `fixtures/good.html` (must pass).
-- Wiring it into each app's CI is per-app work, not done here.
+### Rules enforced (`--list-rules`)
+
+| Rule ID | Policy | What it flags | Exemptions / opt-out |
+|---|---|---|---|
+| `whitespace-pre-children` | `UI-DET-15` (#160) | `whitespace-pre*` (`class`, `th:class*`, `th:attr*`, or `white-space: pre*` in `style`) on an element that contains child tags (including `<th:block>`) | `<pre>`, `data-allow-pre-children="<reason>"`, or inline `ui-lint-ignore` |
+| `no-title-attr` | `UI-GEN-06` | Native `title=` / `th:title=` / `th:attr="...title=..."` (and JS `.setAttribute('title', ...)`) instead of `oconeco/hover-card` | `<title>` and `<abbr>` elements only |
+| `no-thyme-if-replace-combo` | `UI-TPL` | `th:if` or `th:unless` combined with `th:replace` on the same element (Thymeleaf runs `th:replace` first, silently ignoring the condition) | Split onto an outer `<th:block th:if="...">`, or use `th:insert` |
+| `a11y-button-name` | `UI-GEN-05` | `<button>` with no accessible name (e.g. icon-only `<svg>` or bare glyph `×` with no label) | Visible text, `aria-label` / `th:aria-label`, `aria-labelledby`, `th:attr="...aria-label=..."`, `.sr-only` text, `th:text`, `<svg><title>`, `<img alt>`, `th:replace`, or `aria-hidden="true"` |
+| `no-interactive-in-tooltip` | `UI-GEN-06` | Interactive elements (`<a>`, `<button>`, visible `<input>`, `<select>`, `<textarea>`, `tabindex>=0`) inside `role="tooltip"` | Change the interactive popover container to `role="group"` with `aria-label` |
+| `no-native-confirm` | `UI-FRS-03` | `hx-confirm` / `data-hx-confirm` / `th:hx-confirm`, `window.confirm()`, `window.alert()`, or bare `confirm()`/`alert()` in inline `on*` handlers | Soft delete + Undo toast, or native `<dialog>` |
+| `no-literal-colour` | `UI-COL-01` (#245) | Literal Tailwind palette classes (`bg-white`, `text-gray-*`, `bg-indigo-*`, `text-red-*`, etc. — ported from `NoLiteralPaletteClassesTest.kt`) in HTML and JS, plus `dark:*` variants in HTML class attributes | Theme tokens (`bg-surface`, `text-ink`, `bg-ok-soft`, `hover:bg-ink/10`), black opacity scrims (`bg-black/40`) |
+
+### CLI usage, ignore markers, and allowlists
+
+- **Full-tree run:** `node oconeco-ui/tests/templates/check.mjs src/main/resources/templates src/main/resources/static/js`
+- **Diff-scoped ratchet (PR / local):** `node oconeco-ui/tests/templates/check.mjs --base origin/main src/main/resources/templates src/main/resources/static/js`
+  - Uses `git merge-base <ref> HEAD` (falling back to `<ref>` in shallow clones) so upstream commits on `main` are never blamed on a feature branch. Untracked files are also checked locally before `git add`.
+  - Use `--files <path...>` (or positional paths), `--allowlist <file>`, `--rules <r1,r2>`, or `--exclude-rules <r1,r2>`.
+  - Output: one `file:line: [rule-id] <detail>; <fix hint>` line per violation. Exit `0` when clean, `1` on violations, `2` on usage/git error.
+- **Inline opt-out (reason required):**
+  - HTML (same line or immediately preceding line): `<!-- ui-lint-ignore: no-title-attr iframe requires native title -->`
+  - JS: `// ui-lint-ignore: no-literal-colour canvas export backdrop`
+  - Omitting the reason still fails with `(ui-lint-ignore needs a reason)`.
+- **Allowlist file (`--allowlist <file>`):** one glob or path per line (`#` comments allowed), optionally scoped to specific rules with `:rule1,rule2` (e.g. `src/main/resources/templates/admin/ui-kit.html:no-literal-colour`).
+- **GitHub Actions CI snippet for downstream Spring Boot apps** (pinning `oconeco-ui/` as a submodule):
+
+```yaml
+  ui-lint-ratchet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: oconeco-ui/tests/templates/package-lock.json
+      - run: npm --prefix oconeco-ui/tests/templates ci
+      - name: UI template & JS diff ratchet
+        run: >
+          node oconeco-ui/tests/templates/check.mjs
+          --base "origin/${{ github.base_ref || 'main' }}"
+          src/main/resources/templates
+          src/main/resources/static/js
+```
+
+- **Self-test** (CI job `templates`): `cd tests/templates && npm ci && npm test` runs `selftest.test.mjs`, `ratchet.test.mjs`, `ui-lint-metrics.test.mjs`, `template-edit-reminder.test.mjs`, and `rules-index.test.mjs`; PRs also run `check.mjs --base` over `oconeco-ui-lib` templates and JS.
+- **Coexistence with `scripts/ui-lint-metrics.sh`:** the Perl baseline ratchet in `scripts/ui-lint-metrics.sh` stays untouched until `check.mjs` reaches full metric parity so existing app baselines never shift silently.
 
 ## Template guardrails: edit-reminder hook and shared UI lint ratchets (oconeco-ui#282)
 

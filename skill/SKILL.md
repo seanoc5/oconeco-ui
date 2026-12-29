@@ -579,17 +579,14 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
 - Each app has an **`/admin/ui-kit`** page rendering every component in every state
   (including the state pill: on, off, busy and destructive-confirm).
   Copy markup from it, and render-test it.
-- **A CI grep lint flags** (ratchet only: existing counts never hard-fail CI, but no metric may rise)
-  a raw `<table>` outside `oconeco/table`, `hx-confirm`, inline `<script>`, `p-6` in templates,
-  literal colour classes, stray `keydown` listeners, CDN script tags, hand-built cards, plus the six
-  shared template metrics in `scripts/ui-lint-metrics.sh` (oconeco-ui#282): `filter_button`
-  (`>Filter</button>` or filter-form submit buttons), `title_attr` (`title=` / `th:title=` outside
-  `<abbr>`/`<title>`), `gold_text` (palette-specific gold/amber/`text-accent` text on light surfaces),
-  `hand_filter_form` (GET filter `<form>` outside `oconeco/filters` / `oconeco/table-search`),
-  `page_size_select` (`<select name="size">` / `name="*_size"`), and `long_ago_date` (`"... ago"`
-  formatting in templates instead of `Cell.agoCompact` / `dateCompact`). A Claude Code
-  `PostToolUse` reminder hook (`skill/hooks/template-edit-reminder.sh`) also prints the top-rules
-  card whenever `templates/**/*.html` is edited; see `docs/oconeco-ui-lib.md` "Template guardrails".
+- **CI template & JS policy linters (ratchet-only; legacy debt passes, new drift fails):**
+  - **Diff-scoped `parse5` AST ratchet (`tests/templates/check.mjs --base <ref>`, oconeco-ui#160, #265):** blocks newly added/modified lines with `whitespace-pre-children`, `no-title-attr` (outside `<title>`/`<abbr>`), `no-thyme-if-replace-combo` (`th:if`/`th:unless` + `th:replace` on one tag), `a11y-button-name` (unnamed icon buttons), `no-interactive-in-tooltip` (links/buttons inside `role="tooltip"`), `no-native-confirm` (`hx-confirm`, `window.confirm()`, `window.alert()`), and `no-literal-colour` (Tailwind palette literals + `dark:*`). Opt out on a real exception with a reasoned inline comment `<!-- ui-lint-ignore: <rule-id> <reason> -->` (or `--allowlist <file>`). Drop-in GitHub Actions step for apps pinning `oconeco-ui/`:
+    ```yaml
+    - run: npm --prefix oconeco-ui/tests/templates ci
+    - run: node oconeco-ui/tests/templates/check.mjs --base "origin/${{ github.base_ref || 'main' }}" src/main/resources/templates src/main/resources/static/js
+    ```
+  - **Shared metric baseline ratchet (`scripts/ui-lint-metrics.sh`, oconeco-ui#282):** tracks six count-based metrics (`filter_button`, `title_attr`, palette-aware `gold_text`, `hand_filter_form`, `page_size_select`, `long_ago_date`) alongside app-local grep ratchets (`<table>`, inline `<script>`, `p-6`, stray `keydown`, CDN script tags, hand-built cards). Kept untouched until `check.mjs` reaches full metric parity.
+  - **Edit-time reminder hook (`skill/hooks/template-edit-reminder.sh`):** prints the top-rules card whenever `templates/**/*.html` is edited; see `docs/oconeco-ui-lib.md` "Template & UI policy AST linter" and "Template guardrails".
 
 ## Checklist for any UI change
 

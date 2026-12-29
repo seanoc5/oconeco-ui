@@ -1,7 +1,7 @@
 {
   "name": "oconeco-ui-template-lint",
   "private": true,
-  "description": "Template lint (issue #160): flags whitespace-pre* on elements that contain child tags. Dev tooling only.",
+  "description": "Template & UI policy AST linter (issues #160, #265): parse5 checks with --base diff-scoped ratcheting. Dev tooling only.",
   "type": "module",
   "scripts": {
     "check": "node check.mjs",
