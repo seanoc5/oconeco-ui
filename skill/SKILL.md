@@ -358,13 +358,13 @@ Kotlin calls: `docs/oconeco-ui-lib.md` "Attached items, add one, run status".
 reference pages):
 - **Header panel:** a band with the type label, badges, source/owner, "edited …" and the
   actions on the right (primary › secondary › quiet › danger › ☰). Below it go the title
-  (16px; the breadcrumb ends with the id), the description (80ch) and **one label/value grid
+  (20px; the breadcrumb ends with the id), the description (80ch) and **one label/value grid
   of every scalar fact**, two pairs per row when wide.
 - **A wide main column** (contents, threads, jobs) plus **a narrow supporting-cards rail** (settings,
   sharing, links, launch actions), **always separated by `oconeco/split :: handle(id, defaultPct)`**
   (required on all right-rail pages across all apps, #272; saved in `PanelState.widthPct`), stacking below `lg`.
   A list-member entity can add a `?layout=triage` toggle with a sibling column and `j`/`k`.
-- **Panels:** every card is an `oconeco/panel` (collapses; viewport-fit and vertical `resize-y` both on by default), bordered, with the same thin `bg-band` header. Empty panels start collapsed
+- **Panels:** every card is an `oconeco/panel` (collapses; viewport-fit and vertical `resize-y` both on by default), bordered, with the same thin `bg-band` header (16px bold title). Empty panels start collapsed
   (`panelopen` with `defaultOpen=false`); a saved open/closed state always wins. At most one composer is open by default.
 - **Panel behaviour** (2026-12-07): resizing a panel resizes its table/list (content fills the
   body, scrolls inside with a sticky header; never blank space below or clipped rows); a click
@@ -437,7 +437,7 @@ reference pages):
   box (`table-search.focus`), `?` shows the shortcut list, Ctrl+K opens the omnibar in Command mode (in a Heuresis app:
   on the last-used tab, see "Omnibar"), Ctrl+J
   opens it in Ask mode, `g` + letter goes to a place, Ctrl+Z / Ctrl+Shift+Z undo/redo
-  (outside text fields), and Esc closes the top layer (never navigates).
+  (outside text fields), and Esc closes the top layer innermost-first (suggestion list / popover → omnibar/dialog → field edit → expanded row; never navigates).
 - **Table keys:** ↑↓ or `j`/`k` move the cursor, Enter opens (Ctrl+Enter in a new
   tab), `e`/F2 expands for editing, `x` selects (Shift+↑↓ extends; Space is unbound), `[` `]` page (the lib's `table-expand.js` wires them for the focused table, else `data-default-table`, else the page's only paged table), `f` toggles
   filters, `i` shows the hover card.

@@ -817,7 +817,7 @@ Legacy pages still carry old markup beside migrated fragments, so workers editin
 
 ## Attached items, add one, run status: the admin-page pattern (oconeco-ui#230, UI policy §5 "Attached-items admin pages")
 
-First user: corpusminder's per-corpus lens page (`/admin/corpus-lenses/{corpusId}`, corpusminder-spring#4196). The same shape fits any "things switched on for this owner" page: forum lenses, corpus sources, API-client scopes, saved searches per workspace. **No new fragment or JS ships with this section**: it names the existing pieces to use, the classes, and two gaps (below). Rules and ids: policy §5; `UI-TBL-57`..`UI-TBL-60`, `UI-JOB-10`, `UI-JOB-11` in `docs/rules-index.md`.
+First user: corpusminder's per-corpus lens page (`/admin/corpus-lenses/{corpusId}`, corpusminder-spring#4196). The same shape fits any "things switched on for this owner" page: forum lenses, corpus sources, API-client scopes, saved searches per workspace. **No new fragment or JS ships with this section**: it names the existing pieces to use, the classes, and two gaps (below). Rules and ids: policy §5; `UI-TBL-57`..`UI-TBL-60`, `UI-JOB-11`, `UI-JOB-12` in `docs/rules-index.md`.
 
 Page order (narrow screens, below `xl` 80rem): **(1) attached-items table** in a panel · **(2) "Add a …" picker** in the panel directly under it · **(3) "Runs" status panel**, one column. One `<h1>` (the breadcrumb), one `oconeco/panel` per region, nothing else. From `xl` up the page is two columns, see "Wide-screen layout" below. Added 2026-12-10, oconeco-ui#238: at 1920px the one-column order left a one-row table stretched across the page above a 450px picker, about 60% of the screen blank.
 
