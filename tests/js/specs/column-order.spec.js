@@ -53,8 +53,8 @@ function chooser(u) {
   return `<form id="f" hx-get="/list" hx-target="#t-wrap" hx-swap="outerHTML" hx-push-url="true" hx-include="this">
 <input type="hidden" ${explicit ? 'name="cols"' : ''} value="${explicit ? visible.join(',') : ''}" data-column-chooser-input hx-trigger="change" hx-get="/list" hx-target="#t-wrap" hx-swap="outerHTML" hx-push-url="true" hx-include="#f"/>
 <div data-view-prefs-toolbar data-view-key="k"><button type="button" data-view-prefs-action="save">Save</button></div>
-<div data-column-chooser data-table-id="t"><button type="button" data-column-chooser-toggle aria-expanded="false">Columns</button>
-<div class="hidden" data-column-chooser-panel>${rows}<button type="button" data-column-chooser-reset>Reset to default</button></div></div></form>`;
+<div data-column-chooser data-table-id="t"><button type="button" data-column-chooser-toggle aria-expanded="false" aria-controls="t-column-chooser-panel">Columns</button>
+<div id="t-column-chooser-panel" class="hidden" role="region" aria-label="Choose columns" data-column-chooser-panel>${rows}<button type="button" data-column-chooser-reset>Reset to default</button></div></div></form>`;
 }
 
 // savedCols simulates ViewPrefsDefaults.redirectIfFresh: a full-page load with none of
@@ -104,6 +104,31 @@ test.describe('column ordering', () => {
     await serve(page, testInfo.project.metadata.htmxDir);
     await page.goto(`${ORIGIN}/list`);
     await expectOrder(page, ['a', 'b', 'c']);
+  });
+
+  test('disclosure ARIA: role="region", aria-controls, focus moves inside panel on open and returns to toggle on Escape (oconeco-ui#334)', async ({ page }) => {
+    const toggle = page.locator('[data-column-chooser-toggle]');
+    const panel = page.locator('[data-column-chooser-panel]');
+
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toHaveAttribute('aria-controls', 't-column-chooser-panel');
+    await expect(toggle).not.toHaveAttribute('aria-haspopup', 'true');
+    await expect(panel).toHaveAttribute('id', 't-column-chooser-panel');
+    await expect(panel).toHaveAttribute('role', 'region');
+    await expect(panel).toHaveAttribute('aria-label', 'Choose columns');
+
+    await toggle.click();
+    await expect(panel).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    // Focus moves into the panel (first checkbox) so keyboard users can toggle or Alt+Arrow immediately.
+    await expect(panel.locator('[data-column-chooser-checkbox]').first()).toBeFocused();
+
+    // Escape closes the disclosure panel and restores focus to the toggle button.
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toBeFocused();
   });
 
   test('move up via button reorders header and cells, then order survives sort, paging and Back', async ({ page }) => {

@@ -14,8 +14,10 @@ test.afterEach(() => {
 // Registers a counting binding and returns a reader for the count.
 async function setup(page, testInfo, keys) {
   await page.goto(fixtureUrl('keymap.html', testInfo));
-  const want = testInfo.project.name.replace('htmx-', '');
-  expect(await page.evaluate(() => window.htmx.version.replace(/^v/, ''))).toBe(want);
+  if (testInfo.project.name.startsWith('htmx-')) {
+    const want = testInfo.project.name.replace('htmx-', '');
+    expect(await page.evaluate(() => window.htmx.version.replace(/^v/, ''))).toBe(want);
+  }
   await page.evaluate((k) => {
     window.__fired = 0;
     window.keymap.register({ id: 't.count', scope: 'global', keys: k, label: 'count', handler: () => { window.__fired++; } });
@@ -151,25 +153,75 @@ test.describe('overlay Customize link', () => {
   });
 });
 
-test.describe('overlay focus (SAMlytics#955)', () => {
-  test('opening moves focus inside, Tab and Shift+Tab stay inside, Escape closes and restores focus', async ({ page }, testInfo) => {
+test.describe('overlay native <dialog> and focus (SAMlytics#955, oconeco-ui#334)', () => {
+  test('renders native <dialog> via showModal(), accessible Close button, UI-GEN-12 heading, Escape/Close/backdrop dismissal, and focus restoration', async ({ page }, testInfo) => {
     await page.goto(fixtureUrl('keymap.html', testInfo));
     await page.focus('#btn');
-    await page.evaluate(() => window.keymap.showOverlay());
-    await expect(page.locator('#keymap-help-overlay')).not.toHaveClass(/\bhidden\b/);
+    await page.keyboard.press('Shift+?');
+
+    const dlg = page.locator('#keymap-help-overlay');
+    await expect(dlg).toBeVisible();
+    await expect(dlg).toHaveAttribute('open', '');
+    expect(await dlg.evaluate((el) => el.tagName)).toBe('DIALOG');
+    expect(await dlg.evaluate((el) => el.matches(':modal'))).toBe(true);
+
+    // UI-GEN-12 heading + accessible Close button with aria-hidden SVG
+    const heading = dlg.locator('h2');
+    await expect(heading).toHaveText('Keyboard shortcuts');
+    await expect(heading).toHaveClass(/\btext-base\b/);
+    await expect(heading).toHaveClass(/\bfont-bold\b/);
+    const closeBtn = page.locator('#keymap-help-close');
+    await expect(closeBtn).toHaveAttribute('aria-label', 'Close');
+    await expect(closeBtn).toHaveAccessibleName('Close');
+    await expect(closeBtn.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+
+    // Focus starts inside the modal <dialog>, Tab cycles to the Customize link, Shift+Tab returns to Close
     const inside = () => page.evaluate(() => document.getElementById('keymap-help-overlay').contains(document.activeElement));
     expect(await inside()).toBe(true);
-    for (let i = 0; i < 5; i++) {
-      await page.keyboard.press('Tab');
-      expect(await inside()).toBe(true);
-    }
-    for (let i = 0; i < 5; i++) {
-      await page.keyboard.press('Shift+Tab');
-      expect(await inside()).toBe(true);
-    }
+    await expect(closeBtn).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(dlg.locator('a[href="/settings/keyboard"]')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(closeBtn).toBeFocused();
+
     await page.keyboard.press('Escape');
-    await expect(page.locator('#keymap-help-overlay')).toHaveClass(/\bhidden\b/);
+    await expect(dlg).toBeHidden();
+    await expect(dlg).not.toHaveAttribute('open', '');
     expect(await page.evaluate(() => document.activeElement.id)).toBe('btn');
+
+    // Reopen via showOverlay(), close via #keymap-help-close button -> restores focus
+    await page.evaluate(() => window.keymap.showOverlay());
+    await expect(dlg).toBeVisible();
+    await closeBtn.click();
+    await expect(dlg).toBeHidden();
+    expect(await page.evaluate(() => document.activeElement.id)).toBe('btn');
+
+    // Reopen and click outside on backdrop -> closes and restores focus
+    await page.evaluate(() => window.keymap.showOverlay());
+    await expect(dlg).toBeVisible();
+    await page.mouse.click(2, 2);
+    await expect(dlg).toBeHidden();
+    expect(await page.evaluate(() => document.activeElement.id)).toBe('btn');
+  });
+
+  test('Escape inside ? <dialog> does not pop an underlying keymap layer', async ({ page }, testInfo) => {
+    await page.goto(fixtureUrl('keymap.html', testInfo));
+    await page.evaluate(() => {
+      window.__outerPopped = 0;
+      window.keymap.pushLayer('outer-row', () => { window.__outerPopped++; });
+    });
+    await page.focus('#btn');
+    await page.keyboard.press('Shift+?');
+    await expect(page.locator('#keymap-help-overlay')).toBeVisible();
+
+    // First Escape closes only the ? <dialog>, leaving the outer layer intact.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#keymap-help-overlay')).toBeHidden();
+    expect(await page.evaluate(() => window.__outerPopped)).toBe(0);
+
+    // Second Escape pops the outer layer normally.
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(() => window.__outerPopped)).toBe(1);
   });
 });
 

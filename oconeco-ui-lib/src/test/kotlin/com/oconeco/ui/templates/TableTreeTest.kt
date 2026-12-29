@@ -289,6 +289,49 @@ class TableTreeTest {
                 .containsMatchIn(unsortableHtml), unsortableHtml
         )
         assertContains(unsortableHtml, "Primary display label")
+
+        // Column header help cards containing interactive links use role="group" instead of role="tooltip" (oconeco-ui#334)
+        val linkedHtml = render(
+            TableModelBuilder("linked", "/linked")
+                .primaryColumn(
+                    "Label",
+                    helpHtml = com.oconeco.ui.table.HoverCardHtml.of(
+                        heading = "Label",
+                        body = "Primary item name.",
+                        linkText = "Guide",
+                        linkHref = "/docs/labels",
+                    ),
+                )
+                .column(
+                    "docs",
+                    "Docs",
+                    helpHtml = com.oconeco.ui.table.HoverCardHtml.of(
+                        heading = "Docs",
+                        body = "Count of documents.",
+                        linkText = "Docs guide",
+                        linkHref = "/docs/counts",
+                    ),
+                )
+                .column("plain", "Plain", title = "No link here.")
+                .rows(listOf(TableRow(id = 1, primaryLabel = "Row", primaryHref = null)))
+                .page(0, 20, 1, 1, 1)
+                .build()
+        )
+        val primaryCard = Regex("""<div id="linked-colhelp-primary"[^>]*>""").find(linkedHtml)
+        assertTrue(primaryCard != null, "primary colhelp missing: $linkedHtml")
+        assertContains(primaryCard.value, """role="group"""")
+        assertContains(primaryCard.value, """aria-label="Label"""")
+        assertFalse(primaryCard.value.contains("""role="tooltip""""), primaryCard.value)
+
+        val docsCard = Regex("""<div id="linked-colhelp-docs"[^>]*>""").find(linkedHtml)
+        assertTrue(docsCard != null, "docs colhelp missing: $linkedHtml")
+        assertContains(docsCard.value, """role="group"""")
+        assertContains(docsCard.value, """aria-label="Docs"""")
+        assertFalse(docsCard.value.contains("""role="tooltip""""), docsCard.value)
+
+        val plainCard = Regex("""<div id="linked-colhelp-plain"[^>]*>""").find(linkedHtml)
+        assertTrue(plainCard != null, "plain colhelp missing: $linkedHtml")
+        assertContains(plainCard.value, """role="tooltip"""")
     }
 
     @Test

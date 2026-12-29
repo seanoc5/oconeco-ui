@@ -81,21 +81,52 @@ test('roving tabindex: ArrowLeft/ArrowRight/Home/End wrap across enabled visible
   await expect(discussion).toHaveAttribute('aria-selected', 'true');
 });
 
-test('hover-card help opens on keyboard i when tab is focused and closes on Escape (never title=)', async ({ page }, testInfo) => {
+test('hover-card help opens on keyboard i when tab is focused and closes on Escape; interactive help card uses role="group" with reachable link (oconeco-ui#334)', async ({ page }, testInfo) => {
   await page.goto(fixtureUrl('tabs.html', testInfo));
   const work = page.locator('#forum-main-tabs-tab-work');
-  const card = page.locator('#forum-main-tabs-help-work');
+  const workCard = page.locator('#forum-main-tabs-help-work');
 
   await expect(work).not.toHaveAttribute('title', /.+/);
-  await expect(card).toBeHidden();
+  await expect(workCard).toHaveAttribute('role', 'tooltip');
+  await expect(workCard).toBeHidden();
 
   await work.focus();
   await page.keyboard.press('i');
-  await expect(card).toBeVisible();
-  await expect(card).toContainText('Open action items filed in this forum.');
+  await expect(workCard).toBeVisible();
+  await expect(workCard).toContainText('Open action items filed in this forum.');
 
   await page.keyboard.press('Escape');
-  await expect(card).toBeHidden();
+  await expect(workCard).toBeHidden();
+
+  // Interactive hover card with an <a> link uses role="group" (never role="tooltip") and stays open when focusing the link.
+  const content = page.locator('#forum-main-tabs-tab-content');
+  const contentCard = page.locator('#forum-main-tabs-help-content');
+  await expect(contentCard).toHaveAttribute('role', 'group');
+  await content.focus();
+  await page.keyboard.press('i');
+  await expect(contentCard).toBeVisible();
+  await page.locator('#content-help-link').focus();
+  await expect(page.locator('#content-help-link')).toBeFocused();
+  await expect(contentCard).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(contentCard).toBeHidden();
+});
+
+test('tabs ARIA structure: role="tablist" owns only role="tab" elements and keeps aside outside', async ({ page }, testInfo) => {
+  await page.goto(fixtureUrl('tabs.html', testInfo));
+  const result = await page.evaluate(() => {
+    const tablist = document.getElementById('forum-main-tabs');
+    const aside = document.getElementById('forum-main-aside');
+    const directChildren = Array.from(tablist.children).map((el) => el.getAttribute('role'));
+    return {
+      tablistRole: tablist.getAttribute('role'),
+      asideInsideTablist: tablist.contains(aside),
+      directChildren,
+    };
+  });
+  expect(result.tablistRole).toBe('tablist');
+  expect(result.asideInsideTablist).toBe(false);
+  expect(result.directChildren.every((r) => r === 'tab')).toBe(true);
 });
 
 async function setupServer(page, testInfo) {
@@ -159,14 +190,14 @@ async function setupServer(page, testInfo) {
 </div>
 <div id="htmx-panel" role="tabpanel">Loaded: overview</div>
 
-<div id="link-tabs" role="tablist" aria-label="Search routes"
+<nav id="link-tabs" aria-label="Search routes"
      data-oconeco-tabs data-tabs-variant="bar" data-tab-param=""
      data-tab-save-url="/search/tab-pref">
-  <a id="link-saved" role="tab" data-tab-key="saved" href="/search/saved" aria-selected="true" tabindex="0"
+  <a id="link-saved" data-tab-key="saved" href="/search/saved" aria-current="page"
      class="bg-accent text-accent-ink font-semibold">Saved</a>
-  <a id="link-history" role="tab" data-tab-key="history" href="/search/history" aria-selected="false" tabindex="-1"
+  <a id="link-history" data-tab-key="history" href="/search/history"
      class="text-ink hover:bg-surface">History</a>
-</div>
+</nav>
 </body></html>`;
 
   await page.route(`${ORIGIN}/**`, (route) => {
@@ -286,13 +317,19 @@ test('HTMX and link-based tabs: ArrowRight moves roving focus without intermedia
   await expect(page.locator('#htmx-panel')).toHaveText('Loaded: runs');
   expect(htmxLoads).toEqual(['runs', 'sources', 'runs']);
 
-  // Link tabs: ArrowRight focuses #link-history without navigating; Space persists & navigates
+  // Full-page link nav strip (<nav> + aria-current="page", no role="tab"): natural Tab order, Enter persists & navigates (oconeco-ui#334)
+  await expect(page.locator('#link-tabs')).not.toHaveAttribute('role', 'tablist');
+  await expect(page.locator('#link-saved')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#link-saved')).not.toHaveAttribute('role', 'tab');
+  await expect(page.locator('#link-history')).not.toHaveAttribute('aria-current', /.+/);
+  await expect(page.locator('#link-history')).not.toHaveAttribute('role', 'tab');
+
   await page.locator('#link-saved').focus();
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Tab');
   await expect(page.locator('#link-history')).toBeFocused();
   expect(new URL(page.url()).pathname).toBe('/forums/42');
 
-  await page.keyboard.press(' ');
+  await page.keyboard.press('Enter');
   await expect(page.locator('body')).toContainText('Navigated: /search/history');
   await expect.poll(() => saves.length).toBe(1);
   expect(saves[0]).toMatchObject({ method: 'POST', path: '/search/tab-pref', body: 'tab=history' });
@@ -307,7 +344,7 @@ test('rendered active-tab fill and text contrast meet UI-GEN-13 across all 9 the
     await page.goto(url);
     const measured = await page.evaluate(() => {
       const rgb = (s) => (s.match(/[\d.]+/g) || []).map(Number).slice(0, 3);
-      const barStrip = rgb(getComputedStyle(document.getElementById('forum-main-tabs')).backgroundColor);
+      const barStrip = rgb(getComputedStyle(document.getElementById('forum-main-bar')).backgroundColor);
       const barActive = document.getElementById('forum-main-tabs-tab-content');
       const barActiveBg = rgb(getComputedStyle(barActive).backgroundColor);
       const barActiveFg = rgb(getComputedStyle(barActive).color);

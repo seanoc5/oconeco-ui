@@ -362,7 +362,32 @@
     }
 
     function handleClick(event) {
-        var tab = event.target && event.target.closest ? event.target.closest('[role="tab"]') : null;
+        var target = event.target;
+        if (!target || !target.closest) return;
+
+        // Full-page navigation link strip (<nav data-oconeco-tabs>, oconeco-ui#334): persist
+        // preference and emit oconeco:tab-change without hijacking native navigation semantics.
+        var navLink = target.closest('nav[data-oconeco-tabs] a[data-tab-key]');
+        if (navLink) {
+            var nav = navLink.closest('nav[data-oconeco-tabs]');
+            if (isDisabled(navLink)) {
+                event.preventDefault();
+                return;
+            }
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                return;
+            }
+            var navKey = tabKey(navLink);
+            var currentLink = nav.querySelector('a[data-tab-key][aria-current="page"]');
+            persistTab(nav, navKey);
+            nav.dispatchEvent(new CustomEvent('oconeco:tab-change', {
+                bubbles: true,
+                detail: { stripId: nav.id || '', tab: navKey, previousTab: tabKey(currentLink), source: 'click' }
+            }));
+            return;
+        }
+
+        var tab = target.closest('[role="tab"]');
         if (!tab) return;
         var strip = tab.closest('[role="tablist"][data-oconeco-tabs]');
         if (!strip || tab.closest('[role="tablist"]') !== strip) return;

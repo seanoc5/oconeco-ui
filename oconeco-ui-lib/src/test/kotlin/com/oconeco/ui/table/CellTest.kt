@@ -182,6 +182,14 @@ class CellTest {
         val unsafe = HoverCardHtml.of(heading = "X", linkText = "Bad", linkHref = "javascript:alert(1)")
         assertFalse(unsafe.contains("javascript:"), unsafe)
         assertFalse(unsafe.contains("<a "), unsafe)
+
+        // Interactive hover cards use role="group"; plain/non-interactive cards keep role="tooltip" (oconeco-ui#334).
+        assertTrue(HoverCardHtml.hasInteractiveContent(safe))
+        assertEquals("group", HoverCardHtml.roleFor(safe))
+        assertFalse(HoverCardHtml.hasInteractiveContent(unsafe))
+        assertEquals("tooltip", HoverCardHtml.roleFor(unsafe))
+        assertEquals("tooltip", HoverCardHtml.roleFor(null))
+        assertEquals("group", HoverCardHtml.roleFor("""<button type="button">Copy</button>"""))
     }
 
     @Test
@@ -194,9 +202,17 @@ class CellTest {
         ).html!!
         assertTrue(richBadge.contains("badge badge-accent ml-1"), richBadge)
         assertTrue(richBadge.contains("data-hover-card-trigger="), richBadge)
-        assertTrue(richBadge.contains("popover=\"auto\""), richBadge)
+        assertTrue(richBadge.contains("popover=\"auto\" role=\"tooltip\""), richBadge)
         assertTrue(richBadge.contains("Owned by an API client key linked to your account."), richBadge)
         assertFalse(richBadge.contains("title="), richBadge)
+
+        val linkedBadge = Cell.badge(
+            "Key-linked",
+            BadgeVariant.ACCENT,
+            hoverHtml = HoverCardHtml.of(heading = "Key-linked", body = "Owned by an API client key.", linkText = "Manage keys", linkHref = "/settings/keys"),
+        ).html!!
+        assertTrue(linkedBadge.contains("popover=\"auto\" role=\"group\" aria-label=\"Key-linked\""), linkedBadge)
+        assertFalse(linkedBadge.contains("role=\"tooltip\""), linkedBadge)
 
         val titledBadge = Cell.badge(
             "Queued",

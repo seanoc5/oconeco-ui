@@ -52,6 +52,10 @@ data class TabItem @JvmOverloads constructor(
     val hasHelp: Boolean
         get() = !helpHtml.isNullOrBlank() || !helpText.isNullOrBlank()
 
+    /** ARIA role for this tab's help hover card: `"group"` when [helpHtml] holds links/controls, else `"tooltip"` (`oconeco-ui#334`). */
+    val helpRole: String
+        get() = com.oconeco.ui.table.HoverCardHtml.roleFor(helpHtml)
+
     val isHtmx: Boolean
         get() = !hxGet.isNullOrBlank()
 
@@ -90,6 +94,16 @@ data class TabStripModel @JvmOverloads constructor(
 
     val effectiveParamName: String?
         get() = paramName?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** True when every item is a full-page navigation link ([TabItem.isLink]); renders as `<nav>` with `aria-current="page"` (`oconeco-ui#334`). */
+    val isNavStrip: Boolean
+        get() = items.all { it.isLink }
+
+    val hasLinkItems: Boolean
+        get() = items.any { it.isLink }
+
+    val hasTabItems: Boolean
+        get() = items.any { !it.isLink }
 
     private val cleanActiveKey: String? = activeKey?.trim()?.takeIf { it.isNotEmpty() }
 

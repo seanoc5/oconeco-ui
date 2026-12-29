@@ -58,11 +58,26 @@ class GlyphFragmentTest {
         val html = renderCell(Cell.glyph("EMBED", "Embedded", "ok", "check", hoverHtml = hover))
         assertContains(html, "color:var(--ok)")
         assertContains(html, """data-glyph="EMBED"""")
+        assertContains(html, """role="tooltip"""")
         assertContains(html, """<span class="font-semibold text-ink">EMBED</span>""")
         assertContains(html, "Extracts text and writes pgvector embeddings for semantic search.")
         assertContains(html, """<dt class="font-medium text-ink">Stages</dt>""")
         assertFalse(html.contains("title="), html)
         assertFalse(html.contains("th:"), html)
+    }
+
+    @Test
+    fun `rich glyph with interactive link uses role group instead of role tooltip (issue 334)`() {
+        val hover = com.oconeco.ui.table.HoverCardHtml.of(
+            heading = "EMBED",
+            body = "Extracts text and writes embeddings.",
+            linkText = "Pipeline docs",
+            linkHref = "/docs/pipeline",
+        )
+        val html = renderCell(Cell.glyph("EMBED", "Embedded", "ok", "check", hoverHtml = hover))
+        assertContains(html, """popover="auto" role="group" aria-label="Embedded"""")
+        assertFalse(html.contains("""role="tooltip""""), html)
+        assertContains(html, """href="/docs/pipeline"""")
     }
 
     @Test

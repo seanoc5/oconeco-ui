@@ -111,11 +111,17 @@ test('a click that ends a text selection in the band does not fold', async ({ pa
 
 test('the band shows a hover card with the help, and a click inside the card does not fold', async ({ page }, testInfo) => {
   await setup(page, testInfo);
+  await expect(page.locator('#p3-help')).toHaveAttribute('role', 'group');
   await page.locator('#p3-title').focus();
   await page.keyboard.press('i');
   await expect(page.locator('#p3-help')).toBeVisible();
   await page.locator('#help-text3').click();
   await expect(page.locator('#p3-body')).toBeVisible();
+  await page.locator('#help-more3').focus();
+  await expect(page.locator('#help-more3')).toBeFocused();
+  await expect(page.locator('#p3-help')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#p3-help')).toBeHidden();
 });
 
 test('resize moves the content: taller shows more rows with no gap, growth stops at the content, shorter scrolls under a sticky header', async ({ page }, testInfo) => {

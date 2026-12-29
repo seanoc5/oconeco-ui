@@ -53,6 +53,11 @@
         panel.classList.remove('hidden');
         toggle.setAttribute('aria-expanded', 'true');
         window.keymap?.pushLayer('column-chooser', function () { closeAllPanels(true); });
+        var firstFocusable = panel.querySelector('[data-column-chooser-checkbox]:not([disabled])')
+            || panel.querySelector('[data-column-chooser-row], button:not([disabled])');
+        if (firstFocusable && typeof firstFocusable.focus === 'function') {
+            firstFocusable.focus();
+        }
     }
 
     function applyChange(chooser) {
