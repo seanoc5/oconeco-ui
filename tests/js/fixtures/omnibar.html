@@ -44,6 +44,7 @@
         document.body.appendChild(launcher);
       }
       if (q.get('forumId')) { document.body.setAttribute('data-forum-id', q.get('forumId')); }
+      if (q.get('forumName')) { document.body.setAttribute('data-forum-name', q.get('forumName')); }
       if (q.get('modemenu')) {
         var oldChip = document.getElementById('command-palette-mode-chip');
         var btnChip = document.createElement('button');
