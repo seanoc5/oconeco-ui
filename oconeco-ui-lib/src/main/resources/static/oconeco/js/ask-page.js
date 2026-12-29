@@ -46,10 +46,14 @@
         return 'Ask failed (' + status + ').';
     }
 
+    // Not an attribute: htmx's history cache stores HTML, so a restored page would look bound with no listeners (oconeco-ui#335).
+    var bound = new WeakSet();
+
     function init(root) {
-        if (root.hasAttribute('data-ask-bound')) {
+        if (bound.has(root)) {
             return;
         }
+        bound.add(root);
         root.setAttribute('data-ask-bound', '');
         var sessionId = root.getAttribute('data-ask-session');
         var endpoint = root.getAttribute('data-ask-endpoint') || DEFAULT_ENDPOINT;

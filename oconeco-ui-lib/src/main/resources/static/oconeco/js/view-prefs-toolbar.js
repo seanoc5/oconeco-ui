@@ -142,10 +142,15 @@
         save(toolbar, view);
     });
 
+    // Bound panels are remembered here, never in an attribute: htmx's history cache stores the page as HTML, so an
+    // attribute comes back on a NEW element with no listener (oconeco-ui#335). The attribute is only a visible marker.
+    var boundPanels = new WeakSet();
+
     function bindFilterPanel(panel) {
-        if (panel.hasAttribute('data-view-prefs-panel-bound')) {
+        if (boundPanels.has(panel)) {
             return;
         }
+        boundPanels.add(panel);
         panel.setAttribute('data-view-prefs-panel-bound', '');
         panel.addEventListener('toggle', function () {
             var form = panel.closest('form');
