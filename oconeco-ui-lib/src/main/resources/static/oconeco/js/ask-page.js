@@ -20,6 +20,9 @@
  */
 (function () {
     'use strict';
+    // Load-once guard (oconeco-ui#335): a swapped <main> re-runs inline scripts; do not stack global listeners.
+    if (window.__ocAskPageLoaded) return;
+    window.__ocAskPageLoaded = true;
 
     var DEFAULT_ENDPOINT = '/api/agent/sessions';
 

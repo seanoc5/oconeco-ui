@@ -21,6 +21,9 @@
  */
 (function () {
     'use strict';
+    // Load-once guard (oconeco-ui#335): a swapped <main> re-runs inline scripts; do not stack global listeners.
+    if (window.__ocViewPrefsToolbarLoaded) return;
+    window.__ocViewPrefsToolbarLoaded = true;
 
     // Mirrors TableModelBuilder.COLS_DEFAULT: column-chooser.js's Reset leaves this marker in the cols input.
     // It means "default columns", so Save sends null (clear the saved columns), never a list containing it.

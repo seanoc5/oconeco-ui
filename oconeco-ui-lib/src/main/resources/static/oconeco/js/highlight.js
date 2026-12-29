@@ -25,6 +25,9 @@
  */
 (function () {
     'use strict';
+    // Load-once guard (oconeco-ui#335): a swapped <main> re-runs inline scripts; do not stack global listeners.
+    if (window.__ocHighlightLoaded) return;
+    window.__ocHighlightLoaded = true;
 
     var PARAM = 'ocHighlight';
     var HINT_KEY = 'oconeco.highlight.hint';

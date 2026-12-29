@@ -71,6 +71,9 @@
  */
 (function () {
     'use strict';
+    // Load-once guard (oconeco-ui#335): a swapped <main> re-runs inline scripts; do not stack global listeners.
+    if (window.__ocKeymapLoaded) return;
+    window.__ocKeymapLoaded = true;
 
     if (!window.tinykeys || typeof window.tinykeys.tinykeys !== 'function') {
         console.error('keymap: tinykeys is not loaded; shortcuts are disabled');

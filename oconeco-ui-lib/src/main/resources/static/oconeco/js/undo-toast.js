@@ -19,6 +19,9 @@
  */
 (function() {
     'use strict';
+    // Load-once guard (oconeco-ui#335): a swapped <main> re-runs inline scripts; do not stack global listeners.
+    if (window.__ocUndoToastLoaded) return;
+    window.__ocUndoToastLoaded = true;
 
     function csrfHeaders() {
         const tokenEl = document.querySelector('meta[name="_csrf"]');
