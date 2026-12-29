@@ -140,6 +140,14 @@
                 data-off-label="Disabled">Enabled</button>
       </div>
     </form>
+
+    <form id="save-form" method="post" action="/toggle-form"
+          hx-post="/toggle-form" hx-target="#save-form-note" hx-swap="innerHTML">
+      <button id="unrelated-pill" type="button" class="ui-badge ui-badge-ok"
+              aria-pressed="true" aria-label="Unrelated pill" data-optimistic-toggle>On</button>
+      <button id="save-btn" type="submit">Save</button>
+      <div id="save-form-note"></div>
+    </form>
   </section>
 
   <!-- 4. Swap-out cleanup container -->

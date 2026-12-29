@@ -424,6 +424,17 @@ test('optimistic checkbox and form-wrapped pill roll back with error toast on 50
   await expect(page.locator('#toast-container')).toContainText('Could not update Auto index');
 });
 
+test('submitting a form via another button never flips a toggle pill inside the same form', async ({ page }) => {
+  const pill = page.locator('#unrelated-pill');
+  await page.locator('#save-btn').click();
+  // The 500 surfaces as an inline error card, not as a toggle rollback toast.
+  await expect(page.locator('#save-form-note .oc-resilience-error, .oc-resilience-error').first()).toBeVisible({ timeout: 2000 });
+  await expect(pill).toHaveAttribute('aria-pressed', 'true');
+  await expect(pill).toHaveText('On');
+  await expect(pill).not.toHaveAttribute('data-optimistic-pending', 'true');
+  await expect(page.locator('#toast-container')).toHaveCount(0);
+});
+
 // ---- 4. Double-load guard & cleanup ----------------------------------------------------------
 
 test('double-loading htmx-resilience.js does not register duplicate listeners', async ({ page }) => {

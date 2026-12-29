@@ -266,16 +266,22 @@
             el.tagName === 'BODY' || el.tagName === 'HTML' || el.tagName === 'HEAD';
     }
 
-    function findOptimisticToggle(elt) {
+    // A form only owns a toggle when that toggle is what triggered the request (the submitter, or
+    // the control whose change event fired). A Save button or autosave of another field must not
+    // flip a pill that merely lives inside the same form.
+    function findOptimisticToggle(elt, detail) {
         if (!elt || elt.nodeType !== 1) return null;
-        if (elt.hasAttribute('data-optimistic-toggle')) {
-            if (elt.tagName === 'FORM') {
-                return elt.querySelector('[aria-pressed], [aria-checked], input[type="checkbox"]') || null;
-            }
-            return elt;
+        if (elt.tagName !== 'FORM') {
+            return elt.hasAttribute('data-optimistic-toggle') ? elt : null;
         }
-        if (elt.tagName === 'FORM') {
-            return elt.querySelector('[data-optimistic-toggle]') || null;
+        var ev = detail && ((detail.requestConfig && detail.requestConfig.triggeringEvent) || detail.triggeringEvent);
+        var origin = ev && (ev.submitter || ev.target);
+        if (!origin || origin.nodeType !== 1 || origin === elt || !elt.contains(origin)) return null;
+        var holder = origin.closest('[data-optimistic-toggle]');
+        if (holder && holder !== elt && elt.contains(holder)) return holder;
+        if (elt.hasAttribute('data-optimistic-toggle') &&
+            origin.matches('[aria-pressed], [aria-checked], input[type="checkbox"]')) {
+            return origin;
         }
         return null;
     }
@@ -809,7 +815,7 @@
         }
     }
 
-    function rollbackOptimisticToggle(reqKey, toggleEl, kind, xhr) {
+    function rollbackOptimisticToggle(reqKey, toggleEl, kind, xhr, silent) {
         var pending = pendingTogglesByEl.get(toggleEl);
         if (!pending || pending.latestReqKey !== reqKey) return;
         pendingTogglesByEl.delete(toggleEl);
@@ -840,6 +846,7 @@
             });
         }
         toggleEl.removeAttribute('data-optimistic-pending');
+        if (silent) return; // aborted by the user/navigation: restore state, no error toast
 
         var label = toggleEl.getAttribute('aria-label') || '';
         var customMsg = toggleEl.getAttribute('data-error-message');
@@ -957,7 +964,7 @@
         var url = resolveRequestUrl(elt, detail);
         var swap = resolveSwapStyle(elt, target, reqCfg);
         var select = resolveSelectExpr(elt);
-        var toggleEl = findOptimisticToggle(elt);
+        var toggleEl = findOptimisticToggle(elt, detail);
 
         var entry = {
             target: target,
@@ -1075,7 +1082,7 @@
                 url: resolveRequestUrl(elt, detail),
                 swap: resolveSwapStyle(elt, target, reqCfg),
                 select: resolveSelectExpr(elt),
-                toggleEl: findOptimisticToggle(elt),
+                toggleEl: findOptimisticToggle(elt, detail),
                 slowTimer: null,
                 maxTimer: null,
                 dimmed: false
@@ -1113,13 +1120,9 @@
         var key = requestKey(e);
         var entry = activeRequests.get(key);
         if (entry && entry.toggleEl) {
-            // Aborted optimistic request leaves UI rolled back to confirmed state without error toast?
-            // Keep clean: remove pending marker; if HTMX sync replaced it, a newer request owns it.
-            var pending = pendingTogglesByEl.get(entry.toggleEl);
-            if (pending && pending.latestReqKey === key) {
-                pendingTogglesByEl.delete(entry.toggleEl);
-                entry.toggleEl.removeAttribute('data-optimistic-pending');
-            }
+            // Aborted request: restore the confirmed state silently (a newer request owns the toggle
+            // if HTMX replaced this one, in which case rollback is a no-op).
+            rollbackOptimisticToggle(key, entry.toggleEl, 'abort', null, true);
         }
         finishRequest(key);
         activeRequests.forEach(function (item, k) {
