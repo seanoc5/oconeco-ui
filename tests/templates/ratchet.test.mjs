@@ -171,6 +171,83 @@ el.setAttribute('hx-confirm', 'Are you sure?');
   );
 });
 
+test('no-native-confirm: catches bare confirm()/alert() in .js and inline <script> while sparing methods, definitions, comments, and strings', () => {
+  const html = `<script>
+  // confirm('commented out')
+  /* alert('block comment') */
+  const s1 = "confirm('in double quotes')";
+  const s2 = 'alert("in single quotes")';
+  const s3 = \`template confirm('nope') alert('nope')\`;
+  dialog.confirm('custom dialog');
+  toast.alert('custom toast');
+  function confirm(msg) { return msg; }
+  const helper = { confirm(msg) { return true; }, alert(msg) { return msg; } };
+  class Modal { confirm(msg) { return true; } async alert(msg) { return msg; } }
+  // ui-lint-ignore: no-native-confirm local helper shadowed in script
+  confirm('allowed via ignore');
+  if (confirm('Delete?')) go();
+  alert('Saved');
+  const t = \`status=\${confirm('Template expr')}\`;
+</script>`;
+  const htmlHits = lintSourceEntries(html, 'inline.html').filter((v) => v.rule === 'no-native-confirm');
+  assert.deepEqual(
+    htmlHits.map((h) => h.line),
+    [14, 15, 16],
+  );
+
+  const js = `// confirm('line comment'); alert('line comment');
+/* confirm('block comment');
+   alert('block comment'); */
+const str1 = "confirm('double') window.alert('double')";
+const str2 = 'alert("single")';
+const str3 = \`template text confirm('nope') alert('nope')\`;
+const re = /confirm\\(|alert\\(/;
+dialog.confirm('method call');
+toast?.alert('optional method call');
+dialog
+  .confirm('multiline method call');
+this.alert('this method');
+foo.window.confirm('nested property named window');
+function confirm(msg) { return msg; }
+async function alert(msg) { return msg; }
+function* confirm(msg) { yield msg; }
+const namedExpr = function alert(msg) { return msg; };
+const api = {
+  confirm(msg) { return true; },
+  async alert(msg) { return msg; },
+  *confirm(msg) { yield msg; },
+  get alert() { return null; },
+  set confirm(v) {},
+};
+class Dialog {
+  confirm(msg, opts = { ok: 'Yes' }) { return opts; }
+  static alert(msg) { return msg; }
+  async confirm(msg) { return true; }
+  #alert(msg) { return msg; }
+  confirm(msg)
+  {
+    return msg;
+  }
+}
+// ui-lint-ignore: no-native-confirm file-local confirm helper
+confirm('documented local helper');
+if (confirm('Delete?')) go();
+alert('Done');
+confirm?.('Optional call');
+const ok = cond ? confirm('a') : alert('b');
+const templ = \`val=\${alert('Inside template')}\`;
+const obj = { ok: confirm('Property value') };
+window.confirm('Qualified');
+globalThis.alert('Global');
+self.confirm('Self');
+`;
+  const jsHits = lintSourceEntries(js, 'bare.js').filter((v) => v.rule === 'no-native-confirm');
+  assert.deepEqual(
+    jsHits.map((h) => h.line),
+    [37, 38, 39, 40, 40, 41, 42, 43, 44, 45],
+  );
+});
+
 test('no-literal-colour: matches NoLiteralPaletteClassesTest.kt parity in HTML and JS, plus dark:* in class attrs', () => {
   for (const bad of [
     'bg-green-600',
@@ -362,6 +439,69 @@ test('--base diff-scoped ratchet catches added violations and ignores untouched 
     git(dir, ['checkout', '-q', 'feature']);
     const behindRun = runCheck(['--base', 'main', 'templates'], dir);
     assert.equal(behindRun.status, 0, behindRun.stdout + behindRun.stderr);
+  });
+});
+
+test('--base diff-scoped ratchet ignores user git diff config (noprefix, mnemonicPrefix, external diff, color, interHunkContext)', () => {
+  withTempDir((dir) => {
+    git(dir, ['init', '-b', 'main']);
+    mkdirSync(join(dir, 'templates'), { recursive: true });
+    mkdirSync(join(dir, 'js'), { recursive: true });
+
+    const baseHtml = [
+      '<section>',
+      '  <p>Top line</p>',
+      '  <span title="Untouched legacy title">legacy</span>',
+      '  <p>Bottom line</p>',
+      '</section>',
+      '',
+    ].join('\n');
+    writeFileSync(join(dir, 'templates', 'page.html'), baseHtml);
+    writeFileSync(join(dir, 'js', 'app.js'), "const clean = true;\n");
+
+    git(dir, ['add', '.']);
+    git(dir, ['commit', '-m', 'base commit']);
+
+    // Edit lines 2 and 4 (surrounding untouched legacy line 3) + add new JS violation
+    const editedHtml = [
+      '<section>',
+      '  <p class="text-ink">Top line edited</p>',
+      '  <span title="Untouched legacy title">legacy</span>',
+      '  <span title="New violation">new</span>',
+      '</section>',
+      '',
+    ].join('\n');
+    writeFileSync(join(dir, 'templates', 'page.html'), editedHtml);
+    writeFileSync(join(dir, 'js', 'app.js'), "const clean = true;\nwindow.alert('new');\n");
+
+    const assertDetectsBothNewViolations = (label) => {
+      const res = runCheck(['--base', 'main', 'templates', 'js'], dir);
+      assert.equal(res.status, 1, `${label}: expected exit 1, got ${res.status}\nstdout=${res.stdout}\nstderr=${res.stderr}`);
+      const lines = res.stdout.trim().split('\n');
+      assert.deepEqual(
+        lines.map((l) => l.split(': ').slice(0, 1)[0]),
+        ['js/app.js:2', 'templates/page.html:4'],
+        `${label}: unexpected violations:\n${res.stdout}`,
+      );
+    };
+
+    // 1. diff.noprefix=true
+    git(dir, ['config', 'diff.noprefix', 'true']);
+    assertDetectsBothNewViolations('diff.noprefix=true');
+    git(dir, ['config', '--unset', 'diff.noprefix']);
+
+    // 2. diff.mnemonicPrefix=true
+    git(dir, ['config', 'diff.mnemonicPrefix', 'true']);
+    assertDetectsBothNewViolations('diff.mnemonicPrefix=true');
+    git(dir, ['config', '--unset', 'diff.mnemonicPrefix']);
+
+    // 3. diff.external + color.diff + color.ui + diff.interHunkContext + diff.relative
+    git(dir, ['config', 'diff.external', 'false']);
+    git(dir, ['config', 'color.diff', 'always']);
+    git(dir, ['config', 'color.ui', 'always']);
+    git(dir, ['config', 'diff.interHunkContext', '20']);
+    git(dir, ['config', 'diff.relative', 'true']);
+    assertDetectsBothNewViolations('external+color+interHunkContext+relative');
   });
 });
 

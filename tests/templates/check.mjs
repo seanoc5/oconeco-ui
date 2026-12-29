@@ -12,7 +12,7 @@
 //   no-thyme-if-replace-combo                    th:if/th:unless combined with th:replace on one tag
 //   a11y-button-name                             <button> without accessible name (text/aria-label/labelledby)
 //   no-interactive-in-tooltip                    interactive element (<a>, <button>, etc.) inside role="tooltip"
-//   no-native-confirm          (UI-FRS-03)       hx-confirm, window.confirm(), or window.alert()
+//   no-native-confirm          (UI-FRS-03)       hx-confirm, or confirm()/alert() (bare or window./globalThis./self.)
 //   no-literal-colour          (UI-COL-01)       literal Tailwind palette classes or dark:* variants
 //
 // Usage:
@@ -61,7 +61,7 @@ export const RULES = {
   'no-native-confirm': {
     id: 'no-native-confirm',
     policy: 'UI-FRS-03',
-    summary: 'hx-confirm, window.confirm(), or window.alert() instead of Undo or native <dialog>',
+    summary: 'hx-confirm or confirm()/alert() (bare or window./globalThis./self.) instead of Undo or native <dialog>',
   },
   'no-literal-colour': {
     id: 'no-literal-colour',
@@ -172,6 +172,381 @@ const JS_REGEX_PRECEDING_KEYWORDS = new Set([
   'else',
   'do',
 ]);
+
+const JS_GLOBAL_CONFIRM_OBJECTS = new Set(['window', 'globalThis', 'self']);
+const JS_NATIVE_CONFIRM_NAMES = new Set(['confirm', 'alert']);
+const JS_EXPR_PRECEDING_TOKENS = new Set([
+  '=', '+=', '-=', '*=', '/=', '%=', '&&=', '||=', '??=',
+  ':', '(', '[', '?', '&&', '||', '??', '+', '-', '/', '%', '!', '~', '=>',
+  '==', '!=', '===', '!==', '<', '<=', '>', '>=', '&', '|', '^',
+  'return', 'throw', 'await', 'yield', 'typeof', 'void', 'delete', 'new', 'in', 'of', 'case', 'else', 'do',
+]);
+const JS_NON_PARAM_IDENT_KEYWORDS = new Set([
+  'true', 'false', 'null', 'this', 'super', 'new', 'typeof', 'void', 'delete', 'await', 'yield',
+]);
+
+function canStartJsRegex(prevToken) {
+  if (!prevToken) return true;
+  if (prevToken.type === 'ident') return JS_REGEX_PRECEDING_KEYWORDS.has(prevToken.value);
+  if (prevToken.type === 'template') return prevToken.value === '${';
+  if (prevToken.type === 'punct') return ![']', ')', '++', '--'].includes(prevToken.value);
+  return false;
+}
+
+/**
+ * Lightweight JS tokenizer for AST-like call checks: skips comments, keeps strings/regexes
+ * opaque, and descends into template literal `${...}` expressions while tracking 1-based lines.
+ */
+function tokenizeJs(src) {
+  const tokens = [];
+  const templateBraceStack = [];
+  const n = src.length;
+  let i = 0;
+  let line = 1;
+
+  const scanTemplateChunk = (startLine) => {
+    while (i < n) {
+      const c = src[i];
+      if (c === '\\') {
+        i++;
+        if (i < n) {
+          if (src[i] === '\n') line++;
+          i++;
+        }
+        continue;
+      }
+      if (c === '`') {
+        i++;
+        tokens.push({ type: 'template', value: '`', line: startLine });
+        return;
+      }
+      if (c === '$' && src[i + 1] === '{') {
+        i += 2;
+        tokens.push({ type: 'template', value: '${', line: startLine });
+        templateBraceStack.push(1);
+        return;
+      }
+      if (c === '\n') line++;
+      i++;
+    }
+    tokens.push({ type: 'template', value: '`', line: startLine });
+  };
+
+  while (i < n) {
+    const ch = src[i];
+    const next = src[i + 1];
+
+    if (ch === ' ' || ch === '\t' || ch === '\r') {
+      i++;
+      continue;
+    }
+    if (ch === '\n') {
+      line++;
+      i++;
+      continue;
+    }
+
+    // Single-line comment
+    if (ch === '/' && next === '/') {
+      i += 2;
+      while (i < n && src[i] !== '\n') i++;
+      continue;
+    }
+
+    // Multi-line comment
+    if (ch === '/' && next === '*') {
+      i += 2;
+      while (i < n && !(src[i] === '*' && src[i + 1] === '/')) {
+        if (src[i] === '\n') line++;
+        i++;
+      }
+      if (i < n) i += 2;
+      continue;
+    }
+
+    // Single or double quoted string literal
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      const startLine = line;
+      i++;
+      while (i < n) {
+        const c = src[i];
+        i++;
+        if (c === '\\' && i < n) {
+          if (src[i] === '\n') line++;
+          i++;
+          continue;
+        }
+        if (c === '\n') {
+          line++;
+          break;
+        }
+        if (c === quote) break;
+      }
+      tokens.push({ type: 'string', value: quote, line: startLine });
+      continue;
+    }
+
+    // Template literal
+    if (ch === '`') {
+      const startLine = line;
+      i++;
+      scanTemplateChunk(startLine);
+      continue;
+    }
+
+    // Braces inside template `${...}` expressions
+    if (ch === '{' && templateBraceStack.length > 0) {
+      templateBraceStack[templateBraceStack.length - 1]++;
+      tokens.push({ type: 'punct', value: '{', line });
+      i++;
+      continue;
+    }
+    if (ch === '}' && templateBraceStack.length > 0) {
+      templateBraceStack[templateBraceStack.length - 1]--;
+      if (templateBraceStack[templateBraceStack.length - 1] === 0) {
+        templateBraceStack.pop();
+        i++;
+        scanTemplateChunk(line);
+        continue;
+      }
+      tokens.push({ type: 'punct', value: '}', line });
+      i++;
+      continue;
+    }
+
+    // Regex literal
+    if (ch === '/' && canStartJsRegex(tokens[tokens.length - 1])) {
+      const startLine = line;
+      i++;
+      let inClass = false;
+      while (i < n && src[i] !== '\n') {
+        const c = src[i];
+        i++;
+        if (c === '\\' && i < n) {
+          i++;
+          continue;
+        }
+        if (c === '[') inClass = true;
+        else if (c === ']') inClass = false;
+        else if (c === '/' && !inClass) break;
+      }
+      while (i < n && /[a-z]/i.test(src[i])) i++;
+      tokens.push({ type: 'regex', value: '/', line: startLine });
+      continue;
+    }
+
+    // Identifier
+    if (/[A-Za-z_$]/.test(ch)) {
+      const start = i;
+      i++;
+      while (i < n && /[A-Za-z0-9_$]/.test(src[i])) i++;
+      tokens.push({ type: 'ident', value: src.slice(start, i), line });
+      continue;
+    }
+
+    // Number literal
+    if ((ch >= '0' && ch <= '9') || (ch === '.' && next >= '0' && next <= '9')) {
+      const start = i;
+      i++;
+      while (i < n && /[0-9A-Za-z_.]/.test(src[i])) i++;
+      tokens.push({ type: 'number', value: src.slice(start, i), line });
+      continue;
+    }
+
+    // Multi-char punctuators
+    const three = src.slice(i, i + 3);
+    if (three === '===' || three === '!==' || three === '...' || three === '&&=' || three === '||=' || three === '??=') {
+      tokens.push({ type: 'punct', value: three, line });
+      i += 3;
+      continue;
+    }
+    const two = src.slice(i, i + 2);
+    if (
+      (two === '?.' && !(src[i + 2] >= '0' && src[i + 2] <= '9')) ||
+      two === '=>' ||
+      two === '&&' ||
+      two === '||' ||
+      two === '??' ||
+      two === '++' ||
+      two === '--' ||
+      two === '==' ||
+      two === '!=' ||
+      two === '<=' ||
+      two === '>=' ||
+      two === '+=' ||
+      two === '-=' ||
+      two === '*=' ||
+      two === '/=' ||
+      two === '%='
+    ) {
+      tokens.push({ type: 'punct', value: two, line });
+      i += 2;
+      continue;
+    }
+
+    tokens.push({ type: 'punct', value: ch, line });
+    i++;
+  }
+
+  return tokens;
+}
+
+function isValidFormalParamList(paramTokens) {
+  if (paramTokens.length === 0) return true;
+  const slices = [];
+  let cur = [];
+  let depth = 0;
+  for (const t of paramTokens) {
+    if (t.type === 'punct' && (t.value === '(' || t.value === '[' || t.value === '{')) depth++;
+    else if (t.type === 'punct' && (t.value === ')' || t.value === ']' || t.value === '}')) depth--;
+    else if (depth === 0 && t.type === 'punct' && t.value === ',') {
+      slices.push(cur);
+      cur = [];
+      continue;
+    }
+    cur.push(t);
+  }
+  if (cur.length > 0) slices.push(cur);
+  if (slices.length === 0) return false;
+
+  for (const slice of slices) {
+    if (slice.length === 0) return false;
+    let pos = 0;
+    if (slice[pos].type === 'punct' && slice[pos].value === '...') pos++;
+    if (pos >= slice.length) return false;
+    const head = slice[pos];
+    if (head.type === 'ident') {
+      if (JS_NON_PARAM_IDENT_KEYWORDS.has(head.value)) return false;
+      pos++;
+    } else if (head.type === 'punct' && (head.value === '{' || head.value === '[')) {
+      const open = head.value;
+      const close = open === '{' ? '}' : ']';
+      let d = 0;
+      while (pos < slice.length) {
+        if (slice[pos].type === 'punct' && slice[pos].value === open) d++;
+        else if (slice[pos].type === 'punct' && slice[pos].value === close) {
+          d--;
+          if (d === 0) {
+            pos++;
+            break;
+          }
+        }
+        pos++;
+      }
+      if (d !== 0) return false;
+    } else {
+      return false;
+    }
+    if (pos < slice.length) {
+      if (!(slice[pos].type === 'punct' && slice[pos].value === '=')) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Find global `confirm()` / `alert()` calls (bare or on window/globalThis/self) in JS source,
+ * skipping comments, strings, regexes, method calls (`dialog.confirm()`), and definitions
+ * (`function confirm()`, object/class methods).
+ */
+export function findJsNativeConfirmCalls(src) {
+  const tokens = tokenizeJs(src);
+  const hits = [];
+
+  for (let idx = 0; idx < tokens.length; idx++) {
+    const tok = tokens[idx];
+    if (tok.type !== 'ident' || !JS_NATIVE_CONFIRM_NAMES.has(tok.value)) continue;
+
+    // Must be invoked via `(` or optional call `?.(`
+    const next = tokens[idx + 1];
+    let openParenIdx = -1;
+    let optionalCall = false;
+    if (next?.type === 'punct' && next.value === '(') {
+      openParenIdx = idx + 1;
+    } else if (
+      next?.type === 'punct' &&
+      next.value === '?.' &&
+      tokens[idx + 2]?.type === 'punct' &&
+      tokens[idx + 2].value === '('
+    ) {
+      openParenIdx = idx + 2;
+      optionalCall = true;
+    } else {
+      continue;
+    }
+
+    const prev = tokens[idx - 1];
+
+    // Private class method/call (`#confirm()`)
+    if (prev?.type === 'punct' && prev.value === '#') continue;
+
+    // Member access (`obj.confirm()`, `window.confirm()`, `globalThis?.alert()`)
+    if (prev?.type === 'punct' && (prev.value === '.' || prev.value === '?.')) {
+      const base = tokens[idx - 2];
+      const beforeBase = tokens[idx - 3];
+      const isBareGlobal =
+        base?.type === 'ident' &&
+        JS_GLOBAL_CONFIRM_OBJECTS.has(base.value) &&
+        !(beforeBase?.type === 'punct' && (beforeBase.value === '.' || beforeBase.value === '?.' || beforeBase.value === '#'));
+      if (isBareGlobal) {
+        hits.push({
+          line: tok.line,
+          label: `${base.value}${prev.value}${tok.value}${optionalCall ? '?.' : ''}()`,
+        });
+      }
+      continue;
+    }
+
+    // Function declaration / named function expression (`function confirm()`, `function* alert()`)
+    if (prev?.type === 'ident' && prev.value === 'function') continue;
+    if (
+      prev?.type === 'punct' &&
+      prev.value === '*' &&
+      tokens[idx - 2]?.type === 'ident' &&
+      tokens[idx - 2].value === 'function'
+    ) {
+      continue;
+    }
+
+    // Optional call (`confirm?.()`) can never be a method definition
+    if (!optionalCall) {
+      let depth = 0;
+      let closeParenIdx = -1;
+      for (let j = openParenIdx; j < tokens.length; j++) {
+        const t = tokens[j];
+        if (t.type === 'punct' && t.value === '(') depth++;
+        else if (t.type === 'punct' && t.value === ')') {
+          depth--;
+          if (depth === 0) {
+            closeParenIdx = j;
+            break;
+          }
+        }
+      }
+      const afterClose = closeParenIdx >= 0 ? tokens[closeParenIdx + 1] : null;
+      if (afterClose?.type === 'punct' && afterClose.value === '{') {
+        if (afterClose.line === tokens[closeParenIdx].line) {
+          // `confirm(...) {` on the same line is never a call in JS — it is a class/object method.
+          continue;
+        }
+        // Allman-brace method definition: `{` on a following line with a formal parameter list.
+        const beforeModifier = prev?.type === 'punct' && prev.value === '*' ? tokens[idx - 2] : prev;
+        const isExprStart = beforeModifier && JS_EXPR_PRECEDING_TOKENS.has(beforeModifier.value);
+        if (!isExprStart && isValidFormalParamList(tokens.slice(openParenIdx + 1, closeParenIdx))) {
+          continue;
+        }
+      }
+    }
+
+    hits.push({
+      line: tok.line,
+      label: `${tok.value}${optionalCall ? '?.' : ''}()`,
+    });
+  }
+
+  return hits;
+}
 
 /**
  * Strip JS comments while preserving line numbers and avoiding string/regex literal corruption.
@@ -502,11 +877,20 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
   const ignores = parseInlineIgnores(src, kind);
   const entries = [];
 
-  const emit = ({ rule, line, spanStart = line, spanEnd = line, elementStartLine = line, message }) => {
+  const emit = ({
+    rule,
+    line,
+    spanStart = line,
+    spanEnd = line,
+    elementStartLine = line,
+    message,
+    extraIgnore = null,
+  }) => {
     if (!enabledRules.has(rule)) return;
+    if (extraIgnore?.ignored) return;
     const { ignored, missingReason } = checkIgnore(ignores, rule, [line, elementStartLine]);
     if (ignored) return;
-    const suffix = missingReason ? ' (ui-lint-ignore needs a reason)' : '';
+    const suffix = missingReason || extraIgnore?.missingReason ? ' (ui-lint-ignore needs a reason)' : '';
     entries.push({
       file,
       line,
@@ -518,6 +902,16 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
   };
 
   if (kind === 'js') {
+    if (enabledRules.has('no-native-confirm')) {
+      for (const hit of findJsNativeConfirmCalls(src)) {
+        emit({
+          rule: 'no-native-confirm',
+          line: hit.line,
+          message: `${hit.label} triggers a native browser dialog; use Undo toast or native <dialog> (UI-FRS-03)`,
+        });
+      }
+    }
+
     const stripped = stripJsComments(src);
     const lines = stripped.split('\n');
     for (let i = 0; i < lines.length; i++) {
@@ -537,14 +931,6 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
       }
 
       if (enabledRules.has('no-native-confirm')) {
-        WINDOW_CONFIRM_ALERT_RE.lastIndex = 0;
-        for (const m of line.matchAll(WINDOW_CONFIRM_ALERT_RE)) {
-          emit({
-            rule: 'no-native-confirm',
-            line: lineNo,
-            message: `${m[0].trim()}) triggers a native browser dialog; use Undo toast or native <dialog> (UI-FRS-03)`,
-          });
-        }
         JS_HX_CONFIRM_RE.lastIndex = 0;
         for (const m of line.matchAll(JS_HX_CONFIRM_RE)) {
           emit({
@@ -569,6 +955,7 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
         }
       }
     }
+    entries.sort((a, b) => a.line - b.line || a.rule.localeCompare(b.rule));
     return entries;
   }
 
@@ -752,22 +1139,24 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
         for (const child of node.childNodes || []) {
           if (child.nodeName !== '#text' || !child.value) continue;
           const textStart = child.sourceCodeLocation?.startLine ?? elStartLine;
-          const stripped = stripJsComments(child.value);
-          const scriptLines = stripped.split('\n');
-          for (let i = 0; i < scriptLines.length; i++) {
-            const lineNo = textStart + i;
-            if (enabledRules.has('no-native-confirm')) {
-              WINDOW_CONFIRM_ALERT_RE.lastIndex = 0;
-              for (const m of scriptLines[i].matchAll(WINDOW_CONFIRM_ALERT_RE)) {
-                emit({
-                  rule: 'no-native-confirm',
-                  line: lineNo,
-                  elementStartLine: elStartLine,
-                  message: `${m[0].trim()}) in inline <script>; use Undo toast or native <dialog> (UI-FRS-03)`,
-                });
-              }
+          const scriptIgnores = parseInlineIgnores(child.value, 'js');
+          if (enabledRules.has('no-native-confirm')) {
+            for (const hit of findJsNativeConfirmCalls(child.value)) {
+              const lineNo = textStart + hit.line - 1;
+              emit({
+                rule: 'no-native-confirm',
+                line: lineNo,
+                elementStartLine: elStartLine,
+                extraIgnore: checkIgnore(scriptIgnores, 'no-native-confirm', [hit.line]),
+                message: `${hit.label} in inline <script>; use Undo toast or native <dialog> (UI-FRS-03)`,
+              });
             }
-            if (enabledRules.has('no-title-attr')) {
+          }
+          if (enabledRules.has('no-title-attr')) {
+            const stripped = stripJsComments(child.value);
+            const scriptLines = stripped.split('\n');
+            for (let i = 0; i < scriptLines.length; i++) {
+              const lineNo = textStart + i;
               JS_SET_TITLE_ATTR_RE.lastIndex = 0;
               const tm = JS_SET_TITLE_ATTR_RE.exec(scriptLines[i]);
               if (tm) {
@@ -775,6 +1164,7 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
                   rule: 'no-title-attr',
                   line: lineNo,
                   elementStartLine: elStartLine,
+                  extraIgnore: checkIgnore(scriptIgnores, 'no-title-attr', [i + 1]),
                   message: `${tm[0]} in inline <script>; use oconeco/hover-card instead (UI-GEN-06)`,
                 });
               }
@@ -981,11 +1371,18 @@ export function getChangedLinesByAbsPath(baseRef, cwd = process.cwd(), scopePath
   }
 
   const gitArgs = [
+    '--no-pager',
     '-c',
     'core.quotepath=false',
     'diff',
     '--unified=0',
+    '--inter-hunk-context=0',
     '--no-color',
+    '--no-ext-diff',
+    '--no-textconv',
+    '--no-relative',
+    '--src-prefix=a/',
+    '--dst-prefix=b/',
     '--diff-filter=ACMR',
     diffBase,
   ];
@@ -1009,7 +1406,7 @@ export function getChangedLinesByAbsPath(baseRef, cwd = process.cwd(), scopePath
   }
 
   // Also include untracked non-ignored files when running locally before `git add`.
-  const untrackedArgs = ['-c', 'core.quotepath=false', 'ls-files', '--others', '--exclude-standard'];
+  const untrackedArgs = ['--no-pager', '-c', 'core.quotepath=false', 'ls-files', '--others', '--exclude-standard'];
   if (scopePaths.length) {
     untrackedArgs.push('--', ...scopePaths.map((p) => relative(repoRoot, resolve(cwd, p)) || '.'));
   }
