@@ -38,11 +38,13 @@
     --oc-origin-display: none;       /* display value of the inline origin chip */
 }
 
-/* Dark hues. Three ways in: [data-theme="dark"] on <html>, prefers-color-scheme when no theme is
-   set, or the [data-oc-scheme="dark"] hook below, which an app with its own named dark themes
-   (daisyUI "night", fand-dark, ...) sets on <html> next to its theme name, or copies these two
-   lines into its own theme block. */
+/* Dark hues. Four ways in: [data-theme="night"] (the shared dark theme in themes.css),
+   [data-theme="dark"] on <html>, prefers-color-scheme when no theme is set, or the
+   [data-oc-scheme="dark"] hook below, which an app with its own named dark themes (fand-dark, ...)
+   sets on <html> next to its theme name, or copies these two lines into its own theme block. */
 :root[data-theme="dark"],
+:root[data-theme="night"],
+[data-theme="night"],
 [data-oc-scheme="dark"] {
     --oc-origin-source: #6aa9e8;
     --oc-origin-calculated: #b98ae6;

@@ -50,9 +50,11 @@
  * region line >= 3:1, hairline >= 1.5:1, band >= 1.15:1 and surface-2 >= 1.06:1 against the page/panel.
  *
  * Editing: keep one `[data-theme="id"]` block per theme with all its own tokens, and put only
- * values several themes share in the grouped blocks at the top. The contrast test parses this file
- * with a small reader (comma selector lists and plain `--name: #hex;` declarations only), so don't
- * use var(), calc() or colour functions in token values.
+ * values several themes share in the grouped blocks at the top. Every theme must declare
+ * `color-scheme: light;` or `color-scheme: dark;` matching `OconEcoTheme.dark`. The contrast test
+ * parses this file with a small reader (comma selector lists, `color-scheme: light|dark;`, and
+ * plain `--name: #hex;` declarations only), so don't use var(), calc() or colour functions in token
+ * values.
  */
 
 /* ---- Shared by every theme: Tailwind 4 utility mapping (docs/tailwind-4.md) ----------------- */
@@ -153,6 +155,7 @@
 [data-theme="slate-indigo"],
 [data-theme="honey-gold"],
 [data-theme="paper"] {
+  color-scheme: light;
   --surface: #FFFFFF;
   --ink: #1B1E22;
   --ink-muted: #52585F;
@@ -360,6 +363,7 @@
 
 /* ---- night: the shared dark theme (supported) ----------------------------------------------- */
 [data-theme="night"] {
+  color-scheme: dark;
   --page: #0F1216;
   --surface: #171B21;
   --surface-2: #1D232A;
@@ -450,6 +454,7 @@
 
 /* ---- high-contrast: black and white, strong lines (supported) -------------------------------- */
 [data-theme="high-contrast"] {
+  color-scheme: light;
   --page: #FFFFFF;
   --surface: #FFFFFF;
   --surface-2: #F2F2F2;

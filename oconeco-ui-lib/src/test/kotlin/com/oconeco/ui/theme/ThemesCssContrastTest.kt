@@ -19,6 +19,22 @@ class ThemesCssContrastTest {
     /** theme id -> token name (without --) -> hex, merging every block that selects the theme. */
     private val themes: Map<String, Map<String, String>> = parse(css)
 
+    /** theme id -> declared `color-scheme` value (`light` or `dark`), merging across blocks. */
+    private val colorSchemes: Map<String, String> = parseColorSchemes(css)
+
+    private fun parseColorSchemes(source: String): Map<String, String> {
+        val noComments = source.replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "")
+        val out = linkedMapOf<String, String>()
+        val block = Regex("((?:\\[data-theme=\"[a-z0-9-]+\"\\]\\s*,?\\s*)+)\\{([^}]*)\\}")
+        val schemeRe = Regex("(?:^|[;\\s])color-scheme\\s*:\\s*([^;]+);")
+        for (m in block.findAll(noComments)) {
+            val ids = Regex("data-theme=\"([a-z0-9-]+)\"").findAll(m.groupValues[1]).map { it.groupValues[1] }.toList()
+            val scheme = schemeRe.find(m.groupValues[2])?.groupValues?.get(1)?.trim()?.lowercase() ?: continue
+            for (id in ids) out[id] = scheme
+        }
+        return out
+    }
+
     private fun parse(source: String): Map<String, Map<String, String>> {
         val noComments = source.replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "")
         val out = linkedMapOf<String, MutableMap<String, String>>()
@@ -139,6 +155,73 @@ class ThemesCssContrastTest {
             val pageDark = luminance(themes.getValue(t.id).getValue("page")) < 0.2
             assertEquals(t.dark, pageDark, "theme ${t.id}: dark=${t.dark} but page is ${if (pageDark) "dark" else "light"}")
         }
+    }
+
+    @Test
+    fun `every theme declares color-scheme matching its dark flag (issue 332)`() {
+        for (t in OconEcoThemes.ALL) {
+            val expected = if (t.dark) "dark" else "light"
+            assertEquals(
+                expected,
+                colorSchemes[t.id],
+                "theme ${t.id} must declare `color-scheme: $expected;` in themes.css",
+            )
+        }
+    }
+
+    @Test
+    fun `display-taxonomy origin hues meet 4_5 to 1 under night and light themes (issue 332)`() {
+        val taxCss = checkNotNull(javaClass.getResource("/static/oconeco/css/display-taxonomy.css")) {
+            "display-taxonomy.css missing from the lib's resources"
+        }.readText().replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "")
+
+        fun parseOriginBlock(selectorPattern: Regex): Map<String, String> {
+            val out = linkedMapOf<String, String>()
+            val ruleRe = Regex("([^{}@]+)\\{([^}]*)\\}")
+            for (m in ruleRe.findAll(taxCss)) {
+                val selectors = m.groupValues[1].split(",").map { it.trim() }
+                if (selectors.any { selectorPattern.matches(it) }) {
+                    for (d in Regex("--(oc-origin-(?:source|calculated))\\s*:\\s*(#[0-9A-Fa-f]{6})\\s*;").findAll(m.groupValues[2])) {
+                        out[d.groupValues[1]] = d.groupValues[2].uppercase()
+                    }
+                }
+            }
+            return out
+        }
+
+        val lightHues = parseOriginBlock(Regex(":root"))
+        val nightHues = parseOriginBlock(Regex(":root\\[data-theme=\"night\"\\]"))
+        val originTokens = listOf("oc-origin-source", "oc-origin-calculated")
+        for (tok in originTokens) {
+            assertTrue(tok in lightHues, "display-taxonomy.css :root must define --$tok")
+            assertTrue(tok in nightHues, "display-taxonomy.css must define --$tok for :root[data-theme=\"night\"]")
+        }
+
+        fun mixSrgb(fgHex: String, weight: Double, bgHex: String): String {
+            fun ch(hex: String, i: Int) = hex.substring(i, i + 2).toInt(16)
+            val r = (ch(fgHex, 1) * weight + ch(bgHex, 1) * (1.0 - weight)).toInt().coerceIn(0, 255)
+            val g = (ch(fgHex, 3) * weight + ch(bgHex, 3) * (1.0 - weight)).toInt().coerceIn(0, 255)
+            val b = (ch(fgHex, 5) * weight + ch(bgHex, 5) * (1.0 - weight)).toInt().coerceIn(0, 255)
+            return "#%02X%02X%02X".format(r, g, b)
+        }
+
+        val failures = mutableListOf<String>()
+        for (t in OconEcoThemes.ALL) {
+            val tokens = themes.getValue(t.id)
+            val hues = if (t.dark) nightHues else lightHues
+            for (tok in originTokens) {
+                val hue = hues.getValue(tok)
+                for (bgName in listOf("page", "surface", "surface-2", "band")) {
+                    val bg = tokens.getValue(bgName)
+                    val r = ratio(hue, bg)
+                    if (r < 4.5) failures += "%s: --%s %s on --%s %s = %.2f:1 (< 4.5:1)".format(t.id, tok, hue, bgName, bg, r)
+                }
+                val chipBg = mixSrgb(hue, 0.16, tokens.getValue("surface"))
+                val inkRatio = ratio(tokens.getValue("ink"), chipBg)
+                if (inkRatio < 4.5) failures += "%s: --ink on 16%% --%s chip tint %s = %.2f:1 (< 4.5:1)".format(t.id, tok, chipBg, inkRatio)
+            }
+        }
+        assertTrue(failures.isEmpty(), "display-taxonomy contrast failures:\n" + failures.joinToString("\n"))
     }
 
     @Test

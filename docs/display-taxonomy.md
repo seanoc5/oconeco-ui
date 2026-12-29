@@ -161,9 +161,10 @@ oconeco-ui#7 (shared themes in the lib, which defines them for every app).
 
 ## Dark hues
 
-The two origin hues switch to their dark values in three ways: `data-theme="dark"` on `<html>`, no `data-theme` plus
-`prefers-color-scheme: dark`, or **`data-oc-scheme="dark"` on `<html>` (or any ancestor)**. An app with named dark themes
-(fand-app's `fand-dark`, daisyUI `night`) does not match the first two, so it sets the hook next to its theme name, for
+The two origin hues switch to their dark values in four ways: `data-theme="night"` (the shared dark theme in
+`themes.css`), `data-theme="dark"` on `<html>`, no `data-theme` plus `prefers-color-scheme: dark`, or
+**`data-oc-scheme="dark"` on `<html>` (or any ancestor)**. An app with other named dark themes
+(such as fand-app's `fand-dark`) sets the hook next to its theme name, for
 example `<html data-theme="fand-dark" data-oc-scheme="dark">`, or copies the two dark lines into its own theme block:
 
 ```css
