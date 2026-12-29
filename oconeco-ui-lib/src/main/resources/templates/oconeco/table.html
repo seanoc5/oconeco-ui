@@ -233,7 +233,7 @@
                th:name="${table.selectionParamName}" th:value="${row.id}"
                class="rounded border-line-strong text-accent focus:ring-accent" aria-label="Select row"/>
     </td>
-    <td class="px-3 py-[var(--cell-py,4px)] text-[length:var(--table-fs,14px)]" th:classappend="${table.oneLineRows} ? 'overflow-hidden' : ''"
+    <td class="px-3 py-[var(--cell-py,4px)] text-[length:var(--table-fs,max(14px,var(--text-sm,14px)))] leading-[var(--text-sm--line-height,1.4286)]" th:classappend="${table.oneLineRows} ? 'overflow-hidden' : ''"
         th:style="${table.oneLineRows} ? 'max-width:0;' : null">
         <!-- One-line rows: the label line and the snippet line are each one clip box (truncate, and
              max-height one line so a <br/> or stacked <div>s in app markup can't add lines; the
@@ -308,7 +308,7 @@
              th:utext="${row.primarySnippetHtml}"></div>
     </td>
     <td th:each="col : ${table.columns}"
-        th:class="'px-3 py-[var(--cell-py,4px)] text-[length:var(--table-fs,14px)] text-ink ' + (${col.align.name() == 'RIGHT'} ? 'text-right tabular-nums' : '')"
+        th:class="'px-3 py-[var(--cell-py,4px)] text-[length:var(--table-fs,max(14px,var(--text-sm,14px)))] leading-[var(--text-sm--line-height,1.4286)] text-ink ' + (${col.align.name() == 'RIGHT'} ? 'text-right tabular-nums' : '')"
         th:classappend="${table.oneLineRows} ? 'overflow-hidden' : ''"
         th:style="${table.oneLineRows} ? (${col.widthPercent != null or col.widthRem != null} ? 'max-width:0;' : null) : (${col.maxWidthRem == null} ? null : |max-width:${col.maxWidthRem}rem;overflow-wrap:anywhere;|)"
         th:with="cell=${row.cells.get(col.key)}">
@@ -327,9 +327,9 @@
         </div>
     </td>
     <th:block th:if="${table.actionsFragment != null}">
-        <td class="px-3 py-[var(--cell-py,4px)] text-[length:var(--table-fs,14px)]" th:replace="~{__${table.actionsFragment}__(row=${row.raw})}"></td>
+        <td class="px-3 py-[var(--cell-py,4px)] text-[length:var(--table-fs,max(14px,var(--text-sm,14px)))] leading-[var(--text-sm--line-height,1.4286)]" th:replace="~{__${table.actionsFragment}__(row=${row.raw})}"></td>
     </th:block>
-    <td th:if="${table.hasPopout}" class="px-1 py-[var(--cell-py,4px)] text-[length:var(--table-fs,14px)] text-center whitespace-nowrap" data-cell="popout" style="width:2rem;">
+    <td th:if="${table.hasPopout}" class="px-1 py-[var(--cell-py,4px)] text-[length:var(--table-fs,max(14px,var(--text-sm,14px)))] leading-[var(--text-sm--line-height,1.4286)] text-center whitespace-nowrap" data-cell="popout" style="width:2rem;">
         <!--/* th:if and th:replace on one tag don't compose (see the hover-card note above): split. */-->
         <th:block th:if="${row.primaryHref != null}">
             <span th:replace="~{oconeco/popout :: link(${row.primaryHref}, ${row.primaryLabel}, ${table.tableId + '-popout-' + row.id})}"></span>
