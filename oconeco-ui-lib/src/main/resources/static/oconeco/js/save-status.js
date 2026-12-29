@@ -11,7 +11,8 @@
  * The wrapper MUST have an id: a successful PATCH usually swaps the wrapper out, and the id is how the new slot is
  * found. One field per wrapper when the save replaces the wrapper (hx-swap="outerHTML" on it): the reply replaces a
  * sibling field's typed value anyway. Several fields may share a wrapper only when it stays in place
- * (hx-swap="none", or an hx-target inside the wrapper). For each htmx request whose element sits inside `[data-autosave]`:
+ * (hx-swap="none", or an hx-target inside the wrapper). Fields that share a wrapper need different `name` values
+ * (a re-rendered field is recognised by its name); otherwise give each its own wrapper. For each htmx request whose element sits inside `[data-autosave]`:
  *   request starts      -> Saving…          (data-state="saving")
  *   2xx / 3xx           -> Saved ✓           (data-state="saved"; back to empty after 3s, `data-save-status-hide="ms"`)
  *   HTTP 422 / 400      -> Not saved         (the field itself shows the validation message; no Retry, resending the
