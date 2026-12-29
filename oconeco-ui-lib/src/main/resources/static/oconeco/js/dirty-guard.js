@@ -11,9 +11,15 @@
  * Dirty means "differs from the values when the form was first shown": typing something and then typing it back
  * is clean again. Controls marked `data-dirty-ignore` (search boxes, autosaved fields) never count.
  *
- * Cleared cleanly on submit: a native submit marks the form as submitting; an htmx submit (`hx-post` and friends)
- * does so on `htmx:beforeRequest`, goes back to guarded if the request fails, and takes a fresh baseline when it
- * succeeds (so the form is clean after a save that stays on the page).
+ * Cleared cleanly on submit: a native submit marks the form as submitting. An htmx submit (`hx-post` and friends)
+ * snapshots the form on `htmx:beforeRequest`, i.e. exactly what is being sent. While the request runs the form is
+ * dirty only if it now differs from that snapshot (text typed during a slow save still warns). When the request
+ * succeeds the snapshot becomes the baseline, so anything typed meanwhile stays dirty; when nothing was typed (or the
+ * response replaced the form's content) the form is simply clean. When it fails the old baseline is kept.
+ *
+ * Known limit: a form the server sends back with errors as a normal 200 page counts as clean, because the values it
+ * is first shown with are the baseline. A server that wants such a form guarded sets `data-dirty-start` on it:
+ * it then counts as dirty from the start, until it is saved (htmx success) or `dirtyGuard.markClean(form)` is called.
  *
  * API: window.dirtyGuard = { isDirty(form), anyDirty(), markClean(form) } (markClean re-baselines, e.g. after a
  * successful hand-written fetch). The form carries `data-dirty="true"` while dirty, for styling and tests.
@@ -26,6 +32,9 @@
     var DEFAULT_MESSAGE = 'You have unsaved changes. Leave without saving?';
     var baseline = new WeakMap();
     var submitting = new WeakSet();
+    var inflight = new WeakMap();   // form -> snapshot of what the running htmx request sent
+    var edited = new WeakSet();     // forms touched (input/change) while their htmx request runs
+    var START_DIRTY = '\u0000start-dirty'; // baseline that no real snapshot equals
 
     function snapshot(form) {
         var parts = [];
@@ -43,17 +52,23 @@
     function init(root) {
         var forms = (root.matches && root.matches(SEL)) ? [root] : [];
         forms = forms.concat(Array.prototype.slice.call((root.querySelectorAll ? root : document).querySelectorAll(SEL)));
-        forms.forEach(function (f) { if (!baseline.has(f)) baseline.set(f, snapshot(f)); });
+        forms.forEach(function (f) {
+            if (baseline.has(f)) return;
+            baseline.set(f, f.hasAttribute('data-dirty-start') ? START_DIRTY : snapshot(f));
+            sync(f);
+        });
     }
 
     function isDirty(form) {
-        if (!baseline.has(form)) baseline.set(form, snapshot(form));
+        if (!baseline.has(form)) baseline.set(form, form.hasAttribute('data-dirty-start') ? START_DIRTY : snapshot(form));
+        if (inflight.has(form)) return snapshot(form) !== inflight.get(form);
         return snapshot(form) !== baseline.get(form);
     }
 
     function dirtyForms() {
         return Array.prototype.filter.call(document.querySelectorAll(SEL), function (f) {
-            return !submitting.has(f) && isDirty(f);
+            if (submitting.has(f) && !inflight.has(f)) return false; // native submit: the page is on its way out
+            return isDirty(f);
         });
     }
 
@@ -64,13 +79,20 @@
     function markClean(form) {
         baseline.set(form, snapshot(form));
         submitting.delete(form);
+        inflight.delete(form);
+        edited.delete(form);
         form.removeAttribute('data-dirty');
     }
 
     function guardedAncestor(el) { return el && el.closest ? el.closest(SEL) : null; }
 
     ['input', 'change'].forEach(function (type) {
-        document.addEventListener(type, function (e) { var f = guardedAncestor(e.target); if (f) sync(f); });
+        document.addEventListener(type, function (e) {
+            var f = guardedAncestor(e.target);
+            if (!f) return;
+            if (inflight.has(f)) edited.add(f);
+            sync(f);
+        });
     });
     document.addEventListener('reset', function (e) {
         var f = guardedAncestor(e.target);
@@ -85,7 +107,12 @@
     document.addEventListener('htmx:beforeRequest', function (e) {
         var d = e.detail || {};
         var form = guardedAncestor(d.elt);
-        if (form && d.elt === form) { submitting.add(form); return; }
+        if (form && d.elt === form) {
+            submitting.add(form);
+            inflight.set(form, snapshot(form));
+            edited.delete(form);
+            return;
+        }
         var boosted = d.boosted || (d.requestConfig && d.requestConfig.boosted);
         if (boosted && !form) {
             var dirty = dirtyForms();
@@ -96,7 +123,21 @@
         var d = e.detail || {};
         var form = d.elt && d.elt.tagName === 'FORM' ? guardedAncestor(d.elt) : null;
         if (!form || !form.isConnected) return;
-        if (d.successful) markClean(form); else submitting.delete(form);
+        var sent = inflight.get(form);
+        var typedMeanwhile = edited.has(form);
+        if (d.successful) {
+            if (sent !== undefined && typedMeanwhile) {
+                // What was sent is saved; anything typed since is not.
+                markClean(form);
+                baseline.set(form, sent);
+                sync(form);
+            } else markClean(form);
+        } else {
+            submitting.delete(form);
+            inflight.delete(form);
+            edited.delete(form);
+            sync(form);
+        }
     });
 
     global.addEventListener('beforeunload', function (e) {

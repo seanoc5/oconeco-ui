@@ -26,11 +26,15 @@
     var FORM = 'form[data-form-validate]';
     var seq = 0;
 
-    // A radio group is ONE field: the first radio stands for the group (every radio of a required group reports
+    // A radio group is ONE field: the first enabled radio stands for the group (every radio of a required group reports
     // invalid, which would otherwise give one error and one banner entry per button).
     function rep(field) {
         if (field.type !== 'radio' || !field.name || !field.form) return field;
-        return field.form.querySelector('input[type="radio"][name="' + field.name.replace(/"/g, '\\"') + '"]') || field;
+        var group = field.form.querySelectorAll('input[type="radio"][name="' + field.name.replace(/"/g, '\\"') + '"]');
+        // The first ENABLED radio: a disabled one is not a constraint-validation candidate, so picking it would
+        // drop the whole group from validation while the browser's own checkValidity() still fails.
+        for (var i = 0; i < group.length; i++) if (!group[i].disabled) return group[i];
+        return field;
     }
 
     function controls(form) {

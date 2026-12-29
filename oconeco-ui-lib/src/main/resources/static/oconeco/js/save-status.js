@@ -15,6 +15,8 @@
  *   HTTP 422 / 400      -> Not saved         (the field itself shows the validation message; no Retry, resending the
  *                                             same value would fail the same way)
  *   other error, network error or timeout -> Save failed — Retry  (data-state="failed"; Retry replays the request)
+ * Several fields may share one wrapper: "Saved" shows only when no request of that wrapper is still running, and a
+ * later success of one field never hides the failure of another (the failure stays until that field saves again).
  * The slot is an `aria-live="polite"` region, so each change is announced once, never as an alert.
  *
  * One error surface: a failed field save is shown here and ONLY here. This script puts `data-no-error-card` on every
@@ -82,14 +84,40 @@
         return wrapper.id ? slotIn(document.getElementById(wrapper.id)) : null;
     }
 
+    // Per-wrapper bookkeeping, keyed by the wrapper's id (the wrapper itself is usually swapped out on success):
+    // how many requests are running, and the latest unresolved failure per field.
+    var regions = new Map();
+    function region(wrapper) {
+        var key = wrapper.id || wrapper;
+        var r = regions.get(key);
+        if (!r) { r = { count: 0, failures: new Map() }; regions.set(key, r); }
+        return r;
+    }
+
+    // One status per wrapper, derived from all of its requests: Saving while any is running; else the most recent
+    // unresolved failure (a later success of a different field never hides it); else Saved.
+    function render(wrapper, r) {
+        var s = currentSlot(wrapper);
+        if (!s) return;
+        if (r.count > 0) { set(s, 'saving'); return; }
+        var last = null;
+        r.failures.forEach(function (f) { last = f; });
+        if (!last) { set(s, 'saved'); return; }
+        if (last.invalid) set(s, 'invalid');
+        else set(s, 'failed', { onRetry: function () { retry(wrapper, last.elt, last.cfg); } });
+    }
+
     document.addEventListener('htmx:beforeRequest', function (e) {
         var d = e.detail || {};
         var elt = d.elt;
         var wrapper = wrapperOf(elt);
         if (!wrapper) return;
         wrapper.setAttribute('data-no-error-card', '');
-        var slot = slotIn(wrapper);
-        set(slot, 'saving');
+        var r = region(wrapper);
+        var field = elt.name || elt.id || '';
+        r.count++;
+        r.failures.delete(field); // this request replaces that field's earlier failure (Retry, or a new edit)
+        set(slotIn(wrapper), 'saving');
         // Finish exactly once. The event normally bubbles to the document, but when the swap has already detached
         // `elt` htmx may fire it elsewhere, so we listen on `elt` directly AND look the request up by its xhr.
         var done = false;
@@ -97,13 +125,13 @@
             if (done) return;
             done = true;
             pending.delete(d.xhr);
+            r.count = Math.max(0, r.count - 1);
             var status = dd.xhr ? dd.xhr.status : 0;
-            var s = currentSlot(wrapper);
-            if (!s) return;
-            if (dd.successful) { set(s, 'saved'); return; }
-            if (status === 422 || status === 400) { set(s, 'invalid'); return; }
-            var cfg = dd.requestConfig || d.requestConfig || {};
-            set(s, 'failed', { onRetry: function () { retry(wrapper, elt, cfg); } });
+            if (!dd.successful) {
+                var cfg = dd.requestConfig || d.requestConfig || {};
+                r.failures.set(field, { elt: elt, cfg: cfg, invalid: status === 422 || status === 400 });
+            }
+            render(wrapper, r);
         }
         pending.set(d.xhr, finish);
         elt.addEventListener('htmx:afterRequest', function (ev) { finish(ev.detail || {}); }, { once: true });

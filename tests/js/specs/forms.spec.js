@@ -160,6 +160,21 @@ test.describe('validation rhythm', () => {
     await expect(page.locator('[data-form-error]')).toHaveCount(0);
   });
 
+  test('a required radio group whose first radio is disabled is still validated', async ({ page }) => {
+    await page.evaluate(() => {
+      document.querySelectorAll('input[name=kind]').forEach((r) => { r.required = true; });
+      document.getElementById('kind-a').disabled = true;
+    });
+    await page.fill('#name', 'Acme');
+    await page.fill('#email', 'a@b.co');
+    const browserSays = await page.evaluate(() => document.getElementById('kind-b').checkValidity());
+    expect(browserSays).toBe(false);
+    expect(await page.evaluate(() => window.formValidate.validateForm(document.getElementById('f')))).toBe(false);
+    await expect(page.locator('[data-form-error]')).toHaveCount(1);
+    await page.check('#kind-b');
+    await expect(page.locator('[data-form-error]')).toHaveCount(0);
+  });
+
   test('a valid form submits', async ({ page }) => {
     await page.fill('#name', 'Acme');
     await page.fill('#email', 'a@b.co');
@@ -239,6 +254,66 @@ test.describe('dirty-leave guard', () => {
     await expect(page.locator('#notes')).toHaveValue('x');
   });
 
+  // A guarded form that saves through htmx and stays on the page (hx-swap none), answered after `ms`.
+  const addSlowForm = (page, mode, ms) => page.evaluate(([m, t]) => {
+    const f = document.createElement('form');
+    f.id = 'slow';
+    f.setAttribute('data-dirty-guard', '');
+    f.setAttribute('hx-post', '/save?mode=' + m + '&id=slow&ms=' + t);
+    f.setAttribute('hx-swap', 'none');
+    f.innerHTML = '<input id="s1" name="s1" value="a"><input id="s2" name="s2" value=""><button id="sgo" type="submit">Save</button>';
+    document.body.appendChild(f);
+    window.htmx.process(f);
+    window.dirtyGuard.markClean(f);
+  }, [mode, ms]);
+
+  test('text typed during a slow save stays dirty after the save succeeds', async ({ page }) => {
+    await addSlowForm(page, 'ok', 500);
+    await page.fill('#s1', 'b');
+    await page.click('#sgo');
+    await page.fill('#s2', 'typed while saving');
+    expect(await beforeUnloadPrevented(page)).toBe(true);        // during the save: differs from what was sent
+    await expect.poll(() => page.evaluate(() => window.dirtyGuard.isDirty(document.getElementById('slow'))), { timeout: 3000 }).toBe(true);
+    await page.waitForTimeout(800);                                // save has finished
+    expect(bodies.length).toBe(1);
+    expect(await beforeUnloadPrevented(page)).toBe(true);
+    // the sent value is the new baseline: undoing the in-flight typing is clean, and so is a field that was saved
+    await page.fill('#s2', '');
+    expect(await beforeUnloadPrevented(page)).toBe(false);
+  });
+
+  test('a slow save with no typing during it ends clean; a failed one keeps the old baseline', async ({ page }) => {
+    await addSlowForm(page, 'ok', 300);
+    await page.fill('#s1', 'b');
+    await page.click('#sgo');
+    expect(await beforeUnloadPrevented(page)).toBe(false);        // exactly what was sent
+    await page.waitForTimeout(600);
+    expect(await beforeUnloadPrevented(page)).toBe(false);
+    await page.evaluate(() => document.getElementById('slow').remove());
+    await addSlowForm(page, 'fail', 200);
+    await page.fill('#s1', 'c');
+    await page.click('#sgo');
+    await page.waitForTimeout(500);
+    expect(await beforeUnloadPrevented(page)).toBe(true);         // failed: still unsaved
+  });
+
+  test('data-dirty-start marks a server-returned form dirty until it is saved or markClean is called', async ({ page }) => {
+    await page.evaluate(() => {
+      const f = document.createElement('form');
+      f.id = 'again';
+      f.setAttribute('data-dirty-guard', '');
+      f.setAttribute('data-dirty-start', '');
+      f.innerHTML = '<input id="a1" name="a1" value="rejected value"><div class="ui-error">server said no</div>';
+      document.body.appendChild(f);
+      window.htmx.process(f);
+      document.dispatchEvent(new CustomEvent('htmx:load', { detail: {} }));
+    });
+    expect(await page.evaluate(() => window.dirtyGuard.isDirty(document.getElementById('again')))).toBe(true);
+    await expect(page.locator('#again')).toHaveAttribute('data-dirty', 'true');
+    await page.evaluate(() => window.dirtyGuard.markClean(document.getElementById('again')));
+    expect(await page.evaluate(() => window.dirtyGuard.isDirty(document.getElementById('again')))).toBe(false);
+  });
+
   test('markClean takes a new baseline', async ({ page }) => {
     await page.fill('#notes', 'x');
     await page.evaluate(() => window.dirtyGuard.markClean(document.getElementById('f')));
@@ -294,6 +369,40 @@ test.describe('save status', () => {
     await expect(slot(page)).toHaveAttribute('data-state', 'invalid');
     await expect(slot(page)).toContainText('Not saved');
     await expect(slot(page).getByRole('button')).toHaveCount(0);
+  });
+
+  const addPair = (page) => page.evaluate(() => {
+    const w = document.createElement('div');
+    w.id = 'pair';
+    w.className = 'ui-field';
+    w.setAttribute('data-autosave', '');
+    w.innerHTML = '<input id="fa" name="fa" hx-patch="/save?mode=ok&id=fa&ms=100" hx-trigger="change" hx-swap="none">'
+      + '<input id="fb" name="fb" hx-patch="/save?mode=fail&id=fb&ms=900" hx-trigger="change" hx-swap="none">'
+      + '<span id="pair-save-status" data-save-status data-state="idle" role="status" aria-live="polite"></span>';
+    document.body.appendChild(w);
+    window.htmx.process(w);
+  });
+
+  test('Saved is not shown while another save in the same region is still running, and a later success keeps the failure', async ({ page }) => {
+    await addPair(page);
+    await page.fill('#fa', '1');
+    await page.fill('#fb', '2');
+    await page.dispatchEvent('#fa', 'change');
+    await page.dispatchEvent('#fb', 'change');
+    const states = [];
+    const t0 = Date.now();
+    while (Date.now() - t0 < 600) {
+      states.push(await slot(page, 'pair').getAttribute('data-state'));
+      await page.waitForTimeout(40);
+    }
+    expect(states).not.toContain('saved');
+    await expect(slot(page, 'pair')).toHaveAttribute('data-state', 'failed', { timeout: 3000 });
+    // a later success of the OTHER field must not hide the earlier failure
+    await page.fill('#fa', '3');
+    await page.dispatchEvent('#fa', 'change');
+    await page.waitForTimeout(500);
+    await expect(slot(page, 'pair')).toHaveAttribute('data-state', 'failed');
+    await expect(slot(page, 'pair')).toContainText('Save failed');
   });
 
   test('set() drives the same states for a save that does not use htmx', async ({ page }) => {
