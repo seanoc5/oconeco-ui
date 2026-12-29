@@ -92,7 +92,7 @@
             'button.oc-cloud-chip{appearance:none;font:inherit;margin:0}' +
             '.oc-cloud-chip{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:.2em;padding:.15em .52em;border-radius:.375rem;background:var(--oc-cloud-chip-bg,var(--surface,#ffffff));border:1px solid var(--oc-cloud-chip-border,var(--hairline,var(--line,#cbd5e1)));color:var(--oc-cloud-fill,var(--accent,#4338ca));line-height:1.25;max-width:100%;text-align:left;transition:background-color 120ms ease,border-color 120ms ease}' +
             '.oc-cloud-chip.oc-cloud-top{font-weight:600;border-color:var(--oc-cloud-chip-top-border,var(--line,#94a3b8))}' + // continuous scale only
-            '.oc-cloud-sm{font-size:var(--oc-cloud-sm,12px)}.oc-cloud-md{font-size:var(--oc-cloud-md,15px)}.oc-cloud-lg{font-size:var(--oc-cloud-lg,19px)}' +
+            '.oc-cloud-chip.oc-cloud-sm{font-size:var(--oc-cloud-sm,12px)}.oc-cloud-chip.oc-cloud-md{font-size:var(--oc-cloud-md,15px)}.oc-cloud-chip.oc-cloud-lg{font-size:var(--oc-cloud-lg,19px)}' + // beat button.oc-cloud-chip{font:inherit}
             '.oc-cloud-count{font-size:.7rem;font-weight:400;color:var(--ink-muted,inherit);margin-left:.1em}' +
             '.oc-cloud-chips[data-cloud-style=tinted] .oc-cloud-chip{background:var(--accent-soft,var(--surface-2,#eef2ff))}' +
             'button.oc-cloud-chip:hover{background:var(--row-hover,var(--accent-soft,#eef2ff));border-color:var(--oc-cloud-fill,var(--accent,#4338ca));text-decoration:underline}' +

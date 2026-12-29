@@ -317,6 +317,17 @@ test('chips: three sizes from CSS classes in rank order, however skewed the coun
   expect(new Set(out.map((o) => o.color)).size).toBe(1);   // one ink; contrast is the theme accent's
 });
 
+test('chips: clickable chips (native buttons) get the same three sizes', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  const out = await page.evaluate(async (rows) => {
+    const box = document.getElementById('box');
+    await window.OconecoCloud.render(box, rows, { view: 'chips', onClick: () => {} });
+    return [...box.querySelectorAll('button.oc-cloud-chip')].map((b) => ({ size: parseFloat(getComputedStyle(b).fontSize), inline: b.getAttribute('style') }));
+  }, SKEWED);
+  expect(out.map((o) => o.size)).toEqual([19, 19, 19, 15, 15, 15, 12, 12, 12]);
+  expect(out.every((o) => !o.inline)).toBe(true);
+});
+
 test('chips: the tooltip still reads text (count); tiers:false (deprecated) keeps the continuous scale', async ({ page }, testInfo) => {
   await open(page, testInfo);
   const tiered = await looks(page, SKEWED);
