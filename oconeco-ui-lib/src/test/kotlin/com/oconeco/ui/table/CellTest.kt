@@ -313,4 +313,71 @@ class CellTest {
         assertTrue(unknownFrag.contains("'unknown'") && unknownFrag.contains("'dot'"), unknownFrag)
         assertTrue(requireNotNull(unknown.hoverHtml).contains("Acme"), unknown.hoverHtml)
     }
+
+    private fun ref(c: Cell) = requireNotNull(c.html)
+
+    @Test
+    fun `githubRef PR is the short default with slug`() {
+        val h = ref(Cell.githubRef(72, slug = "pdocs"))
+        assertTrue(h.contains(">pdocs#72<"), h)
+        assertTrue(h.startsWith("<span "), h)
+        assertTrue("tabular-nums" in h && "gh-ref-pr" in h, h)
+        assertEquals("Pull request 72 in pdocs", Regex("""aria-label="([^"]*)"""").find(h)!!.groupValues[1])
+        assertFalse("title=" in h, h)
+    }
+
+    @Test
+    fun `githubRef PR without slug is bare number`() {
+        for (blank in listOf(null, "", "  ")) {
+            val h = ref(Cell.githubRef(72, slug = blank))
+            assertTrue(h.contains(">#72<"), h)
+            assertTrue("aria-label=\"Pull request 72\"" in h, h)
+        }
+    }
+
+    @Test
+    fun `githubRef issue carries iss prefix with and without slug`() {
+        val withSlug = ref(Cell.githubRef(72, GithubRefKind.ISSUE, "pdocs"))
+        assertTrue(withSlug.contains(">pdocs#iss-72<"), withSlug)
+        assertTrue("gh-ref-issue" in withSlug, withSlug)
+        val bare = ref(Cell.githubRef(72, GithubRefKind.ISSUE))
+        assertTrue(bare.contains(">#iss-72<"), bare)
+        assertTrue("aria-label=\"Issue 72\"" in bare, bare)
+    }
+
+    @Test
+    fun `githubRef fullRef feeds aria-label, hover card and sr-only text`() {
+        val full = "seanoc5/publicdocs-harvest-py#72"
+        val pr = ref(Cell.githubRef(72, slug = "pdocs", fullRef = full))
+        assertTrue("aria-label=\"Pull request 72 in $full\"" in pr, pr)
+        assertTrue("<span class=\"sr-only\"> $full</span>" in pr, pr)
+        assertTrue("popover=\"auto\"" in pr && "role=\"tooltip\">$full</div>" in pr, pr)
+        assertEquals(1, extractTriggerIds(pr).size)
+        assertTrue("aria-label=\"Issue 72 in $full\"" in ref(Cell.githubRef(72, GithubRefKind.ISSUE, "pdocs", full)))
+        assertFalse(" title=" in pr, pr)
+    }
+
+    @Test
+    fun `githubRef href renders a safe external anchor`() {
+        val h = ref(Cell.githubRef(72, slug = "pdocs", href = "https://github.com/o/r/pull/72?a=1&b=2"))
+        assertTrue(h.startsWith("<a "), h)
+        assertTrue("href=\"https://github.com/o/r/pull/72?a=1&amp;b=2\"" in h, h)
+        assertTrue("target=\"_blank\" rel=\"noopener noreferrer\"" in h, h)
+        assertTrue(h.endsWith("</a>"), h)
+        assertTrue(ref(Cell.githubRef(72, href = " ")).startsWith("<span "))
+    }
+
+    @Test
+    fun `githubRef escapes slug, fullRef and href`() {
+        val h = ref(Cell.githubRef(7, slug = "<b>x</b>", fullRef = "a\"><script>", href = "javascript:\"x"))
+        assertFalse("<script>" in h || "<b>" in h, h)
+        assertTrue("&lt;b&gt;x&lt;/b&gt;#7" in h, h)
+        assertTrue("href=\"javascript:&quot;x\"" in h, h)
+    }
+
+    @Test
+    fun `githubRef with no usable number renders blank`() {
+        assertEquals(CellKind.EMPTY, Cell.githubRef(null).kind)
+        assertEquals(CellKind.EMPTY, Cell.githubRef(0).kind)
+    }
 }
