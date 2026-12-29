@@ -95,7 +95,8 @@ Load the oconeco-web-ui skill before writing markup.
    for side-card / right-rail tables; choices 10/20/50/100/200, plus 500/1000 for POWER_USER+ only. Enforce the role
    limit server-side (clamp an over-limit `size`, never trust the URL); a heavy page
    may cap lower with a stated reason, never higher (corpusminder #1329). The
-   pager goes at the top **and** bottom and shows "Showing X–Y of Z". Never page in
+   pager is always at the **bottom**, and also at the top on wide tables where space
+   allows (decided 2026-12-29, #381); it shows "Showing X–Y of Z". Never page in
    the controller without rendering a pager.
    **Item count:** every table shows the **filtered** total (the same query the rows
    come from; it changes after every search, filter, sort or page swap, htmx swaps
@@ -103,8 +104,8 @@ Load the oconeco-web-ui skill before writing markup.
    hidden bar. It is also at the **top** when there is room: by default on `xl` (1280px)
    and wider, for a table with **6 or more body-content columns** (data columns; not the
    bulk-select, expand or actions column). A page can force it on or off with
-   `TableModelBuilder.topCount(true/false)`. Below the threshold the top bar keeps
-   Previous/Next when there are several pages and drops only the count text. Hand-written
+   `TableModelBuilder.topCount(true/false)`. Below the threshold the pager
+   is needed at the bottom only. Hand-written
    tables follow the same rule.
 4. **Sortable headers** with ▲/▼ and `aria-sort`, on **every** column of every table and
    sub-table; a column that can't sort says why in its header hover card.
@@ -130,7 +131,7 @@ Load the oconeco-web-ui skill before writing markup.
    more later. The selection is remembered per user per table. With 2+ engines, the
    search bar offers a **side-by-side narrow compare**: one column per engine showing
    rank, primary field and snippet, with items only one engine found highlighted.
-9. **Dense:** table text 12.5px, cells about `px-3 py-1.5` (6px is a padding step; steps are 4/6/8/12/16), an index table sits on the page directly with no panel wrapper (it is not a card),
+9. **Dense:** table text at least 14px, cells about `px-3 py-1.5` (6px is a padding step; steps are 4/6/8/12/16), an index table sits on the page directly with no panel wrapper (it is not a card),
    no `p-6` slabs. Numbers `tabular-nums` and right-aligned. Dates are compact (decided
    2026-12-07): `3 h`, `2 d`, `3 wk`, `2 mo`, `1 y` (`Cell.agoCompact`), or an absolute
    `MM-dd` this year / `yyyy-MM-dd` earlier (`Cell.dateCompact`); the full form ("2 months
@@ -286,7 +287,7 @@ every list page). Hand-written tables must still meet rules 1–12.
 is a real table, never a silent "first N".
 - **Default 20 rows for main-column tables, 10 rows for side-card / right-rail tables** (decided 2026-12-12, #272).
   Scrolls inside its `oconeco/panel` via default `panelfit` + `resize-y` with a sticky header and a pager at the
-  top and bottom; **do not hardcode small `boundedHeight(N)` values (such as `28rem`) on main tables**.
+  bottom (also at the top on wide tables where space allows); **do not hardcode small `boundedHeight(N)` values (such as `28rem`) on main tables**.
 - Sortable headers, a search-as-you-type box on the panel header (`delay:300ms`), and filter
   chips only for columns with a few values.
 - Its URL params carry a prefix via `@Qualifier("x") Pageable` (`x_page`, `x_size`,
@@ -423,7 +424,8 @@ reference pages):
   It is its own small table; never drive undo from a whole-row audit/trigger
   history table (corpusminder's `searchable_entity_change_history` stays admin-only).
 - **Deletes are soft** where the entity allows it. No `hx-confirm` dialogs; use undo
-  instead.
+  instead. Confirm (shared native `<dialog>`) only irreversible or outward-facing actions (hard purge,
+  sending email, publishing) and restarting or redeploying an app (#381).
 
 ## Keyboard
 
@@ -547,7 +549,7 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
 - **Display taxonomy (adopted 2026-11-08, oconeco-ui#4; opt-in):** exploratory containers get a dashed border, origin is a hue plus glyph and words (Detailed mode and drill-down only), power-user content gets a lock chip. Never colour-only. Class names, Clean/Detailed, the toggle and the token dependency are in `reference/display-taxonomy.md` (shipped next to this file; `docs/` is not in worker containers). **Use `oc-standing-exploratory` / `panel :: panelcue` only where an app has a real official-versus-exploratory distinction** (today fand-app; SAMlytics candidates next). Unmarked panels count as official, and an app without that distinction adds nothing and pays nothing. The app must also render `data-display` on `<body>` on load; the control only reacts to changes.
 - **Accents:** one per theme, as that theme's `--accent`; each app's default theme is in `reference/app-palettes.md`. Shared
   by buttons, links, focus rings and the selected row.
-- **Type scale:** 11 / 12.5 / 14 / 16 / 20px. Nothing larger on working pages.
+- **Type scale (px, never pt; changed 2026-12-29, #381):** body 15px (= 11.25pt), tables at least 14px, labels and meta at least 12px, section heads 16px, page title 20px. Nothing larger on working pages. The search home page is exempt from the density rules: it is meant to have white space.
 - **Reading mode** (public site, forum, briefs, About pages) uses a different scale: `reference/reading-mode.md`.
 - Native `<dialog>` and `popover` (`oconeco/hover-card`) for modals, menus and formatted HTML tooltips. No Alpine and no cross-app JS tooltip library (Tippy stays out of `oconeco-ui-lib`).
 - **No `dark:` variant**: themes swap tokens, templates never branch on dark mode. Opacity
@@ -594,7 +596,7 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
 ## Checklist for any UI change
 
 - [ ] Primary field first and linked; no id column; hover card (or a follow-up noted)
-- [ ] `page`/`size`/`sort=field,dir` via `Pageable` (default **20** main tables, **10** side-card/rail tables); pager top + bottom; URL keeps state
+- [ ] `page`/`size`/`sort=field,dir` via `Pageable` (default **20** main tables, **10** side-card/rail tables); pager at the bottom, also at the top on wide tables where space allows; URL keeps state
 - [ ] Filtered item count at the bottom always ("0 items" when empty); at the top too on `xl`+ with 6+ content columns
 - [ ] Sortable headers; filter panel with count; debounced search; useful empty state
 - [ ] Every titled card is an `oconeco/panel` (`panelfit` + `resize-y` on by default; opt out with `resize-none` only when content cannot grow; no small `boundedHeight(28)` on main tables)
