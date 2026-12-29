@@ -131,7 +131,7 @@ Load the oconeco-web-ui skill before writing markup.
    more later. The selection is remembered per user per table. With 2+ engines, the
    search bar offers a **side-by-side narrow compare**: one column per engine showing
    rank, primary field and snippet, with items only one engine found highlighted.
-9. **Dense:** table text at least 14px, cells about `px-3 py-1.5` (6px is a padding step; steps are 4/6/8/12/16), an index table sits on the page directly with no panel wrapper (it is not a card),
+9. **Dense:** table text at least 14px (compact floor; comfortable 15–16px; set via `<html data-density="compact|comfortable">` tokens `--table-fs`/`--row-h`/`--cell-py` in frame.css, never hardcoded `text-sm`/`leading-7`), cells about `px-3 py-1.5` (6px is a padding step; steps are 4/6/8/12/16), an index table sits on the page directly with no panel wrapper (it is not a card),
    no `p-6` slabs. Numbers `tabular-nums` and right-aligned. Dates are compact (decided
    2026-12-07): `3 h`, `2 d`, `3 wk`, `2 mo`, `1 y` (`Cell.agoCompact`), or an absolute
    `MM-dd` this year / `yyyy-MM-dd` earlier (`Cell.dateCompact`); the full form ("2 months
@@ -249,7 +249,7 @@ Load the oconeco-web-ui skill before writing markup.
   (the table says why); for a filter, pass the tree through `TreeRows.keepMatchesWithAncestors`.
   Load `table-tree.js` next to `table-expand.js`.
 - Row actions are glyphs in a narrow last column, each with a hover card (name + key) and
-  `aria-label`; more than three go in a ⋯ menu. Badges never wrap: short label or glyph +
+  `aria-label`; more than three go in a ⋯ menu. Destructive ones (Delete, Purge, Remove) always carry a word (glyph + word, or in the ⋯ menu), never an icon alone (#343). Badges never wrap: short label or glyph +
   word, full wording in the hover card.
 - Columns: pick, and reorder with the move up/down buttons (or Alt+↑/↓), saved as view
   prefs. **No drag reorder, no edge resize** (decided 2026-12-09).
@@ -395,7 +395,7 @@ reference pages):
   inside `<div id="...-bar">`).
 - **Fact grid uses the width:** 2–4 pairs per row, only the label column tinted, no coloured
   box around the grid. **Delete** is the quiet last action in the header band (muted `--bad`
-  glyph or ghost button, Undo toast), never a filled red button at the foot of the page.
+  glyph or ghost button with the word "Delete", Undo toast), never a filled red button at the foot of the page.
   **Every button is `oconeco/button`**; no raw browser-blue buttons.
 - **Basic / Advanced view** (2026-12-04, oconeco-ui#142): mark advanced panels with `panelview(..., advanced, count)` and put
   `oconeco/view-mode :: viewMode(pageType)` in the header (key `v`); Basic hides them and says "Advanced view: N items" when they hold data. Saved per user per page type.

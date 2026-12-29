@@ -143,11 +143,11 @@ class TableOneLineRowsTest {
             .page(0, 20, 1, 1, 1)
             .build()
         val html = engine.process("oconeco/table", setOf("table(table)"), Context().apply { setVariable("table", table) })
-        // primary label/badge clip box + two data-column clip boxes all carry leading-7 -my-1 max-h-[1lh],
-        // enforce leading-7 on collapsed descendant blocks, and restore leading-5 my-0 when expanded
+        // primary label/badge clip box + two data-column clip boxes all carry leading-[var(--row-h)] -my-[var(--cell-py)] max-h-[1lh],
+        // enforce leading-[var(--row-h)] on collapsed descendant blocks, and restore leading-5 my-0 when expanded
         assertEquals(
             3,
-            Regex("class=\"truncate min-w-0 (?:flex-1 )?leading-7 -my-1 max-h-\\[1lh\\] \\[!*&_\\*\\]:min-w-0 \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:whitespace-normal \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:max-h-\\[var\\(--oc-row-max,50vh\\)\\] \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:overflow-y-auto \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:leading-5 \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:my-0 \\[tr:not\\(\\[data-expanded=true\\]\\)_(?:&|&amp;)_:is\\(div,p,ul,ol,li,dl,dt,dd,pre,blockquote,\\.block,\\.flex-col(?:>|&gt;)\\*\\):not\\(\\.badge\\):not\\(\\.ui-badge\\):not\\(\\.type-chip\\):not\\(\\[popover\\]\\):not\\(\\[popover\\]_\\*\\)\\]:leading-7\"")
+            Regex("class=\"truncate min-w-0 (?:flex-1 )?leading-\\[var\\(--row-h\\)\\] -my-\\[var\\(--cell-py\\)\\] max-h-\\[1lh\\] \\[!*&_\\*\\]:min-w-0 \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:whitespace-normal \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:max-h-\\[var\\(--oc-row-max,50vh\\)\\] \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:overflow-y-auto \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:leading-5 \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:my-0 \\[tr:not\\(\\[data-expanded=true\\]\\)_(?:&|&amp;)_:is\\(div,p,ul,ol,li,dl,dt,dd,pre,blockquote,\\.block,\\.flex-col(?:>|&gt;)\\*\\):not\\(\\.badge\\):not\\(\\.ui-badge\\):not\\(\\.type-chip\\):not\\(\\[popover\\]\\):not\\(\\[popover\\]_\\*\\)\\]:leading-\\[var\\(--row-h\\)\\]\"")
                 .findAll(html).count(),
             html
         )
@@ -172,7 +172,7 @@ class TableOneLineRowsTest {
             .build()
         val html = engine.process("oconeco/table", setOf("table(table)"), Context().apply { setVariable("table", table) })
         assertContains(html, "<div class=\"text-sm font-medium\">Line one</div><div class=\"text-xs text-ink-muted\">Line two</div>")
-        assertContains(html, ":leading-7")
+        assertContains(html, ":leading-[var(--row-h)]")
         assertContains(html, "max-w-64")
     }
 }

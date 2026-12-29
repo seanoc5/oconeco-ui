@@ -118,3 +118,21 @@ html [data-frame="autofocus-mode"] {
   pointer-events: none;
 }
 #oc-frame-tip[hidden] { display: none; }
+
+/* Table density tokens (oconeco-ui#343, UI-TBL-07 / UI-GEN-03 / UI-COL-09).
+ * <html data-density="compact|comfortable"> picks the set; no attribute means compact.
+ *   --table-fs  table body text size   --row-h  row height (line box; cell padding is borrowed back)
+ *   --cell-py   vertical cell padding
+ * Floor: compact never goes below 14px text (12px and 13px read cramped in the 2026-12-28 desktop
+ * review). An app whose --text-sm is 15px may raise --table-fs on :root; never lower it. */
+:root,
+:root[data-density="compact"] {
+  --table-fs: 14px;
+  --row-h: 28px;
+  --cell-py: 4px;
+}
+:root[data-density="comfortable"] {
+  --table-fs: 15px;
+  --row-h: 34px;
+  --cell-py: 4px;
+}
