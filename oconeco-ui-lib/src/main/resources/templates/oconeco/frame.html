@@ -18,8 +18,9 @@
  Kotlin callers can use com.oconeco.ui.frame.FrameState.htmlClass(panelStates) instead. Pages always
  load in full view; only the user's preferences live in the panel-prefs store (each uses PanelState.open):
    frame.sidebar          open=false -> menu collapsed to icons     (nothing saved = expanded)
-   frame.autofocus        open=false -> auto focus off              (nothing saved = on)
-   frame.autofocus.always open=true  -> auto focus at any lg+ width (nothing saved = narrow main < 1100px)
+   frame.autofocus        open=true  -> auto focus, narrow main < 1100px; open=false -> off
+   frame.autofocus.always open=true  -> auto focus at any lg+ width
+   (nothing saved = auto focus off; the user opts in, oconeco-ui#341)
  The app's panel-prefs save endpoint must accept these ids as it does any panel id.
 
  MARKUP CONTRACT (attributes only; the lib owns the behaviour):
@@ -70,7 +71,8 @@
 <th:block th:fragment="focusControls"
           th:with="afOff=${panelStates != null and panelStates.get('frame.autofocus') != null and panelStates.get('frame.autofocus').open == false},
                    afAlways=${!afOff and panelStates != null and panelStates.get('frame.autofocus.always') != null and panelStates.get('frame.autofocus.always').open == true},
-                   afMode=${afOff ? 'off' : (afAlways ? 'always' : 'narrow')}">
+                   afNarrow=${!afOff and !afAlways and panelStates != null and panelStates.get('frame.autofocus') != null and panelStates.get('frame.autofocus').open == true},
+                   afMode=${afAlways ? 'always' : (afNarrow ? 'narrow' : 'off')}">
     <button type="button" data-frame="focus-toggle" aria-pressed="false"
             data-frame-tip="Focus mode: hide the menu and details (Ctrl+Shift+\)"
             class="items-center gap-1.5 px-2 py-1 text-sm rounded-md hover:bg-band focus-visible:outline-2 focus-visible:outline-accent">
