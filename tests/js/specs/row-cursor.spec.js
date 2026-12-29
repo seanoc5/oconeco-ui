@@ -113,14 +113,73 @@ test.describe('keys inside a nested table in an open detail row stay there', () 
   }
 });
 
-// Tripwire (issue #162): multi-table cursor entry must not change a one-table page. With nothing
-// focused, j already acted on the page's one table and lands on row 1 (moveCursor from "no row"),
-// not row 0 -- the multi-table entry rule (first row) must not leak into this path. The last row is
-// a hard stop: there is no next table to hand off to.
-test('single-table page: j with nothing focused behaves as before; the last row is a hard stop', async ({ page }) => {
+// Issue #333 (UI-KEY-21): single-table pages match multi-table entry semantics. With nothing
+// focused, the first j lands on row 0 (not row 1), subsequent j moves down, and the last row is
+// a hard stop when there is no next table to hand off to.
+test('single-table page: first j with nothing focused lands on row 0; the last row is a hard stop', async ({ page }) => {
+  await page.keyboard.press('j');
+  expect(await focusedRow(page)).toBe(0);
   await page.keyboard.press('j');
   expect(await focusedRow(page)).toBe(1);
   await page.locator('#t-row-7').focus();
   await page.keyboard.press('j');
   expect(await focusedRow(page)).toBe(7);
+});
+
+test('single-table page: k with nothing focused also enters on row 0', async ({ page }) => {
+  await page.keyboard.press('k');
+  expect(await focusedRow(page)).toBe(0);
+});
+
+test('single-table page: first j/ArrowDown from thead (no row visited yet) lands on row 0', async ({ page }) => {
+  await page.evaluate(() => {
+    document.querySelector('#t').insertAdjacentHTML('afterbegin',
+      '<thead><tr><th><button id="sort-btn" type="button">Sort</button></th></tr></thead>');
+  });
+  await page.locator('#sort-btn').focus();
+  await page.keyboard.press('j');
+  expect(await focusedRow(page)).toBe(0);
+
+  // Fresh reload to verify ArrowDown from thead with activeIndex === -1 too.
+  await page.reload();
+  await expect(page.locator('#t-row-0')).toHaveAttribute('data-table-expand-bound', 'true');
+  await page.evaluate(() => {
+    document.querySelector('#t').insertAdjacentHTML('afterbegin',
+      '<thead><tr><th><button id="sort-btn" type="button">Sort</button></th></tr></thead>');
+  });
+  await page.locator('#sort-btn').focus();
+  await page.keyboard.press('ArrowDown');
+  expect(await focusedRow(page)).toBe(0);
+});
+
+// Issue #333: ArrowDown / ArrowUp only move the row cursor when focus is already inside the table;
+// otherwise they must not call preventDefault() or steal native page scrolling.
+test('single-table page: unfocused ArrowDown/ArrowUp do not steal focus or page scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 300 });
+  await page.evaluate(() => {
+    const spacer = document.createElement('div');
+    spacer.style.height = '2000px';
+    document.body.appendChild(spacer);
+    window.__arrowEvents = [];
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        window.__arrowEvents.push({ key: e.key, defaultPrevented: e.defaultPrevented });
+      }
+    });
+  });
+
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.keyboard.press('ArrowDown');
+  expect(await focusedRow(page)).toBeNull();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+  const scrolledDown = await page.evaluate(() => window.scrollY);
+  await page.keyboard.press('ArrowUp');
+  expect(await focusedRow(page)).toBeNull();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(scrolledDown);
+
+  expect(await page.evaluate(() => window.__arrowEvents)).toEqual([
+    { key: 'ArrowDown', defaultPrevented: false },
+    { key: 'ArrowUp', defaultPrevented: false },
+  ]);
 });
