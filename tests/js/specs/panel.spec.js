@@ -149,6 +149,43 @@ test('the help card closes once the pointer leaves it with focus elsewhere', asy
   await expect(page.locator('#p3-help')).toBeHidden();
 });
 
+// Issue #382 follow-up: a trigger that keeps focus (after a click) must not pin the card when the pointer leaves.
+test('a brief hover over a focused trigger does not open the card after the pointer leaves', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.locator('#p3-title').focus();
+  const box = await page.locator('#p3-title').boundingBox();
+  await page.mouse.move(box.x + 4, box.y + box.height / 2);
+  await page.waitForTimeout(80);
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(1200);
+  await expect(page.locator('#p3-help')).toBeHidden();
+});
+
+test('a card opened by hover closes after the pointer leaves a focused trigger', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.locator('#p3-title').focus();
+  const box = await page.locator('#p3-title').boundingBox();
+  await page.mouse.move(box.x + 4, box.y + box.height / 2);
+  await expect(page.locator('#p3-help')).toBeVisible();
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(900);
+  await expect(page.locator('#p3-help')).toBeHidden();
+});
+
+test('opening with i, then tabbing to the card button keeps it open, and tabbing out closes it', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.locator('#p3-title').focus();
+  await page.keyboard.press('i');
+  await expect(page.locator('#p3-help')).toBeVisible();
+  // The fixture's card sits after the band in DOM order, so a real Tab would not land on it; focus() is the same focusout/focusin pair.
+  await page.locator('#help-more3').focus();
+  await expect(page.locator('#help-more3')).toBeFocused();
+  await page.waitForTimeout(700);
+  await expect(page.locator('#p3-help')).toBeVisible();
+  await page.locator('#search3').focus();
+  await expect(page.locator('#p3-help')).toBeHidden();
+});
+
 test('resize moves the content: taller shows more rows with no gap, growth stops at the content, shorter scrolls under a sticky header', async ({ page }, testInfo) => {
   const s = await setup(page, testInfo);
   const body = page.locator('#p4-body');

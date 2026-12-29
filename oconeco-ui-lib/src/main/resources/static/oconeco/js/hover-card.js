@@ -228,10 +228,12 @@
         }, OPEN_DELAY_MS));
     }
 
+    // Rule (issue #382): mouseleave always means the pointer is gone (clears pointer and focus, so the
+    // card closes after the grace period even if the clicked trigger still has focus); focusout clears
+    // only focus, so a press on the card's own text cannot close a card the pointer is still over.
+    //
     // A short grace period, re-checked against the live "is the pointer or focus still over the
-    // trigger or its card" flags (kept apart: a mouse press on the card's own text moves focus off
-    // the trigger, and that focusout must not cancel the pointer still being over the card, issue
-    // #382) rather than the event's own relatedTarget: self-review on PR
+    // trigger or its card" flags rather than the event's own relatedTarget: self-review on PR
     // #1105 found the original version closed the card on the trigger's own mouseleave/focusout
     // unconditionally, so a mouse user moving onto the card itself, or a keyboard user tabbing
     // into its copy button, could never reach it. relatedTarget would normally distinguish
@@ -314,7 +316,14 @@
             scheduleOpen(trigger);
         };
         var onLeave = function (event) {
-            state[event && event.type === 'focusout' ? 'focus' : 'pointer'] = false;
+            // The pointer leaving always means "away", whatever has focus (a clicked trigger keeps
+            // focus): it clears both flags and cancels a pending open. Only focusout clears just focus.
+            if (event && event.type === 'focusout') {
+                state.focus = false;
+            } else {
+                state.pointer = false;
+                state.focus = false;
+            }
             if (!state.pointer && !state.focus) {
                 clearOpenTimer(trigger);
             }
