@@ -205,6 +205,7 @@ class TableRowExpandTest {
     @Test
     fun `the ui-kit variants fragment shows Box arrow, Side panel and Corners with Box arrow as default`() {
         val html = engine.process("oconeco/popout", setOf("variants()"), Context())
+        assertContains(html, """<h3 class="text-base font-bold text-ink">Row pop-out icon</h3>""")
         for (name in listOf("Box arrow", "Side panel", "Corners")) assertContains(html, name)
         assertContains(html, "data-popout-variant=\"popout-box\"")
         assertContains(html, "(default)")

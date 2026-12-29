@@ -33,6 +33,18 @@ test("every panel title is text-base font-bold text-ink", () => {
   for (const l of titles) assert.match(l, /class="text-base font-bold text-ink"/, l);
 });
 
+test("popout and composer section titles are text-base font-bold text-ink", () => {
+  const popoutHeading = t("popout").split("\n").find((l) => /<h[2-6]\b/.test(l));
+  assert.ok(popoutHeading, "popout.html section heading not found");
+  assert.match(popoutHeading, /class="[^"]*\btext-base font-bold text-ink\b/, popoutHeading);
+  assert.doesNotMatch(popoutHeading, /opacity-/, popoutHeading);
+
+  const composerHeading = t("composer").split("\n").find((l) => /<h[2-6]\b/.test(l));
+  assert.ok(composerHeading, "composer.html section heading not found");
+  assert.match(composerHeading, /class="[^"]*\btext-base font-bold text-ink\b/, composerHeading);
+  assert.doesNotMatch(composerHeading, /opacity-/, composerHeading);
+});
+
 test("panel keeps its region edge, band and body divider", () => {
   const section = t("panel").split("\n").find((l) => l.includes('class="rounded-lg border border-line-strong bg-surface'));
   assert.ok(section, "panel.html <section> must keep `border border-line-strong bg-surface` (the visible panel edge)");

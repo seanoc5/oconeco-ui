@@ -28,7 +28,7 @@
  the way a row draws it (muted, then the hover colour). "Box arrow" is the shipped default.
 -->
 <section th:fragment="variants()" data-popout-variants aria-label="Row pop-out icon variants">
-    <h3 class="text-sm font-semibold text-ink">Row pop-out icon</h3>
+    <h3 class="text-base font-bold text-ink">Row pop-out icon</h3>
     <p class="text-xs text-ink-muted">Opens the row's detail page; a click on the rest of the row expands it. Box arrow is the default.</p>
     <ul class="mt-2 flex flex-wrap gap-6">
         <li th:each="v : ${ {{'Box arrow','popout-box','square-arrow-out-up-right'}, {'Side panel','popout-panel','panel-right-open'}, {'Corners','popout-corners','maximize-2'}} }"
