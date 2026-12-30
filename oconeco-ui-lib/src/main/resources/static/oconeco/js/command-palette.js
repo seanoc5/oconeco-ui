@@ -6097,6 +6097,8 @@
             if (askAllItem) {
                 askAllItem.removeAttribute('disabled');
                 askAllItem.removeAttribute('aria-disabled');
+                // Same role as the sibling radio entries, so aria-checked is valid on it.
+                askAllItem.setAttribute('role', 'menuitemradio');
                 if (askAllItem.getAttribute('title')) {
                     askAllItem.removeAttribute('title');
                 }
