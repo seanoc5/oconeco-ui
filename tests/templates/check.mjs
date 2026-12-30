@@ -888,6 +888,7 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
     spanStart = line,
     spanEnd = line,
     elementStartLine = line,
+    extraSpans = [],
     message,
     extraIgnore = null,
   }) => {
@@ -901,6 +902,7 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
       line,
       spanStart,
       spanEnd,
+      ...(extraSpans.length ? { extraSpans } : {}),
       rule,
       message: `${message}${suffix}`,
     });
@@ -981,7 +983,7 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
         opts,
       );
 
-  // `insideTooltip` is null, or the start line of the enclosing role="tooltip" container's start tag.
+  // `insideTooltip` is null, or the { start, end } lines of the enclosing role="tooltip" container's start tag.
   const visit = (node, insideTooltip = null) => {
     let nextInsideTooltip = insideTooltip;
 
@@ -1082,15 +1084,17 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
         emit({
           rule: 'no-interactive-in-tooltip',
           line: elStartLine,
-          // Include the container's start tag so adding role="tooltip" to it is in diff scope.
-          spanStart: Math.min(elStartLine, insideTooltip),
+          // The link's own start tag is the primary span; the container's start tag is a separate
+          // span so adding role="tooltip" is in diff scope without lines in between counting.
+          spanStart: elStartLine,
           spanEnd: elStartTagEnd,
+          extraSpans: [[insideTooltip.start, insideTooltip.end]],
           elementStartLine: elStartLine,
           message: `interactive <${tag}> inside role="tooltip" is inaccessible; change the popover container to role="group" with aria-label`,
         });
       }
       if (isTooltipContainer(a) && insideTooltip === null) {
-        nextInsideTooltip = elStartLine;
+        nextInsideTooltip = { start: elStartLine, end: elStartTagEnd };
       }
 
       // 4. no-native-confirm (UI-FRS-03)
@@ -1456,6 +1460,14 @@ export function getChangedLinesByAbsPath(baseRef, cwd = process.cwd(), scopePath
 }
 
 function violationTouchesChangedLines(v, changedLines) {
+  for (const [s, e] of v.extraSpans ?? []) {
+    if (spanTouchesChangedLines(s, e, v.line, changedLines)) return true;
+  }
+  return spanTouchesChangedLines(v.spanStart, v.spanEnd, v.line, changedLines);
+}
+
+function spanTouchesChangedLines(spanStart, spanEnd, line, changedLines) {
+  const v = { spanStart, spanEnd, line };
   for (let ln = v.spanStart; ln <= v.spanEnd; ln++) {
     if (changedLines.has(ln)) return true;
   }

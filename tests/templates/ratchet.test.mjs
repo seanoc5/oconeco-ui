@@ -570,6 +570,28 @@ test('--base catches role="tooltip" added to a container that already holds unto
   assert.match(run.stdout, /templates\/page\.html:2: \[no-interactive-in-tooltip\]/);
 });
 
+test('--base ignores an untouched tooltip link when a sibling line between it and the container is deleted', () => {
+  const base = ['<div role="tooltip">', '<p>a</p>', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const edited = ['<div role="tooltip">', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const run = ratchetCase(base, edited);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+});
+
+test('--base ignores an untouched tooltip link when a sibling line between it and the container is edited', () => {
+  const base = ['<div role="tooltip">', '<p>a</p>', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const edited = ['<div role="tooltip">', '<p>b</p>', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const run = ratchetCase(base, edited);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+});
+
+test('--base catches role="tooltip" added on a multi-line container start tag over untouched links', () => {
+  const base = ['<div', '  popover="auto"', '  class="x">', '  <p>a</p>', '  <a href="/x">l</a>', '</div>', ''].join('\n');
+  const edited = ['<div', '  popover="auto"', '  role="tooltip"', '  class="x">', '  <p>a</p>', '  <a href="/x">l</a>', '</div>', ''].join('\n');
+  const run = ratchetCase(base, edited);
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.match(run.stdout, /\[no-interactive-in-tooltip\]/);
+});
+
 test('--base catches th:if + th:replace merged onto one tag by removing a wrapper line', () => {
   const base = ['<div th:if="${a}"', '  th:with="x=1">', '</div>', '<div', '  th:replace="~{f :: x}"></div>', ''].join('\n');
   const edited = ['<div th:if="${a}"', '  th:replace="~{f :: x}"></div>', ''].join('\n');
