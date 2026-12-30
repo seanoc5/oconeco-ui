@@ -8,7 +8,13 @@
  *
  * Page contract, the same endpoints the side panel uses (AGENT_ENDPOINT = /api/agent/sessions):
  *   POST {endpoint}/{id}/messages   {message}  -> 2xx starts the next answer
- *   GET  {endpoint}/{id}/events     SSE: status, tool_call, token {content}, error {message}, done {status, answeredAtCap}
+ *   GET  {endpoint}/{id}/events     SSE:
+ *     status      {message, step?, maxSteps?, phase?, waitingSeconds?, provider?, model?}
+ *     tool_call   {toolName, args?, step?, maxSteps?}
+ *     tool_result {toolName, resultPreview?, hitCount?, elapsedMs?, step?, maxSteps?}
+ *     token       {content}
+ *     error       {message, step?, maxSteps?}
+ *     done        {status, answeredAtCap?, stepCount?}
  * Attaching to a running session must REPLAY the current answer from its first token: the page starts the live
  * answer empty and appends whatever arrives, so a stream that only sent new tokens would drop the start.
  *
@@ -16,12 +22,19 @@
  * side panel uses: same step wording, n of N when the server sends it, seconds, the stall notice, and Stop. Without
  * working.js on the page the answer still streams; there is just no progress line.
  *
+ * Live step log (oconeco-ui#322): while an answer is working, a compact collapsible `<details data-ask-steps>` under
+ * the working line (attached to the current turn in `[data-ask-log]`) records each step, tool call/result, model-wait
+ * heartbeat (updated in place) and error as plain text (`textContent`), folds into a one-line summary on the first
+ * token, and stays folded in the transcript after `done`. `aria-live="off"` keeps ticking wait times out of screen
+ * reader announcements; only step changes go through working.js's `aria-live` region.
+ *
  * Plain script, no framework; a markup-only page without htmx still works. Styling classes are the lib's tokens.
  */
 (function () {
     'use strict';
 
     var DEFAULT_ENDPOINT = '/api/agent/sessions';
+    var ARG_MAX_CHARS = 60;
 
     function csrfHeaders() {
         var token = document.querySelector('meta[name="_csrf"]');
@@ -43,9 +56,94 @@
         return 'Ask failed (' + status + ').';
     }
 
+    /** "12 s", "2 min 10 s" — matches OconecoWorking.formatSeconds when working.js is absent. */
+    function formatSeconds(total) {
+        if (window.OconecoWorking && typeof window.OconecoWorking.formatSeconds === 'function') {
+            return window.OconecoWorking.formatSeconds(total);
+        }
+        total = Math.max(0, Math.floor(total));
+        if (total < 60) { return total + ' s'; }
+        var s = total % 60;
+        return Math.floor(total / 60) + ' min ' + (s < 10 ? '0' : '') + s + ' s';
+    }
+
+    function formatElapsedMs(ms) {
+        if (typeof ms !== 'number' || !isFinite(ms) || ms < 0) { return ''; }
+        if (ms < 1000) { return Math.round(ms) + ' ms'; }
+        if (ms < 60000) { return (ms / 1000).toFixed(1) + ' s'; }
+        return formatSeconds(ms / 1000);
+    }
+
+    function truncate(text, max) {
+        var s = String(text).replace(/\s+/g, ' ').trim();
+        if (s.length <= max) { return s; }
+        return s.slice(0, max - 1).trimEnd() + '\u2026';
+    }
+
+    function formatStepPrefix(step, maxSteps) {
+        if (typeof step !== 'number' || !isFinite(step) || step <= 0) { return ''; }
+        if (typeof maxSteps === 'number' && isFinite(maxSteps) && maxSteps > 0) {
+            return 'Step ' + step + ' of ' + maxSteps;
+        }
+        return 'Step ' + step;
+    }
+
+    function joinPrefix(prefix, body) {
+        if (prefix && body) { return prefix + ' \u00b7 ' + body; }
+        return prefix || body || '';
+    }
+
+    function stripLeadingStep(message, hasStepPrefix) {
+        var msg = String(message || '').trim();
+        if (!hasStepPrefix || !msg) { return msg; }
+        return msg.replace(/^Step\s+\d+(?:\s+of\s+\d+)?\s*[:\u00b7\-\u2013\u2014]\s*/i, '').trim();
+    }
+
+    /** Formats tool_call args as plain text: `'query'` when `args.query` is present, else truncated to ~60 chars. */
+    function formatToolArgs(rawArgs) {
+        if (rawArgs === undefined || rawArgs === null) { return ''; }
+        var obj = null;
+        if (typeof rawArgs === 'object') {
+            obj = rawArgs;
+        } else if (typeof rawArgs === 'string') {
+            var trimmed = rawArgs.trim();
+            if (!trimmed || trimmed === '{}') { return ''; }
+            try {
+                var parsed = JSON.parse(trimmed);
+                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                    obj = parsed;
+                }
+            } catch (e) {
+                return truncate(trimmed, ARG_MAX_CHARS);
+            }
+            if (!obj) { return truncate(trimmed, ARG_MAX_CHARS); }
+        } else {
+            return truncate(String(rawArgs), ARG_MAX_CHARS);
+        }
+        if (typeof obj.query === 'string' && obj.query.trim() !== '') {
+            return "'" + truncate(obj.query.trim(), 120) + "'";
+        }
+        if (Object.keys(obj).length === 0) { return ''; }
+        var fallback = typeof rawArgs === 'string' ? rawArgs : JSON.stringify(obj);
+        return truncate(fallback, ARG_MAX_CHARS);
+    }
+
+    function formatToolResult(d) {
+        var out = '';
+        if (typeof d.hitCount === 'number' && isFinite(d.hitCount)) {
+            out += ' \u2192 ' + d.hitCount + (d.hitCount === 1 ? ' hit' : ' hits');
+        }
+        if (typeof d.elapsedMs === 'number' && isFinite(d.elapsedMs) && d.elapsedMs >= 0) {
+            out += ' (' + formatElapsedMs(d.elapsedMs) + ')';
+        }
+        return out;
+    }
+
+    var NETWORK_ERROR_TEXT = 'Connection interrupted or your session expired — reload the page and try again.';
+
     function networkErrorText(err) {
         if (err && (err.name === 'TypeError' || /NetworkError|Failed to fetch|Load failed/i.test(String(err.message || '')))) {
-            return 'Connection interrupted or your session expired — reload the page and try again.';
+            return NETWORK_ERROR_TEXT;
         }
         return err && err.message ? err.message : 'Ask is unavailable right now.';
     }
@@ -66,12 +164,27 @@
         var busy = false;
         var run = 0;        // bumped by every follow-up; a late POST response for an older one opens no stream
         var stoppedRun = 0; // the run Stop was pressed on
+        var activeRunLog = null;
+        var runStartedAt = 0;
         var mdBtn = root.querySelector('[data-ask-markdown]');
         var workEl = root.querySelector('[data-working]');
         var work = workEl && window.OconecoWorking ? window.OconecoWorking.mount(workEl, { onStop: stopAnswer }) : null;
         if (!sessionId || !log) {
             return;
         }
+
+        function cleanup() {
+            closeStream();
+            if (work && typeof work.destroy === 'function') { work.destroy(); }
+            document.removeEventListener('htmx:beforeCleanupElement', onCleanup);
+        }
+
+        function onCleanup(event) {
+            if (event.target === root || (event.target && event.target.contains && event.target.contains(root))) {
+                cleanup();
+            }
+        }
+        document.addEventListener('htmx:beforeCleanupElement', onCleanup);
 
         // Markdown on/off (oconeco-ui#249): the saved choice arrives as <meta name="oconeco-ask-markdown" content="on|off">
         // (absent = on) and is saved back on the heuresis panel as `askMarkdown`, the same place as `askIn`.
@@ -140,6 +253,7 @@
         }
 
         function workStart(text) {
+            runStartedAt = Date.now();
             if (work) { work.start(text); }
         }
 
@@ -148,7 +262,7 @@
             if (!work) { return; }
             var count = d && typeof d.step === 'number' ? { n: d.step, of: typeof d.maxSteps === 'number' ? d.maxSteps : 0 } : null;
             if (work.state !== 'running') {
-                work.start(text);
+                work.start(text, count);
             } else {
                 work.step(text, count);
             }
@@ -158,12 +272,149 @@
             if (work) { work.hide(); }
         }
 
+        function createRunLog(startedAt) {
+            return {
+                startedAt: startedAt || Date.now(),
+                details: null,
+                summary: null,
+                list: null,
+                step: null,
+                maxSteps: null,
+                highestStep: 0,
+                statusCount: 0,
+                toolCallCount: 0,
+                errorCount: 0,
+                pendingTools: [],
+                activeWaitRow: null,
+                lastWorkingStep: null,
+                folded: false,
+                finishedAt: null
+            };
+        }
+
+        function resetStepLog(state) {
+            if (state.details && state.details.parentNode) {
+                state.details.parentNode.removeChild(state.details);
+            }
+            state.details = null;
+            state.summary = null;
+            state.list = null;
+            state.step = null;
+            state.maxSteps = null;
+            state.highestStep = 0;
+            state.statusCount = 0;
+            state.toolCallCount = 0;
+            state.errorCount = 0;
+            state.pendingTools = [];
+            state.activeWaitRow = null;
+            state.lastWorkingStep = null;
+            state.folded = false;
+            state.finishedAt = null;
+        }
+
+        function ensureStepLog(state) {
+            if (state.details) { return state.details; }
+            var details = document.createElement('details');
+            details.setAttribute('data-ask-steps', '');
+            details.setAttribute('aria-live', 'off');
+            details.open = true;
+            details.className = 'text-xs text-ink';
+
+            var summary = document.createElement('summary');
+            summary.setAttribute('data-ask-steps-summary', '');
+            summary.className = 'cursor-pointer select-none text-ink tabular-nums';
+            summary.textContent = 'Steps';
+
+            var list = document.createElement('ol');
+            list.setAttribute('data-ask-steps-list', '');
+            list.className = 'mt-1 list-none space-y-0.5 border-l border-line pl-2.5 text-ink tabular-nums';
+
+            details.appendChild(summary);
+            details.appendChild(list);
+
+            if (live && live.parentNode === log) {
+                log.insertBefore(details, live);
+            } else {
+                log.appendChild(details);
+            }
+
+            state.details = details;
+            state.summary = summary;
+            state.list = list;
+            return details;
+        }
+
+        function updateStepContext(state, d) {
+            if (!d || typeof d !== 'object') { return; }
+            if (typeof d.step === 'number' && isFinite(d.step) && d.step > 0) {
+                state.step = d.step;
+                if (d.step > state.highestStep) { state.highestStep = d.step; }
+            }
+            if (typeof d.maxSteps === 'number' && isFinite(d.maxSteps) && d.maxSteps > 0) {
+                state.maxSteps = d.maxSteps;
+            }
+        }
+
+        function currentStepPrefix(state, d) {
+            var step = (d && typeof d.step === 'number' && isFinite(d.step) && d.step > 0) ? d.step : state.step;
+            var maxSteps = (d && typeof d.maxSteps === 'number' && isFinite(d.maxSteps) && d.maxSteps > 0) ? d.maxSteps : state.maxSteps;
+            return formatStepPrefix(step, maxSteps);
+        }
+
+        function appendStepRow(state, kind, text) {
+            ensureStepLog(state);
+            var li = document.createElement('li');
+            li.setAttribute('data-ask-step-kind', kind);
+            li.className = kind === 'error' ? 'text-bad break-words' : 'break-words';
+            li.textContent = text;
+            state.list.appendChild(li);
+            return li;
+        }
+
+        function updateSummary(state, includeElapsed) {
+            if (!state.summary) { return; }
+            var parts = [];
+            var steps = state.highestStep > 0 ? state.highestStep : state.statusCount;
+            if (steps > 0) {
+                parts.push(steps + (steps === 1 ? ' step' : ' steps'));
+            }
+            if (state.toolCallCount > 0) {
+                parts.push(state.toolCallCount + (state.toolCallCount === 1 ? ' tool call' : ' tool calls'));
+            }
+            if (parts.length === 0) {
+                parts.push(state.errorCount > 0 ? (state.errorCount === 1 ? '1 error' : state.errorCount + ' errors') : 'Steps');
+            }
+            if (includeElapsed) {
+                var end = state.finishedAt !== null ? state.finishedAt : Date.now();
+                parts.push(formatSeconds((end - state.startedAt) / 1000));
+            }
+            state.summary.textContent = parts.join(' \u00b7 ');
+        }
+
+        function foldStepLog(state) {
+            if (!state || !state.details || state.folded) { return; }
+            state.folded = true;
+            updateSummary(state, true);
+            state.details.open = false;
+        }
+
+        function finalizeStepLog(state, keepOpenIfUnfolded) {
+            if (!state || !state.details) { return; }
+            if (state.finishedAt === null) { state.finishedAt = Date.now(); }
+            updateSummary(state, true);
+            if (!state.folded && !keepOpenIfUnfolded && state.errorCount === 0) {
+                state.folded = true;
+                state.details.open = false;
+            }
+        }
+
         /** Stop (button or Esc): drops the stream and frees the page. The server is not told, so it may still finish the answer. */
         function stopAnswer() {
             stoppedRun = run;
             closeStream();
             workEnd();
             setBusy(false);
+            finalizeStepLog(activeRunLog, true);
             if (live) { live.removeAttribute('data-ask-live'); }
             finishAnswer();
             addNote('Stopped. Send a follow-up when you are ready.');
@@ -209,34 +460,147 @@
             var es = new EventSource(endpoint + '/' + encodeURIComponent(sessionId) + '/events', { withCredentials: true });
             source = es;
             var answered = false;
+            var runLog = createRunLog(runStartedAt);
+            activeRunLog = runLog;
             function onJson(handler) {
                 return function (event) {
+                    if (!root.isConnected) { cleanup(); return; }
                     try { handler(JSON.parse(event.data)); } catch (e) { /* a malformed frame is skipped */ }
                 };
             }
             // Every (re)connect replays the current answer from its first token, so start the live answer over:
             // an automatic reconnect after a network blip would otherwise append the replay to the text already shown.
-            es.addEventListener('open', function () { if (live) { live.textContent = ''; live.oconecoRaw = ''; } });
-            es.addEventListener('status', onJson(function (d) { workStep(d.message === 'connected' ? 'Thinking' : d.message, d); }));
-            es.addEventListener('tool_call', onJson(function (d) { workStep('Looking things up (' + d.toolName + ')', d); }));
+            es.addEventListener('open', function () {
+                if (!root.isConnected) { cleanup(); return; }
+                answered = false;
+                if (live) { live.textContent = ''; live.oconecoRaw = ''; }
+                resetStepLog(runLog);
+            });
+            es.addEventListener('status', onJson(function (d) {
+                if (!d) { return; }
+                updateStepContext(runLog, d);
+                if (typeof d.waitingSeconds === 'number' && isFinite(d.waitingSeconds)) {
+                    var target = (typeof d.model === 'string' && d.model.trim()) ? d.model.trim()
+                        : (typeof d.provider === 'string' && d.provider.trim()) ? d.provider.trim()
+                        : '';
+                    var prefix = currentStepPrefix(runLog, d);
+                    var waitBase = target ? 'waiting on ' + target : (stripLeadingStep(d.message, !!prefix) || 'waiting on model');
+                    var waitText = joinPrefix(prefix, waitBase + ' ' + formatSeconds(d.waitingSeconds));
+                    if (runLog.activeWaitRow && runLog.activeWaitRow.step === runLog.step) {
+                        runLog.activeWaitRow.li.setAttribute('data-ask-step-kind', 'wait');
+                        runLog.activeWaitRow.li.textContent = waitText;
+                    } else {
+                        var waitLi = appendStepRow(runLog, 'wait', waitText);
+                        runLog.activeWaitRow = { li: waitLi, step: runLog.step };
+                    }
+                    updateSummary(runLog, false);
+                    // Only step changes go to working.js's aria-live region, never ticking seconds.
+                    if (work) {
+                        if (typeof d.step === 'number' && isFinite(d.step) && d.step > 0 && d.step !== runLog.lastWorkingStep) {
+                            workStep(target ? 'Waiting on ' + target : (d.message || 'Waiting on model'), d);
+                            runLog.lastWorkingStep = d.step;
+                        } else if (work.state === 'running') {
+                            work.beat();
+                        }
+                    }
+                    return;
+                }
+                workStep(d.message === 'connected' ? 'Thinking' : (d.message || 'Working'), d);
+                if (typeof d.step === 'number' && isFinite(d.step) && d.step > 0) {
+                    runLog.lastWorkingStep = d.step;
+                }
+                if (d.message === 'connected' && !(typeof d.step === 'number' && d.step > 0) && !d.phase) {
+                    return;
+                }
+                var statusPrefix = currentStepPrefix(runLog, d);
+                var statusBody = stripLeadingStep(d.message, !!statusPrefix);
+                var statusText = joinPrefix(statusPrefix, statusBody);
+                if (statusText) {
+                    runLog.activeWaitRow = null;
+                    var statusLi = appendStepRow(runLog, d.phase === 'model' ? 'model' : 'status', statusText);
+                    if (!(typeof d.step === 'number' && isFinite(d.step) && d.step > 0)) {
+                        runLog.statusCount += 1;
+                    }
+                    if (d.phase === 'model') {
+                        runLog.activeWaitRow = { li: statusLi, step: runLog.step };
+                    }
+                    updateSummary(runLog, false);
+                }
+            }));
+            es.addEventListener('tool_call', onJson(function (d) {
+                if (!d) { return; }
+                updateStepContext(runLog, d);
+                var name = typeof d.toolName === 'string' && d.toolName ? d.toolName : 'tool';
+                workStep('Looking things up (' + name + ')', d);
+                if (typeof d.step === 'number' && isFinite(d.step) && d.step > 0) {
+                    runLog.lastWorkingStep = d.step;
+                }
+                runLog.activeWaitRow = null;
+                runLog.toolCallCount += 1;
+                var prefix = currentStepPrefix(runLog, d);
+                var argPart = formatToolArgs(d.args);
+                var label = argPart ? name + ' ' + argPart : name;
+                var li = appendStepRow(runLog, 'tool', joinPrefix(prefix, label));
+                runLog.pendingTools.push({ toolName: d.toolName || '', prefix: prefix, label: label, li: li });
+                updateSummary(runLog, false);
+            }));
+            es.addEventListener('tool_result', onJson(function (d) {
+                if (!d) { return; }
+                updateStepContext(runLog, d);
+                if (work && work.state === 'running') { work.beat(); }
+                runLog.activeWaitRow = null;
+                var suffix = formatToolResult(d);
+                var matchIdx = -1;
+                for (var i = 0; i < runLog.pendingTools.length; i++) {
+                    if (!d.toolName || runLog.pendingTools[i].toolName === d.toolName) {
+                        matchIdx = i;
+                        break;
+                    }
+                }
+                if (matchIdx !== -1) {
+                    var entry = runLog.pendingTools.splice(matchIdx, 1)[0];
+                    if (suffix) {
+                        entry.li.textContent = joinPrefix(entry.prefix, entry.label + suffix);
+                    }
+                } else if (d.toolName || suffix) {
+                    runLog.toolCallCount += 1;
+                    var prefix = currentStepPrefix(runLog, d);
+                    var label = (d.toolName || 'tool') + suffix;
+                    appendStepRow(runLog, 'tool', joinPrefix(prefix, label));
+                }
+                updateSummary(runLog, false);
+            }));
             es.addEventListener('token', onJson(function (d) {
                 if (!answered) {
                     workStep('Writing the answer', null);
+                    foldStepLog(runLog);
                 } else if (work) {
                     work.beat();
                 }
                 answered = true;
-                if (live) {
+                if (live && d && typeof d.content === 'string') {
                     if (window.OconecoMarkdown) { window.OconecoMarkdown.stream(live, d.content); } else { live.textContent += d.content; }
                 }
             }));
             es.addEventListener('error', onJson(function (d) {
-                if (d && d.message) { addNote('The answer failed: ' + d.message); }
+                if (d && d.message) {
+                    updateStepContext(runLog, d);
+                    runLog.activeWaitRow = null;
+                    runLog.errorCount += 1;
+                    var prefix = currentStepPrefix(runLog, d);
+                    appendStepRow(runLog, 'error', joinPrefix(prefix, 'Error: ' + String(d.message).trim()));
+                    updateSummary(runLog, false);
+                    addNote('The answer failed: ' + d.message);
+                }
             }));
             es.addEventListener('done', onJson(function (d) {
                 closeStream();
                 workEnd();
                 setBusy(false);
+                if (d && typeof d.stepCount === 'number' && isFinite(d.stepCount) && d.stepCount > runLog.highestStep) {
+                    runLog.highestStep = d.stepCount;
+                }
+                finalizeStepLog(runLog, d && d.status === 'ERROR');
                 if (d && d.answeredAtCap) { addNote('Stopped searching at the step limit and answered from what was found.'); }
                 if (!answered && d && d.status !== 'ERROR' && live && live.textContent === '') { addNote('No answer came back.'); }
                 if (live) { live.removeAttribute('data-ask-live'); }
@@ -245,13 +609,15 @@
             }));
             // A bare 'error' (no data) is a dropped connection; EventSource would reconnect forever.
             es.onerror = function () {
+                if (!root.isConnected) { cleanup(); return; }
                 if (source === es && es.readyState === 2) {
                     closeStream();
                     workEnd();
                     setBusy(false);
+                    finalizeStepLog(runLog, true);
                     if (live) { live.removeAttribute('data-ask-live'); }
                     finishAnswer();
-                    addNote('The connection dropped. Send a follow-up to try again.');
+                    addNote(NETWORK_ERROR_TEXT);
                 }
             };
         }
