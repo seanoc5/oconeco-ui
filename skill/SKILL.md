@@ -35,7 +35,7 @@ OconEco UI — top rules most often broken in templates (do not copy legacy mark
 - UI-TBL-09, UI-TBL-17: Dates use compact helpers (`Cell.agoCompact` / `dateCompact` / `dateStacked`: `3 h`, `10-03`) with full timestamp in hover — never `"3 hours ago"` in templates.
 - UI-TBL-27, UI-TBL-33, UI-TBL-45: Use `oconeco/table` (no raw `<table>`); one-line `truncate` rows; plain `tabular-nums` counts and `oconeco/entity-icons` (no bordered `.badge` boxes on counts/types).
 - UI-DET-07, UI-TBL-63: Every button is `oconeco/button`; never repeat solid `btn-primary` per table row.
-- UI-FRS-03, UI-FRS-12: Never use `hx-confirm` (use soft delete + Undo or shared `<dialog>`); two-state values are one clickable `<button aria-pressed>` state pill.
+- UI-FRS-03, UI-FRS-12: Never use `hx-confirm`/`confirm()`/`alert()` (use Undo or `oconeco/confirm-dialog`); two-state values are one `<button aria-pressed>` state pill.
 - UI-KEY-01, UI-TPL-07, UI-TBL-23: Register shortcuts in `keymap.js` (no raw `keydown`), init JS in `htmx.onLoad` (no inline `<script>`/CDN), and store view/panel prefs server-side (no `localStorage`).
 - UI-DET-15: Put `whitespace-pre*` on the text leaf, never on a container element with child tags.
 - UI-TBL-10, UI-TBL-64: Leave absent/unanalyzed table cells genuinely blank (no `—`, `--`, or `not analyzed` filler); render Owner as a human/bot/shared glyph with details in hover.
@@ -53,7 +53,7 @@ Load the oconeco-web-ui skill before writing markup.
   to disable viewport-fit; never resize panel width directly: **every page across every app with a right-hand
   "supporting cards" rail layout must use `oconeco/split :: handle(id, defaultPct)`** between columns at `lg`+, saved in
   `PanelState.widthPct`; load `oconeco/js/panel.js` and `oconeco/js/split.js`), `oconeco/empty`,
-  `oconeco/button`, `oconeco/composer`, `oconeco/hover-card`, `oconeco/view-prefs-toolbar`,
+  `oconeco/button`, `oconeco/confirm-dialog`, `oconeco/composer`, `oconeco/hover-card`, `oconeco/view-prefs-toolbar`,
   `oconeco/entity-icons`, `oconeco/taxonomy`, `oconeco/display-mode`, plus `keymap.js`, the omnibar
   (`command-palette.js`) and the toasts. See `docs/oconeco-ui-lib.md`.
 - **corpusminder** is still the prototype: a new shared piece is built and proven there,
@@ -204,8 +204,9 @@ Load the oconeco-web-ui skill before writing markup.
   it, so the row's other cells stay put), with an `aria-live` status or an `HX-Trigger`
   toast. A reversible flip runs at once and the toast offers Undo.
 - Confirm only for a **destructive** flip (disabling a key that is in use, turning off
-  something other users rely on): open the app's shared native `<dialog>` confirm first,
-  never `hx-confirm`. Enabling is never destructive.
+  something other users rely on): use the shared `oconeco/confirm-dialog` (`confirm-dialog.js`
+  with `data-oconeco-confirm="<specific object and consequence>"`), never `hx-confirm`,
+  `confirm()`, or `alert()`. Enabling is never destructive.
 - Keyboard: Tab to it, Space or Enter flips it; no registry entry unless the row already
   has one.
 - Three or more states are not a pill toggle: use a menu or a select.
@@ -423,9 +424,10 @@ reference pages):
   instead) or anything outward-facing.
   It is its own small table; never drive undo from a whole-row audit/trigger
   history table (corpusminder's `searchable_entity_change_history` stays admin-only).
-- **Deletes are soft** where the entity allows it. No `hx-confirm` dialogs; use undo
-  instead. Confirm (shared native `<dialog>`) only irreversible or outward-facing actions (hard purge,
-  sending email, publishing) and restarting or redeploying an app (#381).
+- **Deletes are soft** where the entity allows it. Never use `hx-confirm`, `confirm()`, or
+  `alert()`; use undo for reversible actions, or `oconeco/confirm-dialog` (`data-oconeco-confirm`)
+  for irreversible or outward-facing actions (hard purge, sending email, publishing) and for
+  restarting or redeploying an app (#381).
 
 ## Keyboard
 
