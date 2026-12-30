@@ -419,6 +419,8 @@
         if (tablist) {
             syncTabClasses(tablist, null);
             syncRovingTabindex(tablist, null);
+            // Hide the previously selected button tab's panel (#369).
+            syncPanels(tablist, null);
         }
 
         var urlSource = (nav.hasAttribute('data-tab-param') || !tablist) ? nav : tablist;
@@ -482,6 +484,8 @@
             syncNavClasses(nav, urlLink);
             syncTabClasses(tablist, null);
             syncRovingTabindex(tablist, null);
+            // No button tab is current any more, so none of their panels may stay visible (#369).
+            syncPanels(tablist, null);
             return;
         }
         // URL key absent or matches neither half: preserve current highlight (at most one active)
