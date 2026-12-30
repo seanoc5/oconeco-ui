@@ -73,7 +73,7 @@ test('twenty quiet seconds turn the line into the stall message; the next event 
   await openAsk(page, testInfo);
   await emit(page, 'status', { message: 'Searching your corpora' });
   await page.clock.runFor(34000);
-  await expect(page.locator('#ask-working .oc-working__line')).toHaveText(/^still waiting on the model, (33|34|35) s$/);
+  await expect(page.locator('#ask-working .oc-working__line')).toHaveText(/^Searching your corpora · still waiting on the model, (33|34|35) s$/);
   await expect(page.locator('#ask-working')).toHaveAttribute('data-stalled', '');
   await emit(page, 'token', { content: 'x' });
   await expect(page.locator('#ask-working')).not.toHaveAttribute('data-stalled', /.*/);
