@@ -273,9 +273,9 @@ Load the oconeco-web-ui skill before writing markup.
   (`oconeco/visibility :: glyph`), not a word: private = lock in `--vis-private` (purple), public =
   globe in plain ink; narrow "Vis" column; the word stays in `aria-label` and sr-only text; display
   only (decided 2026-12-07, #166). The label is in a hover card, never `title=` (changed 2026-12-09).
-- **Word clouds** (chip view): three sizes by rank, 12/15/19 px (`tiers`), and inside each tier muted /
-  regular / semibold by rank; muted means `--ink-muted`, never 50% opacity; tooltip `text (count)`;
-  the full `view: 'cloud'` keeps the continuous scale (decided 2026-12-07, #168).
+- **Word clouds** (chip view): three sizes by rank, 12/15/19 px, set by CSS classes
+  (`oc-cloud-sm/-md/-lg`), no weight or ink steps inside a size; tooltip `text (count)`;
+  the full `view: 'cloud'` keeps the continuous scale; the old `tiers` option is removed (decided 2026-12-07, #168; simplified #395).
 - Fact/metadata grids: labels in a ~20% left column on `bg-band`, semibold; values in ink.
   Long text fields: label above, text fills the width, plain ink on surface, matches
   highlighted. Main/rail about 2/3 : 1/3 on `lg`+, stacked below.

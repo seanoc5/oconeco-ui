@@ -377,15 +377,14 @@ A page that lists what is switched on for an owner, lets you add one from a long
 
 ### Word cloud sizing (decided 2026-12-07, oconeco-ui#168)
 
-Word size must visibly follow occurrence count, in compact cards too. Corpusminder's forum Words card passed a 12 to 16 px range and every word looked the same. Compact chip lists therefore use tiers, not a continuous scale.
+Word size must visibly follow occurrence count, in compact cards too. Corpusminder's forum Words card passed a 12 to 16 px range and every word looked the same. Compact chip lists therefore use three sizes, not a continuous scale (simplified 2026-12-29, oconeco-ui#395: the nine looks inside the sizes are gone).
 
 - **Tiers by rank:** words are ranked by count and split into thirds by rank (equal numbers of words per tier), never by count value: counts are heavily skewed, so value thirds would put almost every word in the bottom tier. Words with equal counts share a tier.
-- **Three sizes:** one font size per tier, default 12, 15 and 19 px (`tiers: [12, 15, 19]`). The smallest stays at 12 px, a readable floor.
-- **Three emphasis steps:** inside each tier, split again by rank: bottom third in muted ink (`--ink-muted`), middle third regular, top third semibold (600). So 9 or more words show 9 distinct looks in rank order; fewer than 3 words still render.
-- **Muted ink, not opacity:** 50% opacity fails the 4.5:1 text contrast rule on the themes; `--ink-muted` is checked per theme.
-- **Scope:** tiers are the default for `view: 'chips'`; a caller opts out with `tiers: false` (continuous scale, 12 to 26 px). The full-size `view: 'cloud'` keeps the continuous square-root scale (11 to 33 px, top quarter semibold).
+- **Three sizes, in CSS:** `oc-cloud-sm`, `-md` and `-lg` are 12, 15 and 19 px. The smallest stays at 12 px, a readable floor. The script sets a class, never an inline font size. Fewer than 3 words still render; if all counts are equal, every word gets the largest size.
+- **No weight or ink steps inside a size:** every chip is regular weight in the theme accent (the old muted / regular / semibold split gave nine looks readers could not tell apart). Muted ink is never done with opacity: 50% opacity fails the 4.5:1 text contrast rule.
+- **Scope:** `view: 'chips'` always uses the three sizes; the `tiers` option was removed (#395) and is ignored if passed. The full-size `view: 'cloud'` keeps the continuous square-root scale (11 to 33 px, top quarter semibold).
 - **Counts:** the tooltip always reads `text (count)`. `showCount: true` adds a small muted count after each chip, for cards where the number matters.
-- **Contrast:** words keep the theme accent (`--oc-cloud-fill`), the count and the bottom step use `--ink-muted`; both must stay at 4.5:1 on every theme.
+- **Contrast:** words keep the theme accent (`--oc-cloud-fill`), the count uses `--ink-muted`; both must stay at 4.5:1 on every theme.
 - **Item separation:** multi-word concepts must read as separate items, never one sentence. Both `view: 'chips'` and `view: 'cloud'` draw each item as a bordered pill (`--surface` on a faint `--page` well by default, or `chipStyle: 'tinted'` for tinted pills on a `--surface` card).
 
 ### Also standard
