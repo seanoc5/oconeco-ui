@@ -16,15 +16,20 @@ import org.springframework.web.util.UriComponentsBuilder
  * app's own job (its own user/session type, its own persistence) either way; this function's only
  * input is the result, fetched at most once, only once this is confirmed to be a fresh load.
  *
- * **Fresh load only.** A request carrying *any* of [tableParams] -- this table's own page/size/
- * sort/filter query parameters, exactly as its controller binds them -- is an existing,
- * already-stated view: it renders from its own parameters plus app defaults, and saved prefs are
- * never gap-filled into it (checking the *name's presence* on the raw request, not a bound
- * value, is what lets this tell "no `size` param at all" apart from "`size` sent with the same
- * value as the default"). A request with none of them (a menu link, a bookmark, a new tab) is
- * fresh and gets redirected once onto the saved values, written as ordinary query params, so the
- * URL always shows the real state and a reload is stable. An HTMX partial request (`HX-Request`
- * set, not boosted) is never treated as fresh, even if it happens to carry none of [tableParams].
+ * **Query state vs presentation state (issue #342, amends UI-TBL-24).** A request carrying *any* of
+ * [tableParams] is an existing, already-stated view: its *query state* (sort, filters, search,
+ * page, search engines, filter-panel flag) comes only from its own URL and app defaults, never
+ * from saved prefs, so two tabs stay independent. Its *presentation state* (`size`, `cols` with
+ * their order) is still filled from saved prefs when the URL does not carry that parameter
+ * itself (checking the *name's presence* on the raw request, not a bound value, so `size` sent
+ * with the default value counts as explicit, and `cols=_default` counts as explicit). A request
+ * with none of [tableParams] (a menu link, a bookmark, a new tab) is fresh and gets every saved
+ * value. Either way the redirect is written as ordinary query params, so the URL shows the real
+ * state and a reload is stable. The incoming query string is kept verbatim (repeated names,
+ * encoded values, app params outside [tableParams]); only the missing saved params are appended,
+ * so the redirected URL carries every presentation param that can be applied and does not
+ * redirect again. An HTMX partial request (`HX-Request` set, not boosted) is never redirected.
+ * Density is not a saved field yet, so it is not handled here.
  *
  * **Saved values are untrusted input.** A saved `sortBy` outside [allowedSortFields] or a
  * `pageSize` outside [pageSizeOptions] is dropped silently (`debug` log) rather than redirecting
@@ -51,13 +56,17 @@ object ViewPrefsDefaults {
         logSubjectId: Any? = null,
     ): String? {
         if (request.getHeader("HX-Request") == "true" && request.getHeader("HX-Boosted") != "true") return null
-        if (tableParams.any { request.getParameter(it) != null }) return null
+        val fresh = tableParams.none { request.getParameter(it) != null }
+        val hasSize = request.getParameter("size") != null
+        val hasCols = request.getParameter("cols") != null
+        // Nothing left to fill: skip the saved-prefs read entirely.
+        if (!fresh && hasSize && hasCols) return null
         val resolvedPrefs = prefs() ?: return null
 
         val builder = UriComponentsBuilder.fromPath(baseUrl)
         var applied = false
 
-        if (resolvedPrefs.pageSize != null) {
+        if (!hasSize && resolvedPrefs.pageSize != null) {
             if (resolvedPrefs.pageSize in pageSizeOptions) {
                 builder.queryParam("size", resolvedPrefs.pageSize)
                 applied = true
@@ -65,7 +74,7 @@ object ViewPrefsDefaults {
                 log.debug("Ignoring saved pageSize outside allowed options: viewKey={}, pageSize={}", viewKey, resolvedPrefs.pageSize)
             }
         }
-        if (resolvedPrefs.sortBy != null) {
+        if (fresh && resolvedPrefs.sortBy != null) {
             if (resolvedPrefs.sortBy in allowedSortFields) {
                 val dir = if (resolvedPrefs.sortDir.equals("asc", ignoreCase = true)) "asc" else "desc"
                 builder.queryParam("sort", TableModelBuilder.encodeQueryValue("${resolvedPrefs.sortBy},$dir"))
@@ -74,11 +83,11 @@ object ViewPrefsDefaults {
                 log.debug("Ignoring saved sortBy not in allowedSortFields: viewKey={}, sortBy={}", viewKey, resolvedPrefs.sortBy)
             }
         }
-        if (resolvedPrefs.filterPanelOpen == true) {
+        if (fresh && resolvedPrefs.filterPanelOpen == true) {
             builder.queryParam(filtersOpenParam, true)
             applied = true
         }
-        if (resolvedPrefs.columns != null) {
+        if (!hasCols && resolvedPrefs.columns != null) {
             val filtered = resolvedPrefs.columns!!.filter { it in allowedColumnKeys }
             if (allowedColumnKeys.isNotEmpty() && filtered.size == resolvedPrefs.columns!!.size) {
                 builder.queryParam("cols", TableModelBuilder.encodeQueryValue(filtered.joinToString(",")))
@@ -87,7 +96,7 @@ object ViewPrefsDefaults {
                 log.debug("Ignoring saved columns not all in allowedColumnKeys: viewKey={}, columns={}", viewKey, resolvedPrefs.columns)
             }
         }
-        if (resolvedPrefs.searchEngines != null) {
+        if (fresh && resolvedPrefs.searchEngines != null) {
             val engines = resolvedPrefs.searchEngines!!
             if (engines.isNotEmpty() && engines.all { it in allowedEngineKeys }) {
                 engines.forEach { builder.queryParam(engineParam, TableModelBuilder.encodeQueryValue(it)) }
@@ -99,6 +108,9 @@ object ViewPrefsDefaults {
 
         if (!applied) return null
         log.debug("Redirecting fresh load onto saved view prefs: viewKey={}, subjectId={}", viewKey, logSubjectId)
-        return "redirect:" + builder.build(true).toUriString()
+        val added = builder.build(true).query
+        val existing = request.queryString
+        val url = if (existing.isNullOrEmpty()) "$baseUrl?$added" else "$baseUrl?$existing&$added"
+        return "redirect:$url"
     }
 }
