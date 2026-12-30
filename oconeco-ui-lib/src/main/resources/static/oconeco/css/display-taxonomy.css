@@ -52,8 +52,8 @@
 [data-theme="high-contrast"],
 [data-theme="honey-gold"],
 [data-theme="paper"] {
-    --oc-origin-source: #1f5fa8;     /* blue   : agency-published */
-    --oc-origin-calculated: #7a3fb0; /* violet : OconEco-calculated */
+    --oc-origin-source: #1d5aa0;     /* blue   : agency-published */
+    --oc-origin-calculated: #763dab; /* violet : OconEco-calculated */
 }
 
 /* Dark hues. Four ways in: [data-theme="night"] (the shared dark theme in themes.css),

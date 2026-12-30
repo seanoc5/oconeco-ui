@@ -25,7 +25,7 @@ columns, page headers), never table cells or rows (ADR 0015 Option B).
 - **Not colour-only.** The dashed border survives grayscale and is paired with an "Exploratory" chip.
   Origin always has a glyph (document vs calculator) and words next to its hue. The lock chip has words.
   In forced-colours mode the hue parts drop and shape and text remain.
-- **Hues avoid status colours.** Blue `#1f5fa8` and violet `#7a3fb0` (dark mode `#6aa9e8`, `#b98ae6`) stay clear
+- **Hues avoid status colours.** Blue `#1d5aa0` and violet `#763dab` (dark mode `#6aa9e8`, `#b98ae6`) stay clear
   of the greens, ambers and reds that mean ok/warn/bad, and clear of every app's menu family (green, blue,
   teal, slate). Blue and violet are close for some colour-blind viewers, which is why the glyph and words are mandatory.
   Measured against a white card, the light hues are 6.4:1 and 6.6:1; against fand-app's `fand-dark` card (`#17291e`)
