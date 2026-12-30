@@ -24,6 +24,8 @@ class AskPageFragmentTest {
         contextPath: String? = "/topics/7",
         contextLabel: String? = "Topic 7",
         turns: List<Map<String, String?>> = listOf(mapOf("question" to "What is a corpus?", "answer" to "A body of texts.")),
+        askScopeLabel: String? = null,
+        askScopeKind: String? = null,
     ): String =
         engine.process("test/ask-page-callers", setOf("page"), Context().apply {
             setVariable("sessionId", "abc-123")
@@ -31,6 +33,8 @@ class AskPageFragmentTest {
             setVariable("running", running)
             setVariable("contextPath", contextPath)
             setVariable("contextLabel", contextLabel)
+            if (askScopeLabel != null) setVariable("askScopeLabel", askScopeLabel)
+            if (askScopeKind != null) setVariable("askScopeKind", askScopeKind)
         }).replace(Regex("\\s+"), " ")
 
     @Test
@@ -79,5 +83,18 @@ class AskPageFragmentTest {
     @Test
     fun `a finished conversation has no live node`() {
         assertFalse(render(running = false).contains("data-ask-live"))
+    }
+
+    @Test
+    fun `renders optional scope badge for general LLM and forum expert modes`() {
+        assertFalse(render().contains("data-ask-page-scope"))
+        val general = render(askScopeLabel = "General LLM · no documents", askScopeKind = "general")
+        assertContains(general, "data-ask-page-scope")
+        assertContains(general, """data-ask-scope-kind="general"""")
+        assertContains(general, "General LLM · no documents")
+        val rag = render(askScopeLabel = "Forum expert · Zoning", askScopeKind = "rag")
+        assertContains(rag, "data-ask-page-scope")
+        assertContains(rag, """data-ask-scope-kind="rag"""")
+        assertContains(rag, "Forum expert · Zoning")
     }
 }

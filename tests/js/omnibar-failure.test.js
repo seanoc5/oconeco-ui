@@ -14,7 +14,7 @@ const src = fs.readFileSync(file, 'utf8');
 const m = src.match(/\/\/ BEGIN failure[^\n]*\n([\s\S]*?)\/\/ END failure/);
 assert.ok(m, 'BEGIN failure / END failure markers not found in command-palette.js');
 const ctx = {};
-vm.runInNewContext(m[1] + '\nthis.failureNotice = failureNotice; this.failureBeaconBody = failureBeaconBody; this.shouldReportFailure = shouldReportFailure; this.QUIET = BEACON_QUIET_MS; this.ENDPOINT = CLIENT_ERROR_ENDPOINT;', ctx);
+vm.runInNewContext(m[1] + '\nthis.failureNotice = failureNotice; this.failureBeaconBody = failureBeaconBody; this.shouldReportFailure = shouldReportFailure; this.isNetworkFetchError = isNetworkFetchError; this.askErrorText = askErrorText; this.QUIET = BEACON_QUIET_MS; this.ENDPOINT = CLIENT_ERROR_ENDPOINT;', ctx);
 
 test('a 401 gives the sign-in notice linking to /login', () => {
   const n = ctx.failureNotice(401);
@@ -42,4 +42,18 @@ test('the same endpoint+status inside the quiet window is reported once; later o
   assert.equal(ctx.shouldReportFailure(seen, '/api/nav/palette', 401, 1500), true, 'another endpoint');
   assert.equal(ctx.shouldReportFailure(seen, '/api/v1/query/omnibar', 500, 1500), true, 'another status');
   assert.equal(ctx.shouldReportFailure(seen, '/api/v1/query/omnibar', 401, 1000 + ctx.QUIET), true, 'window over');
+});
+
+test('browser fetch network errors become a plain reload hint instead of raw NetworkError text', () => {
+  const ff = new TypeError('NetworkError when attempting to fetch resource.');
+  const chrome = new TypeError('Failed to fetch');
+  const safari = new Error('Load failed');
+  for (const err of [ff, chrome, safari]) {
+    assert.equal(ctx.isNetworkFetchError(err), true, err.message);
+    assert.match(ctx.askErrorText(err), /reload the page/i);
+  }
+  const httpErr = Object.assign(new Error('Ask failed (500).'), { status: 500 });
+  assert.equal(ctx.isNetworkFetchError(httpErr), false);
+  assert.equal(ctx.askErrorText(httpErr), 'Ask failed (500).');
+  assert.equal(ctx.askErrorText(null), 'Ask is unavailable right now.');
 });

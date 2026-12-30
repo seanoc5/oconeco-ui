@@ -189,6 +189,12 @@
         resizeTimer = window.setTimeout(queueFit, 100);
     });
     document.addEventListener('oconeco:panel-toggle', queueFit);
+    // Other things that change the room a panel has (oconeco-ui#335): a tab becoming visible (its
+    // panels were measured at 0 while hidden), a frame/focus-mode change (a [data-focus-collapse]
+    // panel above folds or unfolds) and the site header pinning or unpinning.
+    ['oconeco:tab-show', 'oconeco:frame-change', 'oconeco:header-pin'].forEach(function (name) {
+        document.addEventListener(name, queueFit);
+    });
 
     function bindBody(body) {
         if (body.dataset.panelBound) return;
@@ -216,7 +222,12 @@
             var priorHeight = body.style.height;
             var pinned = priorHeight === '' && fitSection;
             if (pinned) body.style.height = before + 'px';
-            document.addEventListener('pointerup', function () {
+            function release() {
+                document.removeEventListener('pointerup', onUp);
+                document.removeEventListener('pointercancel', onCancel);
+            }
+            function onUp() {
+                release();
                 // A dragged height beats the automatic fit (oconeco-ui#194): measure it while the drag's
                 // own max-height is still on, and if the person moved it, drop the fit's cap for good.
                 if (fitSection && Math.abs(body.offsetHeight - before) > 2) {
@@ -234,7 +245,18 @@
                 if (changed) {
                     save({ panelId: section ? section.id : null, heightPx: Math.round(after) });
                 }
-            }, { once: true });
+            }
+            // pointercancel (touch cancel, Alt+Tab, window blur) is not a pointerup: give back the
+            // drag's transient max-height and pinned height and save nothing (oconeco-ui#335).
+            function onCancel() {
+                release();
+                body.style.maxHeight = priorMax;
+                // The browser's own resize already wrote the dragged height; give back the start value
+                // whether or not the fit had pinned it (empty or an explicit one).
+                body.style.height = priorHeight;
+            }
+            document.addEventListener('pointerup', onUp);
+            document.addEventListener('pointercancel', onCancel);
         });
     }
 

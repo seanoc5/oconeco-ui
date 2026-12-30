@@ -121,7 +121,7 @@ test('403 for this forum says so and offers All forums without switching silentl
 
   const forbidden = page.locator('[data-ask-forum-forbidden]');
   await expect(forbidden).toBeVisible();
-  await expect(forbidden.locator('.text-bad')).toContainText('Zoning');
+  await expect(forbidden.locator('.text-bad')).toContainText('You can’t ask in Zoning. You may need access to it, or a full account.');
   const retryBtn = forbidden.locator('[data-ask-retry-all-forums]');
   await expect(retryBtn).toHaveText('Ask all forums');
 
@@ -170,6 +170,7 @@ test('403 in full-page Ask mode falls back to the panel with scope and Ask all f
   await expect(page.locator('#omnibar-ask-scope [data-ask-scope-label]')).toHaveText('Zoning');
   const retryBtn = page.locator('[data-ask-retry-all-forums]');
   await expect(retryBtn).toBeVisible();
+  await expect(page.locator('[data-ask-forum-forbidden] .text-bad')).toContainText('You may need access to it, or a full account.');
   expect(log.creates).toHaveLength(1); // no silent switch
 
   await retryBtn.click();
@@ -181,6 +182,24 @@ test('403 in full-page Ask mode falls back to the panel with scope and Ask all f
   expect('forumId' in (log.creates[1].pageContext || {})).toBe(false);
 });
 
+test('limited account: forum 403 shows the combined message, then Ask all forums 403 shows the full-account message without another offer', async ({ page }, testInfo) => {
+  const log = await open(page, testInfo, {
+    forumId: '12',
+    forumName: 'Zoning',
+    onCreate: () => ({ status: 403, json: {} }),
+  });
+
+  await askViaCtrlJ(page, 'What is the zoning rule?');
+  await expect.poll(() => log.creates.length).toBe(1);
+  await expect(page.locator('[data-ask-forum-forbidden] .text-bad')).toContainText('You may need access to it, or a full account.');
+
+  await page.locator('[data-ask-retry-all-forums]').click();
+  await expect.poll(() => log.creates.length).toBe(2);
+  expect(log.creates[1].allForums).toBe(true);
+  await expect(page.locator('#omnibar-ask-panel [role="log"]')).toContainText('Sign in with a full account to ask questions.');
+  await expect(page.locator('[data-ask-retry-all-forums]')).toHaveCount(0);
+});
+
 test('403 without a forumId keeps the generic full-account message and does not offer Ask all forums', async ({ page }, testInfo) => {
   const log = await open(page, testInfo, {
     onCreate: () => ({ status: 403, json: {} }),
@@ -190,4 +209,40 @@ test('403 without a forumId keeps the generic full-account message and does not 
   await expect.poll(() => log.creates.length).toBe(1);
   await expect(page.locator('#omnibar-ask-panel [role="log"]')).toContainText('Sign in with a full account to ask questions.');
   await expect(page.locator('[data-ask-retry-all-forums]')).toHaveCount(0);
+});
+
+test('switching to General LLM (no docs) sends noTools=true, omits forumId, and shows Mode badge', async ({ page }, testInfo) => {
+  const log = await open(page, testInfo, { forumId: '12', forumName: 'Zoning' });
+  await page.keyboard.press('Control+J');
+  const input = page.locator('#command-palette-input');
+  await input.fill('What is a spline?');
+  await expect(page.locator('#command-palette-results [role="option"]')).toContainText('Ask: What is a spline?');
+  await page.locator('[data-ask-mode-switch="general"]').click();
+  await expect(page.locator('#command-palette-results [role="option"]')).toContainText('General LLM (no docs) — Ask: What is a spline?');
+  await input.press('Enter');
+
+  await expect.poll(() => log.creates.length).toBe(1);
+  expect(log.creates[0].noTools).toBe(true);
+  expect('forumId' in log.creates[0]).toBe(false);
+  expect('forumId' in (log.creates[0].pageContext || {})).toBe(false);
+  await expect(page.locator('#omnibar-ask-scope')).toContainText('Mode:');
+  await expect(page.locator('#omnibar-ask-scope [data-ask-scope-label]')).toHaveText('General LLM · no documents');
+});
+
+test('aborted Ask POST shows a plain reload hint instead of raw browser NetworkError text', async ({ page }, testInfo) => {
+  await page.route('**/api/**', async (route) => {
+    const req = route.request();
+    const p = new URL(req.url()).pathname;
+    if (p === '/api/nav/palette') {
+      return route.fulfill({ json: { entries: [] }, headers: { ETag: '"v1"' } });
+    }
+    if (p === '/api/agent/sessions' && req.method() === 'POST') {
+      return route.abort('failed');
+    }
+    return route.fulfill({ status: 204, body: '' });
+  });
+  await page.goto(fixtureUrl('omnibar.html', testInfo) + '&features=' + encodeURIComponent('search ask jump'));
+  await expect(page.locator('#command-palette-mode-chip')).not.toBeEmpty();
+  await askViaCtrlJ(page, 'Will this fail?');
+  await expect(page.locator('#omnibar-ask-panel [role="log"]')).toContainText('Connection interrupted or your session expired — reload the page and try again.');
 });

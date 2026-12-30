@@ -48,6 +48,7 @@
  * fill with dark text on it, or a highlight on a dark frame; never text on a light page.
  * Stripes, borders and hover fills are not text pairs; borders have their own gate (see "borders" above):
  * region line >= 3:1, hairline >= 1.5:1, band >= 1.15:1 and surface-2 >= 1.06:1 against the page/panel.
+ * Levels (issue #403): light themes keep page vs card >= 1.18:1, band vs card >= 1.40:1, band vs page >= 1.15:1.
  *
  * Editing: keep one `[data-theme="id"]` block per theme with all its own tokens, and put only
  * values several themes share in the grouped blocks at the top. Every theme must declare
@@ -162,7 +163,7 @@
   --label: #52585F;
   --accent-ink: #FFFFFF;
   --ok: #2F5E10;
-  --warn: #8A4A00;
+  --warn: #894900;
   --bad: #A61B1B;
   --ok-soft: #E3F1DA;
   --warn-soft: #FBEBD0;
@@ -172,18 +173,18 @@
   --owner-bot: #0B5D60;
   --owner-shared: #52585F;
   --type-webpage: #14598F;
-  --type-article: #1F6B5A;
+  --type-article: #1D6454;
   --type-pdf: #9C2A5E;
   --type-video: #4A3FB0;
-  --type-email: #7F5200;
+  --type-email: #7C5000;
   --type-github: #333D47;
-  --type-note: #6B5E00;
+  --type-note: #665A00;
   --type-other: #52585F;
   --type-document: #3D5A80;
-  --type-blog: #8A4B08;
-  --type-forum: #00677A;
-  --type-social: #B0301F;
-  --type-image: #1F6B2A;
+  --type-blog: #884A08;
+  --type-forum: #006275;
+  --type-social: #A62D1D;
+  --type-image: #1E6729;
   --type-data: #715500;
   --type-code: #6E2FA0;
   --kind-forum: #186267;
@@ -223,15 +224,15 @@
 
 /* ---- charcoal: corpusminder's default (supported) ------------------------------------------- */
 [data-theme="charcoal"] {
-  --page: #EDEDE8;
+  --page: #E4E4DF;
   --surface-2: #F6F6F2;
-  --band: #DCDCD4;
-  --line: #86867D;
-  --hairline: #C0C0B9;
-  --line-strong: #7A7A70;
-  --link: #0D5BA6;
-  --accent: #0D5BA6;
-  --accent-text: #0D5BA6;
+  --band: #D2D2CA;
+  --line: #7F7F77;
+  --hairline: #B4B4AE;
+  --line-strong: #7B7B73;
+  --link: #0C569E;
+  --accent: #0D5AA4;
+  --accent-text: #0D5AA4;
   --accent-soft: #DCE8F4;
   --row-hover: #F0F5FA;
   --row-selected: #CFDEED;
@@ -250,15 +251,15 @@
 
 /* ---- ledger-green: fand-app's default (supported) ------------------------------------------- */
 [data-theme="ledger-green"] {
-  --page: #EEF3E8;
+  --page: #E4E9DF;
   --surface-2: #F5F8F1;
-  --band: #D7E4CA;
-  --line: #7A8F6A;
-  --hairline: #BCC7B1;
-  --line-strong: #748A63;
-  --link: #2F6B12;
-  --accent: #2F6B12;
-  --accent-text: #2F6B12;
+  --band: #CDDAC1;
+  --line: #738764;
+  --hairline: #B1BBA6;
+  --line-strong: #708361;
+  --link: #2C6511;
+  --accent: #2E6912;
+  --accent-text: #2E6912;
   --accent-soft: #DCEACF;
   --row-hover: #F3F6F1;
   --row-selected: #D5E1D0;
@@ -280,12 +281,12 @@
 
 /* ---- public-record-blue: civicstrata's default (supported) ---------------------------------- */
 [data-theme="public-record-blue"] {
-  --page: #ECF1F6;
+  --page: #E3E7EC;
   --surface-2: #F4F7FB;
-  --band: #D3E0EC;
-  --line: #768AA1;
-  --hairline: #B9C4D1;
-  --line-strong: #6C819A;
+  --band: #CAD6E1;
+  --line: #708298;
+  --hairline: #AEB8C4;
+  --line-strong: #6D7E93;
   --link: #0057A3;
   --accent: #0057A3;
   --accent-text: #0057A3;
@@ -307,15 +308,15 @@
 
 /* ---- federal-teal: SAMlytics' default (supported) ------------------------------------------- */
 [data-theme="federal-teal"] {
-  --page: #EBF3F3;
+  --page: #E2E9E9;
   --surface-2: #F3F8F8;
-  --band: #CFE4E4;
-  --line: #708F8F;
-  --hairline: #B5C7C7;
-  --line-strong: #6A8A8A;
-  --link: #1A6B6C;
-  --accent: #1A6B6C;
-  --accent-text: #1A6B6C;
+  --band: #C6DADA;
+  --line: #698686;
+  --hairline: #AABBBB;
+  --line-strong: #668282;
+  --link: #186263;
+  --accent: #196667;
+  --accent-text: #196667;
   --accent-soft: #D3E9E9;
   --row-hover: #F1F6F6;
   --row-selected: #D1E1E2;
@@ -336,12 +337,12 @@
    No card on the options page (the app's colour was decided in words, app-palettes.md): dark
    slate menu, faint indigo-tinted content, indigo accent. Swap values here if Sean picks others. */
 [data-theme="slate-indigo"] {
-  --page: #EEEFF6;
+  --page: #E4E5EC;
   --surface-2: #F6F7FB;
-  --band: #DADDEB;
-  --line: #7F86A4;
-  --hairline: #BEC1D2;
-  --line-strong: #747C9C;
+  --band: #D0D3E0;
+  --line: #777E9A;
+  --hairline: #B3B5C5;
+  --line-strong: #737A95;
   --link: #4338CA;
   --accent: #4338CA;
   --accent-text: #4338CA;
@@ -547,12 +548,12 @@
    Mid-tone gold menu and header (one frame) with deep navy text. Gold is the fill, navy is the
    text, so it stays gold and passes contrast; darkening gold for white text turns it brown. */
 [data-theme="honey-gold"] {
-  --page: #F7F2E7;
+  --page: #EDE8DE;
   --surface-2: #FAF7EF;
-  --band: #F0E0BA;
-  --line: #9D875B;
-  --hairline: #D0C3AA;
-  --line-strong: #9C8559;
+  --band: #E5D6B2;
+  --line: #947F56;
+  --hairline: #C4B7A0;
+  --line-strong: #907B53;
   --link: #0B4C8C;
   --accent: #0C2340;
   --accent-text: #0C2340;
@@ -575,13 +576,13 @@
 
 /* ---- paper: light menu, quiet bands (EXPERIMENTAL; card C2) ---------------------------------- */
 [data-theme="paper"] {
-  --page: #F7F5EF;
+  --page: #EDEBE5;
   --surface-2: #F9F7F2;
-  --band: #E6E3DA;
-  --line: #8F8B7E;
-  --hairline: #CAC7BE;
-  --line-strong: #8A8679;
-  --link: #1F5FA8;
+  --band: #DCD9D0;
+  --line: #878377;
+  --hairline: #BEBBB3;
+  --line-strong: #837F73;
+  --link: #1E5BA1;
   --accent: #2A2A26;
   --accent-text: #2A2A26;
   --accent-soft: #EEEBE2;

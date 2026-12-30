@@ -170,8 +170,10 @@
         var f = e.target;
         if (f && f.type === 'radio' && rep(f).hasAttribute('data-form-invalid')) validateField(f);
     });
-    // Capture phase: stopping here keeps the submit away from htmx's listener on the form as well.
-    document.addEventListener('submit', function (e) {
+    // Capture phase on window, which runs before every document-level capture listener whatever the script load
+    // order: an invalid submit is stopped before confirm-dialog.js (oconeco-ui#263) can ask "are you sure?" about a
+    // form that is not going to be sent, and before htmx sees it.
+    window.addEventListener('submit', function (e) {
         var form = e.target;
         if (!form.matches || !form.matches(FORM)) return;
         if (!validateForm(form)) { e.preventDefault(); e.stopPropagation(); }

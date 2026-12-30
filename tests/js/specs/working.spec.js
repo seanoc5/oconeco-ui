@@ -55,11 +55,11 @@ test('no event for 20 s says so, seconds counting since the last event; an event
   await expect(page.locator('#w1')).not.toHaveAttribute('data-stalled', /.*/);
   await page.clock.runFor(2000); // 21 s
   await expect(page.locator('#w1')).toHaveAttribute('data-stalled', '');
-  await expect(page.locator('#w1 .oc-working__line')).toHaveText('still waiting on the model, 21 s');
+  await expect(page.locator('#w1 .oc-working__line')).toHaveText('Writing the answer · still waiting on the model, 21 s');
   await page.clock.runFor(13000); // 34 s
-  await expect(page.locator('#w1 .oc-working__line')).toHaveText('still waiting on the model, 34 s');
+  await expect(page.locator('#w1 .oc-working__line')).toHaveText('Writing the answer · still waiting on the model, 34 s');
   // the announced region does not change while the seconds count
-  await expect(page.locator('#w1 [data-working-step]')).toHaveText('still waiting on the model');
+  await expect(page.locator('#w1 [data-working-step]')).toHaveText('Writing the answer · still waiting on the model');
   await page.evaluate(() => w.beat());
   await expect(page.locator('#w1')).not.toHaveAttribute('data-stalled', /.*/);
   await expect(page.locator('#w1 .oc-working__line')).toHaveText('Writing the answer');
@@ -154,4 +154,27 @@ test('build() makes the same DOM the Thymeleaf fragment renders', async ({ page 
     return { fragment: sig(document.getElementById('w1')), built: sig(document.getElementById('w2')) };
   });
   expect(shape.built).toEqual(shape.fragment);
+});
+
+test('a stalled line keeps the step and its n of N once; with no step it reads as before', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  await page.evaluate(() => w.start('Reading 6 documents', { n: 3, of: 8 }));
+  await page.clock.runFor(21000);
+  await expect(page.locator('#w1 .oc-working__line')).toHaveText('Reading 6 documents · still waiting on the model (3 of 8), 21 s');
+  await expect(page.locator('#w1 [role="status"]')).not.toContainText(/\d+ s/);
+  await page.evaluate(() => w.step('', null));
+  await page.clock.runFor(21000);
+  await expect(page.locator('#w1 .oc-working__line')).toHaveText('still waiting on the model, 21 s');
+});
+
+test('a long stalled step wraps at 375 px instead of overflowing', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await open(page, testInfo);
+  await page.evaluate(() => w.start('Reading a very long list of documents from every corpus you can see', { n: 3, of: 8 }));
+  await page.clock.runFor(21000);
+  const fits = await page.evaluate(() => {
+    const r = document.getElementById('w1');
+    return r.scrollWidth <= r.clientWidth && document.documentElement.scrollWidth <= document.documentElement.clientWidth;
+  });
+  expect(fits).toBe(true);
 });

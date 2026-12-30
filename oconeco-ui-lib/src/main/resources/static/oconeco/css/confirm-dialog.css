@@ -1,0 +1,200 @@
+/* Irreversible-action confirmation dialog (oconeco-ui#263, Gap G4, UI-FRS-03):
+ * Styles for templates/oconeco/confirm-dialog.html and js/confirm-dialog.js.
+ *
+ * Uses OconEco theme tokens (--surface, --surface-2, --band, --line, --hairline, --ink,
+ * --ink-muted, --bad, --accent, --accent-ink) with safe fallbacks so both OconEco-themed apps
+ * and standalone/daisyUI/Bootstrap apps render with >= 3:1 region borders, >= 7:1 body text,
+ * >= 4.5:1 button contrast (including in dark theme `night` where `--surface` on `--bad` keeps
+ * >= 7:1), and 100dvh mobile safety with internal scrolling.
+ */
+.oc-confirm-dialog {
+  --_surface: var(--surface, oklch(var(--b1, 1 0 0)));
+  --_surface-2: var(--surface-2, var(--_surface));
+  --_band: var(--band, var(--_surface-2));
+  --_ink: var(--ink, oklch(var(--bc, 0.2 0 0)));
+  --_muted: var(--ink-muted, color-mix(in srgb, var(--_ink) 68%, transparent));
+  --_line: var(--line, color-mix(in srgb, var(--_ink) 45%, transparent));
+  --_hairline: var(--hairline, var(--_line));
+  --_bad: var(--bad, #a61b1b);
+  --_accent: var(--accent, #0d5ba6);
+  --_accent-ink: var(--accent-ink, #ffffff);
+
+  margin: auto;
+  padding: 0;
+  width: min(30rem, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
+  border: 1px solid var(--_line);
+  border-radius: 0.5rem;
+  background: var(--_surface);
+  color: var(--_ink);
+  box-shadow: 0 14px 36px rgb(0 0 0 / 0.28);
+  font-family: inherit;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  box-sizing: border-box;
+}
+
+.oc-confirm-dialog:not([open]) {
+  display: none;
+}
+
+.oc-confirm-dialog::backdrop {
+  background: rgb(0 0 0 / 0.42);
+  backdrop-filter: blur(1px);
+}
+
+.oc-confirm-dialog__shell {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+}
+
+.oc-confirm-dialog__header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: var(--_band);
+  border-bottom: 1px solid var(--_line);
+}
+
+.oc-confirm-dialog__icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--_bad);
+}
+
+.oc-confirm-dialog__icon[hidden] {
+  display: none;
+}
+
+.oc-confirm-dialog__icon svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.oc-confirm-dialog__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--_ink);
+  overflow-wrap: anywhere;
+}
+
+.oc-confirm-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.875rem 1rem;
+  background: var(--_surface);
+  color: var(--_ink);
+}
+
+.oc-confirm-dialog__message {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--_ink);
+  overflow-wrap: anywhere;
+}
+
+.oc-confirm-dialog__detail {
+  margin: 0.5rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--_muted);
+  overflow-wrap: anywhere;
+}
+
+.oc-confirm-dialog__detail[hidden] {
+  display: none;
+}
+
+.oc-confirm-dialog__actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: var(--_surface-2);
+  border-top: 1px solid var(--_hairline);
+}
+
+.oc-confirm-dialog__cancel-slot,
+.oc-confirm-dialog__confirm-slot {
+  display: inline-flex;
+}
+
+/* Zero-specificity fallbacks for oconeco/button classes (.btn-secondary, .btn-danger, .btn-primary)
+ * so apps with their own button styles win, while standalone pages and fixtures get accessible,
+ * theme-token-backed buttons in every light and dark theme (--surface on --bad is >= 7:1 in all
+ * 9 themes, including night where --bad is #FF8A80 and --surface is #171B21). */
+:where(.oc-confirm-dialog .btn-secondary, .oc-confirm-dialog .btn-danger, .oc-confirm-dialog .btn-primary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.375rem;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+:where(.oc-confirm-dialog .btn-secondary) {
+  background: var(--_surface);
+  color: var(--_ink);
+  border: 1px solid var(--_line);
+}
+
+:where(.oc-confirm-dialog .btn-secondary:hover) {
+  background: var(--_band);
+}
+
+:where(.oc-confirm-dialog .btn-danger) {
+  background: var(--_bad);
+  color: var(--_surface);
+  border: 1px solid var(--_bad);
+}
+
+:where(.oc-confirm-dialog .btn-danger:hover) {
+  filter: brightness(0.92);
+}
+
+:where(.oc-confirm-dialog .btn-primary) {
+  background: var(--_accent);
+  color: var(--_accent-ink);
+  border: 1px solid var(--_accent);
+}
+
+:where(.oc-confirm-dialog .btn-primary:hover) {
+  filter: brightness(0.92);
+}
+
+.oc-confirm-dialog__cancel:focus-visible,
+.oc-confirm-dialog__confirm:focus-visible {
+  outline: 2px solid var(--_accent);
+  outline-offset: 2px;
+}
+
+/* Mobile touch-target rule (policy P1 rule 5): >= 44x44px hit area on coarse pointers. */
+@media (pointer: coarse) {
+  .oc-confirm-dialog__cancel,
+  .oc-confirm-dialog__confirm {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    padding-inline: 0.875rem;
+  }
+}

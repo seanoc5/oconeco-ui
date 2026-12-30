@@ -14,9 +14,9 @@ import { readFileSync } from "node:fs";
 const t = (n) => readFileSync(new URL(`../../oconeco-ui-lib/src/main/resources/templates/oconeco/${n}.html`, import.meta.url), "utf8");
 
 test("table body cells use full ink", () => {
-  const cell = t("table").split("\n").find((l) => l.includes("th:class=\"'px-3 py-1 text-sm "));
+  const cell = t("table").split("\n").find((l) => l.includes("th:class=\"'px-3 py-[var(--cell-py,4px)] text-[length:var(--table-fs,"));
   assert.ok(cell, "table.html body-cell class line not found");
-  assert.match(cell, /text-sm text-ink /, cell);
+  assert.match(cell, /text-\[length:var\(--table-fs,[^\s]*\)\] leading-\[[^\s]*\] text-ink /, cell);
   assert.doesNotMatch(cell, /ink-muted/, cell);
 });
 
@@ -58,7 +58,7 @@ test("table column headers stay small semibold label colour", () => {
 });
 
 test("no opacity dimming on cell or title class lists", () => {
-  const cell = t("table").split("\n").find((l) => l.includes("th:class=\"'px-3 py-1 text-sm "));
+  const cell = t("table").split("\n").find((l) => l.includes("th:class=\"'px-3 py-[var(--cell-py,4px)] text-[length:var(--table-fs,"));
   assert.doesNotMatch(cell, /opacity-/, cell);
   for (const l of t("panel").split("\n").filter((x) => /<h[2-6] th:(case|id)/.test(x))) assert.doesNotMatch(l, /opacity-/, l);
 });

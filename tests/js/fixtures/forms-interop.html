@@ -1,0 +1,33 @@
+<!doctype html>
+<html data-theme="charcoal"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>forms interop fixture</title>
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/field.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/components.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/forms.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/htmx-resilience.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/confirm-dialog.css">
+<script src="load.js" data-widgets="htmx-resilience,confirm-dialog,form-validate,dirty-guard,save-status"></script>
+</head><body>
+<!-- Everything a real layout loads together: components.css inputs, resilience error card, confirm dialog, forms kit. -->
+<div id="panel" hx-get="/panel-fail" hx-trigger="load" hx-swap="innerHTML">panel</div>
+<form id="f" action="/submit" method="post" data-form-validate data-dirty-guard>
+  <div class="ui-form-summary" data-form-summary hidden tabindex="-1">
+    <p class="ui-form-summary-title" data-form-summary-title></p><ul data-form-summary-list></ul>
+  </div>
+  <div class="ui-form-grid">
+    <div id="f-title" class="ui-field" data-autosave>
+      <label for="title" class="ui-label">Title</label>
+      <input id="title" name="title" value="x" class="ui-input ui-control" required hx-patch="/save-fail" hx-trigger="change" hx-target="#f-title" hx-swap="outerHTML">
+      <span class="ui-save-status" data-save-status data-state="idle" role="status" aria-live="polite"></span>
+    </div>
+    <div class="ui-field">
+      <label for="name" class="ui-label">Name</label>
+      <input id="name" name="name" class="ui-input ui-control" required>
+    </div>
+  </div>
+  <button id="go" type="submit" data-oconeco-confirm="Submit this form for good?" data-oconeco-confirm-ok="Submit">Save</button>
+</form>
+<a id="boosted" href="forms-away.html" hx-boost="true">Boosted leave</a>
+</body></html>
