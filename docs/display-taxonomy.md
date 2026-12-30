@@ -25,12 +25,12 @@ columns, page headers), never table cells or rows (ADR 0015 Option B).
 - **Not colour-only.** The dashed border survives grayscale and is paired with an "Exploratory" chip.
   Origin always has a glyph (document vs calculator) and words next to its hue. The lock chip has words.
   In forced-colours mode the hue parts drop and shape and text remain.
-- **Hues avoid status colours.** Blue `#1f5fa8` and violet `#7a3fb0` (dark mode `#6aa9e8`, `#b98ae6`) stay clear
+- **Hues avoid status colours.** Blue `#1d5aa0` and violet `#763dab` (dark mode `#6aa9e8`, `#b98ae6`) stay clear
   of the greens, ambers and reds that mean ok/warn/bad, and clear of every app's menu family (green, blue,
   teal, slate). Blue and violet are close for some colour-blind viewers, which is why the glyph and words are mandatory.
-  Measured against a white card, the light hues are 6.4:1 and 6.6:1; against fand-app's `fand-dark` card (`#17291e`)
+  Measured against a white card, the light hues are 6.9:1 and 6.9:1; against fand-app's `fand-dark` card (`#17291e`)
   the dark hues are 6.2:1 and 5.7:1. **Those numbers hold only when the matching hue set is in force** (see
-  "Dark hues" below): the light hues on `fand-dark` are 2.4:1 and 2.3:1. Ink on a chip tint is at least 8.7:1 on both fand-app themes.
+  "Dark hues" below): the light hues on `fand-dark` are 2.2:1 and 2.2:1. Ink on a chip tint is at least 8.7:1 on both fand-app themes.
 - **Dark mode with no `dark:` variants.** The new tokens are `--oc-origin-source`, `--oc-origin-calculated`,
   `--oc-origin-tint` and the optional `--oc-standing-border`. Everything else is read from the app's existing
   tokens, listed under "Token dependency".
@@ -171,7 +171,7 @@ example `<html data-theme="fand-dark" data-oc-scheme="dark">`, or copies the two
 [data-theme="fand-dark"] { --oc-origin-source: #6aa9e8; --oc-origin-calculated: #b98ae6; }
 ```
 
-Without that, `fand-dark` keeps the light hues at 2.4:1 and 2.3:1.
+Without that, `fand-dark` keeps the light hues at 2.2:1 and 2.2:1.
 
 **Nested containers.** Because custom properties inherit, every shared light theme (`charcoal`, `ledger-green`,
 `public-record-blue`, `federal-teal`, `slate-indigo`, `honey-gold`, `paper`) and `high-contrast` explicitly reset

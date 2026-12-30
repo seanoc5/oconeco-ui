@@ -855,10 +855,10 @@ Legacy pages still carry old markup beside migrated fragments, so workers editin
 
 | `--app` value | Light-theme `--accent` | Exact `gold_text` pattern |
 |---|---|---|
-| `shared-themes` (default; apps on `oconeco-ui-lib/themes.css`) | Dark >=4.5:1 ink on every light theme (`charcoal` `#0D5BA6`, `ledger-green` `#2F6B12`, `public-record-blue` `#0057A3`, `federal-teal` `#1A6B6C`, `slate-indigo` `#4338CA`, `high-contrast` `#0033CC`, `honey-gold` `#0C2340`, `paper` `#2A2A26`); gold `#F2B33D` only on dark `night` | Literal Tailwind `([a-z0-9-]+:)*text-(amber\|yellow)-[0-9]{2,3}(/[0-9]+)?` + inline `style` `color: #f59e0b\|#fbbf24\|#eab308\|#d97706\|#ca8a04\|#fcb806\|#feb603\|#f7a21b\|#e9a21f\|#e8961a\|#f2a51f\|#f2b33d\|#ffd500` or `var(--brand-gold)` |
+| `shared-themes` (default; apps on `oconeco-ui-lib/themes.css`) | Dark >=4.5:1 ink on every light theme (`charcoal` `#0D5AA4`, `ledger-green` `#2E6912`, `public-record-blue` `#0057A3`, `federal-teal` `#196667`, `slate-indigo` `#4338CA`, `high-contrast` `#0033CC`, `honey-gold` `#0C2340`, `paper` `#2A2A26`); gold `#F2B33D` only on dark `night` | Literal Tailwind `([a-z0-9-]+:)*text-(amber\|yellow)-[0-9]{2,3}(/[0-9]+)?` + inline `style` `color: #f59e0b\|#fbbf24\|#eab308\|#d97706\|#ca8a04\|#fcb806\|#feb603\|#f7a21b\|#e9a21f\|#e8961a\|#f2a51f\|#f2b33d\|#ffd500` or `var(--brand-gold)` |
 | `corpusminder` (legacy `tailwind-input.css` until oconeco-ui#7 completes) | Gold `#E9A21F` / `#F59E0B` / `#E8961A` (~2.2:1 on `#FFFFFF`) in `cm-navy-amber` (default), `light`, `navy-gold`, `logo-split`, `cm-antique-gold`, `cm-sand` | `shared-themes` pattern **plus** `([a-z0-9-]+:)*text-accent(/[0-9]+)?` (not `text-accent-ink`) in app templates outside `oconeco-ui-lib/` |
-| `fand-app` (`ledger-green`, daisyUI -> `themes.css`) | Dark green `#2F6B12` (never gold) | `shared-themes` pattern **plus** daisyUI `([a-z0-9-]+:)*text-warning` |
-| `SAMlytics`, `civicstrata`, `spring-search-tempo` (Bootstrap 5 -> Tailwind 4 + `themes.css`) | Teal `#1A6B6C`, blue `#0057A3`, indigo `#4338CA` (never gold) | `shared-themes` pattern **plus** Bootstrap `([a-z0-9-]+:)*text-warning(-emphasis)?` |
+| `fand-app` (`ledger-green`, daisyUI -> `themes.css`) | Dark green `#2E6912` (never gold) | `shared-themes` pattern **plus** daisyUI `([a-z0-9-]+:)*text-warning` |
+| `SAMlytics`, `civicstrata`, `spring-search-tempo` (Bootstrap 5 -> Tailwind 4 + `themes.css`) | Teal `#196667`, blue `#0057A3`, indigo `#4338CA` (never gold) | `shared-themes` pattern **plus** Bootstrap `([a-z0-9-]+:)*text-warning(-emphasis)?` |
 
 - **Adopting in an app's `scripts/ci/ui-lint.sh`:**
   - Per-metric call: `"$REPO_ROOT/oconeco-ui/scripts/ui-lint-metrics.sh" --app corpusminder --count "$metric" "${TEMPLATES_DIRS[@]}"`
