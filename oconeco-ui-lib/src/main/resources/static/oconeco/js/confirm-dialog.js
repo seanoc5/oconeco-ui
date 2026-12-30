@@ -599,9 +599,13 @@
         // fetch() never raises a submit event, so the submit-time prompt would never run).
         // Form-level attributes still ask at submit time. Confirming re-clicks the button with the
         // button and its form marked confirmed, so the native submit (submitter name/value and
-        // validation) and htmx:confirm pass without a second prompt.
+        // validation) passes without a second prompt. The marks only live for that synchronous
+        // re-click, so a form whose submit htmx handles is left to htmx:confirm: htmx may raise it
+        // later (hx-trigger="submit delay:..."/throttle), after the marks are gone, and would ask a
+        // second time. A button there that has its own click handler must call
+        // OconecoConfirmDialog.confirm() itself.
         if (btn && isFormSubmitButton(btn) && btn.hasAttribute('data-oconeco-confirm') &&
-            !isHandledByHtmx(btn, 'click', e)) {
+            !isHandledByHtmx(btn, 'click', e) && !isHandledByHtmx(btn.form, 'submit', e)) {
             if ((confirmedClicks && confirmedClicks.has(btn)) ||
                 (confirmedForms && confirmedForms.has(btn.form))) {
                 return;
