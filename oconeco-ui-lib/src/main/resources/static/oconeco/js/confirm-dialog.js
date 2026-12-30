@@ -623,6 +623,12 @@
                 if (typeof subForm.reportValidity === 'function') { subForm.reportValidity(); }
                 return;
             }
+            // A data-form-validate form sets noValidate and validates at submit; do the same check now
+            // (inline errors, summary, focus) so an invalid form never gets the question. Optional hook.
+            if (window.formValidate && typeof window.formValidate.allowsSubmit === 'function' &&
+                !window.formValidate.allowsSubmit(subForm, btn)) {
+                return;
+            }
             openConfirm({
                 message: subSpec.message,
                 title: subSpec.title,

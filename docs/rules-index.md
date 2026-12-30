@@ -14,7 +14,7 @@
 
 ## Counts
 
-250 rules in 16 areas (GEN 14, FRM 14, TBL 64, PGR 5, FLT 9, PNL 14, DET 15, FRS 16, JOB 12, KEY 24, OMN 14, NAV 8, COL 12, VIZ 4, MOB 10, TPL 15); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
+254 rules in 16 areas (GEN 14, FRM 14, TBL 64, PGR 5, FLT 9, PNL 14, DET 15, FRS 20, JOB 12, KEY 24, OMN 14, NAV 8, COL 12, VIZ 4, MOB 10, TPL 15); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
 
 ## General (GEN)
 
@@ -206,6 +206,10 @@
 | UI-FRS-14 | State pill behaviour: `hx-post` to a flip endpoint, `hx-target="this"`, `hx-swap="outerHTML"`, `hx-disabled-elt="this"`; the response is the whole pill with an `aria-live` status or `HX-Trigger` toast; a reversible flip runs at once with an Undo toast; confirm only a destructive flip, via the shared native `<dialog>`; three or more states are a menu or select, not a pill. | SK State pill; POL §3 | 2026-11-24 | #77 |
 | UI-FRS-15 | Form inputs and read-mode fields use the shared `oconeco/field` fragment (`fieldDate` redisplays a rejected value; checkbox groups render-tested). | `oconeco-ui-lib.md`; POL §3 | 2026-12-04 | #136, #138 |
 | UI-FRS-16 | Settings pages: one `oconeco/panel` per settings group, label/control rows, autosave per setting; booleans are toggles or state pills (never a select plus Save); a Save button only for dependent multi-field settings, once per group. New 2026-12-09 (G1). | SK State pill; POL §6 Settings pages | 2026-12-09 | #213, G1 |
+| UI-FRS-17 | Create/Edit forms use the compact `ui-form-grid`: two columns from `md` up, one column on phones, `ui-field-wide` for long fields; built from `oconeco/field` and theme tokens only (no literal Tailwind colours, no `title=`). | SK Edit pages; POL §6 Forms and autosave certainty; LIB Forms and autosave certainty | 2026-12-12 | #262, G3 |
+| UI-FRS-18 | Validate on blur and on submit; show the error as inline `text-bad` text under the field (`aria-invalid`, `aria-describedby`; the line is reserved so nothing shifts); render the top error summary banner only when 2 or more fields fail, with a jump link to each failing field. | SK Edit pages; POL §6; LIB Forms | 2026-12-12 | #262, G3 |
+| UI-FRS-19 | A form with unsaved changes carries `data-dirty-guard`: the browser leave prompt (and one `confirm` for a boosted htmx link) before leaving; cleared on submit; `data-dirty-ignore` for autosaved fields and search boxes. | SK Edit pages; POL §6; LIB Forms | 2026-12-12 | #262, G3 |
+| UI-FRS-20 | Every autosaved field shows one status slot (`aria-live="polite"`): Saving… / Saved ✓ / Save failed — Retry (422 and 400: Not saved, no Retry). A failed field save shows that slot only; the panel error card of `htmx-resilience.js` is for a whole panel or fragment and never also shows (`data-autosave` wrappers carry `data-no-error-card`). | SK Edit pages; POL §6; LIB Forms | 2026-12-12 | #262, G3, #264 |
 
 ## Long-running job status (JOB)
 

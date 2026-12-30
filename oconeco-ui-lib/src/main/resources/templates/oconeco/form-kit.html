@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/form-kit (oconeco-ui#262, policy section 6 "Forms and autosave certainty"): the two fragments that go with
+ static/oconeco/css/forms.css, js/form-validate.js, js/dirty-guard.js and js/save-status.js. Neither fragment binds to a
+ form object, so they work anywhere.
+
+   formSummary()          the empty banner form-validate.js fills and shows when 2+ fields fail. Put it first inside
+                          <form class="..." data-form-validate>. Hidden until then; never rendered by the server.
+   saveStatus(fieldName)  the Saving... / Saved / Save failed - Retry slot for one autosaved field. Put it inside the
+                          element that carries data-autosave (the field wrapper, which needs an id). fieldName only
+                          makes the live-region id unique.
+
+ Call: <div th:replace="~{oconeco/form-kit :: formSummary()}"></div>
+       <span th:replace="~{oconeco/form-kit :: saveStatus('name')}"></span>
+-->
+    <div th:fragment="formSummary()" class="ui-form-summary" data-form-summary hidden tabindex="-1">
+        <p class="ui-form-summary-title" data-form-summary-title></p>
+        <ul data-form-summary-list></ul>
+    </div>
+
+    <span th:fragment="saveStatus(fieldName)" class="ui-save-status" data-save-status data-state="idle"
+          th:id="${fieldName + '-save-status'}" role="status" aria-live="polite" aria-atomic="true"></span>
+</body>
+</html>

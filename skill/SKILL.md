@@ -421,6 +421,12 @@ reference pages):
   per-controller `when` block.
   Validation fails with 422 and the re-rendered field. A conflict fails with 409 via
   `@Version`.
+- **Forms (oconeco-ui#262):** create/edit forms use `ui-form-grid` (2 columns at `md`+, 1 on phones; `ui-field-wide` spans
+  both). `<form data-form-validate>` validates on blur and submit with inline `text-bad` text; the top banner
+  (`form-kit :: formSummary()`) shows only when 2+ fields fail, with a jump link per field. `data-dirty-guard` warns before
+  leaving unsaved edits and clears on submit. Autosaved fields sit in `<div id data-autosave>` with
+  `form-kit :: saveStatus(name)`: Saving… / Saved ✓ / Save failed — Retry (422 = Not saved, no Retry), `aria-live="polite"`.
+  A failed field save shows that slot only; the panel error card from `htmx-resilience.js` is for whole panels (`data-no-error-card` keeps them apart).
 - **Feedback stays quiet:** a per-field "saved ✓". Toasts only for deletes and bulk
   actions, and those toasts include Undo.
 - **Undo/redo** runs off a server-side change ledger,

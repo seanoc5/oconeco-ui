@@ -1,0 +1,172 @@
+/**
+ * Dirty-form leave guard (oconeco-ui#262, UI policy section 6 "Forms and autosave certainty").
+ *
+ * Opt in with `<form data-dirty-guard>` (optionally `data-dirty-guard="Your own warning text"`). When the user has
+ * changed a guarded form and tries to leave, the browser's leave prompt appears (`beforeunload`: closing the tab,
+ * reload, a normal link or a back button that reloads the page). A boosted htmx link click (`hx-boost`, which never
+ * unloads the page) asks once with `window.confirm`, the single sanctioned confirm because the data would
+ * otherwise be lost without a way back (undo needs a saved edit; policy P6). Browser Back/Forward through the
+ * history cache cannot be intercepted.
+ *
+ * Dirty means "differs from the values when the form was first shown": typing something and then typing it back
+ * is clean again. Controls marked `data-dirty-ignore` (search boxes, autosaved fields) never count.
+ *
+ * Cleared cleanly on submit: a native submit marks the form as submitting. An htmx submit (`hx-post` and friends)
+ * snapshots the form on `htmx:beforeRequest`, i.e. exactly what is being sent. While the request runs the form is
+ * dirty only if it now differs from that snapshot (text typed during a slow save still warns). When the request
+ * succeeds the snapshot becomes the baseline, so anything typed meanwhile stays dirty; when nothing was typed (or the
+ * response replaced the form's content) the form is simply clean. When it fails the old baseline is kept.
+ *
+ * Known limit: a form the server sends back with errors as a normal 200 page counts as clean, because the values it
+ * is first shown with are the baseline. A server that wants such a form guarded sets `data-dirty-start` on it:
+ * it then counts as dirty from the start, until it is saved (htmx success) or `dirtyGuard.markClean(form)` is called.
+ *
+ * API: window.dirtyGuard = { isDirty(form), anyDirty(), markClean(form) } (markClean re-baselines, e.g. after a
+ * successful hand-written fetch). The form carries `data-dirty="true"` while dirty, for styling and tests.
+ */
+(function (global) {
+    'use strict';
+    if (global.dirtyGuard) return;
+
+    var SEL = 'form[data-dirty-guard]';
+    var DEFAULT_MESSAGE = 'You have unsaved changes. Leave without saving?';
+    var baseline = new WeakMap();
+    var submitting = new WeakSet();
+    var inflight = new WeakMap();   // form -> snapshot of what the running htmx request sent
+    var edited = new WeakSet();     // forms touched (input/change) while their htmx request runs
+    var START_DIRTY = '\u0000start-dirty'; // baseline that no real snapshot equals
+
+    function snapshot(form) {
+        var parts = [];
+        Array.prototype.forEach.call(form.elements, function (el) {
+            if (!el.name || el.disabled || el.hasAttribute('data-dirty-ignore') || el.closest('[data-dirty-ignore]')) return;
+            var t = el.type;
+            if (t === 'submit' || t === 'button' || t === 'reset' || t === 'file') return;
+            if (t === 'checkbox' || t === 'radio') parts.push([el.name, el.value, el.checked]);
+            else if (t === 'select-multiple') parts.push([el.name, Array.prototype.filter.call(el.options, function (o) { return o.selected; }).map(function (o) { return o.value; })]);
+            else parts.push([el.name, el.value]);
+        });
+        return JSON.stringify(parts);
+    }
+
+    function init(root) {
+        var forms = (root.matches && root.matches(SEL)) ? [root] : [];
+        forms = forms.concat(Array.prototype.slice.call((root.querySelectorAll ? root : document).querySelectorAll(SEL)));
+        forms.forEach(function (f) {
+            if (baseline.has(f)) return;
+            baseline.set(f, f.hasAttribute('data-dirty-start') ? START_DIRTY : snapshot(f));
+            sync(f);
+        });
+    }
+
+    function isDirty(form) {
+        if (!baseline.has(form)) baseline.set(form, form.hasAttribute('data-dirty-start') ? START_DIRTY : snapshot(form));
+        if (inflight.has(form)) return snapshot(form) !== inflight.get(form);
+        return snapshot(form) !== baseline.get(form);
+    }
+
+    function dirtyForms() {
+        return Array.prototype.filter.call(document.querySelectorAll(SEL), function (f) {
+            if (submitting.has(f) && !inflight.has(f)) return false; // native submit: the page is on its way out
+            return isDirty(f);
+        });
+    }
+
+    function sync(form) {
+        if (isDirty(form)) form.setAttribute('data-dirty', 'true'); else form.removeAttribute('data-dirty');
+    }
+
+    function markClean(form) {
+        baseline.set(form, snapshot(form));
+        submitting.delete(form);
+        inflight.delete(form);
+        edited.delete(form);
+        form.removeAttribute('data-dirty');
+    }
+
+    function guardedAncestor(el) { return el && el.closest ? el.closest(SEL) : null; }
+
+    ['input', 'change'].forEach(function (type) {
+        document.addEventListener(type, function (e) {
+            var f = guardedAncestor(e.target);
+            if (!f) return;
+            if (inflight.has(f)) edited.add(f);
+            sync(f);
+        });
+    });
+    document.addEventListener('reset', function (e) {
+        var f = guardedAncestor(e.target);
+        if (f) setTimeout(function () { sync(f); }, 0);
+    });
+    document.addEventListener('submit', function (e) {
+        // Bubble phase: form-validate.js stops an invalid submit in the capture phase, so it never lands here.
+        var f = guardedAncestor(e.target);
+        if (f && !e.defaultPrevented) submitting.add(f);
+    });
+
+    document.addEventListener('htmx:beforeRequest', function (e) {
+        var d = e.detail || {};
+        var form = guardedAncestor(d.elt);
+        if (form && d.elt === form) {
+            var hadSubmitting = submitting.has(form), hadInflight = inflight.has(form);
+            var prevSent = inflight.get(form), prevEdited = edited.has(form);
+            submitting.add(form);
+            inflight.set(form, snapshot(form));
+            edited.delete(form);
+            // A later listener may cancel the request with preventDefault(); htmx then sends nothing and fires no
+            // afterRequest, so the snapshot would never be cleared and the form would be compared with values that
+            // were never sent (reading clean). Undo it once every listener has run (same trick as save-status.js).
+            Promise.resolve().then(function () {
+                if (!e.defaultPrevented) return;
+                if (!hadSubmitting) submitting.delete(form);
+                if (hadInflight) inflight.set(form, prevSent); else inflight.delete(form);
+                if (prevEdited) edited.add(form);
+                if (form.isConnected) sync(form);
+            });
+            return;
+        }
+        var boosted = d.boosted || (d.requestConfig && d.requestConfig.boosted);
+        if (boosted && !form) {
+            var dirty = dirtyForms();
+            if (dirty.length && !global.confirm(dirty[0].getAttribute('data-dirty-guard') || DEFAULT_MESSAGE)) e.preventDefault();
+        }
+    });
+    document.addEventListener('htmx:afterRequest', function (e) {
+        var d = e.detail || {};
+        var form = d.elt && d.elt.tagName === 'FORM' ? guardedAncestor(d.elt) : null;
+        if (!form || !form.isConnected) return;
+        var sent = inflight.get(form);
+        var typedMeanwhile = edited.has(form);
+        if (d.successful) {
+            if (sent !== undefined && typedMeanwhile) {
+                // What was sent is saved; anything typed since is not.
+                markClean(form);
+                baseline.set(form, sent);
+                sync(form);
+            } else markClean(form);
+        } else {
+            submitting.delete(form);
+            inflight.delete(form);
+            edited.delete(form);
+            sync(form);
+        }
+    });
+
+    global.addEventListener('beforeunload', function (e) {
+        if (dirtyForms().length) {
+            e.preventDefault();
+            e.returnValue = '';
+            return '';
+        }
+    });
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { init(document); });
+    else init(document);
+    document.addEventListener('htmx:load', function (e) { init(e.target); });
+
+    global.dirtyGuard = {
+        isDirty: isDirty,
+        anyDirty: function () { return dirtyForms().length > 0; },
+        markClean: markClean
+    };
+})(window);
