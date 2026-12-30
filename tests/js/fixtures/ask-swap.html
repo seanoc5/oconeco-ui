@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>ask page swap fixture</title>
+<!-- An app shell whose <main> is swapped by htmx (oconeco-ui#335): the initial Ask page loads the scripts once,
+     and the spec swaps in a fresh Ask page together with its own <script> tag, as a boosted navigation does. -->
+<script src="load.js" data-widgets="working,markdown-lite,ask-page"></script>
+<body>
+  <main id="main">
+    <section data-ask-page data-ask-session="s1" data-ask-running="false" aria-label="Ask">
+      <div data-ask-log role="log"><div data-ask-question>First</div><div data-ask-answer></div></div>
+      <form data-ask-form><input type="text" aria-label="Follow-up question"><button type="submit">Send</button></form>
+    </section>
+  </main>
+</body>

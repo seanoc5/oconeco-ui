@@ -22,6 +22,9 @@
  */
 (function (global) {
     'use strict';
+    // Load-once guard (oconeco-ui#335): a swapped <main> re-runs inline scripts; do not stack global listeners.
+    if (window.__ocBusyDialogLoaded) return;
+    window.__ocBusyDialogLoaded = true;
 
     var DEFAULT_SLOW_MS = 15000;
     var DEFAULT_DOWNLOAD_MS = 8000;

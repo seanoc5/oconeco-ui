@@ -11,46 +11,46 @@
     "fand-app": {
       "theme": "ledger-green",
       "source": "themes.css [data-theme=\"ledger-green\"] (fand-app default)",
-      "page": "#EEF3E8",
+      "page": "#E4E9DF",
       "frame":    { "menu": "#28500D", "logo": "#58AC1C" },
-      "accent":   { "accent": "#2F6B12" },
-      "status":   { "ok": "#00695C", "warn": "#8A4A00", "bad": "#A61B1B" },
+      "accent":   { "accent": "#2E6912" },
+      "status":   { "ok": "#00695C", "warn": "#894900", "bad": "#A61B1B" },
       "category": {}
     },
     "corpusminder": {
       "theme": "charcoal",
       "source": "themes.css [data-theme=\"charcoal\"] (corpusminder default; tri-band stripes as section categories)",
-      "page": "#EDEDE8",
+      "page": "#E4E4DF",
       "frame":    { "menu": "#2B3138" },
-      "accent":   { "accent": "#0D5BA6" },
-      "status":   { "ok": "#2F5E10", "warn": "#8A4A00", "bad": "#A61B1B" },
+      "accent":   { "accent": "#0D5AA4" },
+      "status":   { "ok": "#2F5E10", "warn": "#894900", "bad": "#A61B1B" },
       "category": { "engage": "#58AC1C", "evidence": "#0057A3", "insight": "#F7A21B" }
     },
     "civicstrata": {
       "theme": "public-record-blue",
       "source": "themes.css [data-theme=\"public-record-blue\"] (civicstrata default)",
-      "page": "#ECF1F6",
+      "page": "#E3E7EC",
       "frame":    { "menu": "#002849", "logo": "#0057A3" },
       "accent":   { "accent": "#0057A3" },
-      "status":   { "ok": "#2F5E10", "warn": "#8A4A00", "bad": "#A61B1B" },
+      "status":   { "ok": "#2F5E10", "warn": "#894900", "bad": "#A61B1B" },
       "category": {}
     },
     "SAMlytics": {
       "theme": "federal-teal",
       "source": "themes.css [data-theme=\"federal-teal\"] (SAMlytics default)",
-      "page": "#EBF3F3",
+      "page": "#E2E9E9",
       "frame":    { "menu": "#235454", "logo": "#4DBABB" },
-      "accent":   { "accent": "#1A6B6C" },
-      "status":   { "ok": "#2F5E10", "warn": "#8A4A00", "bad": "#A61B1B" },
+      "accent":   { "accent": "#196667" },
+      "status":   { "ok": "#2F5E10", "warn": "#894900", "bad": "#A61B1B" },
       "category": {}
     },
     "spring-search-tempo": {
       "theme": "slate-indigo",
       "source": "themes.css [data-theme=\"slate-indigo\"] (spring-search-tempo default)",
-      "page": "#EEEFF6",
+      "page": "#E4E5EC",
       "frame":    { "menu": "#2A3042", "stripe": "#6366F1" },
       "accent":   { "accent": "#4338CA" },
-      "status":   { "ok": "#2F5E10", "warn": "#8A4A00", "bad": "#A61B1B" },
+      "status":   { "ok": "#2F5E10", "warn": "#894900", "bad": "#A61B1B" },
       "category": {}
     },
     "night": {
@@ -74,19 +74,19 @@
     "honey-gold": {
       "theme": "honey-gold",
       "source": "themes.css [data-theme=\"honey-gold\"] (shared experimental theme)",
-      "page": "#F7F2E7",
+      "page": "#EDE8DE",
       "frame":    { "menu": "#D89B2B", "stripe": "#0C2340" },
       "accent":   { "accent": "#0C2340" },
-      "status":   { "ok": "#2F5E10", "warn": "#8A4A00", "bad": "#A61B1B" },
+      "status":   { "ok": "#2F5E10", "warn": "#894900", "bad": "#A61B1B" },
       "category": {}
     },
     "paper": {
       "theme": "paper",
       "source": "themes.css [data-theme=\"paper\"] (shared experimental theme)",
-      "page": "#F7F5EF",
+      "page": "#EDEBE5",
       "frame":    { "menu": "#EFEBE1", "stripe": "#2A2A26" },
       "accent":   { "accent": "#2A2A26" },
-      "status":   { "ok": "#2F5E10", "warn": "#8A4A00", "bad": "#A61B1B" },
+      "status":   { "ok": "#2F5E10", "warn": "#894900", "bad": "#A61B1B" },
       "category": {}
     }
   },

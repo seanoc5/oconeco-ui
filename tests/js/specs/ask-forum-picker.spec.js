@@ -84,6 +84,22 @@ test('ask-all menu item is enabled and "coming soon" text is removed when Ask mo
   await expect(item).not.toHaveAttribute('title');
   await expect(item).not.toContainText(/coming soon/i);
   await expect(item).toContainText('All forums');
+  await expect(item).toHaveAttribute('role', 'menuitemradio');
+  await expect(item).toHaveAttribute('aria-checked', 'false');
+});
+
+test('ask-all menu item reports aria-checked true once chosen and false again after switching away', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  const item = page.locator('#command-palette-mode-menu [data-omnibar-mode="ask-all"]');
+  await page.locator('#command-palette-mode-chip').click();
+  await item.click();
+  await expect(page.locator('#omnibar-forum-picker')).toBeVisible();
+  await page.locator('#omnibar-forum-picker button', { hasText: 'Apply' }).click();
+  await page.locator('#command-palette-mode-chip').click();
+  await expect(item).toHaveAttribute('aria-checked', 'true');
+  await page.locator('#command-palette-mode-menu [data-omnibar-mode="command"]').click();
+  await page.locator('#command-palette-mode-chip').click();
+  await expect(item).toHaveAttribute('aria-checked', 'false');
 });
 
 test('without Ask feature enabled, ask-all menu item stays disabled with "coming soon"', async ({ page }, testInfo) => {
@@ -91,6 +107,7 @@ test('without Ask feature enabled, ask-all menu item stays disabled with "coming
   const item = page.locator('#command-palette-mode-menu [data-omnibar-mode="ask-all"]');
   await expect(item).toBeDisabled();
   await expect(item).toContainText(/coming soon/i);
+  await expect(item).toHaveAttribute('role', 'menuitem');
 });
 
 test('opening Ask > All forums fetches readable forums, ticks all by default, and sends allForums:true, forumIds:[] without forumId', async ({ page }, testInfo) => {
