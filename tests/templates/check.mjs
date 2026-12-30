@@ -1088,13 +1088,20 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
           // span so adding role="tooltip" is in diff scope without lines in between counting.
           spanStart: elStartLine,
           spanEnd: elStartTagEnd,
-          extraSpans: [[insideTooltip.start, insideTooltip.end]],
+          extraSpans: insideTooltip.endTag
+            ? [[insideTooltip.start, insideTooltip.end], insideTooltip.endTag]
+            : [[insideTooltip.start, insideTooltip.end]],
           elementStartLine: elStartLine,
           message: `interactive <${tag}> inside role="tooltip" is inaccessible; change the popover container to role="group" with aria-label`,
         });
       }
       if (isTooltipContainer(a) && insideTooltip === null) {
-        nextInsideTooltip = { start: elStartLine, end: elStartTagEnd };
+        const endTagLoc = node.sourceCodeLocation?.endTag; // absent for implied/void end tags
+        nextInsideTooltip = {
+          start: elStartLine,
+          end: elStartTagEnd,
+          endTag: endTagLoc ? [endTagLoc.startLine, endTagLoc.endLine] : null,
+        };
       }
 
       // 4. no-native-confirm (UI-FRS-03)
