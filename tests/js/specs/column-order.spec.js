@@ -223,9 +223,9 @@ test.describe('Reset with saved column settings', () => {
     await page.click('[data-column-chooser-reset]');
     await expectOrder(page, ['a', 'b', 'c']);
     await page.click('#t thead th[data-col="b"] a');
+    await expect.poll(() => new URL(page.url()).searchParams.get('sort')).toBe('b'); // wait for the pushed URL
     await expectOrder(page, ['a', 'b', 'c']);
     expect(new URL(page.url()).searchParams.get('cols')).toBe(COLS_DEFAULT);
-    expect(new URL(page.url()).searchParams.get('sort')).toBe('b');
     // The real case: a full reload must not fall back onto the saved columns.
     await page.reload();
     await expectOrder(page, ['a', 'b', 'c']);
