@@ -211,4 +211,11 @@ class TableRowExpandTest {
         assertContains(html, "(default)")
         assertEquals(1, Regex("\\(default\\)").findAll(html).count(), html)
     }
+
+    @Test
+    fun `the details-panel request names its own source so body never gets htmx-request (410)`() {
+        val js = javaClass.getResource("/static/oconeco/js/table-expand.js")!!.readText()
+        assertTrue(js.contains("{ source: panelSource(targetEl), target: target"), "loadPanel must pass source: panelSource(targetEl), keyed by the panel target")
+        assertFalse(Regex("htmx\\.ajax\\('GET', href, \\{ target:").containsMatchIn(js), "an htmx.ajax call without a source falls back to <body>")
+    }
 }

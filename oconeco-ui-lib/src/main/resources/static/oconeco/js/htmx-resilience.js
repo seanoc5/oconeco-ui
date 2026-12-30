@@ -658,6 +658,17 @@
         return true;
     }
 
+    function requestSourceFor(targetEl) {
+        if (targetEl._ocPanelSource && targetEl._ocPanelSource.isConnected) return targetEl._ocPanelSource;
+        var el = document.createElement('span');
+        el.hidden = true;
+        el.setAttribute('data-table-panel-source', '');
+        el._ocPanelOwner = targetEl;
+        document.body.appendChild(el);
+        targetEl._ocPanelSource = el;
+        return el;
+    }
+
     function handleRetryClick(btn, cardEl) {
         var info = retryByCard.get(cardEl);
         if (!info) return;
@@ -666,7 +677,10 @@
             if (!info.url || !info.target || !info.target.isConnected) return;
             if (!global.htmx || typeof global.htmx.ajax !== 'function') return;
             btn.disabled = true;
-            var ajaxOpts = { target: info.target };
+            // A source of its own keeps htmx from marking <body> `htmx-request`, which would show every
+            // `.htmx-indicator` on the page (issue #410). Shared with table-expand.js's panel loads
+            // (same target element, same property) so both queue together.
+            var ajaxOpts = { target: info.target, source: requestSourceFor(info.target) };
             if (info.swap) ajaxOpts.swap = info.swap;
             if (info.select) ajaxOpts.select = info.select;
             global.htmx.ajax('GET', info.url, ajaxOpts);

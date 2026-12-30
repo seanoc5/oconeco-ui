@@ -639,15 +639,38 @@
 
     // Workspace tables (mode 'panel'): the row's details load into the page's panel. The loaded row
     // is marked aria-current so the page (and a screen reader) can tell which one the panel shows.
+    // htmx puts `htmx-request` on the requesting element, and with no `source` that is <body>, which
+    // makes every `.htmx-indicator` on the page show (issue #410: the table's Loading line shoved the
+    // rows down on each click). A hidden element is the source instead: nothing inside it, so no
+    // indicator shows. It is keyed by the panel target (not the table), because htmx queues requests
+    // per source element: a table re-rendered by a sort, page change or poll is a new node, and a
+    // per-table source would give each re-render its own queue, letting a slow earlier response land
+    // after, and over, a newer row's panel. Same keying lives in htmx-resilience.js (Retry); keep
+    // the two in step (property `_ocPanelSource` on the target element).
+    function panelSource(targetEl) {
+        document.querySelectorAll('[data-table-panel-source]').forEach(function (old) {
+            if (!old._ocPanelOwner || !old._ocPanelOwner.isConnected) old.remove();
+        });
+        if (targetEl._ocPanelSource && targetEl._ocPanelSource.isConnected) return targetEl._ocPanelSource;
+        var el = document.createElement('span');
+        el.hidden = true;
+        el.setAttribute('data-table-panel-source', '');
+        el._ocPanelOwner = targetEl;
+        document.body.appendChild(el);
+        targetEl._ocPanelSource = el;
+        return el;
+    }
+
     function loadPanel(table, row) {
         var href = row.dataset.panelHref;
         var target = table.dataset.detailsPanelTarget;
-        if (!href || !target || !window.htmx) return;
+        var targetEl = target ? document.querySelector(target) : null;
+        if (!href || !targetEl || !window.htmx) return;
         getDataRows(table).forEach(function (r) {
             if (r !== row) r.removeAttribute('aria-current');
         });
         row.setAttribute('aria-current', 'true');
-        window.htmx.ajax('GET', href, { target: target, swap: 'innerHTML' });
+        window.htmx.ajax('GET', href, { source: panelSource(targetEl), target: target, swap: 'innerHTML' });
         row.dispatchEvent(new CustomEvent('table:panel', { bubbles: true, detail: { rowId: rowIdFromElement(table, row) } }));
     }
 
