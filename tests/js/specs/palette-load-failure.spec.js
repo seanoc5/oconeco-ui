@@ -1,0 +1,70 @@
+const { test, expect } = require('@playwright/test');
+const { fixtureUrl } = require('./helpers');
+
+// Issue #416: when /api/nav/palette fails, the palette says so at the top (shared error style) and Try again
+// fetches once more without a page reload. The empty list is never kept.
+const ENTRIES = [{ id: 'scr', name: 'Concept Builder', route: '/concepts/builder', summary: 'Walk nodes' }];
+
+async function open(page, testInfo, failures) {
+  // failures: the outcomes for the first requests, in order ('network' | status number); later requests succeed.
+  const queue = failures.slice();
+  const counter = { n: 0 };
+  await page.route('**/api/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/nav/palette') {
+      counter.n += 1;
+      const next = queue.shift();
+      if (next === 'network') return route.abort('connectionrefused');
+      if (typeof next === 'number') return route.fulfill({ status: next, body: '' });
+      return route.fulfill({ json: { entries: ENTRIES }, headers: { ETag: '"v1"' } });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.goto(fixtureUrl('omnibar.html', testInfo) + '&features=browse');
+  await expect(page.locator('#command-palette-mode-chip')).not.toBeEmpty();
+  return counter;
+}
+
+const failed = (page) => page.locator('#command-palette-load-failed');
+const retry = (page) => page.locator('#command-palette-load-retry');
+
+for (const [label, outcome, message] of [
+  ['network failure', 'network', /Can’t reach the server/],
+  ['500', 500, /server had a problem/],
+  ['401', 401, /You’re signed out/],
+]) {
+  test(`${label}: message shown, Try again loads the list without a reload`, async ({ page }, testInfo) => {
+    const counter = await open(page, testInfo, [outcome]);
+    await page.keyboard.press('Control+K');
+    await expect(failed(page)).toContainText(message);
+    await expect(failed(page)).toHaveAttribute('role', 'alert');
+    await expect(retry(page)).toHaveText('Try again');
+    if (outcome === 401) {
+      await expect(failed(page).locator('a')).toHaveAttribute('href', '/login');
+    }
+    await expect(page.locator('#command-palette-results [role="option"]')).toHaveCount(0);
+    await retry(page).click();
+    await expect(page.locator('#command-palette-results [role="option"]')).toHaveCount(1);
+    await expect(failed(page)).toHaveCount(0);
+    expect(counter.n).toBe(2);
+  });
+}
+
+test('the empty list is not kept: closing and reopening fetches again', async ({ page }, testInfo) => {
+  const counter = await open(page, testInfo, [500]);
+  await page.keyboard.press('Control+K');
+  await expect(failed(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+K');
+  await expect(page.locator('#command-palette-results [role="option"]')).toHaveCount(1);
+  await expect(failed(page)).toHaveCount(0);
+  expect(counter.n).toBe(2);
+});
+
+test('Try again failing again keeps the message', async ({ page }, testInfo) => {
+  await open(page, testInfo, [500, 500]);
+  await page.keyboard.press('Control+K');
+  await retry(page).click();
+  await expect(failed(page)).toContainText(/server had a problem/);
+  await expect(retry(page)).toBeVisible();
+});

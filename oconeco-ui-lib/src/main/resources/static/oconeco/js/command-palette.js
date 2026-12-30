@@ -885,6 +885,17 @@
         return null;
     }
 
+    /** The message and action for a failed page-list load (issue #416): 0 = network, 401 = signed out, anything else = server. */
+    function payloadFailureNotice(status) {
+        if (status === 401) {
+            return { text: 'You’re signed out.', signIn: { text: 'Sign in', href: SIGN_IN_PATH }, retryText: 'Try again' };
+        }
+        if (status === 0) {
+            return { text: 'Can’t reach the server.', signIn: null, retryText: 'Try again' };
+        }
+        return { text: 'The server had a problem loading the page list.', signIn: null, retryText: 'Try again' };
+    }
+
     /** The beacon payload: the path only (a query string can carry the typed text), status 0 for a network error. */
     function failureBeaconBody(endpoint, status) {
         var path = String(endpoint || '').split('?')[0].split('#')[0];
@@ -1713,6 +1724,47 @@
     }
 
     /** The "signed out" line, shown first in the results list whatever the mode, so an expired session never looks like "no matches". */
+    var payloadFailure = null; // HTTP status (0 = network) of the last failed page-list load; null once it loads (issue #416)
+
+    /** The failed page-list row, first in the list: shared error style (text-bad, cross, role alert) with Try again, plus Sign in when signed out. */
+    function appendPayloadFailure() {
+        var notice = payloadFailureNotice(payloadFailure);
+        var li = document.createElement('li');
+        li.setAttribute('role', 'alert');
+        li.id = 'command-palette-load-failed';
+        li.className = 'px-4 py-3 text-sm text-bad';
+        li.appendChild(document.createTextNode('✕ '));
+        var sr = document.createElement('span');
+        sr.className = 'sr-only';
+        sr.textContent = 'Error: ';
+        li.appendChild(sr);
+        li.appendChild(document.createTextNode(notice.text + ' '));
+        if (notice.signIn) {
+            var link = document.createElement('a');
+            link.href = notice.signIn.href;
+            link.className = 'text-accent hover:underline mr-2';
+            link.textContent = notice.signIn.text;
+            li.appendChild(link);
+        }
+        var retry = document.createElement('button');
+        retry.type = 'button';
+        retry.id = 'command-palette-load-retry';
+        retry.className = 'text-accent hover:underline';
+        retry.textContent = notice.retryText;
+        retry.addEventListener('click', function () {
+            payloadFailure = null;
+            renderResults();
+            loadPayload().then(function () {
+                if (isOpen && currentMode === 'command') {
+                    recomputeCommandResults(input.value.trim() !== '');
+                }
+                input.focus();
+            });
+        });
+        li.appendChild(retry);
+        resultsList.appendChild(li);
+    }
+
     function appendSignedOutNotice() {
         var notice = failureNotice(401);
         var li = document.createElement('li');
@@ -1754,17 +1806,16 @@
             .then(function (payload) {
                 payloadEntries = payload.entries || [];
                 entityJumpEnabled = payload.entityJump === true;
+                payloadFailure = null;
+                signedOut = false; // a good load proves the session works again (e.g. signed back in from another tab)
                 return payloadEntries;
             })
             .catch(function (e) {
                 console.error('Command palette: failed to load entries', e);
                 noteFailure(PALETTE_ENDPOINT, failureStatus(e));
-                if (failureStatus(e) === 401) {
-                    // Not latched: after signing in again (another tab) the next open retries instead of staying empty.
-                    return [];
-                }
-                payloadEntries = [];
-                return payloadEntries;
+                // Never latched (issue #416): payloadEntries stays null, so the next open or Try again fetches once more.
+                payloadFailure = failureStatus(e);
+                return [];
             });
     }
 
@@ -3136,7 +3187,9 @@
             return;
         }
 
-        if (signedOut) {
+        if (payloadFailure !== null) {
+            appendPayloadFailure(); // says why the list is empty, with Try again (issue #416)
+        } else if (signedOut) {
             appendSignedOutNotice(); // before any row, so an expired session never reads as "No matches."
         }
 
@@ -3152,7 +3205,7 @@
         var settled = (!searchesRecords || (recordsStatus !== 'pending' && recordsStatus !== 'idle'))
             && (!searchesAllDocs || (allDocsStatus !== 'pending' && allDocsStatus !== 'idle'))
             && (!searchesAllGlossary || (allGlossaryStatus !== 'pending' && allGlossaryStatus !== 'idle'));
-        emptyState.classList.toggle('hidden', currentResults.length > 0 || !hasQuery || !settled || signedOut);
+        emptyState.classList.toggle('hidden', currentResults.length > 0 || !hasQuery || !settled || signedOut || payloadFailure !== null);
         emptyState.textContent = recordsStatus === 'ok' || recordsStatus === 'partial'
             ? 'No matching screens or records.'
             : 'No matches.';
