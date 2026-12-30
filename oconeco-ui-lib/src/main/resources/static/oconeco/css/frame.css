@@ -118,3 +118,25 @@ html [data-frame="autofocus-mode"] {
   pointer-events: none;
 }
 #oc-frame-tip[hidden] { display: none; }
+
+/* Table density tokens (oconeco-ui#343, UI-TBL-07 / UI-GEN-03 / UI-COL-09).
+ * <html data-density="compact|comfortable"> picks the set; no attribute means compact.
+ *   --table-fs  table body text size   --row-h  row height (line box; cell padding is borrowed back)
+ *   --cell-py   vertical cell padding
+ * Compact text follows the app's own --text-sm (Tailwind theme) with 14px as the floor, so a 14px app
+ * stays at 14px and an app that raised --text-sm to 15px keeps 15px (table cells used text-sm before).
+ * Comfortable is one px larger and never under 15px (16px when --text-sm is 15px).
+ * table.html uses the same expression as its var() fallback, so an app without this file keeps its size.
+ * The selectors are wrapped in :where() so they have zero specificity: an app can override any token
+ * with a plain `:root { --table-fs: ... }` whether its stylesheet loads before or after this one. */
+:where(:root),
+:where(:root[data-density="compact"]) {
+  --table-fs: max(14px, var(--text-sm, 14px));
+  --row-h: 28px;
+  --cell-py: 4px;
+}
+:where(:root[data-density="comfortable"]) {
+  --table-fs: max(15px, calc(var(--text-sm, 14px) + 1px));
+  --row-h: 34px;
+  --cell-py: 4px;
+}
