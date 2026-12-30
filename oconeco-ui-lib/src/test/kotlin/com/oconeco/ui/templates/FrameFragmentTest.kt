@@ -26,15 +26,16 @@ class FrameFragmentTest {
         }).replace(Regex("\\s+"), " ")
 
     @Test
-    fun `nothing saved renders an expanded menu with auto focus set to narrow`() {
+    fun `nothing saved renders an expanded menu with auto focus off`() {
         val html = render()
         assertFalse(html.contains("oc-frame-collapsed"), html)
         assertFalse(html.contains("oc-frame-focus"), html)
         assertContains(html, """aria-expanded="true"""")
         assertContains(html, """aria-controls="menu"""")
         assertContains(html, """data-frame="focus-exit"""")
-        assertContains(html, """<option value="narrow" selected="selected">Auto: narrow</option>""")
-        assertEquals(FrameState.AutoFocusMode.NARROW, FrameState.autoFocusMode(null))
+        assertContains(html, """<option value="off" selected="selected">Auto: off</option>""")
+        assertEquals(FrameState.AutoFocusMode.OFF, FrameState.autoFocusMode(null))
+        assertEquals(FrameState.AutoFocusMode.OFF, FrameState.autoFocusMode(emptyMap()))
         assertFalse(html.contains("th:"), html)
     }
 
@@ -54,6 +55,10 @@ class FrameFragmentTest {
         val off = mapOf(FrameState.AUTOFOCUS_ID to PanelState(open = false))
         assertContains(render(off), """<option value="off" selected="selected">Auto: off</option>""")
         assertEquals(FrameState.AutoFocusMode.OFF, FrameState.autoFocusMode(off))
+
+        val narrow = mapOf(FrameState.AUTOFOCUS_ID to PanelState(open = true))
+        assertContains(render(narrow), """<option value="narrow" selected="selected">Auto: narrow</option>""")
+        assertEquals(FrameState.AutoFocusMode.NARROW, FrameState.autoFocusMode(narrow))
 
         val always = mapOf(FrameState.AUTOFOCUS_ALWAYS_ID to PanelState(open = true))
         assertContains(render(always), """<option value="always" selected="selected">Auto: always</option>""")

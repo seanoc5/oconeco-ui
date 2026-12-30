@@ -9,9 +9,10 @@
  *     helper rail), and focus activates on demand — either manually (Focus button / Ctrl+Shift+\)
  *     or automatically on meaningful work triggers (data-frame-focus-on="drill" | "select" | "work")
  *     according to the user's saved Auto-focus preference:
- *       frame.autofocus        open=false -> Off (manual only)
+ *       frame.autofocus        open=true  -> Narrow (lg+ when main width < 1100 px)
  *       frame.autofocus.always open=true  -> Always (any desktop width lg+)
- *       default                           -> Narrow (lg+ when main width < 1100 px)
+ *       frame.autofocus        open=false -> Off (manual only)
+ *       nothing saved (default)           -> Off: a first-time user is never auto-focused (oconeco-ui#341)
  *   - A full-page `drill` click carries focus across that single navigation via a one-shot
  *     sessionStorage handoff (consumed on arrival); reloading or navigating normally loads full view.
  *   - Auxiliary panels marked `data-focus-collapse` fold visually while focus is on and restore
@@ -257,7 +258,8 @@
         autoEntered = false;
         if ('frame.autofocus' in m || 'frame.autofocus.always' in m) {
             var mode = m['frame.autofocus'] === false ? 'off'
-                : (m['frame.autofocus.always'] === true ? 'always' : 'narrow');
+                : (m['frame.autofocus.always'] === true ? 'always'
+                : (m['frame.autofocus'] === true ? 'narrow' : 'off'));
             document.querySelectorAll('[data-frame="autofocus-mode"]').forEach(function (sel) { sel.value = mode; });
             document.querySelectorAll('[data-frame="autofocus"]').forEach(function (box) { box.checked = mode !== 'off'; });
         }
@@ -268,12 +270,12 @@
     // ---- auto focus -------------------------------------------------------------------------
     function autoMode() {
         var sel = document.querySelector('[data-frame="autofocus-mode"]');
-        if (sel) return sel.value === 'off' || sel.value === 'always' ? sel.value : 'narrow';
+        if (sel) return sel.value === 'narrow' || sel.value === 'always' ? sel.value : 'off';
         var box = document.querySelector('[data-frame="autofocus"]');
         if (box) return box.checked ? 'narrow' : 'off';
         var attr = ROOT.getAttribute('data-frame-autofocus');
-        if (attr === 'off' || attr === 'always') return attr;
-        return 'narrow';
+        if (attr === 'narrow' || attr === 'always') return attr;
+        return 'off';
     }
     function rememberOrigin() {
         var st = store();

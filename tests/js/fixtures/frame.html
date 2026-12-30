@@ -14,7 +14,7 @@ document.addEventListener('DOMContentLoaded',function(){var p=document.getElemen
     saved.forEach(function (b) { last[b.panelId] = b.open; });
     if (last['frame.sidebar'] === false) document.documentElement.classList.add('oc-frame-collapsed');
     window.__afMode = last['frame.autofocus'] === false ? 'off'
-      : (last['frame.autofocus.always'] === true ? 'always' : 'narrow');
+      : (last['frame.autofocus.always'] === true ? 'always' : (last['frame.autofocus'] === true ? 'narrow' : 'off'));
   })();
 </script>
 <script src="load.js" data-widgets="frame"></script>
@@ -60,9 +60,9 @@ document.addEventListener('DOMContentLoaded',function(){var p=document.getElemen
       <button type="button" data-frame="focus-exit" id="exit"><span>Exit focus</span></button>
       <label data-frame="autofocus-wrap" id="autowrap">
         <select id="afmode" data-frame="autofocus-mode" aria-label="Auto focus">
-          <option value="narrow" selected>Auto: narrow</option>
+          <option value="narrow">Auto: narrow</option>
           <option value="always">Auto: always</option>
-          <option value="off">Auto: off</option>
+          <option value="off" selected>Auto: off</option>
         </select>
       </label>
     </header>
@@ -136,7 +136,7 @@ document.addEventListener('DOMContentLoaded',function(){var p=document.getElemen
     return Promise.resolve({});
   };
   document.getElementById('next').href = location.search + '&page=2';
-  document.getElementById('afmode').value = window.__afMode || 'narrow';
+  document.getElementById('afmode').value = window.__afMode || 'off';
   // Simulate htmx preventing default on #hx-select while still firing click.
   document.getElementById('hx-select').addEventListener('click', function (e) { e.preventDefault(); });
   // Simulate panel.js manual toggle on #aux-open-toggle.

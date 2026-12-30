@@ -9,9 +9,10 @@ import com.oconeco.ui.panel.PanelState
  * columns needed in consuming apps):
  *
  * - [SIDEBAR_ID] `open=false` -> left menu collapsed to an icon rail (nothing saved = expanded)
- * - [AUTOFOCUS_ID] `open=false` -> auto focus is off (nothing saved = on)
+ * - [AUTOFOCUS_ID] `open=true` -> auto focus on narrow main areas (`< 1100px`); `open=false` -> off
  * - [AUTOFOCUS_ALWAYS_ID] `open=true` -> auto focus on any desktop width (`lg+`), not only narrow
- *   main areas (`< 1100px`) (nothing saved = narrow main areas only)
+ *   main areas
+ * - nothing saved -> auto focus is **off** (oconeco-ui#341); a viewer opts in via the Auto focus selector
  *
  * Pages always load in full view (with the saved sidebar rail state and any right helper rail
  * visible), and focus mode activates on demand — either manually (`Focus` / `Ctrl+Shift+\`) or
@@ -46,16 +47,17 @@ object FrameState {
 
     fun isCollapsed(states: Map<String, PanelState>?): Boolean = states?.get(SIDEBAR_ID)?.open == false
 
-    fun isAutoFocus(states: Map<String, PanelState>?): Boolean = states?.get(AUTOFOCUS_ID)?.open != false
+    fun isAutoFocus(states: Map<String, PanelState>?): Boolean = autoFocusMode(states) != AutoFocusMode.OFF
 
     fun isAutoFocusAlways(states: Map<String, PanelState>?): Boolean =
-        isAutoFocus(states) && states?.get(AUTOFOCUS_ALWAYS_ID)?.open == true
+        autoFocusMode(states) == AutoFocusMode.ALWAYS
 
     fun autoFocusMode(states: Map<String, PanelState>?): AutoFocusMode =
         when {
-            !isAutoFocus(states) -> AutoFocusMode.OFF
+            states?.get(AUTOFOCUS_ID)?.open == false -> AutoFocusMode.OFF
             states?.get(AUTOFOCUS_ALWAYS_ID)?.open == true -> AutoFocusMode.ALWAYS
-            else -> AutoFocusMode.NARROW
+            states?.get(AUTOFOCUS_ID)?.open == true -> AutoFocusMode.NARROW
+            else -> AutoFocusMode.OFF
         }
 
     /** Legacy helper retained for compatibility; always false for new callers that load full view. */

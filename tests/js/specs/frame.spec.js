@@ -14,6 +14,9 @@ const WIDE = { width: 1400, height: 800 };
 const WIDER = { width: 1900, height: 800 }; // main is ~1320px wide: over the 1100 narrow cut
 const NARROW = { width: 1100, height: 800 }; // main is ~520px wide: under the 1100 auto-focus cut
 
+// Saved "Auto: narrow" preference; with nothing saved auto focus is off (oconeco-ui#341).
+const NARROW_PREF = [{ panelId: 'frame.autofocus', open: true }];
+
 async function open(page, testInfo, saved, viewport = WIDE) {
   await page.setViewportSize(viewport);
   const q = saved ? '&saved=' + encodeURIComponent(JSON.stringify(saved)) : '';
@@ -184,7 +187,7 @@ test('data-focus-collapse folds open auxiliary panels and <details> without savi
 // ---- auto focus: drill, select, work, and narrow/always/off modes ---------------------------
 
 test('drilling in on a narrow main area enters focus; exiting suppresses that list for the session', async ({ page }, testInfo) => {
-  const s = await open(page, testInfo, null, NARROW);
+  const s = await open(page, testInfo, NARROW_PREF, NARROW);
   await page.click('#drill');
   await expect(page.locator('#menu')).toBeHidden();
   expect(await s.saves()).toEqual([]); // no sticky server saves for transient focus
@@ -195,7 +198,7 @@ test('drilling in on a narrow main area enters focus; exiting suppresses that li
 });
 
 test('a drill click that does not navigate this page never enters focus: modifier, middle, new tab, download, other origin, prevented', async ({ page }, testInfo) => {
-  const s = await open(page, testInfo, null, NARROW);
+  const s = await open(page, testInfo, NARROW_PREF, NARROW);
   for (const modifier of ['Control', 'Meta', 'Shift', 'Alt']) {
     await page.click('#drill', { modifiers: [modifier] });
   }
@@ -214,7 +217,7 @@ test('a drill click that does not navigate this page never enters focus: modifie
 });
 
 test('only a full-page drill enters auto focus on data-frame-focus-on="drill": an htmx drill link never does (oconeco-ui#223)', async ({ page }, testInfo) => {
-  const s = await open(page, testInfo, null, NARROW);
+  const s = await open(page, testInfo, NARROW_PREF, NARROW);
   await page.evaluate(() => {
     const a = document.createElement('a');
     a.id = 'hx';
@@ -233,7 +236,7 @@ test('only a full-page drill enters auto focus on data-frame-focus-on="drill": a
 });
 
 test('data-frame-focus-on="select" activates on HTMX row/item clicks, ignoring checkboxes, data-frame-no-focus, and text selection', async ({ page }, testInfo) => {
-  await open(page, testInfo, null, NARROW);
+  await open(page, testInfo, NARROW_PREF, NARROW);
   // Checkbox inside select tbody must not trigger focus.
   await page.click('#row-check');
   await expect(page.locator('#menu')).toBeVisible();
@@ -263,7 +266,7 @@ test('data-frame-focus-on="select" activates on HTMX row/item clicks, ignoring c
 });
 
 test('data-frame-focus-on="work" activates when focusing an editable input, ignoring data-frame-no-focus', async ({ page }, testInfo) => {
-  await open(page, testInfo, null, NARROW);
+  await open(page, testInfo, NARROW_PREF, NARROW);
   await page.focus('#work-ignored');
   await expect(page.locator('#menu')).toBeVisible();
   await page.focus('#work-input');
@@ -272,7 +275,18 @@ test('data-frame-focus-on="work" activates when focusing an editable input, igno
 
 test('auto-focus modes: narrow stays manual on wide screen, always enters on wide screen, off never enters', async ({ page }, testInfo) => {
   const s = await open(page, testInfo, null, WIDER);
-  // Default is narrow: wide screen stays manual.
+  // Nothing saved: auto focus is off, so no click enters focus (oconeco-ui#341).
+  await expect(page.locator('#afmode')).toHaveValue('off');
+  await page.click('#hx-select');
+  await expect(page.locator('#menu')).toBeVisible();
+  // Opting into narrow: wide screen still stays manual.
+  await page.click('#focus');
+  await page.selectOption('#afmode', 'narrow');
+  expect(await s.saves()).toEqual([
+    { panelId: 'frame.autofocus', open: true },
+    { panelId: 'frame.autofocus.always', open: false },
+  ]);
+  await page.click('#exit');
   await page.click('#hx-select');
   await expect(page.locator('#menu')).toBeVisible();
 
@@ -280,6 +294,8 @@ test('auto-focus modes: narrow stays manual on wide screen, always enters on wid
   await page.click('#focus');
   await page.selectOption('#afmode', 'always');
   expect(await s.saves()).toEqual([
+    { panelId: 'frame.autofocus', open: true },
+    { panelId: 'frame.autofocus.always', open: false },
     { panelId: 'frame.autofocus', open: true },
     { panelId: 'frame.autofocus.always', open: true },
   ]);
@@ -296,7 +312,7 @@ test('auto-focus modes: narrow stays manual on wide screen, always enters on wid
 });
 
 test('a full-page drill click carries focus once to the next page; reload returns to full view; exit suppresses the origin list', async ({ page }, testInfo) => {
-  await open(page, testInfo, null, NARROW);
+  await open(page, testInfo, NARROW_PREF, NARROW);
   const listUrl = page.url();
   await page.click('#next'); // list -> detail: carries focus via one-shot sessionStorage handoff
   await page.waitForURL(/page=2/);
@@ -328,7 +344,7 @@ test('a full-page drill click carries focus once to the next page; reload return
 });
 
 test('leaving auto focus is per browser session: preference stays intact, fresh session enters again', async ({ page, browser }, testInfo) => {
-  const s = await open(page, testInfo, null, NARROW);
+  const s = await open(page, testInfo, NARROW_PREF, NARROW);
   const listUrl = page.url();
   await page.click('#drill');
   await expect(page.locator('#menu')).toBeHidden();
@@ -350,7 +366,7 @@ test('leaving auto focus is per browser session: preference stays intact, fresh 
 });
 
 test('Back to a list restored from bfcache returns to full view and re-applies saved sidebar and autofocus prefs', async ({ page }, testInfo) => {
-  await open(page, testInfo, null, NARROW);
+  await open(page, testInfo, NARROW_PREF, NARROW);
   await page.click('#collapse');
   await page.click('#focus');
   await page.selectOption('#afmode', 'always');
@@ -408,8 +424,19 @@ test('entering Focus Mode moves focus to focus-exit and exiting returns focus to
 });
 
 test('auto-focus on data-frame-focus-on="work" keeps focus in the editor input', async ({ page }, testInfo) => {
-  await open(page, testInfo, null, NARROW);
+  await open(page, testInfo, NARROW_PREF, NARROW);
   await page.locator('#work-input').focus();
   await expect(page.locator('#menu')).toBeHidden();
   await expect(page.locator('#work-input')).toBeFocused();
+});
+
+test('with no saved preference, drilling on a narrow main area never enters focus; manual toggle still works (oconeco-ui#341)', async ({ page }, testInfo) => {
+  await open(page, testInfo, null, NARROW);
+  await expect(page.locator('#afmode')).toHaveValue('off');
+  await page.click('#drill');
+  await expect(page.locator('#menu')).toBeVisible();
+  await page.click('#focus');
+  await expect(page.locator('#menu')).toBeHidden();
+  await page.keyboard.press('Control+Shift+Backslash');
+  await expect(page.locator('#menu')).toBeVisible();
 });
