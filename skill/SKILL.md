@@ -387,6 +387,10 @@ reference pages):
 - **Tooltips** are always explanatory, formatted HTML `oconeco/hover-card` popovers (hover ~400ms,
   focus, `i`), never `title=`: they show on keyboard and touch, support headings, short paragraphs,
   `<dl>`/bullet lists, `<kbd>` and links, and must explain meaning (never merely echo the visible label).
+- **Find / Discover / Ask, not "Search"** (decided 2026-12-19, `UI-GEN-14`, oconeco-ui#309): on user-facing buttons, tabs, menu entries and page titles, **Find** = things already in the app,
+  **Discover** = new material from outside (web, source APIs, uncollected documents), **Ask** = an LLM answer with citations. Never "Search" there. Allowed: the placeholder
+  "Find, discover or ask…" and technical/admin surfaces where it is the precise term (Solr, Search Workbench, search engines, admin settings). Do not mass-rename: change a label when you
+  touch its page anyway (the palette is oconeco-ui#308).
 - **Active tabs & segmented controls** (decided 2026-12-20, `UI-GEN-13`, `oconeco/tabs` + `com.oconeco.ui.tabs.TabStripModel` + `tabs.js`): active tabs use a solid
   high-contrast fill (`bg-accent text-accent-ink font-semibold`, ≥ 3:1 contrast against the tab strip)
   and clickable inactive tabs use full `text-ink` — never `bg-surface` vs `bg-surface-2` + a thin
