@@ -108,9 +108,21 @@
         var d = e.detail || {};
         var form = guardedAncestor(d.elt);
         if (form && d.elt === form) {
+            var hadSubmitting = submitting.has(form), hadInflight = inflight.has(form);
+            var prevSent = inflight.get(form), prevEdited = edited.has(form);
             submitting.add(form);
             inflight.set(form, snapshot(form));
             edited.delete(form);
+            // A later listener may cancel the request with preventDefault(); htmx then sends nothing and fires no
+            // afterRequest, so the snapshot would never be cleared and the form would be compared with values that
+            // were never sent (reading clean). Undo it once every listener has run (same trick as save-status.js).
+            Promise.resolve().then(function () {
+                if (!e.defaultPrevented) return;
+                if (!hadSubmitting) submitting.delete(form);
+                if (hadInflight) inflight.set(form, prevSent); else inflight.delete(form);
+                if (prevEdited) edited.add(form);
+                if (form.isConnected) sync(form);
+            });
             return;
         }
         var boosted = d.boosted || (d.requestConfig && d.requestConfig.boosted);

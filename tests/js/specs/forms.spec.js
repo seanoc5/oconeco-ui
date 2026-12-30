@@ -282,6 +282,20 @@ test.describe('dirty-leave guard', () => {
     expect(await beforeUnloadPrevented(page)).toBe(false);
   });
 
+  test('a save cancelled by another beforeRequest listener leaves the form dirty and the leave warning on', async ({ page }) => {
+    await addSlowForm(page, 'ok', 200);
+    await page.evaluate(() => {
+      document.addEventListener('htmx:beforeRequest', (e) => { if (e.detail.elt.id === 'slow') e.preventDefault(); });
+    });
+    await page.fill('#s1', 'b');
+    await page.click('#sgo');
+    await page.waitForTimeout(400);
+    expect(bodies.length).toBe(0);                                 // nothing was sent
+    await expect(page.locator('#slow')).toHaveAttribute('data-dirty', 'true');
+    expect(await page.evaluate(() => window.dirtyGuard.isDirty(document.getElementById('slow')))).toBe(true);
+    expect(await beforeUnloadPrevented(page)).toBe(true);          // the unsaved edit still warns
+  });
+
   test('a slow save with no typing during it ends clean; a failed one keeps the old baseline', async ({ page }) => {
     await addSlowForm(page, 'ok', 300);
     await page.fill('#s1', 'b');
