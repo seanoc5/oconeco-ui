@@ -14,7 +14,7 @@
 
 ## Counts
 
-248 rules in 16 areas (GEN 13, FRM 14, TBL 64, PGR 5, FLT 9, PNL 14, DET 15, FRS 16, JOB 12, KEY 24, OMN 14, NAV 8, COL 12, VIZ 4, MOB 10, TPL 14); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
+249 rules in 16 areas (GEN 13, FRM 14, TBL 64, PGR 5, FLT 9, PNL 14, DET 15, FRS 16, JOB 12, KEY 24, OMN 14, NAV 8, COL 12, VIZ 4, MOB 10, TPL 15); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
 
 ## General (GEN)
 
@@ -347,3 +347,4 @@ No browser-support rule exists yet; the only browser-specific rules are the keyb
 | UI-TPL-12 | A CI grep lint ratchets (existing counts pass; counts may never rise) a raw `<table>` outside `oconeco/table`, `hx-confirm`, inline `<script>`, `p-6` in templates, literal colour classes, hand-built cards, stray `keydown` listeners, CDN script tags, plus the six shared template metrics in `scripts/ui-lint-metrics.sh`: `filter_button`, `title_attr`, palette-aware `gold_text`, `hand_filter_form`, `page_size_select` and `long_ago_date`; a Claude Code `PostToolUse` hook (`skill/hooks/template-edit-reminder.sh`) also prints the top-rules card on `templates/**/*.html` edits. ✎ updated 2026-12-13 (#282) | SK Thymeleaf; POL §9; LIB Template guardrails | 2026-12-13 | policy v0.2, #282 |
 | UI-TPL-13 | Keyboard flows get a browser test per component (table cursor, inline edit, undo) so P4 does not regress quietly. ⚠ C11 | POL §9 | 2026-10-07 | policy v0.2 |
 | UI-TPL-14 | Model-driven components: `TableModel`, `FieldModel`, `PanelModel` are built in Kotlin and rendered by one fragment each; pages compose components rather than writing markup. | SK Tables (target shape); POL §5, §9 | 2026-10-07 | policy v0.2 |
+| UI-TPL-15 | HTMX resilience is shared: layouts load `oconeco/css/htmx-resilience.css` and `oconeco/js/htmx-resilience.js` once alongside `click-feedback` for slow-swap dimming (>350 ms, 60% opacity, `aria-busy`, zero layout jump, no fifth indicator), inline `--bad`/`--bad-soft` panel error + safe Retry cards (GET auto-replays, non-GET re-triggers original element; never dumps raw JSON; preserves 422 validation swaps), and opt-in `data-optimistic-toggle` rollback with `window.toast.error(...)`; theme tokens only, `prefers-reduced-motion` honoured. | SK HTMX resilience; POL §9; LIB HTMX resilience | 2026-12-12 | #264 |
