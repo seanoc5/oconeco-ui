@@ -670,7 +670,7 @@
             if (r !== row) r.removeAttribute('aria-current');
         });
         row.setAttribute('aria-current', 'true');
-        window.htmx.ajax('GET', href, { source: panelSource(targetEl), target: targetEl, swap: 'innerHTML' });
+        window.htmx.ajax('GET', href, { source: panelSource(targetEl), target: target, swap: 'innerHTML' });
         row.dispatchEvent(new CustomEvent('table:panel', { bubbles: true, detail: { rowId: rowIdFromElement(table, row) } }));
     }
 
