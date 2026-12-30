@@ -17,4 +17,5 @@
 .oc-menu-item[aria-current="page"],
 .oc-menu-item.active {
   box-shadow: inset 4px 0 0 0 var(--menu-active-edge, transparent);
+  font-weight: 600; /* UI-GEN-15 (#413): the current item is bold as well as edged */
 }

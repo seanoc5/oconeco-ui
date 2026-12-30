@@ -217,7 +217,7 @@
  needed the outer row's poll to carry it along. `row()` below still composes this with the detail
  `<tr>` for the normal full-table render.
 -->
-<tr th:fragment="dataRow(table, row)" class="[&:not([data-selected=true]):hover]:bg-row-hover [&[data-selected=true]]:bg-row-selected focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent [&[data-selected=true]]:shadow-[inset_3px_0_0_0_var(--accent)] [&[data-expanded=true]:not([data-selected=true])]:bg-row-hover" tabindex="-1" data-expanded="false"
+<tr th:fragment="dataRow(table, row)" class="[&:not([data-selected=true]):hover]:bg-row-hover [&[data-selected=true]]:bg-row-selected focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent [&[data-selected=true]]:shadow-[inset_4px_0_0_0_var(--accent)] [&[data-expanded=true]:not([data-selected=true])]:bg-row-hover" tabindex="-1" data-expanded="false"
     th:with="tree=${table.tree ? table.treeStates.get(row.id) : null}"
     th:id="${table.tableId + '-row-' + row.id}"
     th:classappend="${(row.rowCssClass != null ? row.rowCssClass : '') + (tree != null and tree.hidden ? ' hidden' : '')}"
@@ -233,7 +233,7 @@
                th:name="${table.selectionParamName}" th:value="${row.id}"
                class="rounded border-line-strong text-accent focus:ring-accent" aria-label="Select row"/>
     </td>
-    <td class="px-3 py-[var(--cell-py,4px)] text-[length:var(--table-fs,max(14px,var(--text-sm,14px)))] leading-[var(--text-sm--line-height,1.4286)]" th:classappend="${table.oneLineRows} ? 'overflow-hidden' : ''"
+    <td class="[tr[data-selected=true]_&]:font-semibold px-3 py-[var(--cell-py,4px)] text-[length:var(--table-fs,max(14px,var(--text-sm,14px)))] leading-[var(--text-sm--line-height,1.4286)]" th:classappend="${table.oneLineRows} ? 'overflow-hidden' : ''"
         th:style="${table.oneLineRows} ? 'max-width:0;' : null">
         <!-- One-line rows: the label line and the snippet line are each one clip box (truncate, and
              max-height one line so a <br/> or stacked <div>s in app markup can't add lines; the

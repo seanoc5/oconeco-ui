@@ -28,3 +28,7 @@ table { width: 100%; border-collapse: collapse; }
 th { text-align: left; }
 tbody tr + tr td { border-top: 1px solid var(--hairline); }
 section { margin-bottom: 16px; overflow: hidden; }
+/* Selected row (oconeco/table.html dataRow, command-palette.js ROW_ACTIVE_CLASS; issue #413): --row-selected fill, 4px accent edge, bold primary cell. */
+tr[data-selected=true], .sel { background: var(--row-selected); box-shadow: inset 4px 0 0 0 var(--accent); }
+tr[data-selected=true] > td:first-child, .sel { font-weight: 600; }
+.row-hover-sample { background: var(--row-hover); }

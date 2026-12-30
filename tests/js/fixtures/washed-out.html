@@ -32,10 +32,10 @@
         <tr><td class="px-3 py-1 text-sm"><a data-check="link" class="text-link" href="#">Quarterly report</a></td>
             <td data-check="body" class="px-3 py-1 text-sm text-ink">PDF</td>
             <td class="px-3 py-1 text-sm"><span data-check="status" data-soft="ok" class="rounded-full px-2 text-xs text-ok bg-ok-soft">Done</span></td></tr>
-        <tr><td class="px-3 py-1 text-sm"><a class="text-link" href="#">Field notes</a></td>
-            <td class="px-3 py-1 text-sm text-ink">Note</td>
+        <tr data-check="selected" data-selected="true"><td class="px-3 py-1 text-sm"><a class="text-link" href="#">Field notes</a></td>
+            <td class="px-3 py-1 text-sm text-ink">Note <span data-check="selected-muted" class="text-xs text-ink-muted">edited today</span></td>
             <td class="px-3 py-1 text-sm"><span data-check="status" data-soft="warn" class="rounded-full px-2 text-xs text-warn bg-warn-soft">Stale</span></td></tr>
-        <tr><td class="px-3 py-1 text-sm"><a class="text-link" href="#">Site crawl</a></td>
+        <tr data-hover-sample class="row-hover-sample"><td class="px-3 py-1 text-sm"><a class="text-link" href="#">Site crawl</a></td>
             <td class="px-3 py-1 text-sm text-ink">Webpage</td>
             <td class="px-3 py-1 text-sm"><span data-check="status" data-soft="bad" class="rounded-full px-2 text-xs text-bad bg-bad-soft">Failed</span></td></tr>
       </tbody>
@@ -50,6 +50,11 @@
     <p class="text-xs"><span data-check="muted" class="text-ink-muted">Created by the weekly crawler</span></p>
     <p class="text-sm bg-accent-soft px-2"><span data-check="status" data-soft="accent" class="text-ink">Selected</span></p>
   </div>
+</section>
+<!-- Palette result list (command-palette.js ROW_ACTIVE_CLASS): the active result is bg-row-selected font-semibold + the 4px edge. -->
+<section id="p3" class="rounded-lg border border-line-strong bg-surface">
+  <div data-check="selected" class="sel px-3 py-1 text-sm text-ink">Open Documents</div>
+  <div class="px-3 py-1 text-sm text-ink">Open Details</div>
 </section>
 </body>
 </html>

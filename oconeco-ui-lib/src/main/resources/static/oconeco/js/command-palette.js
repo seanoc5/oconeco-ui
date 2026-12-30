@@ -1860,9 +1860,9 @@
 
     var ROW_CLASS = 'px-4 py-2.5 flex items-center justify-between gap-3 cursor-pointer text-sm';
     // The selected row is the theme accent (policy: buttons, links, focus rings and the selected
-    // row share it): a 4px accent bar plus the soft tint. The old bg-indigo-50 was a literal
-    // colour and, on a white panel, too pale to tell which row Enter would open.
-    var ROW_ACTIVE_CLASS = ' bg-accent-soft shadow-[inset_4px_0_0_var(--accent)]';
+    // row share it): a 4px accent bar, the --row-selected fill and bold text (UI-GEN-15, #413). Was a literal
+    // bg-indigo-50, then the pale accent-soft: too faint to tell which row Enter would open.
+    var ROW_ACTIVE_CLASS = ' bg-row-selected font-semibold shadow-[inset_4px_0_0_var(--accent)]';
     var ROW_IDLE_CLASS = ' hover:bg-surface-2';
 
     function rowKey(result) {
