@@ -28,6 +28,9 @@
  */
 window.toast = (function() {
     'use strict';
+    // Load-once guard (oconeco-ui#335): keep the existing instance and its listeners on a re-run.
+    if (window.__ocToastLoaded && window.toast) return window.toast;
+    window.__ocToastLoaded = true;
 
     const MAX_HISTORY = 50;
     const DEFAULT_DURATION = 4000;

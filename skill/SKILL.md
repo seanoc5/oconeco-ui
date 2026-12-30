@@ -35,7 +35,7 @@ OconEco UI — top rules most often broken in templates (do not copy legacy mark
 - UI-TBL-09, UI-TBL-17: Dates use compact helpers (`Cell.agoCompact` / `dateCompact` / `dateStacked`: `3 h`, `10-03`) with full timestamp in hover — never `"3 hours ago"` in templates.
 - UI-TBL-27, UI-TBL-33, UI-TBL-45: Use `oconeco/table` (no raw `<table>`); one-line `truncate` rows; plain `tabular-nums` counts and `oconeco/entity-icons` (no bordered `.badge` boxes on counts/types).
 - UI-DET-07, UI-TBL-63: Every button is `oconeco/button`; never repeat solid `btn-primary` per table row.
-- UI-FRS-03, UI-FRS-12: Never use `hx-confirm` (use soft delete + Undo or shared `<dialog>`); two-state values are one clickable `<button aria-pressed>` state pill.
+- UI-FRS-03, UI-FRS-12: Never use `hx-confirm`/`confirm()`/`alert()` (use Undo or `oconeco/confirm-dialog`); two-state values are one `<button aria-pressed>` state pill.
 - UI-KEY-01, UI-TPL-07, UI-TBL-23: Register shortcuts in `keymap.js` (no raw `keydown`), init JS in `htmx.onLoad` (no inline `<script>`/CDN), and store view/panel prefs server-side (no `localStorage`).
 - UI-DET-15: Put `whitespace-pre*` on the text leaf, never on a container element with child tags.
 - UI-TBL-10, UI-TBL-64: Leave absent/unanalyzed table cells genuinely blank (no `—`, `--`, or `not analyzed` filler); render Owner as a human/bot/shared glyph with details in hover.
@@ -53,7 +53,7 @@ Load the oconeco-web-ui skill before writing markup.
   to disable viewport-fit; never resize panel width directly: **every page across every app with a right-hand
   "supporting cards" rail layout must use `oconeco/split :: handle(id, defaultPct)`** between columns at `lg`+, saved in
   `PanelState.widthPct`; load `oconeco/js/panel.js` and `oconeco/js/split.js`), `oconeco/empty`,
-  `oconeco/button`, `oconeco/composer`, `oconeco/hover-card`, `oconeco/view-prefs-toolbar`,
+  `oconeco/button`, `oconeco/confirm-dialog`, `oconeco/composer`, `oconeco/hover-card`, `oconeco/view-prefs-toolbar`,
   `oconeco/entity-icons`, `oconeco/taxonomy`, `oconeco/display-mode`, plus `keymap.js`, the omnibar
   (`command-palette.js`) and the toasts. See `docs/oconeco-ui-lib.md`.
 - **corpusminder** is still the prototype: a new shared piece is built and proven there,
@@ -131,7 +131,7 @@ Load the oconeco-web-ui skill before writing markup.
    more later. The selection is remembered per user per table. With 2+ engines, the
    search bar offers a **side-by-side narrow compare**: one column per engine showing
    rank, primary field and snippet, with items only one engine found highlighted.
-9. **Dense:** table text at least 14px, cells about `px-3 py-1.5` (6px is a padding step; steps are 4/6/8/12/16), an index table sits on the page directly with no panel wrapper (it is not a card),
+9. **Dense:** table text at least 14px (compact floor; comfortable 15–16px; set via `<html data-density="compact|comfortable">` tokens `--table-fs`/`--row-h`/`--cell-py` in frame.css, never hardcoded `text-sm`/`leading-7`), cells about `px-3 py-1.5` (6px is a padding step; steps are 4/6/8/12/16), an index table sits on the page directly with no panel wrapper (it is not a card),
    no `p-6` slabs. Numbers `tabular-nums` and right-aligned. Dates are compact (decided
    2026-12-07): `3 h`, `2 d`, `3 wk`, `2 mo`, `1 y` (`Cell.agoCompact`), or an absolute
    `MM-dd` this year / `yyyy-MM-dd` earlier (`Cell.dateCompact`); the full form ("2 months
@@ -181,9 +181,11 @@ Load the oconeco-web-ui skill before writing markup.
     `user_view_prefs`; layout state (panel fold/height, splits, omnibar/Heuresis box, frame) goes in
     `PanelState`.
     Never `localStorage`, except for throwaway UI state. Each save replaces the whole
-    view (blank = app default, last save wins). Saved prefs apply only on a fresh load:
-    a request with *any* table parameter uses only its own parameters plus app
-    defaults, never gap-filled from saved prefs, so two tabs stay independent.
+    view (blank = app default, last save wins). Once *any* table parameter is
+    present, sort, filters, search, page and engines come only from the URL (never gap-filled
+    from saved prefs, so two tabs stay independent); saved page size and columns still apply
+    unless the URL sets `size=` / `cols=`, and the saved size is not applied to a link that
+    points at a later page.
 12. **A two-state pill is its own toggle: never a pill plus a separate toggle link**
     (decided 2026-11-24, oconeco-ui#77). A status such as Status (Enabled/Disabled) or
     Routing opt-in is ONE `<button>` pill; no "Enable/Disable" text link beside it. See
@@ -204,8 +206,9 @@ Load the oconeco-web-ui skill before writing markup.
   it, so the row's other cells stay put), with an `aria-live` status or an `HX-Trigger`
   toast. A reversible flip runs at once and the toast offers Undo.
 - Confirm only for a **destructive** flip (disabling a key that is in use, turning off
-  something other users rely on): open the app's shared native `<dialog>` confirm first,
-  never `hx-confirm`. Enabling is never destructive.
+  something other users rely on): use the shared `oconeco/confirm-dialog` (`confirm-dialog.js`
+  with `data-oconeco-confirm="<specific object and consequence>"`), never `hx-confirm`,
+  `confirm()`, or `alert()`. Enabling is never destructive.
 - Keyboard: Tab to it, Space or Enter flips it; no registry entry unless the row already
   has one.
 - Three or more states are not a pill toggle: use a menu or a select.
@@ -249,7 +252,7 @@ Load the oconeco-web-ui skill before writing markup.
   (the table says why); for a filter, pass the tree through `TreeRows.keepMatchesWithAncestors`.
   Load `table-tree.js` next to `table-expand.js`.
 - Row actions are glyphs in a narrow last column, each with a hover card (name + key) and
-  `aria-label`; more than three go in a ⋯ menu. Badges never wrap: short label or glyph +
+  `aria-label`; more than three go in a ⋯ menu. Destructive ones (Delete, Purge, Remove) always carry a word (glyph + word, or in the ⋯ menu), never an icon alone (#343). Badges never wrap: short label or glyph +
   word, full wording in the hover card.
 - Columns: pick, and reorder with the move up/down buttons (or Alt+↑/↓), saved as view
   prefs. **No drag reorder, no edge resize** (decided 2026-12-09).
@@ -272,9 +275,9 @@ Load the oconeco-web-ui skill before writing markup.
   (`oconeco/visibility :: glyph`), not a word: private = lock in `--vis-private` (purple), public =
   globe in plain ink; narrow "Vis" column; the word stays in `aria-label` and sr-only text; display
   only (decided 2026-12-07, #166). The label is in a hover card, never `title=` (changed 2026-12-09).
-- **Word clouds** (chip view): three sizes by rank, 12/15/19 px (`tiers`), and inside each tier muted /
-  regular / semibold by rank; muted means `--ink-muted`, never 50% opacity; tooltip `text (count)`;
-  the full `view: 'cloud'` keeps the continuous scale (decided 2026-12-07, #168).
+- **Word clouds** (chip view): three sizes by rank, 12/15/19 px, set by CSS classes
+  (`oc-cloud-sm/-md/-lg`), no weight or ink steps inside a size; tooltip `text (count)`;
+  the full `view: 'cloud'` keeps the continuous scale; the old `tiers` option is removed (decided 2026-12-07, #168; simplified #395).
 - Fact/metadata grids: labels in a ~20% left column on `bg-band`, semibold; values in ink.
   Long text fields: label above, text fills the width, plain ink on surface, matches
   highlighted. Main/rail about 2/3 : 1/3 on `lg`+, stacked below.
@@ -323,7 +326,7 @@ CSS `working.css`), never a small muted status line and never `job-progress`. Pu
   w.step('Reading 6 documents', {n: 2, of: 5}); w.beat()` on each token; `w.done()` / `w.hide()`.
 - Shows: accent glyph, current step in ink, `n of N` when known, elapsed seconds, Stop (only when
   `onStop` is given; Esc stops a running answer before it closes the panel).
-- **No event for 20 s:** "still waiting on the model, 34 s" in the `--warn` tone; any `step` or `beat` clears it.
+- **No event for 20 s:** keeps the current step and adds the stall text, "Reading 6 documents · still waiting on the model (2 of 5), 34 s" (no step: "still waiting on the model, 34 s"), in the `--warn` tone; any `step` or `beat` clears it.
 - **`job-progress` vs `working`:** polled server job with counts, rate and ETA is `job-progress`; one
   in-flight call with browser-side events and an unknown total is `working`. Never both.
 - Reduced motion: still glyph, seconds keep counting. Only the step text is the live region.
@@ -399,7 +402,7 @@ reference pages):
   inside `<div id="...-bar">`).
 - **Fact grid uses the width:** 2–4 pairs per row, only the label column tinted, no coloured
   box around the grid. **Delete** is the quiet last action in the header band (muted `--bad`
-  glyph or ghost button, Undo toast), never a filled red button at the foot of the page.
+  glyph or ghost button with the word "Delete", Undo toast), never a filled red button at the foot of the page.
   **Every button is `oconeco/button`**; no raw browser-blue buttons.
 - **Basic / Advanced view** (2026-12-04, oconeco-ui#142): mark advanced panels with `panelview(..., advanced, count)` and put
   `oconeco/view-mode :: viewMode(pageType)` in the header (key `v`); Basic hides them and says "Advanced view: N items" when they hold data. Saved per user per page type.
@@ -427,9 +430,10 @@ reference pages):
   instead) or anything outward-facing.
   It is its own small table; never drive undo from a whole-row audit/trigger
   history table (corpusminder's `searchable_entity_change_history` stays admin-only).
-- **Deletes are soft** where the entity allows it. No `hx-confirm` dialogs; use undo
-  instead. Confirm (shared native `<dialog>`) only irreversible or outward-facing actions (hard purge,
-  sending email, publishing) and restarting or redeploying an app (#381).
+- **Deletes are soft** where the entity allows it. Never use `hx-confirm`, `confirm()`, or
+  `alert()`; use undo for reversible actions, or `oconeco/confirm-dialog` (`data-oconeco-confirm`)
+  for irreversible or outward-facing actions (hard purge, sending email, publishing) and for
+  restarting or redeploying an app (#381).
 
 ## Keyboard
 
@@ -529,7 +533,7 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
 - **Favicon:** each app has its own (shape + palette colour: corpusminder square with tri-band, fand-app circle, SAMlytics hexagon, civicstrata shield), SVG + ICO + apple-touch, linked from every layout and the login page (oconeco-ui#117).
 - A footer is optional. If there is one, keep it small and plain, with no colour of its own.
 - **No right-hand menu.** The right column is an optional details panel that belongs to the page and can close; it is never the only way to reach a place.
-- **Collapse and focus (oconeco-ui#196, #273, `oconeco/frame`):** the left menu collapses to a ~4rem icon rail (button at the menu bottom, `Ctrl+\`); each item shows its label in a hover card, never `title=`. Focus mode (`Ctrl+Shift+\`, header Focus button) hides the menu **and** the right helper/details rail (expanding `oconeco/split` and CSS Grid main columns to 100%, and visually folding any `[data-focus-collapse]` auxiliary panel without overwriting its saved state); a second press restores the prior frame; **Esc never exits it**. Pages always load in full view (never sticky focus across reloads). Mark full-page detail links `data-frame-focus-on="drill"`, HTMX/in-page row or node triggers (or containers) `data-frame-focus-on="select"`, and optional work containers `data-frame-focus-on="work"` (use `data-frame-no-focus` on inline checkboxes/actions). The **Auto focus** selector (`narrow` <1100 px default / `always` lg+ / `off`) saves per user. Menu is `data-frame="sidebar"`, right rail `data-frame="details"`, items `data-frame-item` with `data-frame-label`; load `frame.css` and `frame.js`, render `oc-frame-collapsed` on `<html>` from `FrameState.htmlClass(panelStates)`. `lg`+ only; prefs live in the panel-prefs store (`frame.sidebar`, `frame.autofocus`, `frame.autofocus.always`), never `localStorage`.
+- **Collapse and focus (oconeco-ui#196, #273, `oconeco/frame`):** the left menu collapses to a ~4rem icon rail (button at the menu bottom, `Ctrl+\`); each item shows its label in a hover card, never `title=`. Focus mode (`Ctrl+Shift+\`, header Focus button) hides the menu **and** the right helper/details rail (expanding `oconeco/split` and CSS Grid main columns to 100%, and visually folding any `[data-focus-collapse]` auxiliary panel without overwriting its saved state); a second press restores the prior frame; **Esc never exits it**. Pages always load in full view (never sticky focus across reloads). Mark full-page detail links `data-frame-focus-on="drill"`, HTMX/in-page row or node triggers (or containers) `data-frame-focus-on="select"`, and optional work containers `data-frame-focus-on="work"` (use `data-frame-no-focus` on inline checkboxes/actions). The **Auto focus** selector (`off` default / `narrow` <1100 px / `always` lg+) saves per user. Menu is `data-frame="sidebar"`, right rail `data-frame="details"`, items `data-frame-item` with `data-frame-label`; load `frame.css` and `frame.js`, render `oc-frame-collapsed` on `<html>` from `FrameState.htmlClass(panelStates)`. `lg`+ only; prefs live in the panel-prefs store (`frame.sidebar`, `frame.autofocus`, `frame.autofocus.always`), never `localStorage`.
 
 ## Colour and themes
 
@@ -539,7 +543,7 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
   tri-band, fand-app green, civicstrata blue, SAMlytics teal with a dark teal menu, spring-search-tempo slate/indigo (see
   `docs/app-palettes.md`).
 - **Region borders use the region token** (`--line`, a bare `border`: ≥ 3:1 on page and panel); never lighten borders, labels or fills below the token values to look cleaner. The one quiet line is the row divider inside a table: `divide-hairline` / `border-hairline`. CI checks every theme (`tests/colour/theme-borders.test.mjs`, oconeco-ui#207).
-- **Text and hierarchy (#242):** content (table cells, values, names, counts, anything stating a status) is `text-ink`; `text-ink-muted` is only for secondary metadata (created date, id, footnote, hint), never for content, status or "off". Panel/section titles are `text-base font-bold text-ink` (the `oconeco/panel` default); column headers stay small semibold `text-label`. A tinted fill (`--band`, `--surface-2`, `--accent-soft`, `--*-soft`) sits behind a region that keeps its own `--line` border, carries `--ink` text, and is never stacked on another pale tint or written as a literal palette colour (`bg-indigo-600`, `bg-yellow-100`). CI renders a table and a panel in every theme and fails on content text < 7:1, muted/status text < 4.5:1, panel edge < 3:1, or a title that is not bold and 1.1x the body size (`tests/js/specs/washed-out.spec.js`; thresholds in policy P3).
+- **Text and hierarchy (#242):** content (table cells, values, names, counts, anything stating a status) is `text-ink`; `text-ink-muted` is only for secondary metadata (created date, id, footnote, hint), never for content, status or "off". Panel/section titles are `text-base font-bold text-ink` (the `oconeco/panel` default); column headers stay small semibold `text-label`. A tinted fill (`--band`, `--surface-2`, `--accent-soft`, `--*-soft`) sits behind a region that keeps its own `--line` border, carries `--ink` text, and is never stacked on another pale tint or written as a literal palette colour (`bg-indigo-600`, `bg-yellow-100`). CI renders a table and a panel in every theme and fails on content text < 7:1, muted/status text < 4.5:1, panel edge < 3:1, a title that is not bold and 1.1x the body size, or page, card header band and card closer than 1.18:1 / 1.40:1 in a light theme (`tests/js/specs/washed-out.spec.js`; thresholds in policy P3).
 - Dark mode and named themes are coming, so **every colour is a token**: CSS variables
   (`--surface`, `--ink`, `--line`, `--accent`, `--ok/--warn/--bad`) mapped to utilities
   with `@theme inline` in the app's entry CSS (Tailwind 4; no `tailwind.config.js`). Use `bg-surface`, `text-ink` and `bg-accent`, **never literal
@@ -596,6 +600,15 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
     ```
   - **Shared metric baseline ratchet (`scripts/ui-lint-metrics.sh`, oconeco-ui#282):** tracks six count-based metrics (`filter_button`, `title_attr`, palette-aware `gold_text`, `hand_filter_form`, `page_size_select`, `long_ago_date`) alongside app-local grep ratchets (`<table>`, inline `<script>`, `p-6`, stray `keydown`, CDN script tags, hand-built cards). Kept untouched until `check.mjs` reaches full metric parity.
   - **Edit-time reminder hook (`skill/hooks/template-edit-reminder.sh`):** prints the top-rules card whenever `templates/**/*.html` is edited; see `docs/oconeco-ui-lib.md` "Template & UI policy AST linter" and "Template guardrails".
+
+## HTMX resilience (policy §9, oconeco-ui#264)
+
+Load `oconeco/css/htmx-resilience.css` and `oconeco/js/htmx-resilience.js` once in the layout alongside `click-feedback` (and `toast.js`); the script guards against double loading and tears down timers/state on `htmx:beforeCleanupElement`.
+
+- **Slow-swap dimming:** HTMX swaps targeting a table, panel, or container that run past ~350 ms dim existing content to 60% opacity (`.oc-swap-dimmed`) with `aria-busy="true"` and zero layout collapse. Do not add a new loading spinner or fight `click-feedback` over `aria-busy`. Opt out with `data-no-dim` or `data-no-resilience` (`every` polls are skipped).
+- **Inline panel error + Retry:** fragment/panel failures (`htmx:responseError`, `htmx:sendError`, `htmx:timeout`) render a compact `--bad`/`--bad-soft` inline error box (`role="alert"`) inside the panel (or before `<table>` when targeting `<tbody>`) with one plain-language sentence (never raw JSON), a copyable error code/timestamp, and **Retry**. Retry replays `GET` automatically; for non-`GET` methods it re-triggers the original element so confirmation still applies. Swapped 422 validation fragments are preserved; opt out with `data-no-error-card` or `data-no-resilience`.
+- **Optimistic toggles:** mark boolean state pills (`aria-pressed`), switches (`aria-checked`), or checkboxes with `data-optimistic-toggle` (optional `data-on-label` / `data-off-label`, `data-on-class` / `data-off-class`, `data-error-message`). They flip immediately on click and roll back automatically with `window.toast.error(...)` on failure.
+- Theme tokens only; respects `prefers-reduced-motion`. Details: `docs/oconeco-ui-lib.md`, "HTMX resilience".
 
 ## Checklist for any UI change
 

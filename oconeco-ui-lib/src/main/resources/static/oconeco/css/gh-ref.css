@@ -1,0 +1,19 @@
+/* Compact GitHub ref (Cell.githubRef, oconeco-ui#385). PR = plain short text; issue = same text with the
+ * longer `iss-` prefix plus a dashed edge. The prefix is the signal; the edge is only a second cue.
+ * Tokens only; no literal colours. */
+.gh-ref {
+    display: inline-block;
+    padding: 0 0.25rem;
+    /* No font-size or fixed line-height: inherit the table's (>= 14px, UI-COL-09). The 1px dashed edge
+       is cancelled by the vertical margin below so a 28px compact row does not grow. */
+    margin: -1px 0;
+    white-space: nowrap;
+    color: var(--ink, inherit);
+    border: 1px solid transparent;
+    border-radius: 0.25rem;
+    text-decoration: none;
+    font-variant-numeric: tabular-nums;
+}
+a.gh-ref { text-decoration: underline; text-underline-offset: 2px; }
+.gh-ref-issue { font-weight: 500; border: 1px dashed var(--ink-muted, currentColor); }
+.gh-ref > .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

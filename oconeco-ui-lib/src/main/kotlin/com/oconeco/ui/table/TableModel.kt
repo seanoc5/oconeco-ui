@@ -124,6 +124,9 @@ data class ColumnChoice(
 /** What kind of content a [Cell] carries, so `ui/table` knows how to render it without any logic of its own. */
 enum class CellKind { TEXT, HTML, FRAGMENT, EMPTY }
 
+/** Which GitHub object a [Cell.githubRef] points at: a pull request (short default) or an issue (`iss-` prefix). */
+enum class GithubRefKind { PR, ISSUE }
+
 /**
  * A [Cell.badge]'s colour, mapped to the shared `badge`/`badge-*` CSS classes (`tailwind-input.css`,
  * see `/admin/ui-kit`) instead of a literal Tailwind colour utility. Those classes are `@apply`-ed
@@ -394,6 +397,58 @@ data class Cell(
                     "popover=\"auto\" role=\"tooltip\">$full</div>"
             )
         }
+
+        /**
+         * Compact GitHub reference (issue #385): a PR is the short default (`pdocs#72`, or `#72` with no
+         * [slug]); an issue is longer and visibly different (`pdocs#iss-72`, or `iss-72`), so the
+         * `iss-` text, not colour, carries the distinction (the `gh-ref-issue` class only adds a dashed edge).
+         * [fullRef] (e.g. `seanoc5/publicdocs-harvest-py#72`) goes in an `oconeco/hover-card` popover
+         * (never `title=`, UI-GEN-06) and in `sr-only` text, so a client-side table filter matches both
+         * the short slug and the canonical `owner/repo`. A safe [href] (http(s) or site-relative) renders an `<a>` with
+         * `target="_blank" rel="noopener noreferrer"`, else a `<span role="img">`. Style: `css/gh-ref.css`.
+         * A null/zero-or-negative [number] renders blank (UI-TBL-10). Everything is HTML-escaped.
+         */
+        @JvmOverloads
+        fun githubRef(
+            number: Long?,
+            kind: GithubRefKind = GithubRefKind.PR,
+            slug: String? = null,
+            fullRef: String? = null,
+            href: String? = null,
+        ): Cell {
+            if (number == null || number <= 0) return empty()
+            val issue = kind == GithubRefKind.ISSUE
+            val slugText = slug.orEmpty().trim()
+            val shown = if (issue) (if (slugText.isEmpty()) "iss-$number" else "$slugText#iss-$number") else "$slugText#$number"
+            val full = fullRef?.trim().orEmpty()
+            val noun = if (issue) "Issue" else "Pull request"
+            // The label already says the number, so drop a trailing "#<number>" from the full ref.
+            val fullForLabel = full.removeSuffix("#$number")
+            val label = HtmlUtils.htmlEscape(
+                if (fullForLabel.isNotEmpty()) "$noun $number in $fullForLabel"
+                else if (!slug.isNullOrBlank()) "$noun $number in ${slug.trim()}"
+                else "$noun $number"
+            )
+            val classes = if (issue) "gh-ref gh-ref-issue tabular-nums" else "gh-ref gh-ref-pr tabular-nums"
+            val id = nextCardId()
+            val trigger = "class=\"$classes\" data-kind=\"${kind.name.lowercase()}\" aria-label=\"$label\""
+            val body = HtmlUtils.htmlEscape(shown) +
+                (if (full.isNotEmpty()) "<span class=\"sr-only\"> ${HtmlUtils.htmlEscape(full)}</span>" else "")
+            val hover = if (full.isNotEmpty()) " tabindex=\"0\" data-hover-card-trigger=\"$id\" aria-describedby=\"$id\"" else ""
+            val safeHref = href?.trim()?.takeIf(::isSafeGithubHref)
+            val tag = if (safeHref != null) {
+                "<a $trigger$hover href=\"${HtmlUtils.htmlEscape(safeHref)}\" target=\"_blank\" rel=\"noopener noreferrer\">$body</a>"
+            } else {
+                // No role on a bare span would let screen readers ignore aria-label.
+                "<span role=\"img\" $trigger$hover>$body</span>"
+            }
+            return html(if (full.isNotEmpty()) tag + hoverCardDiv(id, HtmlUtils.htmlEscape(full)) else tag)
+        }
+
+        /** http(s) or a site-relative path (`/x`, never protocol-relative `//x` or `/\\x`); anything else is not a link. */
+        private fun isSafeGithubHref(href: String): Boolean =
+            href.startsWith("http://", ignoreCase = true) || href.startsWith("https://", ignoreCase = true) ||
+                (href.startsWith("/") && !href.startsWith("//") && !href.startsWith("/\\"))
 
         private val GLYPH_IDS = AtomicLong()
 
@@ -974,15 +1029,18 @@ data class TableModel(
      */
     val columnChoices: List<ColumnChoice> = emptyList(),
     /**
-     * The currently-visible column keys, comma-joined -- always populated (never null), for the
-     * page's own hidden `cols` input (see `oconeco/column-chooser`'s KDoc) so a plain form
-     * resubmit that doesn't touch the chooser still carries the real current state forward, the
+     * The currently-visible column keys, comma-joined -- always populated (never null) -- except
+     * right after a Reset, when it is the marker `_default` (`COLS_DEFAULT`) instead. It is meant to
+     * be echoed as-is in the page's own hidden `cols` input (never split into keys), so the marker
+     * keeps travelling and the saved-prefs redirect leaves the defaults alone (see `oconeco/column-chooser`'s KDoc). Either way a plain form
+     * resubmit that doesn't touch the chooser still carries the current state forward, the
      * same way the `sort` hidden input already does for [sort].
      */
     val columnsParam: String = "",
     /**
      * True only when the viewer (or a one-time saved-prefs redirect) explicitly chose a `cols`
-     * selection -- i.e. a `cols` request param was present, however it got there -- as opposed to
+     * selection -- i.e. a `cols` request param was present, however it got there, including the
+     * Reset marker `_default` (so it stays true after a Reset) -- as opposed to
      * every column simply defaulting to visible. The page's hidden `cols` input is only rendered
      * with `name="cols"` when this is true: a plain resubmit of a page nobody has ever customized
      * must NOT start pinning today's default column set into the URL (and, via the view-prefs
@@ -1268,6 +1326,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     private var bulkIncludeSelector: String? = null
     private var bulkActions: List<PendingBulkAction> = emptyList()
     private var requestedVisibleColumns: List<String>? = null
+
+    /** True when the request said `cols=_default` (column chooser Reset): columns stay the defaults, but every built link must keep saying so (issue #342). */
+    private var colsResetRequested = false
     private var tree = false
     private var treeExpandToDepth = 1
     private var treeExpandAncestorsOf: Set<Any> = emptySet()
@@ -1483,7 +1544,8 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         // The chooser's Reset sends the sentinel instead of dropping `cols`, so the URL still carries a table
         // param (ViewPrefsDefaults.redirectIfFresh treats that as an existing view, not a fresh visit that
         // gets sent back onto the saved order). It means "default columns", same as no param at all.
-        this.requestedVisibleColumns = if (trimmed == listOf(COLS_DEFAULT)) null else trimmed
+        this.colsResetRequested = trimmed == listOf(COLS_DEFAULT)
+        this.requestedVisibleColumns = if (colsResetRequested) null else trimmed
     }
 
     /**
@@ -1577,7 +1639,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
             ?.distinct()
         val visibleKeys = pinnedOrdered + (requestedKeys ?: defaultVisibleKeys.filter { it !in pinnedKeys })
         val visibleKeySet = visibleKeys.toSet()
-        resolvedColsParam = requestedVisibleColumns?.let { visibleKeys.joinToString(",") }
+        // Reset (issue #342): the links keep `cols=_default` so redirectIfFresh still sees an explicit view and does not
+        // put the saved columns back. The marker is only a link/hidden-input value, never a column key.
+        resolvedColsParam = if (colsResetRequested) COLS_DEFAULT else requestedVisibleColumns?.let { visibleKeys.joinToString(",") }
         val columnsByKey = columns.associateBy { it.key }
         // Chooser lists visible columns in their current order, then hidden ones in declared order.
         val declaredIndex = columns.withIndex().associate { it.value.key to it.index }
@@ -1664,8 +1728,8 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
             bulkIncludeSelector = bulkIncludeSelector,
             bulkActions = builtBulkActions,
             columnChoices = columnChoices,
-            columnsParam = visibleKeys.joinToString(","),
-            columnsExplicit = requestedVisibleColumns != null,
+            columnsParam = if (colsResetRequested) COLS_DEFAULT else visibleKeys.joinToString(","),
+            columnsExplicit = requestedVisibleColumns != null || colsResetRequested,
             searchEngineChips = builtEngineChips,
             compareHref = builtCompareHref,
             selectedSearchEngineKeysCsv = if (searchEngineOptions.isNotEmpty()) selectedEngineKeys.joinToString(",") else null,

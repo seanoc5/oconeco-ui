@@ -121,7 +121,7 @@ test('403 for this forum says so and offers All forums without switching silentl
 
   const forbidden = page.locator('[data-ask-forum-forbidden]');
   await expect(forbidden).toBeVisible();
-  await expect(forbidden.locator('.text-bad')).toContainText('Zoning');
+  await expect(forbidden.locator('.text-bad')).toContainText('You can’t ask in Zoning. You may need access to it, or a full account.');
   const retryBtn = forbidden.locator('[data-ask-retry-all-forums]');
   await expect(retryBtn).toHaveText('Ask all forums');
 
@@ -170,6 +170,7 @@ test('403 in full-page Ask mode falls back to the panel with scope and Ask all f
   await expect(page.locator('#omnibar-ask-scope [data-ask-scope-label]')).toHaveText('Zoning');
   const retryBtn = page.locator('[data-ask-retry-all-forums]');
   await expect(retryBtn).toBeVisible();
+  await expect(page.locator('[data-ask-forum-forbidden] .text-bad')).toContainText('You may need access to it, or a full account.');
   expect(log.creates).toHaveLength(1); // no silent switch
 
   await retryBtn.click();
@@ -179,6 +180,24 @@ test('403 in full-page Ask mode falls back to the panel with scope and Ask all f
   expect(log.creates[1].forumIds).toEqual([]);
   expect('forumId' in log.creates[1]).toBe(false);
   expect('forumId' in (log.creates[1].pageContext || {})).toBe(false);
+});
+
+test('limited account: forum 403 shows the combined message, then Ask all forums 403 shows the full-account message without another offer', async ({ page }, testInfo) => {
+  const log = await open(page, testInfo, {
+    forumId: '12',
+    forumName: 'Zoning',
+    onCreate: () => ({ status: 403, json: {} }),
+  });
+
+  await askViaCtrlJ(page, 'What is the zoning rule?');
+  await expect.poll(() => log.creates.length).toBe(1);
+  await expect(page.locator('[data-ask-forum-forbidden] .text-bad')).toContainText('You may need access to it, or a full account.');
+
+  await page.locator('[data-ask-retry-all-forums]').click();
+  await expect.poll(() => log.creates.length).toBe(2);
+  expect(log.creates[1].allForums).toBe(true);
+  await expect(page.locator('#omnibar-ask-panel [role="log"]')).toContainText('Sign in with a full account to ask questions.');
+  await expect(page.locator('[data-ask-retry-all-forums]')).toHaveCount(0);
 });
 
 test('403 without a forumId keeps the generic full-account message and does not offer Ask all forums', async ({ page }, testInfo) => {

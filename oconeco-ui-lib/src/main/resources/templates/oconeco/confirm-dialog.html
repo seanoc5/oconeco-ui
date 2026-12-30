@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/confirm-dialog (issue #263, gap G4, UI-FRS-03, policy P6 & §3):
+ Shared, keyboard-accessible native <dialog> confirmation modal for irreversible or outward-facing
+ actions (hard purge, permanently deleting a corpus, disabling an active API key, sending email,
+ publishing). Reversible actions must NEVER use a confirm dialog — run them immediately with an
+ Undo toast (policy P6).
+
+ Include once in the app layout alongside `css/confirm-dialog.css` and `js/confirm-dialog.js`:
+   <link rel="stylesheet" href="/oconeco/css/confirm-dialog.css">
+   <script src="/oconeco/js/confirm-dialog.js" defer></script>
+   <th:block th:replace="~{oconeco/confirm-dialog :: dialog}"></th:block>
+
+ Declarative triggers (no per-page JS; never use hx-confirm, confirm(), or alert()):
+   data-oconeco-confirm="Permanently delete corpus 'Elections 2024'? This cannot be undone."
+   data-oconeco-confirm-title="Delete corpus"                  (optional; default "Confirm action")
+   data-oconeco-confirm-detail="142 documents will be removed." (optional muted secondary line)
+   data-oconeco-confirm-ok="Delete corpus"                     (optional; default "Confirm")
+   data-oconeco-confirm-cancel="Cancel"                        (optional; default "Cancel")
+   data-oconeco-confirm-kind="danger"                          (optional; "danger" | "primary")
+
+ Button order and safety:
+   - Cancel sits on the left (btn-secondary) and receives focus by default so accidental Enter
+     never destroys data.
+   - The destructive/outward action button sits on the right (btn-danger by default, styled via
+     oconeco/button).
+   - Built on native <dialog> with theme tokens (--surface, --line, --ink, --bad), >= 3:1 region
+     border contrast, and 100dvh mobile safety (internal body scroll + 44px coarse touch targets).
+   - Escape closes only this dialog (never pops an underlying keymap layer) and restores focus to
+     the triggering element.
+-->
+<th:block th:fragment="dialog">
+    <th:block th:replace="~{oconeco/confirm-dialog :: custom('oc-confirm-dialog')}"></th:block>
+</th:block>
+
+<dialog th:fragment="custom(id)"
+        th:id="${id}"
+        class="oc-confirm-dialog p-0 m-auto bg-surface text-ink border border-line rounded-lg shadow-xl backdrop:bg-black/40"
+        data-oc-confirm-dialog
+        aria-modal="true"
+        th:attr="aria-labelledby=${id + '-title'},aria-describedby=${id + '-message'}">
+    <div class="oc-confirm-dialog__shell flex flex-col">
+        <div class="oc-confirm-dialog__header flex items-center gap-2 bg-band border-b border-line px-4 py-3">
+            <span class="oc-confirm-dialog__icon text-bad" data-confirm-icon aria-hidden="true">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>
+                    <line x1="12" y1="9" x2="12" y2="13"/>
+                    <line x1="12" y1="17" x2="12.01" y2="17"/>
+                </svg>
+            </span>
+            <h2 th:id="${id + '-title'}" class="oc-confirm-dialog__title text-base font-bold text-ink" data-confirm-title>Confirm action</h2>
+        </div>
+        <div class="oc-confirm-dialog__body px-4 py-3 text-sm text-ink">
+            <p th:id="${id + '-message'}" class="oc-confirm-dialog__message text-sm text-ink" data-confirm-message></p>
+            <p class="oc-confirm-dialog__detail text-xs text-ink-muted" data-confirm-detail hidden></p>
+        </div>
+        <div class="oc-confirm-dialog__actions flex items-center justify-end gap-2 bg-surface-2 border-t border-hairline px-4 py-3">
+            <span class="oc-confirm-dialog__cancel-slot" data-confirm-cancel-wrap>
+                <th:block th:replace="~{oconeco/button :: btn('secondary', 'Cancel', null, null, 'oc-confirm-dialog__cancel', false, null, null)}"></th:block>
+            </span>
+            <span class="oc-confirm-dialog__confirm-slot" data-confirm-ok-wrap>
+                <th:block th:replace="~{oconeco/button :: btn('danger', 'Confirm', null, null, 'oc-confirm-dialog__confirm', false, null, null)}"></th:block>
+            </span>
+        </div>
+    </div>
+</dialog>
+</body>
+</html>

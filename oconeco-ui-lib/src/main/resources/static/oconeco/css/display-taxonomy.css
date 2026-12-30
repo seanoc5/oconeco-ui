@@ -40,9 +40,9 @@
    [data-oc-scheme="dark"] at equal (0,1,0) specificity so an <html> carrying data-oc-scheme="dark"
    next to its theme name still gets the dark hues.
    Hues are mid-tone and avoid the app greens/ambers/reds so they cannot be mistaken for
-   status colours (--ok/--warn/--bad). Light hues: 6.4:1 / 6.6:1 on a white card. Dark hues
+   status colours (--ok/--warn/--bad). Light hues: 6.9:1 / 6.9:1 on a white card. Dark hues
    (6.2:1 / 5.7:1 on fand-dark) hold only when the dark set is in force; the light hues on
-   fand-dark are 2.4:1 / 2.3:1, see "Dark hues" in docs/display-taxonomy.md. */
+   fand-dark are 2.2:1 / 2.2:1, see "Dark hues" in docs/display-taxonomy.md. */
 :root,
 [data-theme="charcoal"],
 [data-theme="ledger-green"],
@@ -52,8 +52,8 @@
 [data-theme="high-contrast"],
 [data-theme="honey-gold"],
 [data-theme="paper"] {
-    --oc-origin-source: #1f5fa8;     /* blue   : agency-published */
-    --oc-origin-calculated: #7a3fb0; /* violet : OconEco-calculated */
+    --oc-origin-source: #1d5aa0;     /* blue   : agency-published */
+    --oc-origin-calculated: #763dab; /* violet : OconEco-calculated */
 }
 
 /* Dark hues. Four ways in: [data-theme="night"] (the shared dark theme in themes.css),

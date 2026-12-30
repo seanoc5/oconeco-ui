@@ -1,0 +1,27 @@
+<!doctype html>
+<html data-theme="charcoal">
+<meta charset="utf-8">
+<title>table-density fixture</title>
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/frame.css">
+<style>
+  /* Mirrors the utilities oconeco/table.html puts on a body cell (no Tailwind build here):
+       text-[length:var(--table-fs,max(14px,var(--text-sm,14px)))] leading-[var(--text-sm--line-height,1.4286)]
+     #main-cell is what main rendered: Tailwind's text-sm. */
+  .new-cell  { font-size: var(--table-fs, max(14px, var(--text-sm, 14px))); line-height: var(--text-sm--line-height, 1.4286); }
+  .main-cell { font-size: var(--text-sm, 0.875rem); line-height: var(--text-sm--line-height, 1.4286); }
+  .clip { line-height: var(--row-h, 28px); height: 1lh; }
+</style>
+<body>
+  <table>
+    <tbody>
+      <tr>
+        <td id="cell" class="new-cell">Quarterly report</td>
+        <td id="main" class="main-cell">Quarterly report</td>
+        <td id="wrapped" class="new-cell" style="width:8rem">A wrapped cell whose text runs over several lines of the column</td>
+        <td id="wrapped-main" class="main-cell" style="width:8rem">A wrapped cell whose text runs over several lines of the column</td>
+        <td id="oneline" class="new-cell"><div id="clip" class="clip">One line row</div></td>
+      </tr>
+    </tbody>
+  </table>
+</body>
+</html>

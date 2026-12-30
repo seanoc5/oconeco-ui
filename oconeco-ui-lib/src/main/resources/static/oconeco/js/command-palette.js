@@ -71,6 +71,9 @@
  */
 (function () {
     'use strict';
+    // Load-once guard (oconeco-ui#335): a swapped <main> re-runs inline scripts; do not stack global listeners.
+    if (window.__ocCommandPaletteLoaded) return;
+    window.__ocCommandPaletteLoaded = true;
 
     var DEFAULT_STORAGE_KEY = 'corpusminder.nav.palette.v1';
     var storageKey = DEFAULT_STORAGE_KEY; // data-omnibar-storage-key on the input, read at init
@@ -5722,9 +5725,10 @@
     }
 
     function askFailureError(response, payload) {
+        // The server answers "no access to this forum" and "limited/guest account" with the same 403 and no error code (issue #359), so one message covers both.
         if (response.status === 403 && payload && payload.forumId) {
             var target = askScopeLabel(payload, currentForumNames()) || ('Forum #' + payload.forumId);
-            var forumErr = new Error('You don’t have access to ask in ' + target + '.');
+            var forumErr = new Error('You can’t ask in ' + target + '. You may need access to it, or a full account.');
             forumErr.status = 403;
             forumErr.offerAllForums = true;
             return forumErr;
@@ -6093,6 +6097,8 @@
             if (askAllItem) {
                 askAllItem.removeAttribute('disabled');
                 askAllItem.removeAttribute('aria-disabled');
+                // Same role as the sibling radio entries, so aria-checked is valid on it.
+                askAllItem.setAttribute('role', 'menuitemradio');
                 if (askAllItem.getAttribute('title')) {
                     askAllItem.removeAttribute('title');
                 }

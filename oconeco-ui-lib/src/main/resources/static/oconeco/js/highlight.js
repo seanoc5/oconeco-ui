@@ -25,6 +25,9 @@
  */
 (function () {
     'use strict';
+    // Load-once guard (oconeco-ui#335): a swapped <main> re-runs inline scripts; do not stack global listeners.
+    if (window.__ocHighlightLoaded) return;
+    window.__ocHighlightLoaded = true;
 
     var PARAM = 'ocHighlight';
     var HINT_KEY = 'oconeco.highlight.hint';
@@ -221,4 +224,7 @@
     } else {
         onLoad();
     }
+    // Content swapped in by htmx (UI-TPL-07, oconeco-ui#335): the load-once guard stops a repeated script run from
+    // calling onLoad, so run it on htmx's load event. A repeat is harmless: the first run strips the URL param.
+    document.addEventListener('htmx:load', onLoad);
 })();

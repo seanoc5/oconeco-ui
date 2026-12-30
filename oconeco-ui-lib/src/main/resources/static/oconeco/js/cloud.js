@@ -16,12 +16,10 @@
  *                'tinted' (transparent/white container with --accent-soft / --surface-2 pills)
  *   padding      10    (view 'cloud') px clearance between placed words so multi-word phrases stay distinct
  *   height       160   px height of the cloud's coordinate space
- *   minPx/maxPx  font size of the lightest / heaviest word (sqrt scale). Defaults: cloud 11/33, chips 12/26. Used by view 'cloud'
- *                and by chips with tiers:false; chips with tiers (the default) ignore them.
- *   tiers        [12, 15, 19]  chips only (oconeco-ui#168): sizes of the bottom / middle / top third of the
- *                words BY RANK (not by count value), then each third is split again by rank: bottom step muted
- *                ink, middle regular, top semibold. 9+ words show 9 distinct looks; equal counts share a look.
- *                Pass tiers:false for the continuous sqrt scale on chips; view 'cloud' always uses it.
+ *   minPx/maxPx  font size of the lightest / heaviest word (sqrt scale). Default 11/33. Used by view 'cloud' only; chips ignore them.
+ *   Chips (the default look of a compact cloud) have three sizes, set in CSS (oconeco-ui#395): the top / middle /
+ *                bottom third of the words BY RANK (not by count value) get .oc-cloud-lg / -md / -sm = 19 / 15 / 12px.
+ *                Equal counts share a size. No inline font size or weight.
  *   showCount    false  chips only: a small muted "(count)" after each word (the tooltip stays either way)
  *   maxWords     50    heaviest N rows are drawn
  *   label        'Term cloud'      svg aria-label (chips: the list's aria-label)
@@ -52,9 +50,8 @@
     if (!api.d3Url) api.d3Url = '/oconeco/vendor/d3-cloud/d3.layout.cloud.js';
 
     var SVGNS = 'http://www.w3.org/2000/svg';
-    var TIER_SIZES = [12, 15, 19];                // chips default font px, smallest tier first (>= 12: readable floor)
-    var CHIP_RANGE = { minPx: 12, maxPx: 26 };    // chips with tiers:false: continuous scale default
-    var TOP_SHARE = 0.75;                         // continuous scale: words at >= this share of the range go bold
+    var TIER_CLASSES = ['lg', 'md', 'sm'];        // top, middle, bottom third by rank; sizes live in CSS
+    var TOP_SHARE = 0.75;                         // view cloud: continuous scale: words at >= this share of the range go bold
     var DEFAULTS = {
         view: 'cloud', chipStyle: 'well', padding: 10, height: 160, minPx: 11, maxPx: 33, maxWords: 50,
         label: 'Term cloud', emptyMessage: 'Nothing to show yet.',
@@ -90,11 +87,9 @@
             '.oc-cloud-chips>li{display:inline-flex;max-width:100%}' +
             'button.oc-cloud-chip{appearance:none;font:inherit;margin:0}' +
             '.oc-cloud-chip{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:.2em;padding:.15em .52em;border-radius:.375rem;background:var(--oc-cloud-chip-bg,var(--surface,#ffffff));border:1px solid var(--oc-cloud-chip-border,var(--hairline,var(--line,#cbd5e1)));color:var(--oc-cloud-fill,var(--accent,#4338ca));line-height:1.25;max-width:100%;text-align:left;transition:background-color 120ms ease,border-color 120ms ease}' +
-            '.oc-cloud-chip.oc-cloud-top{font-weight:600;border-color:var(--oc-cloud-chip-top-border,var(--line,#94a3b8))}' +
+            '.oc-cloud-chip.oc-cloud-sm{font-size:12px}.oc-cloud-chip.oc-cloud-md{font-size:15px}.oc-cloud-chip.oc-cloud-lg{font-size:19px}' + // beat button.oc-cloud-chip{font:inherit}
             '.oc-cloud-count{font-size:.7rem;font-weight:400;color:var(--ink-muted,inherit);margin-left:.1em}' +
-            '.oc-cloud-chip.oc-cloud-low{color:var(--ink-muted,inherit)}' + // token, not opacity: 4.5:1 holds per theme
             '.oc-cloud-chips[data-cloud-style=tinted] .oc-cloud-chip{background:var(--accent-soft,var(--surface-2,#eef2ff))}' +
-            '.oc-cloud-chips[data-cloud-style=tinted] .oc-cloud-chip.oc-cloud-low{background:var(--surface-2,var(--page,#f3f4f6))}' +
             'button.oc-cloud-chip:hover{background:var(--row-hover,var(--accent-soft,#eef2ff));border-color:var(--oc-cloud-fill,var(--accent,#4338ca));text-decoration:underline}' +
             'button.oc-cloud-chip:focus-visible{outline:2px solid var(--oc-cloud-fill,var(--accent,#4338ca));outline-offset:2px;border-color:var(--oc-cloud-fill,var(--accent,#4338ca))}' +
             '.oc-cloud-msg{margin:0;font-size:.875em;opacity:.75}' +
@@ -115,19 +110,12 @@
         return p;
     }
 
-    function validTiers(t) {
-        if (!Array.isArray(t) || t.length !== 3) return null;
-        var n = t.map(Number);
-        return n.every(function (x) { return x > 0 && isFinite(x); }) ? n : null;
-    }
-
     function cfg(options) {
         var o = {};
         Object.keys(DEFAULTS).forEach(function (k) { o[k] = DEFAULTS[k]; });
         var given = options || {};
-        if (given.view === 'chips') { o.minPx = CHIP_RANGE.minPx; o.maxPx = CHIP_RANGE.maxPx; } // used with tiers:false
         Object.keys(given).forEach(function (k) { if (given[k] !== undefined) o[k] = given[k]; });
-        o.tiers = o.view === 'chips' && given.tiers !== false ? (validTiers(given.tiers) || TIER_SIZES) : false;
+        o.continuous = o.view !== 'chips'; // view 'cloud': sqrt scale; chips: three CSS sizes (a stray `tiers` option is ignored)
         var lo = Math.max(1, Number(o.minPx) || 1), hi = Math.max(lo, Number(o.maxPx) || lo);
         o.minPx = lo; o.maxPx = hi;
         o.chipStyle = o.chipStyle === 'tinted' ? 'tinted' : 'well';
@@ -141,26 +129,20 @@
             .map(function (r) { return { row: r, w: Math.max(0, Number(r.weight) || 0) }; });
         list.sort(function (a, b) { return b.w - a.w; });
         list = list.slice(0, Math.max(0, o.maxWords));
-        if (o.tiers) return tiered(list, o.tiers);
-        var max = list.length ? list[0].w : 0;
-        return list.map(function (e) {
-            var t = max > 0 ? Math.sqrt(e.w / max) : 1;
-            return { text: String(e.row.text), size: Math.round(o.minPx + (o.maxPx - o.minPx) * t), top: t >= TOP_SHARE, row: e.row };
-        });
-    }
-
-    // Tiers by RANK, not count value (counts are skewed: value thirds would put nearly every word in the
-    // bottom tier). list is sorted heaviest first. Equal counts share the rank of the first of them, so
-    // they always land in the same tier and step. Rank r of n -> tier floor(3r/n) (0 = top third); inside
-    // that tier the same split gives step 0 = top (semibold), 1 = regular, 2 = bottom (muted ink).
-    function tiered(list, sizes) {
-        var n = list.length, first = 0;
+        var n = list.length, max = n ? list[0].w : 0, first = 0;
         return list.map(function (e, i) {
+            var w = { text: String(e.row.text), row: e.row };
+            // Size class by RANK, not count (counts are skewed: value thirds would leave nearly every word in
+            // the bottom one). Equal counts share the rank of the first of them, so they share a size.
+            // Set for both views: view 'cloud' falls back to chips when d3 or keymap.js is missing.
             if (i > 0 && e.w !== list[i - 1].w) first = i;
-            var tier = Math.floor(first * 3 / n);
-            var start = Math.ceil(tier * n / 3), len = Math.ceil((tier + 1) * n / 3) - start;
-            var step = Math.min(2, Math.floor((first - start) * 3 / len));
-            return { text: String(e.row.text), size: sizes[2 - tier], top: step === 0, low: step === 2, row: e.row };
+            w.tier = TIER_CLASSES[Math.floor(first * 3 / n)];
+            if (o.continuous) {
+                var t = max > 0 ? Math.sqrt(e.w / max) : 1;
+                w.size = Math.round(o.minPx + (o.maxPx - o.minPx) * t);
+                w.top = t >= TOP_SHARE;
+            }
+            return w;
         });
     }
 
@@ -224,8 +206,7 @@
                 el.type = 'button';
                 li.appendChild(el);
             }
-            el.className = 'oc-cloud-chip' + (w.top ? ' oc-cloud-top' : '') + (w.low ? ' oc-cloud-low' : '');
-            el.style.fontSize = w.size + 'px';
+            el.className = 'oc-cloud-chip' + ' oc-cloud-' + w.tier;
             el.textContent = w.text;
             if (o.showCount) {
                 var n = w.row.count != null ? w.row.count : w.row.weight;

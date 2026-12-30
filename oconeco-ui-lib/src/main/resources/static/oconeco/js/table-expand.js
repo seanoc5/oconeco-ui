@@ -221,10 +221,163 @@
     document.addEventListener('change', markControlTouched);
     document.addEventListener('sayt:select', markPickerTouched);
     document.addEventListener('sayt:clear', markPickerTouched);
+    // A native form reset restores text fields, checkboxes and selects to their defaults but never
+    // a hidden input (its value IS its default). So, for a form inside an expandable table only,
+    // put hidden inputs back to the baseline recorded when the row loaded, then forget the touched
+    // flags: the row is genuinely clean again, and a changed picker id can no longer slip past the
+    // Escape guard (issue #356). Forms outside such tables behave as in the browser. A control inside
+    // the form that belongs to another form (form="...") is left alone, except a picker's display box
+    // whose hidden id was restored here (same .sayt-combobox): the browser skips it, and leaving it
+    // would show one choice beside another's id. It goes back to its default (the saved text after a save).
     document.addEventListener('reset', function (event) {
-        if (!touchedControls || !event.target || !event.target.querySelectorAll) return;
-        event.target.querySelectorAll('input, textarea, select').forEach(function (el) {
-            touchedControls.delete(el);
+        var form = event.target;
+        if (!touchedControls || !form || !form.querySelectorAll || !form.closest) return;
+        if (event.defaultPrevented) return;
+        if (!form.closest('table[data-table-expand]')) return;
+        var restoredPickers = new Set();
+        var controls = form.querySelectorAll('input, textarea, select');
+        controls.forEach(function (el) {
+            if (el.type === 'hidden' && el.form === form && hiddenInitials && hiddenInitials.has(el)) {
+                el.value = hiddenInitials.get(el);
+                var box = el.closest('.sayt-combobox');
+                if (box) restoredPickers.add(box);
+            }
+        });
+        controls.forEach(function (el) {
+            if (el.form === form) {
+                touchedControls.delete(el);
+            } else if (el.type !== 'hidden' && restoredPickers.has(el.closest('.sayt-combobox'))) {
+                restoreDefault(el);
+                touchedControls.delete(el);
+            }
+        });
+    });
+
+    function restoreDefault(el) {
+        var type = (el.type || '').toLowerCase();
+        if (type === 'checkbox' || type === 'radio') {
+            el.checked = el.defaultChecked;
+        } else if (el.tagName.toLowerCase() === 'select') {
+            Array.prototype.forEach.call(el.options, function (o) { o.selected = o.defaultSelected; });
+        } else if (type !== 'file' && type !== 'submit' && type !== 'button' && type !== 'image' && type !== 'reset') {
+            el.value = el.defaultValue;
+        }
+    }
+
+    // "This row is saved" signal for saves that leave the form in place (hx-swap="none", fetch;
+    // issue #356): dispatch a bubbling `table-expand:saved` on the form, the detail row, the data row
+    // or any element in them. Pass `detail.snapshot`, taken with `tableExpand.snapshot(form)` in
+    // htmx:beforeRequest: a Map from each enabled control to its state when the request was sent.
+    // Keyed by element, so repeated names, several forms in one row and checkbox/hidden pairs cannot
+    // mix. Each control in the snapshot takes its own snapshot state as its baseline and is clean only
+    // if it still equals it (text typed during the save stays edited). Controls not in the snapshot
+    // keep baseline and edited mark. No visible value, tick or selection ever changes.
+    // Without a snapshot: text, checkbox and select compare to their native defaults, hidden inputs
+    // and contenteditables take their current state (unsafe if the user can keep editing).
+    function savedScope(table, target) {
+        var row = target.closest('tr');
+        if (!row) return target;
+        var rowId = rowIdFromElement(table, row);
+        if (rowId !== null) return getDetailRow(table, rowId) || row;
+        return row;
+    }
+
+    // Map element -> state for every enabled control in `form` (named or not) plus its contenteditables.
+    // State: string (text, hidden, textarea, contenteditable), boolean (checkbox, radio) or an array
+    // of the selected options (select). Disabled (also via a disabled fieldset), buttons and file
+    // inputs are left out, as in a submit.
+    function snapshot(form) {
+        var out = new Map();
+        // A control owned by another form was not saved with this one, so it stays out; the
+        // exception is a picker's display box beside a hidden input this form owns. (`form` may also be
+        // a plain container element: its controls have no form owner and all count as its own.)
+        var owns = function (el) { return !el.form || el.form === form; };
+        var ownedPickers = new Set();
+        form.querySelectorAll('input[type="hidden"]').forEach(function (el) {
+            var box = owns(el) ? el.closest('.sayt-combobox') : null;
+            if (box) ownedPickers.add(box);
+        });
+        form.querySelectorAll('input, textarea, select').forEach(function (el) {
+            if (el.matches(':disabled')) return;
+            if (!owns(el) && !ownedPickers.has(el.closest('.sayt-combobox'))) return;
+            var type = (el.type || '').toLowerCase();
+            if (type === 'file' || type === 'submit' || type === 'button' || type === 'image' || type === 'reset') return;
+            if (type === 'checkbox' || type === 'radio') out.set(el, el.checked);
+            else if (el.tagName.toLowerCase() === 'select') out.set(el, Array.prototype.slice.call(el.selectedOptions));
+            else out.set(el, el.value);
+        });
+        form.querySelectorAll('[contenteditable]').forEach(function (el) {
+            if (contentEditableHost(el) === el) out.set(el, el.textContent);
+        });
+        return out;
+    }
+
+    function applySnapshot(scope, snap) {
+        // Setting a default can move an untouched control's current state, so put it back after.
+        var restore = [];
+        var judge = [];
+        snap.forEach(function (state, el) {
+            if (!scope.contains(el)) return;
+            var type = (el.type || '').toLowerCase();
+            if (el.isContentEditable && el.tagName.toLowerCase() !== 'input' && el.tagName.toLowerCase() !== 'textarea') {
+                if (contentEditableInitials) contentEditableInitials.set(el, state);
+                judge.push(function () { return el.textContent === state; });
+            } else if (type === 'checkbox' || type === 'radio') {
+                var checked = el.checked;
+                restore.push(function () { if (el.checked !== checked) el.checked = checked; });
+                el.defaultChecked = state;
+                judge.push(function () { return el.checked === state; });
+            } else if (el.tagName.toLowerCase() === 'select') {
+                Array.prototype.forEach.call(el.options, function (o) {
+                    var sel = o.selected;
+                    restore.push(function () { if (o.selected !== sel) o.selected = sel; });
+                    o.defaultSelected = state.indexOf(o) >= 0;
+                });
+                judge.push(function () {
+                    return Array.prototype.every.call(el.options, function (o) { return o.selected === (state.indexOf(o) >= 0); });
+                });
+            } else if (type === 'hidden') {
+                if (hiddenInitials) hiddenInitials.set(el, state);
+                judge.push(function () { return el.value === state; });
+            } else {
+                var cur = el.value;
+                restore.push(function () { if (el.value !== cur) el.value = cur; });
+                el.defaultValue = state;
+                judge.push(function () { return el.value === state; });
+            }
+        });
+        restore.forEach(function (fn) { fn(); });
+        var els = Array.from(snap.keys()).filter(function (el) { return scope.contains(el); });
+        els.forEach(function (el, i) {
+            if (judge[i]() && touchedControls) touchedControls.delete(el);
+        });
+    }
+
+    document.addEventListener('table-expand:saved', function (event) {
+        var target = event.target;
+        if (!target || !target.closest) return;
+        var table = target.closest('table[data-table-expand]');
+        if (!table) return;
+        var scope = savedScope(table, target);
+        if (!scope.querySelectorAll) return;
+        var snap = event.detail && event.detail.snapshot;
+        if (snap instanceof Map) {
+            applySnapshot(scope, snap);
+            return;
+        }
+        scope.querySelectorAll('input[type="hidden"]').forEach(function (el) {
+            if (hiddenInitials) hiddenInitials.set(el, el.value);
+            if (touchedControls) touchedControls.delete(el);
+            // Keep a picker's display box matched to its new baseline id, so a later reset
+            // cannot show the old label beside the new id.
+            var box = el.closest('.sayt-combobox');
+            if (box) box.querySelectorAll('.sayt-display').forEach(function (d) { d.defaultValue = d.value; });
+        });
+        scope.querySelectorAll('[contenteditable]').forEach(function (el) {
+            var host = contentEditableHost(el);
+            if (!host) return;
+            if (contentEditableInitials) contentEditableInitials.set(host, host.textContent);
+            if (touchedControls) touchedControls.delete(host);
         });
     });
 
@@ -391,6 +544,13 @@
                 : (event && event.target && isTypingTarget(event.target) ? event.target : null);
             if (typingEl) {
                 if (typeof typingEl.blur === 'function') typingEl.blur();
+                // Blurring drops focus on <body>, so j/k would restart at the first row. Hand focus
+                // back to the row being edited so the cursor keys continue from it (issue #356).
+                var ae = document.activeElement;
+                if (!ae || ae === document.body) {
+                    var editedRow = getDataRow(live, rowId);
+                    if (editedRow) focusRow(live, editedRow);
+                }
                 pushExpandLayer(tableId, rowId);
                 return;
             }
@@ -1096,6 +1256,7 @@
     // the exact original row-resolution instead of a document.activeElement guess that misses
     // whenever the cursor is on a row the browser hasn't literally focused.
     window.tableExpand = {
+        snapshot: snapshot,
         expand: expand,
         collapse: collapse,
         activeRow: function (table) {

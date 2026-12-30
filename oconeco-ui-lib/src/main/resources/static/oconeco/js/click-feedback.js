@@ -20,6 +20,9 @@
  */
 (function () {
     'use strict';
+    // Load-once guard (oconeco-ui#335): a swapped <main> re-runs inline scripts; do not stack global listeners.
+    if (window.__ocClickFeedbackLoaded) return;
+    window.__ocClickFeedbackLoaded = true;
 
     var DELAY_MS = 150;
     var MAX_MS = 45000;

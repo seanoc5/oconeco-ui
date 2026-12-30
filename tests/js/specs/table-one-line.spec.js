@@ -265,7 +265,7 @@ test('inline badges (.badge, .ui-badge) and .type-chip chips keep all four borde
   await expect(card(page)).toBeHidden();
 });
 
-test('oconeco/table.html keeps the leading-7 -my-1 max-h-[1lh] clip classes mirrored by the fixture', () => {
+test('oconeco/table.html keeps the leading-[var(--row-h,28px)] -my-[var(--cell-py,4px)] max-h-[1lh] clip classes mirrored by the fixture', () => {
   const tpl = fs.readFileSync(
     path.resolve(__dirname, '../../../oconeco-ui-lib/src/main/resources/templates/oconeco/table.html'),
     'utf8'
@@ -275,11 +275,11 @@ test('oconeco/table.html keeps the leading-7 -my-1 max-h-[1lh] clip classes mirr
     'utf8'
   );
   const collapsedDescendantClass =
-    '[tr:not([data-expanded=true])_&_:is(div,p,ul,ol,li,dl,dt,dd,pre,blockquote,.block,.flex-col>*):not(.badge):not(.ui-badge):not(.type-chip):not([popover]):not([popover]_*)]:leading-7';
+    '[tr:not([data-expanded=true])_&_:is(div,p,ul,ol,li,dl,dt,dd,pre,blockquote,.block,.flex-col>*):not(.badge):not(.ui-badge):not(.type-chip):not([popover]):not([popover]_*)]:leading-[var(--row-h,28px)]';
   const clips = tpl.split('\n').filter((l) => /\sdata-hover-card-clip(?![=-])/.test(l));
   expect(clips.length).toBe(2);
   for (const line of clips) {
-    expect(line).toContain('leading-7 -my-1 max-h-[1lh]');
+    expect(line).toContain('leading-[var(--row-h,28px)] -my-[var(--cell-py,4px)] max-h-[1lh]');
     expect(line).toContain(collapsedDescendantClass);
     expect(line).toContain('[tr[data-expanded=true]_&]:leading-5 [tr[data-expanded=true]_&]:my-0');
   }
