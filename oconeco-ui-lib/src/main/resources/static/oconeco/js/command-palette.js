@@ -885,6 +885,17 @@
         return null;
     }
 
+    /** The message and action for a failed page-list load (issue #416): 0 = network, 401 = signed out, anything else = server. */
+    function payloadFailureNotice(status) {
+        if (status === 401) {
+            return { text: 'You’re signed out.', signIn: { text: 'Sign in', href: SIGN_IN_PATH }, retryText: 'Try again' };
+        }
+        if (status === 0) {
+            return { text: 'Can’t reach the server.', signIn: null, retryText: 'Try again' };
+        }
+        return { text: 'The server had a problem loading the page list.', signIn: null, retryText: 'Try again' };
+    }
+
     /** The beacon payload: the path only (a query string can carry the typed text), status 0 for a network error. */
     function failureBeaconBody(endpoint, status) {
         var path = String(endpoint || '').split('?')[0].split('#')[0];
@@ -1700,9 +1711,27 @@
         } catch (e) { /* same */ }
     }
 
-    /** The HTTP status carried by one of this file's request errors (`e.status`), or 0 for a network error or an abort. */
+    /**
+     * The HTTP status carried by one of this file's request errors (`e.status`); 0 only for a real fetch failure
+     * (network error or abort); -1 for anything else with no status, e.g. a reply that was not JSON (issue #416).
+     */
     function failureStatus(e) {
-        return e && typeof e.status === 'number' ? e.status : 0;
+        if (e && typeof e.status === 'number') {
+            return e.status;
+        }
+        return e && (e.name === 'AbortError' || isNetworkFetchError(e)) ? 0 : -1;
+    }
+
+    /** True when a redirected reply landed on the sign-in page (an app that sends a signed-out request to /login). */
+    function redirectedToSignIn(response) {
+        if (!response.redirected) {
+            return false;
+        }
+        try {
+            return new URL(response.url, window.location.href).pathname.indexOf(SIGN_IN_PATH) === 0;
+        } catch (e) {
+            return false;
+        }
     }
 
     function requestError(message, endpoint, status) {
@@ -1710,6 +1739,61 @@
         err.status = status;
         err.endpoint = endpoint;
         return err;
+    }
+
+    var payloadFailure = null; // HTTP status (0 = network) of the last failed page-list load; null once it loads (issue #416)
+
+    /** Fetches the page list again after a failure; shared by the Try again button and Enter in the search box. */
+    function retryPayload() {
+        payloadFailure = null;
+        renderResults();
+        loadPayload().then(function () {
+            if (isOpen && currentMode === 'command') {
+                recomputeCommandResults(input.value.trim() !== '');
+            }
+            input.focus();
+        });
+    }
+
+    /** The failed page-list row, first in the list: shared error style (text-bad, cross, role alert) with Try again, plus Sign in when signed out. */
+    function appendPayloadFailure() {
+        var notice = payloadFailureNotice(payloadFailure);
+        if (!notice.signIn && signedOut) {
+            // Another call (search, Ask) learnt the session is gone: keep Sign in next to the failure text.
+            notice.signIn = { text: 'Sign in', href: SIGN_IN_PATH };
+        }
+        var li = document.createElement('li');
+        li.setAttribute('role', 'alert');
+        li.id = 'command-palette-load-failed';
+        li.className = 'px-4 py-3 text-sm text-bad';
+        li.appendChild(document.createTextNode('✕ '));
+        var sr = document.createElement('span');
+        sr.className = 'sr-only';
+        sr.textContent = 'Error: ';
+        li.appendChild(sr);
+        li.appendChild(document.createTextNode(notice.text + ' '));
+        if (notice.signIn) {
+            var link = document.createElement('a');
+            link.href = notice.signIn.href;
+            link.className = 'text-accent hover:underline mr-2';
+            link.textContent = notice.signIn.text;
+            li.appendChild(link);
+        }
+        var retry = document.createElement('button');
+        retry.type = 'button';
+        retry.id = 'command-palette-load-retry';
+        retry.className = 'text-accent hover:underline';
+        retry.textContent = notice.retryText;
+        retry.addEventListener('click', retryPayload);
+        li.appendChild(retry);
+        // Tab cycles the mode, so the keyboard route to Try again is Enter in the search box (issue #416).
+        var hint = document.createElement('span');
+        hint.id = 'command-palette-load-enter-hint';
+        hint.className = 'ml-2 text-ink-muted';
+        hint.hidden = activeIndex >= 0;
+        hint.textContent = 'or press Enter';
+        li.appendChild(hint);
+        resultsList.appendChild(li);
     }
 
     /** The "signed out" line, shown first in the results list whatever the mode, so an expired session never looks like "no matches". */
@@ -1749,22 +1833,24 @@
                 return response.json().then(function (payload) {
                     writeCache(etag, payload);
                     return payload;
+                }, function () {
+                    // A 200 that is not JSON: a login page after a redirect, or a proxy page. The server answered, so never "can't reach".
+                    throw requestError('Palette payload was not JSON: ', PALETTE_ENDPOINT, redirectedToSignIn(response) ? 401 : response.status);
                 });
             })
             .then(function (payload) {
                 payloadEntries = payload.entries || [];
                 entityJumpEnabled = payload.entityJump === true;
+                payloadFailure = null;
+                signedOut = false; // a good load proves the session works again (e.g. signed back in from another tab)
                 return payloadEntries;
             })
             .catch(function (e) {
                 console.error('Command palette: failed to load entries', e);
                 noteFailure(PALETTE_ENDPOINT, failureStatus(e));
-                if (failureStatus(e) === 401) {
-                    // Not latched: after signing in again (another tab) the next open retries instead of staying empty.
-                    return [];
-                }
-                payloadEntries = [];
-                return payloadEntries;
+                // Never latched (issue #416): payloadEntries stays null, so the next open or Try again fetches once more.
+                payloadFailure = failureStatus(e);
+                return [];
             });
     }
 
@@ -3136,7 +3222,9 @@
             return;
         }
 
-        if (signedOut) {
+        if (payloadFailure !== null) {
+            appendPayloadFailure(); // says why the list is empty, with Try again (issue #416)
+        } else if (signedOut) {
             appendSignedOutNotice(); // before any row, so an expired session never reads as "No matches."
         }
 
@@ -3152,7 +3240,7 @@
         var settled = (!searchesRecords || (recordsStatus !== 'pending' && recordsStatus !== 'idle'))
             && (!searchesAllDocs || (allDocsStatus !== 'pending' && allDocsStatus !== 'idle'))
             && (!searchesAllGlossary || (allGlossaryStatus !== 'pending' && allGlossaryStatus !== 'idle'));
-        emptyState.classList.toggle('hidden', currentResults.length > 0 || !hasQuery || !settled || signedOut);
+        emptyState.classList.toggle('hidden', currentResults.length > 0 || !hasQuery || !settled || signedOut || payloadFailure !== null);
         emptyState.textContent = recordsStatus === 'ok' || recordsStatus === 'partial'
             ? 'No matching screens or records.'
             : 'No matches.';
@@ -3330,6 +3418,11 @@
         for (var i = 0; i < items.length; i++) {
             var isActive = !currentActiveHeader() && Number(items[i].dataset.index) === activeIndex;
             items[i].className = ROW_CLASS + (isActive ? ROW_ACTIVE_CLASS : ROW_IDLE_CLASS);
+        }
+        // Enter retries only while nothing is selected, so the failure row's hint follows the selection (issue #416).
+        var enterHint = document.getElementById('command-palette-load-enter-hint');
+        if (enterHint) {
+            enterHint.hidden = activeIndex >= 0;
         }
         syncHeuresisFoot();
     }
@@ -4472,6 +4565,10 @@
             moveActive(-1);
         } else if (event.key === 'Enter') {
             event.preventDefault();
+            if (currentMode === 'command' && payloadFailure !== null && activeIndex < 0) {
+                retryPayload(); // the failure row shows and nothing is selected: Enter is Try again
+                return;
+            }
             var modifier = event.ctrlKey || event.metaKey;
             if (currentMode === 'search') {
                 var committed = input.value.trim();

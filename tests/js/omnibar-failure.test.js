@@ -14,7 +14,7 @@ const src = fs.readFileSync(file, 'utf8');
 const m = src.match(/\/\/ BEGIN failure[^\n]*\n([\s\S]*?)\/\/ END failure/);
 assert.ok(m, 'BEGIN failure / END failure markers not found in command-palette.js');
 const ctx = {};
-vm.runInNewContext(m[1] + '\nthis.failureNotice = failureNotice; this.failureBeaconBody = failureBeaconBody; this.shouldReportFailure = shouldReportFailure; this.isNetworkFetchError = isNetworkFetchError; this.askErrorText = askErrorText; this.QUIET = BEACON_QUIET_MS; this.ENDPOINT = CLIENT_ERROR_ENDPOINT;', ctx);
+vm.runInNewContext(m[1] + '\nthis.failureNotice = failureNotice; this.payloadFailureNotice = payloadFailureNotice; this.failureBeaconBody = failureBeaconBody; this.shouldReportFailure = shouldReportFailure; this.isNetworkFetchError = isNetworkFetchError; this.askErrorText = askErrorText; this.QUIET = BEACON_QUIET_MS; this.ENDPOINT = CLIENT_ERROR_ENDPOINT;', ctx);
 
 test('a 401 gives the sign-in notice linking to /login', () => {
   const n = ctx.failureNotice(401);
@@ -56,4 +56,14 @@ test('browser fetch network errors become a plain reload hint instead of raw Net
   assert.equal(ctx.isNetworkFetchError(httpErr), false);
   assert.equal(ctx.askErrorText(httpErr), 'Ask failed (500).');
   assert.equal(ctx.askErrorText(null), 'Ask is unavailable right now.');
+});
+
+test('page-list failure notices: network, signed out and server error each say what happened (issue #416)', () => {
+  const n = ctx.payloadFailureNotice(0), s = ctx.payloadFailureNotice(401), e = ctx.payloadFailureNotice(500);
+  assert.match(n.text, /reach the server/);
+  assert.equal(n.signIn, null);
+  assert.match(s.text, /signed out/);
+  assert.deepEqual({ ...s.signIn }, { text: 'Sign in', href: '/login' });
+  assert.match(e.text, /problem/);
+  for (const x of [n, s, e]) assert.equal(x.retryText, 'Try again');
 });
