@@ -28,7 +28,7 @@ columns, page headers), never table cells or rows (ADR 0015 Option B).
 - **Hues avoid status colours.** Blue `#1d5aa0` and violet `#763dab` (dark mode `#6aa9e8`, `#b98ae6`) stay clear
   of the greens, ambers and reds that mean ok/warn/bad, and clear of every app's menu family (green, blue,
   teal, slate). Blue and violet are close for some colour-blind viewers, which is why the glyph and words are mandatory.
-  Measured against a white card, the light hues are 6.4:1 and 6.6:1; against fand-app's `fand-dark` card (`#17291e`)
+  Measured against a white card, the light hues are 6.9:1 and 6.9:1; against fand-app's `fand-dark` card (`#17291e`)
   the dark hues are 6.2:1 and 5.7:1. **Those numbers hold only when the matching hue set is in force** (see
   "Dark hues" below): the light hues on `fand-dark` are 2.4:1 and 2.3:1. Ink on a chip tint is at least 8.7:1 on both fand-app themes.
 - **Dark mode with no `dark:` variants.** The new tokens are `--oc-origin-source`, `--oc-origin-calculated`,
