@@ -71,6 +71,9 @@
  */
 (function () {
     'use strict';
+    // Load-once guard (oconeco-ui#335): a swapped <main> re-runs inline scripts; do not stack global listeners.
+    if (window.__ocCommandPaletteLoaded) return;
+    window.__ocCommandPaletteLoaded = true;
 
     var DEFAULT_STORAGE_KEY = 'corpusminder.nav.palette.v1';
     var storageKey = DEFAULT_STORAGE_KEY; // data-omnibar-storage-key on the input, read at init

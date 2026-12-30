@@ -21,6 +21,9 @@
  */
 (function () {
     'use strict';
+    // Load-once guard (oconeco-ui#335): a swapped <main> re-runs inline scripts; do not stack global listeners.
+    if (window.__ocViewPrefsToolbarLoaded) return;
+    window.__ocViewPrefsToolbarLoaded = true;
 
     // Mirrors TableModelBuilder.COLS_DEFAULT: column-chooser.js's Reset leaves this marker in the cols input.
     // It means "default columns", so Save sends null (clear the saved columns), never a list containing it.
@@ -139,7 +142,16 @@
         save(toolbar, view);
     });
 
-    document.querySelectorAll('[data-view-prefs-filter-panel]').forEach(function (panel) {
+    // Bound panels are remembered here, never in an attribute: htmx's history cache stores the page as HTML, so an
+    // attribute comes back on a NEW element with no listener (oconeco-ui#335). The attribute is only a visible marker.
+    var boundPanels = new WeakSet();
+
+    function bindFilterPanel(panel) {
+        if (boundPanels.has(panel)) {
+            return;
+        }
+        boundPanels.add(panel);
+        panel.setAttribute('data-view-prefs-panel-bound', '');
         panel.addEventListener('toggle', function () {
             var form = panel.closest('form');
             var input = form && form.querySelector('[data-view-prefs-filter-panel-input]');
@@ -147,5 +159,21 @@
                 input.value = panel.open ? 'true' : 'false';
             }
         });
+    }
+
+    function bindFilterPanels(root) {
+        if (root.matches && root.matches('[data-view-prefs-filter-panel]')) {
+            bindFilterPanel(root);
+        }
+        if (root.querySelectorAll) {
+            root.querySelectorAll('[data-view-prefs-filter-panel]').forEach(bindFilterPanel);
+        }
+    }
+
+    bindFilterPanels(document);
+    // A filter panel swapped in later (UI-TPL-07, oconeco-ui#335): a repeated script run returns at the guard,
+    // so bind new panels from htmx's load event; a panel already bound is skipped.
+    document.addEventListener('htmx:load', function (event) {
+        bindFilterPanels((event.detail && event.detail.elt) || document);
     });
 })();

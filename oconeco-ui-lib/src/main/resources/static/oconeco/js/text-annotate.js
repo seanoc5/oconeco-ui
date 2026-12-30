@@ -17,6 +17,9 @@
  */
 (function () {
     'use strict';
+    // Load-once guard (oconeco-ui#335): a swapped <main> re-runs inline scripts; do not stack global listeners.
+    if (window.__ocTextAnnotateLoaded) return;
+    window.__ocTextAnnotateLoaded = true;
 
     var CONTEXT = 64;          // prefix/suffix length the server stores
     var MAX_QUOTE = 2000;      // server limit
