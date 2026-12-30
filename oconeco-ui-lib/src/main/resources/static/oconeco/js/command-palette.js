@@ -5722,9 +5722,10 @@
     }
 
     function askFailureError(response, payload) {
+        // The server answers "no access to this forum" and "limited/guest account" with the same 403 and no error code (issue #359), so one message covers both.
         if (response.status === 403 && payload && payload.forumId) {
             var target = askScopeLabel(payload, currentForumNames()) || ('Forum #' + payload.forumId);
-            var forumErr = new Error('You don’t have access to ask in ' + target + '.');
+            var forumErr = new Error('You can’t ask in ' + target + '. You may need access to it, or a full account.');
             forumErr.status = 403;
             forumErr.offerAllForums = true;
             return forumErr;
