@@ -112,3 +112,22 @@ test('invalid data-form-validate form: clicking a submit button with its own cli
   await page.click('#go');
   await expect(page.locator('dialog[open][data-oc-confirm-dialog]')).toHaveCount(1); // valid: asks exactly once
 });
+
+test('formnovalidate button on an invalid data-form-validate form submits without validation', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.goto(url(testInfo));
+  await page.click('#draft');
+  await expect.poll(() => submits).toBe(1);
+});
+
+test('formnovalidate button with data-oconeco-confirm on an invalid form asks exactly once, then submits', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.goto(url(testInfo));
+  await page.click('#draft-confirm');
+  const dlg = page.locator('dialog[open][data-oc-confirm-dialog]');
+  await expect(dlg).toHaveCount(1);
+  await dlg.getByRole('button', { name: 'Save draft' }).click();
+  await expect.poll(() => submits).toBe(1);
+  await expect(page.locator('dialog[open][data-oc-confirm-dialog]')).toHaveCount(0); // no second question
+  await expect(page.locator('#name-error')).toHaveCount(0);
+});

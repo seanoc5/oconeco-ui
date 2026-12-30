@@ -176,6 +176,8 @@
     window.addEventListener('submit', function (e) {
         var form = e.target;
         if (!form.matches || !form.matches(FORM)) return;
+        // A formnovalidate submitter (e.g. "Save draft") opts out of validation, as in native forms.
+        if (e.submitter && e.submitter.formNoValidate) return;
         if (!validateForm(form)) { e.preventDefault(); e.stopPropagation(); }
     }, true);
     document.addEventListener('reset', function (e) {
