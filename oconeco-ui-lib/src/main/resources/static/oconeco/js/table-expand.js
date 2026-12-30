@@ -639,6 +639,20 @@
 
     // Workspace tables (mode 'panel'): the row's details load into the page's panel. The loaded row
     // is marked aria-current so the page (and a screen reader) can tell which one the panel shows.
+    // htmx puts `htmx-request` on the requesting element, and with no `source` that is <body>, which
+    // makes every `.htmx-indicator` on the page show (issue #410: the table's Loading line shoved the
+    // rows down on each click). A hidden element per table is the source instead: nothing inside it,
+    // so no indicator shows, and requests from one table still queue against each other as before.
+    function panelSource(table) {
+        if (table._ocPanelSource && table._ocPanelSource.isConnected) return table._ocPanelSource;
+        var el = document.createElement('span');
+        el.hidden = true;
+        el.setAttribute('data-table-panel-source', '');
+        document.body.appendChild(el);
+        table._ocPanelSource = el;
+        return el;
+    }
+
     function loadPanel(table, row) {
         var href = row.dataset.panelHref;
         var target = table.dataset.detailsPanelTarget;
@@ -647,7 +661,7 @@
             if (r !== row) r.removeAttribute('aria-current');
         });
         row.setAttribute('aria-current', 'true');
-        window.htmx.ajax('GET', href, { target: target, swap: 'innerHTML' });
+        window.htmx.ajax('GET', href, { source: panelSource(table), target: target, swap: 'innerHTML' });
         row.dispatchEvent(new CustomEvent('table:panel', { bubbles: true, detail: { rowId: rowIdFromElement(table, row) } }));
     }
 
