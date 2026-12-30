@@ -1711,9 +1711,27 @@
         } catch (e) { /* same */ }
     }
 
-    /** The HTTP status carried by one of this file's request errors (`e.status`), or 0 for a network error or an abort. */
+    /**
+     * The HTTP status carried by one of this file's request errors (`e.status`); 0 only for a real fetch failure
+     * (network error or abort); -1 for anything else with no status, e.g. a reply that was not JSON (issue #416).
+     */
     function failureStatus(e) {
-        return e && typeof e.status === 'number' ? e.status : 0;
+        if (e && typeof e.status === 'number') {
+            return e.status;
+        }
+        return e && (e.name === 'AbortError' || isNetworkFetchError(e)) ? 0 : -1;
+    }
+
+    /** True when a redirected reply landed on the sign-in page (an app that sends a signed-out request to /login). */
+    function redirectedToSignIn(response) {
+        if (!response.redirected) {
+            return false;
+        }
+        try {
+            return new URL(response.url, window.location.href).pathname.indexOf(SIGN_IN_PATH) === 0;
+        } catch (e) {
+            return false;
+        }
     }
 
     function requestError(message, endpoint, status) {
@@ -1723,12 +1741,27 @@
         return err;
     }
 
-    /** The "signed out" line, shown first in the results list whatever the mode, so an expired session never looks like "no matches". */
     var payloadFailure = null; // HTTP status (0 = network) of the last failed page-list load; null once it loads (issue #416)
+
+    /** Fetches the page list again after a failure; shared by the Try again button and Enter in the search box. */
+    function retryPayload() {
+        payloadFailure = null;
+        renderResults();
+        loadPayload().then(function () {
+            if (isOpen && currentMode === 'command') {
+                recomputeCommandResults(input.value.trim() !== '');
+            }
+            input.focus();
+        });
+    }
 
     /** The failed page-list row, first in the list: shared error style (text-bad, cross, role alert) with Try again, plus Sign in when signed out. */
     function appendPayloadFailure() {
         var notice = payloadFailureNotice(payloadFailure);
+        if (!notice.signIn && signedOut) {
+            // Another call (search, Ask) learnt the session is gone: keep Sign in next to the failure text.
+            notice.signIn = { text: 'Sign in', href: SIGN_IN_PATH };
+        }
         var li = document.createElement('li');
         li.setAttribute('role', 'alert');
         li.id = 'command-palette-load-failed';
@@ -1751,20 +1784,17 @@
         retry.id = 'command-palette-load-retry';
         retry.className = 'text-accent hover:underline';
         retry.textContent = notice.retryText;
-        retry.addEventListener('click', function () {
-            payloadFailure = null;
-            renderResults();
-            loadPayload().then(function () {
-                if (isOpen && currentMode === 'command') {
-                    recomputeCommandResults(input.value.trim() !== '');
-                }
-                input.focus();
-            });
-        });
+        retry.addEventListener('click', retryPayload);
         li.appendChild(retry);
+        // Tab cycles the mode, so the keyboard route to Try again is Enter in the search box (issue #416).
+        var hint = document.createElement('span');
+        hint.className = 'ml-2 text-ink-muted';
+        hint.textContent = 'or press Enter';
+        li.appendChild(hint);
         resultsList.appendChild(li);
     }
 
+    /** The "signed out" line, shown first in the results list whatever the mode, so an expired session never looks like "no matches". */
     function appendSignedOutNotice() {
         var notice = failureNotice(401);
         var li = document.createElement('li');
@@ -1801,6 +1831,9 @@
                 return response.json().then(function (payload) {
                     writeCache(etag, payload);
                     return payload;
+                }, function () {
+                    // A 200 that is not JSON: a login page after a redirect, or a proxy page. The server answered, so never "can't reach".
+                    throw requestError('Palette payload was not JSON: ', PALETTE_ENDPOINT, redirectedToSignIn(response) ? 401 : response.status);
                 });
             })
             .then(function (payload) {
@@ -4525,6 +4558,10 @@
             moveActive(-1);
         } else if (event.key === 'Enter') {
             event.preventDefault();
+            if (currentMode === 'command' && payloadFailure !== null && activeIndex < 0) {
+                retryPayload(); // the failure row shows and nothing is selected: Enter is Try again
+                return;
+            }
             var modifier = event.ctrlKey || event.metaKey;
             if (currentMode === 'search') {
                 var committed = input.value.trim();
