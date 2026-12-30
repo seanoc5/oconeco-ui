@@ -974,15 +974,18 @@ data class TableModel(
      */
     val columnChoices: List<ColumnChoice> = emptyList(),
     /**
-     * The currently-visible column keys, comma-joined -- always populated (never null), for the
-     * page's own hidden `cols` input (see `oconeco/column-chooser`'s KDoc) so a plain form
-     * resubmit that doesn't touch the chooser still carries the real current state forward, the
+     * The currently-visible column keys, comma-joined -- always populated (never null) -- except
+     * right after a Reset, when it is the marker `_default` (`COLS_DEFAULT`) instead. It is meant to
+     * be echoed as-is in the page's own hidden `cols` input (never split into keys), so the marker
+     * keeps travelling and the saved-prefs redirect leaves the defaults alone (see `oconeco/column-chooser`'s KDoc). Either way a plain form
+     * resubmit that doesn't touch the chooser still carries the current state forward, the
      * same way the `sort` hidden input already does for [sort].
      */
     val columnsParam: String = "",
     /**
      * True only when the viewer (or a one-time saved-prefs redirect) explicitly chose a `cols`
-     * selection -- i.e. a `cols` request param was present, however it got there -- as opposed to
+     * selection -- i.e. a `cols` request param was present, however it got there, including the
+     * Reset marker `_default` (so it stays true after a Reset) -- as opposed to
      * every column simply defaulting to visible. The page's hidden `cols` input is only rendered
      * with `name="cols"` when this is true: a plain resubmit of a page nobody has ever customized
      * must NOT start pinning today's default column set into the URL (and, via the view-prefs

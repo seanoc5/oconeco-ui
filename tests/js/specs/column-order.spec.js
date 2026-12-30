@@ -59,9 +59,9 @@ function chooser(u) {
 <div id="t-column-chooser-panel" class="hidden" role="region" aria-label="Choose columns" data-column-chooser-panel>${rows}<button type="button" data-column-chooser-reset>Reset to default</button></div></div></form>`;
 }
 
-// savedCols simulates ViewPrefsDefaults.redirectIfFresh (issue #342 rule): any GET whose URL has no `cols`
-// -- a bare load or a filtered/sorted/paged link -- gets the viewer's saved columns added. A request that
-// already carries cols (a list or the _default marker) is left alone.
+// savedCols simulates ViewPrefsDefaults.redirectIfFresh (issue #342 rule): a full-page GET whose URL has no
+// `cols` gets the viewer's saved columns added. HTMX partials are never redirected, and a request that already
+// carries cols (a list or the _default marker) is left alone.
 async function serve(page, htmxDir, savedCols = null) {
   const htmxJs = read(path.join(NODE_MODULES, htmxDir, 'dist/htmx.js'));
   await page.route(`${ORIGIN}/**`, (route) => {
@@ -74,10 +74,8 @@ async function serve(page, htmxDir, savedCols = null) {
     if (u.pathname.startsWith('/oconeco/js/')) return ok(read(path.join(LIB, path.basename(u.pathname))), 'text/javascript');
     if (u.pathname === '/list') {
       const needsSaved = savedCols && !u.searchParams.has('cols');
-      if (needsSaved && h['hx-request'] && !h['hx-boosted'] && !h['hx-history-restore-request']) {
-        u.searchParams.set('cols', savedCols); // a followed redirect: the partial is rendered for the redirected URL
-        return ok(wrap(u), 'text/html');
-      }
+      // Like the real redirectIfFresh: an HTMX partial (HX-Request without HX-Boosted) is never redirected, so a
+      // partial without `cols` renders the defaults; only full-page loads get the saved columns.
       if (h['hx-request'] && !h['hx-boosted'] && !h['hx-history-restore-request']) return ok(wrap(u), 'text/html');
       if (needsSaved) {
         // A fulfilled 3xx is not followed on this mocked origin; location.replace lands on the same URL.
@@ -228,6 +226,10 @@ test.describe('Reset with saved column settings', () => {
     await expectOrder(page, ['a', 'b', 'c']);
     expect(new URL(page.url()).searchParams.get('cols')).toBe(COLS_DEFAULT);
     expect(new URL(page.url()).searchParams.get('sort')).toBe('b');
+    // The real case: a full reload must not fall back onto the saved columns.
+    await page.reload();
+    await expectOrder(page, ['a', 'b', 'c']);
+    expect(new URL(page.url()).searchParams.get('cols')).toBe(COLS_DEFAULT);
   });
 
   test('Reset then a pager click stays on defaults', async ({ page }, testInfo) => {
@@ -238,6 +240,10 @@ test.describe('Reset with saved column settings', () => {
     await expectOrder(page, ['a', 'b', 'c']);
     await page.click('[data-pager="next"]');
     await expect.poll(() => new URL(page.url()).searchParams.get('page')).toBe('1');
+    await expectOrder(page, ['a', 'b', 'c']);
+    expect(new URL(page.url()).searchParams.get('cols')).toBe(COLS_DEFAULT);
+    // The real case: a full reload must not fall back onto the saved columns.
+    await page.reload();
     await expectOrder(page, ['a', 'b', 'c']);
     expect(new URL(page.url()).searchParams.get('cols')).toBe(COLS_DEFAULT);
   });
