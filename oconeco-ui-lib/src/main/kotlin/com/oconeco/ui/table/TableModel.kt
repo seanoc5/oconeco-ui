@@ -124,6 +124,9 @@ data class ColumnChoice(
 /** What kind of content a [Cell] carries, so `ui/table` knows how to render it without any logic of its own. */
 enum class CellKind { TEXT, HTML, FRAGMENT, EMPTY }
 
+/** Which GitHub object a [Cell.githubRef] points at: a pull request (short default) or an issue (`iss-` prefix). */
+enum class GithubRefKind { PR, ISSUE }
+
 /**
  * A [Cell.badge]'s colour, mapped to the shared `badge`/`badge-*` CSS classes (`tailwind-input.css`,
  * see `/admin/ui-kit`) instead of a literal Tailwind colour utility. Those classes are `@apply`-ed
@@ -394,6 +397,58 @@ data class Cell(
                     "popover=\"auto\" role=\"tooltip\">$full</div>"
             )
         }
+
+        /**
+         * Compact GitHub reference (issue #385): a PR is the short default (`pdocs#72`, or `#72` with no
+         * [slug]); an issue is longer and visibly different (`pdocs#iss-72`, or `iss-72`), so the
+         * `iss-` text, not colour, carries the distinction (the `gh-ref-issue` class only adds a dashed edge).
+         * [fullRef] (e.g. `seanoc5/publicdocs-harvest-py#72`) goes in an `oconeco/hover-card` popover
+         * (never `title=`, UI-GEN-06) and in `sr-only` text, so a client-side table filter matches both
+         * the short slug and the canonical `owner/repo`. A safe [href] (http(s) or site-relative) renders an `<a>` with
+         * `target="_blank" rel="noopener noreferrer"`, else a `<span role="img">`. Style: `css/gh-ref.css`.
+         * A null/zero-or-negative [number] renders blank (UI-TBL-10). Everything is HTML-escaped.
+         */
+        @JvmOverloads
+        fun githubRef(
+            number: Long?,
+            kind: GithubRefKind = GithubRefKind.PR,
+            slug: String? = null,
+            fullRef: String? = null,
+            href: String? = null,
+        ): Cell {
+            if (number == null || number <= 0) return empty()
+            val issue = kind == GithubRefKind.ISSUE
+            val slugText = slug.orEmpty().trim()
+            val shown = if (issue) (if (slugText.isEmpty()) "iss-$number" else "$slugText#iss-$number") else "$slugText#$number"
+            val full = fullRef?.trim().orEmpty()
+            val noun = if (issue) "Issue" else "Pull request"
+            // The label already says the number, so drop a trailing "#<number>" from the full ref.
+            val fullForLabel = full.removeSuffix("#$number")
+            val label = HtmlUtils.htmlEscape(
+                if (fullForLabel.isNotEmpty()) "$noun $number in $fullForLabel"
+                else if (!slug.isNullOrBlank()) "$noun $number in ${slug.trim()}"
+                else "$noun $number"
+            )
+            val classes = if (issue) "gh-ref gh-ref-issue tabular-nums" else "gh-ref gh-ref-pr tabular-nums"
+            val id = nextCardId()
+            val trigger = "class=\"$classes\" data-kind=\"${kind.name.lowercase()}\" aria-label=\"$label\""
+            val body = HtmlUtils.htmlEscape(shown) +
+                (if (full.isNotEmpty()) "<span class=\"sr-only\"> ${HtmlUtils.htmlEscape(full)}</span>" else "")
+            val hover = if (full.isNotEmpty()) " tabindex=\"0\" data-hover-card-trigger=\"$id\" aria-describedby=\"$id\"" else ""
+            val safeHref = href?.trim()?.takeIf(::isSafeGithubHref)
+            val tag = if (safeHref != null) {
+                "<a $trigger$hover href=\"${HtmlUtils.htmlEscape(safeHref)}\" target=\"_blank\" rel=\"noopener noreferrer\">$body</a>"
+            } else {
+                // No role on a bare span would let screen readers ignore aria-label.
+                "<span role=\"img\" $trigger$hover>$body</span>"
+            }
+            return html(if (full.isNotEmpty()) tag + hoverCardDiv(id, HtmlUtils.htmlEscape(full)) else tag)
+        }
+
+        /** http(s) or a site-relative path (`/x`, never protocol-relative `//x` or `/\\x`); anything else is not a link. */
+        private fun isSafeGithubHref(href: String): Boolean =
+            href.startsWith("http://", ignoreCase = true) || href.startsWith("https://", ignoreCase = true) ||
+                (href.startsWith("/") && !href.startsWith("//") && !href.startsWith("/\\"))
 
         private val GLYPH_IDS = AtomicLong()
 
