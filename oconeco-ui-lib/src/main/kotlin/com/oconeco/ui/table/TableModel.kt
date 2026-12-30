@@ -1029,15 +1029,18 @@ data class TableModel(
      */
     val columnChoices: List<ColumnChoice> = emptyList(),
     /**
-     * The currently-visible column keys, comma-joined -- always populated (never null), for the
-     * page's own hidden `cols` input (see `oconeco/column-chooser`'s KDoc) so a plain form
-     * resubmit that doesn't touch the chooser still carries the real current state forward, the
+     * The currently-visible column keys, comma-joined -- always populated (never null) -- except
+     * right after a Reset, when it is the marker `_default` (`COLS_DEFAULT`) instead. It is meant to
+     * be echoed as-is in the page's own hidden `cols` input (never split into keys), so the marker
+     * keeps travelling and the saved-prefs redirect leaves the defaults alone (see `oconeco/column-chooser`'s KDoc). Either way a plain form
+     * resubmit that doesn't touch the chooser still carries the current state forward, the
      * same way the `sort` hidden input already does for [sort].
      */
     val columnsParam: String = "",
     /**
      * True only when the viewer (or a one-time saved-prefs redirect) explicitly chose a `cols`
-     * selection -- i.e. a `cols` request param was present, however it got there -- as opposed to
+     * selection -- i.e. a `cols` request param was present, however it got there, including the
+     * Reset marker `_default` (so it stays true after a Reset) -- as opposed to
      * every column simply defaulting to visible. The page's hidden `cols` input is only rendered
      * with `name="cols"` when this is true: a plain resubmit of a page nobody has ever customized
      * must NOT start pinning today's default column set into the URL (and, via the view-prefs
@@ -1323,6 +1326,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     private var bulkIncludeSelector: String? = null
     private var bulkActions: List<PendingBulkAction> = emptyList()
     private var requestedVisibleColumns: List<String>? = null
+
+    /** True when the request said `cols=_default` (column chooser Reset): columns stay the defaults, but every built link must keep saying so (issue #342). */
+    private var colsResetRequested = false
     private var tree = false
     private var treeExpandToDepth = 1
     private var treeExpandAncestorsOf: Set<Any> = emptySet()
@@ -1538,7 +1544,8 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         // The chooser's Reset sends the sentinel instead of dropping `cols`, so the URL still carries a table
         // param (ViewPrefsDefaults.redirectIfFresh treats that as an existing view, not a fresh visit that
         // gets sent back onto the saved order). It means "default columns", same as no param at all.
-        this.requestedVisibleColumns = if (trimmed == listOf(COLS_DEFAULT)) null else trimmed
+        this.colsResetRequested = trimmed == listOf(COLS_DEFAULT)
+        this.requestedVisibleColumns = if (colsResetRequested) null else trimmed
     }
 
     /**
@@ -1632,7 +1639,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
             ?.distinct()
         val visibleKeys = pinnedOrdered + (requestedKeys ?: defaultVisibleKeys.filter { it !in pinnedKeys })
         val visibleKeySet = visibleKeys.toSet()
-        resolvedColsParam = requestedVisibleColumns?.let { visibleKeys.joinToString(",") }
+        // Reset (issue #342): the links keep `cols=_default` so redirectIfFresh still sees an explicit view and does not
+        // put the saved columns back. The marker is only a link/hidden-input value, never a column key.
+        resolvedColsParam = if (colsResetRequested) COLS_DEFAULT else requestedVisibleColumns?.let { visibleKeys.joinToString(",") }
         val columnsByKey = columns.associateBy { it.key }
         // Chooser lists visible columns in their current order, then hidden ones in declared order.
         val declaredIndex = columns.withIndex().associate { it.value.key to it.index }
@@ -1719,8 +1728,8 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
             bulkIncludeSelector = bulkIncludeSelector,
             bulkActions = builtBulkActions,
             columnChoices = columnChoices,
-            columnsParam = visibleKeys.joinToString(","),
-            columnsExplicit = requestedVisibleColumns != null,
+            columnsParam = if (colsResetRequested) COLS_DEFAULT else visibleKeys.joinToString(","),
+            columnsExplicit = requestedVisibleColumns != null || colsResetRequested,
             searchEngineChips = builtEngineChips,
             compareHref = builtCompareHref,
             selectedSearchEngineKeysCsv = if (searchEngineOptions.isNotEmpty()) selectedEngineKeys.joinToString(",") else null,

@@ -459,7 +459,63 @@ class TableModelBuilderTest {
             .visibleColumns(listOf(TableModelBuilder.COLS_DEFAULT))
             .build()
         assertEquals(listOf("a"), table.columns.map { it.key })
-        assertFalse(table.columnsExplicit, "default columns must not be pinned into links or saved prefs")
+    }
+
+    private fun resetTable(cols: List<String>?) = builder()
+        .column("a", "A", sortable = true)
+        .column("b", "B", hiddenByDefault = true)
+        .page(0, 25, 100, 4, 25)
+        .selectable()
+        .bulkAction("Archive", "/widgets/archive")
+        .visibleColumns(cols)
+        .build()
+
+    @Test
+    fun `after Reset every link carries the default-columns marker, so a saved order is not re-applied (issue 342)`() {
+        val table = resetTable(listOf(TableModelBuilder.COLS_DEFAULT))
+        assertEquals(listOf("a"), table.columns.map { it.key }, "visible columns stay the defaults")
+        val links = listOf(
+            table.columns.first().sortHref!!, table.page.nextHref!!, table.page.pageHrefTemplate!!,
+            table.page.sizeHrefTemplate!!, table.bulkActions.single().href,
+        )
+        links.forEach { assertTrue(it.contains("cols=_default"), "missing marker in $it") }
+        // The marker rides the hidden input as an explicit choice, never as a column key.
+        assertEquals("_default", table.columnsParam)
+        assertTrue(table.columnsExplicit)
+        assertTrue(table.columnChoices.none { it.key == "_default" })
+    }
+
+    @Test
+    fun `without any cols request the links stay clean (issue 342)`() {
+        val table = resetTable(null)
+        listOf(table.columns.first().sortHref!!, table.page.nextHref!!, table.page.pageHrefTemplate!!, table.bulkActions.single().href)
+            .forEach { assertFalse(it.contains("cols="), it) }
+        assertFalse(table.columnsExplicit)
+    }
+
+    @Test
+    fun `a pager link built after Reset is not given the saved columns by the fresh-load redirect (issue 342)`() {
+        val table = resetTable(listOf(TableModelBuilder.COLS_DEFAULT))
+        val query = table.page.nextHref!!.substringAfter("?")
+        val request = org.springframework.mock.web.MockHttpServletRequest("GET", "/widgets").apply {
+            queryString = query
+            org.springframework.web.util.UriComponentsBuilder.fromUriString("/widgets?$query").build().queryParams
+                .forEach { (k, v) -> setParameter(k, *v.toTypedArray()) }
+        }
+        val saved = object : com.oconeco.ui.viewprefs.SavedViewPrefs {
+            override val pageSize: Int? = null
+            override val sortBy: String? = null
+            override val sortDir: String? = null
+            override val filterPanelOpen: Boolean? = null
+            override val columns: List<String>? = listOf("b", "a")
+            override val searchEngines: List<String>? = null
+        }
+        val redirect = com.oconeco.ui.viewprefs.ViewPrefsDefaults.redirectIfFresh(
+            request = request, prefs = { saved }, viewKey = "widgets", baseUrl = "/widgets",
+            tableParams = setOf("page", "size", "sort", "cols"), allowedSortFields = setOf("a"),
+            pageSizeOptions = setOf(25), allowedColumnKeys = setOf("a", "b"),
+        )
+        assertNull(redirect, "the Reset must survive the next click")
     }
 
     @Test
