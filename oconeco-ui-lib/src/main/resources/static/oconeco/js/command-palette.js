@@ -1788,7 +1788,9 @@
         li.appendChild(retry);
         // Tab cycles the mode, so the keyboard route to Try again is Enter in the search box (issue #416).
         var hint = document.createElement('span');
+        hint.id = 'command-palette-load-enter-hint';
         hint.className = 'ml-2 text-ink-muted';
+        hint.hidden = activeIndex >= 0;
         hint.textContent = 'or press Enter';
         li.appendChild(hint);
         resultsList.appendChild(li);
@@ -3416,6 +3418,11 @@
         for (var i = 0; i < items.length; i++) {
             var isActive = !currentActiveHeader() && Number(items[i].dataset.index) === activeIndex;
             items[i].className = ROW_CLASS + (isActive ? ROW_ACTIVE_CLASS : ROW_IDLE_CLASS);
+        }
+        // Enter retries only while nothing is selected, so the failure row's hint follows the selection (issue #416).
+        var enterHint = document.getElementById('command-palette-load-enter-hint');
+        if (enterHint) {
+            enterHint.hidden = activeIndex >= 0;
         }
         syncHeuresisFoot();
     }

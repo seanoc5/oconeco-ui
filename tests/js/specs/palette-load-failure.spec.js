@@ -116,3 +116,34 @@ test('Sign in stays visible when the session is signed out and Try again then fa
   await expect(failed(page)).toContainText(/server had a problem/);
   await expect(failed(page).locator('a')).toHaveAttribute('href', '/login');
 });
+
+test('with a Resume row selected the hint is absent and Enter opens that row, not Try again', async ({ page }, testInfo) => {
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const a = document.createElement('a');
+      a.id = 'header-resume-link';
+      a.href = '/resume-target';
+      a.textContent = 'Concept Builder';
+      a.hidden = true;
+      document.body.appendChild(a);
+    });
+  });
+  const counter = await open(page, testInfo, [500]);
+  await page.keyboard.press('Control+K');
+  await expect(failed(page)).toContainText(/server had a problem/);
+  await expect(page.locator('#command-palette-results [role="option"]')).toHaveCount(1);
+  await expect(failed(page).getByText('or press Enter')).toBeHidden();
+  const navigated = page.waitForRequest(/resume-target/, { timeout: 3000 }).then(() => true, () => false);
+  await page.keyboard.press('Enter');
+  expect(await navigated).toBe(true);
+  expect(counter.n).toBe(1);
+});
+
+test('with no rows the hint shows and Enter retries', async ({ page }, testInfo) => {
+  const counter = await open(page, testInfo, [500]);
+  await page.keyboard.press('Control+K');
+  await expect(failed(page)).toContainText(/or press Enter/);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#command-palette-results [role="option"]')).toHaveCount(1);
+  expect(counter.n).toBe(2);
+});
