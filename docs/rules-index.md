@@ -14,7 +14,7 @@
 
 ## Counts
 
-248 rules in 16 areas (GEN 13, FRM 14, TBL 64, PGR 5, FLT 9, PNL 14, DET 15, FRS 16, JOB 12, KEY 24, OMN 14, NAV 8, COL 12, VIZ 4, MOB 10, TPL 14); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
+249 rules in 16 areas (GEN 14, FRM 14, TBL 64, PGR 5, FLT 9, PNL 14, DET 15, FRS 16, JOB 12, KEY 24, OMN 14, NAV 8, COL 12, VIZ 4, MOB 10, TPL 14); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
 
 ## General (GEN)
 
