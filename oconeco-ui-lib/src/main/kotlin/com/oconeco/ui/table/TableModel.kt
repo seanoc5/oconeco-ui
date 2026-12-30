@@ -1268,6 +1268,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     private var bulkIncludeSelector: String? = null
     private var bulkActions: List<PendingBulkAction> = emptyList()
     private var requestedVisibleColumns: List<String>? = null
+
+    /** True when the request said `cols=_default` (column chooser Reset): columns stay the defaults, but every built link must keep saying so (issue #342). */
+    private var colsResetRequested = false
     private var tree = false
     private var treeExpandToDepth = 1
     private var treeExpandAncestorsOf: Set<Any> = emptySet()
@@ -1483,7 +1486,8 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         // The chooser's Reset sends the sentinel instead of dropping `cols`, so the URL still carries a table
         // param (ViewPrefsDefaults.redirectIfFresh treats that as an existing view, not a fresh visit that
         // gets sent back onto the saved order). It means "default columns", same as no param at all.
-        this.requestedVisibleColumns = if (trimmed == listOf(COLS_DEFAULT)) null else trimmed
+        this.colsResetRequested = trimmed == listOf(COLS_DEFAULT)
+        this.requestedVisibleColumns = if (colsResetRequested) null else trimmed
     }
 
     /**
@@ -1577,7 +1581,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
             ?.distinct()
         val visibleKeys = pinnedOrdered + (requestedKeys ?: defaultVisibleKeys.filter { it !in pinnedKeys })
         val visibleKeySet = visibleKeys.toSet()
-        resolvedColsParam = requestedVisibleColumns?.let { visibleKeys.joinToString(",") }
+        // Reset (issue #342): the links keep `cols=_default` so redirectIfFresh still sees an explicit view and does not
+        // put the saved columns back. The marker is only a link/hidden-input value, never a column key.
+        resolvedColsParam = if (colsResetRequested) COLS_DEFAULT else requestedVisibleColumns?.let { visibleKeys.joinToString(",") }
         val columnsByKey = columns.associateBy { it.key }
         // Chooser lists visible columns in their current order, then hidden ones in declared order.
         val declaredIndex = columns.withIndex().associate { it.value.key to it.index }
@@ -1664,8 +1670,8 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
             bulkIncludeSelector = bulkIncludeSelector,
             bulkActions = builtBulkActions,
             columnChoices = columnChoices,
-            columnsParam = visibleKeys.joinToString(","),
-            columnsExplicit = requestedVisibleColumns != null,
+            columnsParam = if (colsResetRequested) COLS_DEFAULT else visibleKeys.joinToString(","),
+            columnsExplicit = requestedVisibleColumns != null || colsResetRequested,
             searchEngineChips = builtEngineChips,
             compareHref = builtCompareHref,
             selectedSearchEngineKeysCsv = if (searchEngineOptions.isNotEmpty()) selectedEngineKeys.joinToString(",") else null,

@@ -28,7 +28,7 @@ function resolve(colsParam) {
 
 function wrap(u) {
   const rawCols = u.searchParams.get('cols');
-  const cols = rawCols === COLS_DEFAULT ? null : rawCols; // like the builder: default columns keep links clean
+  const cols = rawCols; // like the builder (issue #342): a request that said cols=_default keeps the marker in every link
   const sort = u.searchParams.get('sort') || 'a';
   const pageNo = parseInt(u.searchParams.get('page') || '0', 10);
   const { visible } = resolve(cols);
@@ -45,20 +45,23 @@ function wrap(u) {
 
 function chooser(u) {
   const cols = u.searchParams.get('cols');
-  const { explicit, visible, choices } = resolve(cols);
+  const { visible, choices } = resolve(cols);
+  const explicit = cols !== null; // the marker counts: the hidden input stays named so a resubmit keeps saying "defaults"
+  const hiddenValue = cols === COLS_DEFAULT ? COLS_DEFAULT : visible.join(',');
   const rows = choices.map((k) => `<div data-column-chooser-row data-key="${k}" data-default-visible="${DEFAULT_VISIBLE.includes(k)}" data-declared-index="${DECLARED.indexOf(k)}" tabindex="0">
 <label><input type="checkbox" value="${k}" data-column-chooser-checkbox ${visible.includes(k) ? 'checked' : ''}/><span>${LABEL[k]}</span></label>
 <button type="button" data-column-chooser-move="up" aria-label="Move ${LABEL[k]} up">up</button>
 <button type="button" data-column-chooser-move="down" aria-label="Move ${LABEL[k]} down">down</button></div>`).join('');
   return `<form id="f" hx-get="/list" hx-target="#t-wrap" hx-swap="outerHTML" hx-push-url="true" hx-include="this">
-<input type="hidden" ${explicit ? 'name="cols"' : ''} value="${explicit ? visible.join(',') : ''}" data-column-chooser-input hx-trigger="change" hx-get="/list" hx-target="#t-wrap" hx-swap="outerHTML" hx-push-url="true" hx-include="#f"/>
+<input type="hidden" ${explicit ? 'name="cols"' : ''} value="${explicit ? hiddenValue : ''}" data-column-chooser-input hx-trigger="change" hx-get="/list" hx-target="#t-wrap" hx-swap="outerHTML" hx-push-url="true" hx-include="#f"/>
 <div data-view-prefs-toolbar data-view-key="k"><button type="button" data-view-prefs-action="save">Save</button></div>
 <div data-column-chooser data-table-id="t"><button type="button" data-column-chooser-toggle aria-expanded="false" aria-controls="t-column-chooser-panel">Columns</button>
 <div id="t-column-chooser-panel" class="hidden" role="region" aria-label="Choose columns" data-column-chooser-panel>${rows}<button type="button" data-column-chooser-reset>Reset to default</button></div></div></form>`;
 }
 
-// savedCols simulates ViewPrefsDefaults.redirectIfFresh: a full-page load with none of
-// page/size/sort/cols is "fresh" and is redirected onto the viewer's saved column order.
+// savedCols simulates ViewPrefsDefaults.redirectIfFresh (issue #342 rule): any GET whose URL has no `cols`
+// -- a bare load or a filtered/sorted/paged link -- gets the viewer's saved columns added. A request that
+// already carries cols (a list or the _default marker) is left alone.
 async function serve(page, htmxDir, savedCols = null) {
   const htmxJs = read(path.join(NODE_MODULES, htmxDir, 'dist/htmx.js'));
   await page.route(`${ORIGIN}/**`, (route) => {
@@ -70,11 +73,16 @@ async function serve(page, htmxDir, savedCols = null) {
     if (u.pathname === '/tinykeys.js') return ok(read(path.join(NODE_MODULES, 'tinykeys/dist/tinykeys.umd.js')), 'text/javascript');
     if (u.pathname.startsWith('/oconeco/js/')) return ok(read(path.join(LIB, path.basename(u.pathname))), 'text/javascript');
     if (u.pathname === '/list') {
+      const needsSaved = savedCols && !u.searchParams.has('cols');
+      if (needsSaved && h['hx-request'] && !h['hx-boosted'] && !h['hx-history-restore-request']) {
+        u.searchParams.set('cols', savedCols); // a followed redirect: the partial is rendered for the redirected URL
+        return ok(wrap(u), 'text/html');
+      }
       if (h['hx-request'] && !h['hx-boosted'] && !h['hx-history-restore-request']) return ok(wrap(u), 'text/html');
-      const fresh = !['page', 'size', 'sort', 'cols'].some((k) => u.searchParams.has(k));
-      if (savedCols && fresh) {
+      if (needsSaved) {
         // A fulfilled 3xx is not followed on this mocked origin; location.replace lands on the same URL.
-        return ok(`<!doctype html><script>location.replace('/list?cols=${savedCols}')</script>`, 'text/html');
+        u.searchParams.set('cols', savedCols);
+        return ok(`<!doctype html><script>location.replace('/list${u.search}')</script>`, 'text/html');
       }
       return ok(`<!doctype html><html><head><title>t</title><script src="/htmx.js"></script><script src="/tinykeys.js"></script>
 <style>.hidden{display:none}</style></head>
@@ -207,6 +215,31 @@ test.describe('Reset with saved column settings', () => {
     await page.reload();
     await expectOrder(page, ['a', 'b', 'c']);
     expect(await chooserKeys(page)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  // Issue #342: a sort or pager click right after Reset has no `cols` unless the link carries the marker.
+  test('Reset then a sort click stays on defaults', async ({ page }, testInfo) => {
+    await serve(page, testInfo.project.metadata.htmxDir, 'c,a,b');
+    await page.goto(`${ORIGIN}/list`);
+    await openChooser(page);
+    await page.click('[data-column-chooser-reset]');
+    await expectOrder(page, ['a', 'b', 'c']);
+    await page.click('#t thead th[data-col="b"] a');
+    await expectOrder(page, ['a', 'b', 'c']);
+    expect(new URL(page.url()).searchParams.get('cols')).toBe(COLS_DEFAULT);
+    expect(new URL(page.url()).searchParams.get('sort')).toBe('b');
+  });
+
+  test('Reset then a pager click stays on defaults', async ({ page }, testInfo) => {
+    await serve(page, testInfo.project.metadata.htmxDir, 'c,a,b');
+    await page.goto(`${ORIGIN}/list`);
+    await openChooser(page);
+    await page.click('[data-column-chooser-reset]');
+    await expectOrder(page, ['a', 'b', 'c']);
+    await page.click('[data-pager="next"]');
+    await expect.poll(() => new URL(page.url()).searchParams.get('page')).toBe('1');
+    await expectOrder(page, ['a', 'b', 'c']);
+    expect(new URL(page.url()).searchParams.get('cols')).toBe(COLS_DEFAULT);
   });
 });
 
