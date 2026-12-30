@@ -42,6 +42,24 @@ test.beforeAll(async () => {
       );
       return;
     }
+    if (url.pathname === '/undelayed-own-handler-fixture') {
+      const dir = url.searchParams.get('htmx') || 'htmx-2';
+      res.setHeader('Content-Type', 'text/html');
+      res.end(
+        '<!doctype html><html><head><meta charset="utf-8"><title>undelayed-own-handler</title>' +
+        '<script src="/tests/js/node_modules/' + dir + '/dist/htmx.min.js"></script>' +
+        '<script src="/oconeco-ui-lib/src/main/resources/static/oconeco/js/confirm-dialog.js"></script>' +
+        '</head><body><form id="uform" hx-post="/action/uform" hx-target="#out">' +
+        '<input name="note" value="n1">' +
+        '<button id="uform-btn" type="submit" name="op" value="purge" ' +
+        'data-oconeco-confirm="Permanently purge batch 10? This cannot be undone." data-oconeco-confirm-ok="Purge">Purge 10</button>' +
+        '</form><div id="out"></div>' +
+        '<script>window.__uRuns = 0; document.getElementById("uform-btn").addEventListener("click", function (e) {' +
+        ' e.preventDefault(); window.__uRuns++; fetch("/action/own-handler", { method: "POST", body: "op=ajax" }); });</script>' +
+        '</body></html>'
+      );
+      return;
+    }
     if (url.pathname === '/delayed-form-fixture') {
       const dir = url.searchParams.get('htmx') || 'htmx-2';
       const delayedForm = (id) =>
@@ -728,6 +746,28 @@ test.describe('delayed htmx form with a confirm submit button (#371 follow-up)',
     expect(requests).toHaveLength(0);
     await dlg.locator('.oc-confirm-dialog__cancel').click();
   });
+});
+
+// An undelayed htmx form: htmx raises no confirm for a click handler that calls preventDefault(),
+// so the click-time question must run (#415).
+test('undelayed htmx form: confirm button with its own click handler asks before the handler runs (#415)', async ({ page }, testInfo) => {
+  await page.goto(origin + '/undelayed-own-handler-fixture?htmx=' + testInfo.project.metadata.htmxDir);
+  const dlg = page.locator('dialog[data-oc-confirm-dialog]');
+
+  await page.locator('#uform-btn').click();
+  await expect(dlg).toBeVisible();
+  expect(await page.evaluate(() => window.__uRuns)).toBe(0);
+  expect(requests).toHaveLength(0);
+  await dlg.locator('.oc-confirm-dialog__cancel').click();
+  await expect(dlg).toBeHidden();
+  expect(await page.evaluate(() => window.__uRuns)).toBe(0);
+  expect(requests).toHaveLength(0);
+
+  await page.locator('#uform-btn').click();
+  await dlg.locator('.oc-confirm-dialog__confirm').click();
+  await expect(dlg).toBeHidden();
+  await expect.poll(() => requests.length).toBe(1);
+  expect(await page.evaluate(() => window.__uRuns)).toBe(1);
 });
 
 test('elements carrying hx-* attributes still confirm when htmx is absent from the page', async ({ page }, testInfo) => {
