@@ -11,7 +11,7 @@ corpusminder: OconEco › IT/Apps › topic "Corpusminder", question 73 on kdeyo
 | Token | Official | Replaces (seen in) |
 |---|---|---|
 | `--brand-green` | `#5AAC1F` | `#58AC1C` (this file, site fand card), `#6AB82E` (corpusminder tri-band stripe) |
-| `--brand-blue` | `#02589F` | `#0057A3` (this file), `#0D5BA6` (stripe, charcoal accent), `#0258A4` (corpusminder `--brand`) |
+| `--brand-blue` | `#02589F` | `#0057A3` (this file), `#0D5BA6` (stripe), `#0D5AA4` (charcoal accent), `#0258A4` (corpusminder `--brand`) |
 | `--brand-teal` | `#4CBABD` | `#4DBABB` (this file) |
 | `--brand-gold` | `#FCB806` | `#FEB603` (site corpusminder card), `#F7A21B` (tri-band stripe) |
 

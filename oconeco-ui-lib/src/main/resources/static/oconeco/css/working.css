@@ -45,7 +45,7 @@
 
 .oc-working[data-stalled] .oc-working__glyph,
 .oc-working[data-stalled] .oc-working__step,
-.oc-working[data-stalled] .oc-working__quiet { color: var(--warn, #8a4a00); }
+.oc-working[data-stalled] .oc-working__quiet { color: var(--warn, #894900); }
 .oc-working[data-stalled] .oc-working__step { font-weight: 600; }
 
 .oc-working__stop {
