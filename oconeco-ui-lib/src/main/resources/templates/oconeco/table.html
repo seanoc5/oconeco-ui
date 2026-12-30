@@ -233,7 +233,7 @@
                th:name="${table.selectionParamName}" th:value="${row.id}"
                class="rounded border-line-strong text-accent focus:ring-accent" aria-label="Select row"/>
     </td>
-    <td class="[tr[data-selected=true]_&]:font-semibold px-3 py-[var(--cell-py,4px)] text-[length:var(--table-fs,max(14px,var(--text-sm,14px)))] leading-[var(--text-sm--line-height,1.4286)]" th:classappend="${table.oneLineRows} ? 'overflow-hidden' : ''"
+    <td class="px-3 py-[var(--cell-py,4px)] text-[length:var(--table-fs,max(14px,var(--text-sm,14px)))] leading-[var(--text-sm--line-height,1.4286)]" th:classappend="${table.oneLineRows} ? 'overflow-hidden' : ''"
         th:style="${table.oneLineRows} ? 'max-width:0;' : null">
         <!-- One-line rows: the label line and the snippet line are each one clip box (truncate, and
              max-height one line so a <br/> or stacked <div>s in app markup can't add lines; the
@@ -281,7 +281,7 @@
         </span>
         <div th:remove="${table.oneLineRows} ? none : tag" class="truncate min-w-0 flex-1 leading-[var(--row-h,28px)] -my-[var(--cell-py,4px)] max-h-[1lh] [&_*]:min-w-0 [tr[data-expanded=true]_&]:whitespace-normal [tr[data-expanded=true]_&]:max-h-[var(--oc-row-max,50vh)] [tr[data-expanded=true]_&]:overflow-y-auto [tr[data-expanded=true]_&]:leading-5 [tr[data-expanded=true]_&]:my-0 [tr:not([data-expanded=true])_&_:is(div,p,ul,ol,li,dl,dt,dd,pre,blockquote,.block,.flex-col>*):not(.badge):not(.ui-badge):not(.type-chip):not([popover]):not([popover]_*)]:leading-[var(--row-h,28px)]" data-hover-card-clip
              th:attr="data-hover-card-trigger=${table.tableId + '-clip-card'}">
-        <span class="font-medium text-ink" data-row-label
+        <span class="font-medium [tr[data-selected=true]_&]:font-semibold text-ink" data-row-label
               th:attr="data-hover-card-trigger=${row.primaryHoverCardMeta == null ? null : ('hover-card-' + row.primaryHoverCardMeta.id)}">
             <a th:remove="${row.primaryHref != null} ? none : tag" th:href="${row.primaryHref}" data-row-link
                class="hover:text-accent hover:underline focus-visible:text-accent focus-visible:underline">

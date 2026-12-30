@@ -25,7 +25,7 @@
  *                   --accent-ink is ONLY for text on a solid bg-accent fill; accent-coloured text on
  *                   the page, surface or accent-soft uses --accent-text (utility text-accent-text, issue #4477)
  *   table rows      --row-hover (light tint under the pointer) --row-selected (heavy tint for the
- *                   cursor / last-clicked row, paired with a 4px accent bar and a bold primary cell; issues #178, #413)
+ *                   cursor / last-clicked row, paired with a 4px accent bar and a bold label (the label element itself, not the cell); issues #178, #413)
  *   status          --ok --warn --bad (text colours) and --ok-soft --warn-soft --bad-soft (fills)
  *   visibility      --vis-private (purple text/glyph colour for a private row; oconeco/visibility
  *                   fragment, policy section 5 "Visibility glyph"; public uses plain --ink)

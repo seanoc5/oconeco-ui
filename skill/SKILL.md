@@ -149,7 +149,7 @@ Load the oconeco-web-ui skill before writing markup.
    fast (days/weeks) or slow (months/years) scale, never red.
    **Row states (2026-12-08):** hover = light tint (`--row-hover`); selected = keyboard
    cursor row or last clicked/expanded row = heavy tint (`--row-selected`) plus a 4px accent
-   left bar and a bold primary cell, kept when the pointer leaves, and unchanged by hovering it (`data-selected`, set by
+   left bar and a bold label (the label element itself, not the cell), kept when the pointer leaves, and unchanged by hovering it (`data-selected`, set by
    `table-expand.js`). The expand cue is a muted chevron `▸` (60% opacity until row hover, turns
    when open), never `↗`. The pop-out icon (below, 2026-12-09) is the one "open detail page" glyph; the lib draws it and the chevron.
    **Selected items are obvious (2026-12-30, UI-GEN-15, #413):** rows, tree nodes, lists, side-menu items and palette results show the
