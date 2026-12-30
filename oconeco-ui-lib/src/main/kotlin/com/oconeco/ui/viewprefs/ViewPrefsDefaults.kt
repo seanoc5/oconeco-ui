@@ -22,7 +22,10 @@ import org.springframework.web.util.UriComponentsBuilder
  * from saved prefs, so two tabs stay independent. Its *presentation state* (`size`, `cols` with
  * their order) is still filled from saved prefs when the URL does not carry that parameter
  * itself (checking the *name's presence* on the raw request, not a bound value, so `size` sent
- * with the default value counts as explicit, and `cols=_default` counts as explicit). A request
+ * with the default value counts as explicit, and `cols=_default` counts as explicit). The saved
+ * `size` is the one exception: it is not applied to a link that points at a later page (`page`
+ * present and not 0; pages are 0-based; an unparsable `page` counts as later), because a different
+ * size would change which rows that page shows. Saved `cols` is still added there. A request
  * with none of [tableParams] (a menu link, a bookmark, a new tab) is fresh and gets every saved
  * value. Either way the redirect is written as ordinary query params, so the URL shows the real
  * state and a reload is stable. The incoming query string is kept verbatim (repeated names,
@@ -59,14 +62,19 @@ object ViewPrefsDefaults {
         val fresh = tableParams.none { request.getParameter(it) != null }
         val hasSize = request.getParameter("size") != null
         val hasCols = request.getParameter("cols") != null
+        // A saved size would shift a link that points at a later page (pages are 0-based), so it is
+        // withheld there. An unparsable page counts as "later" too: do not guess.
+        val pageParam = request.getParameter("page")
+        val laterPage = pageParam != null && pageParam.trim().toIntOrNull() != 0
+        val sizeFillable = !hasSize && !laterPage
         // Nothing left to fill: skip the saved-prefs read entirely.
-        if (!fresh && hasSize && hasCols) return null
+        if (!fresh && !sizeFillable && hasCols) return null
         val resolvedPrefs = prefs() ?: return null
 
         val builder = UriComponentsBuilder.fromPath(baseUrl)
         var applied = false
 
-        if (!hasSize && resolvedPrefs.pageSize != null) {
+        if (sizeFillable && resolvedPrefs.pageSize != null) {
             if (resolvedPrefs.pageSize in pageSizeOptions) {
                 builder.queryParam("size", resolvedPrefs.pageSize)
                 applied = true

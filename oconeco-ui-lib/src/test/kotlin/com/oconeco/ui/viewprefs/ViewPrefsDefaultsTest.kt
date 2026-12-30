@@ -122,4 +122,30 @@ class ViewPrefsDefaultsTest {
         assertNotNull(r)
         assertEquals("/widgets?size=50&sort=name,asc&filtersOpen=true&cols=c,a&engines=e1", r.removePrefix("redirect:"))
     }
+
+    @Test
+    fun `a link to a later page does not get the saved size but still gets cols`() {
+        val q = full(req("status=open&page=3"))!!.substringAfter("?")
+        assertEquals("status=open&page=3&cols=c,a", q)
+        assertNull(full(req(q)), "redirected URL must not redirect again")
+    }
+
+    @Test
+    fun `a link to the first page gets both saved size and cols`() {
+        val q = full(req("status=open&page=0"))!!.substringAfter("?")
+        assertEquals("status=open&page=0&size=50&cols=c,a", q)
+        assertNull(full(req(q)), "redirected URL must not redirect again")
+    }
+
+    @Test
+    fun `an unparsable page counts as a later page`() {
+        assertEquals("status=open&page=abc&cols=c,a", full(req("status=open&page=abc"))!!.substringAfter("?"))
+    }
+
+    @Test
+    fun `a later page with cols already present reads no prefs and does not redirect`() {
+        val calls = IntArray(1)
+        assertNull(full(req("page=3&cols=b"), calls))
+        assertEquals(0, calls[0])
+    }
 }

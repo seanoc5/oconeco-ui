@@ -181,9 +181,11 @@ Load the oconeco-web-ui skill before writing markup.
     `user_view_prefs`; layout state (panel fold/height, splits, omnibar/Heuresis box, frame) goes in
     `PanelState`.
     Never `localStorage`, except for throwaway UI state. Each save replaces the whole
-    view (blank = app default, last save wins). Saved prefs apply only on a fresh load:
-    a request with *any* table parameter uses only its own parameters plus app
-    defaults, never gap-filled from saved prefs, so two tabs stay independent.
+    view (blank = app default, last save wins). Once *any* table parameter is
+    present, sort, filters, search, page and engines come only from the URL (never gap-filled
+    from saved prefs, so two tabs stay independent); saved page size and columns still apply
+    unless the URL sets `size=` / `cols=`, and the saved size is not applied to a link that
+    points at a later page.
 12. **A two-state pill is its own toggle: never a pill plus a separate toggle link**
     (decided 2026-11-24, oconeco-ui#77). A status such as Status (Enabled/Disabled) or
     Routing opt-in is ONE `<button>` pill; no "Enable/Disable" text link beside it. See

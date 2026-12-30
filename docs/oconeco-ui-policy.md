@@ -119,7 +119,7 @@ Check: no `hx-confirm` on a reversible action.
 
 ### P7 · State lives in the URL; preferences are only defaults
 
-Sort, filter, page and search engines are all in the query string, so Back, refresh and shared links work. Saved *query* state applies **only on a fresh load**: a request carrying *any* table parameter takes its sort, filters, search, page and engines only from its own parameters plus the app defaults, and a request with none (a menu link, a bare bookmark, a new tab) uses the saved preferences. Never fill those from saved preferences, or one tab's save would leak into another tab's next click. Saved *presentation* state (page size, columns and their order) is the exception: a filtered link still gets it, unless the URL carries `size=` or `cols=` itself (amended 2026-12-29, issue #342).
+Sort, filter, page and search engines are all in the query string, so Back, refresh and shared links work. Saved *query* state applies **only on a fresh load**: a request carrying *any* table parameter takes its sort, filters, search, page and engines only from its own parameters plus the app defaults, and a request with none (a menu link, a bare bookmark, a new tab) uses the saved preferences. Never fill those from saved preferences, or one tab's save would leak into another tab's next click. Saved *presentation* state (page size, columns and their order) is the exception: a filtered link still gets it, unless the URL carries `size=` or `cols=` itself; the saved size is not applied to a link that points at a later page (amended 2026-12-29, issue #342).
 
 Check: reloading a filtered, sorted table shows the same rows.
 
@@ -236,7 +236,7 @@ Chips: **Keyword · Solr** (on by default) and **Semantic · pgvector**, plus So
 One server-side table, `user_view_prefs(user_id, view_key, prefs jsonb)`, covers columns shown, density, page size, filter panel open, engines and sort default. It replaces localStorage and the unused `preferDenseCrudTables` flag, and follows you across browsers. **Boundary with panel state (decided 2026-12-09, guidance review G2):** both stores stay. Table view state (columns and their order, sort, page size, density, engines, filter panel open) goes in `user_view_prefs`. Layout state (panel fold and height, column splits, omnibar/Heuresis box, frame) goes in `PanelState`. A new preference picks the store by that line, and never `localStorage`.
 
 - **Each save replaces the whole view.** The page posts its complete current view state; a blank field means "no preference, use the app default". Last save wins, with no per-field merge.
-- **Read only on a fresh load** (P7). Nothing pushes saved preferences into an open page, so two tabs on the same table keep separate settings, and the next fresh page gets whichever tab saved last.
+- **Read only when a page loads** (P7). Nothing pushes saved preferences into an open page, so two tabs on the same table keep separate settings, and the next page load gets whichever tab saved last. Sort, filters, search, page and engines come only from the URL once any table parameter is present; saved page size and columns still apply unless the URL sets `size=` / `cols=`, and the saved size is not applied to a link that points at a later page.
 
 ### Inline editing
 
@@ -649,7 +649,7 @@ Modern models rarely get Thymeleaf syntax wrong any more, and the remaining synt
 | 2026-10-07 | JEV | Shelved: hosted-only. A future learned classifier is built and tuned locally, behind `QueryIntentClassifier`. | Sean |
 | 2026-10-07 | Guidance home | User-level skill `oconeco-web-ui` written (replaces `index-list-pages`); repo CLAUDE.md points at it. | Sean |
 | 2026-10-08 | Sidebar command button | A Command-mode omnibar button at the sidebar bottom, above the Focused/Complete toggle, in every app (section 8). A button that opens the one omnibar, not a second input. Apps without a palette (SAMlytics, civicstrata) build one first. | Sean |
-| 2026-12-29 | Saved presentation prefs on filtered links | Page size and columns (with order) come from saved prefs on any load unless the URL sets `size=`/`cols=`; sort, filters, search and engines stay URL-only (UI-TBL-24 amended, issue #342). Density is not saved yet. | Sean |
+| 2026-12-29 | Saved presentation prefs on filtered links | Page size and columns (with order) come from saved prefs on any load unless the URL sets `size=`/`cols=`, and the saved size is not applied to a link that points at a later page; sort, filters, search, page and engines stay URL-only (UI-TBL-24 amended, issue #342). Density is not saved yet. | Sean |
 | 2026-10-08 | Saved view preferences | Each save replaces the whole view (blank = app default, last save wins); saved preferences are read only on a fresh load, never gap-filled into a request that carries table parameters, so tabs stay independent (P7, section 5). | Sean |
 | 2026-10-14 | Phase 3 undo data | New small `edit_event` ledger, as section 6 recommends; the existing trigger audit table stays admin-only and isn't reused. Epic #1324. | Sean |
 | 2026-10-14 | Phase 3 save URL | Keep `PATCH /x/{id}/field/{field}` (already used by forums, collections, topics, content); the `/fields` map is dropped. | Sean |
