@@ -21,6 +21,27 @@ test.beforeAll(async () => {
   requests = [];
   server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/own-handler-fixture') {
+      res.setHeader('Content-Type', 'text/html');
+      res.end(
+        '<!doctype html><html><head><meta charset="utf-8"><title>own-handler</title>' +
+        '<script src="/oconeco-ui-lib/src/main/resources/static/oconeco/js/confirm-dialog.js"></script>' +
+        '</head><body>' +
+        '<form id="own-form" method="post" action="/slow-submit">' +
+        '<input name="note" value="n1" required>' +
+        '<button id="own-handler-btn" name="op" value="ajax" ' +
+        'data-oconeco-confirm="Permanently purge batch 7? This cannot be undone." data-oconeco-confirm-ok="Purge">Purge</button>' +
+        '<button id="own-plain-btn" type="submit" name="op" value="native" ' +
+        'data-oconeco-confirm="Permanently purge batch 8? This cannot be undone." data-oconeco-confirm-ok="Purge">Purge 8</button>' +
+        '</form>' +
+        '<script>window.__handlerRuns = 0; window.__submitEvents = 0;' +
+        'document.addEventListener("submit", function () { window.__submitEvents++; });' +
+        'document.getElementById("own-handler-btn").addEventListener("click", function (e) {' +
+        ' e.preventDefault(); window.__handlerRuns++; fetch("/action/own-handler", { method: "POST", body: "op=ajax" }); });</script>' +
+        '</body></html>'
+      );
+      return;
+    }
     if (url.pathname === '/no-htmx-fixture') {
       res.setHeader('Content-Type', 'text/html');
       res.end(
@@ -566,6 +587,45 @@ test('form with non-submit hx-trigger (hx-get hx-trigger="change") still confirm
   await dlg.locator('.oc-confirm-dialog__confirm').click();
   await expect(page.locator('#landed')).toHaveText('note=batch-7&op=native-submit');
   expect(requests).toHaveLength(1);
+});
+
+test('submit button with its own click handler (preventDefault + fetch) asks before the handler runs (#371)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'htmx-2.0.11', 'fixture does not load htmx');
+  await page.goto(origin + '/own-handler-fixture');
+  const dlg = page.locator('dialog[data-oc-confirm-dialog]');
+
+  // Cancel: the handler never runs and nothing is sent.
+  await page.locator('#own-handler-btn').click();
+  await expect(dlg).toBeVisible();
+  expect(await page.evaluate(() => window.__handlerRuns)).toBe(0);
+  expect(requests).toHaveLength(0);
+  await dlg.locator('.oc-confirm-dialog__cancel').click();
+  await expect(dlg).toBeHidden();
+  expect(await page.evaluate(() => window.__handlerRuns)).toBe(0);
+  expect(requests).toHaveLength(0);
+
+  // Confirm: exactly one prompt, then the handler runs once.
+  await page.locator('#own-handler-btn').click();
+  await dlg.locator('.oc-confirm-dialog__confirm').click();
+  await expect(dlg).toBeHidden();
+  await expect.poll(() => requests.length).toBe(1);
+  expect(await page.evaluate(() => window.__handlerRuns)).toBe(1);
+
+  // A plain submit button with the attribute still asks once, keeps name/value, and submits natively.
+  await page.locator('#own-plain-btn').click();
+  await expect(dlg).toBeVisible();
+  await dlg.locator('.oc-confirm-dialog__confirm').click();
+  await expect(page.locator('#landed')).toHaveText('note=n1&op=native');
+});
+
+test('submit button with its own confirm attribute lets form validation run before asking (#371)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'htmx-2.0.11', 'fixture does not load htmx');
+  await page.goto(origin + '/own-handler-fixture');
+  await page.locator('#own-form input[name="note"]').fill('');
+  await page.locator('#own-handler-btn').click();
+  await expect(page.locator('dialog[data-oc-confirm-dialog]')).toBeHidden();
+  expect(await page.evaluate(() => window.__handlerRuns)).toBe(0);
+  expect(requests).toHaveLength(0);
 });
 
 test('elements carrying hx-* attributes still confirm when htmx is absent from the page', async ({ page }, testInfo) => {

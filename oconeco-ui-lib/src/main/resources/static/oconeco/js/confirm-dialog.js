@@ -591,6 +591,53 @@
                     }
                 });
             }
+            return;
+        }
+
+        // Form submit button that carries data-oconeco-confirm itself: ask on click, before any
+        // other click listener on the button can act (a handler that calls preventDefault() and
+        // fetch() never raises a submit event, so the submit-time prompt would never run).
+        // Form-level attributes still ask at submit time. Confirming re-clicks the button with the
+        // button and its form marked confirmed, so the native submit (submitter name/value and
+        // validation) and htmx:confirm pass without a second prompt.
+        if (btn && isFormSubmitButton(btn) && btn.hasAttribute('data-oconeco-confirm') &&
+            !isHandledByHtmx(btn, 'click', e)) {
+            if ((confirmedClicks && confirmedClicks.has(btn)) ||
+                (confirmedForms && confirmedForms.has(btn.form))) {
+                return;
+            }
+            var subForm = btn.form;
+            var subMethod = (btn.getAttribute('formmethod') || subForm.getAttribute('method') || '').toLowerCase();
+            if (subMethod === 'dialog') { return; }
+            var subSpec = readConfirmSpec(btn, subForm);
+            if (!subSpec) { return; }
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            // Native validation would stop a plain submit before any prompt; keep that order.
+            if (!subForm.noValidate && !btn.formNoValidate &&
+                typeof subForm.checkValidity === 'function' && !subForm.checkValidity()) {
+                if (typeof subForm.reportValidity === 'function') { subForm.reportValidity(); }
+                return;
+            }
+            openConfirm({
+                message: subSpec.message,
+                title: subSpec.title,
+                detail: subSpec.detail,
+                confirmLabel: subSpec.confirmLabel,
+                cancelLabel: subSpec.cancelLabel,
+                kind: subSpec.kind,
+                triggerEl: btn
+            }).then(function (ok) {
+                if (!ok || !btn.isConnected || !subForm.isConnected) { return; }
+                if (confirmedClicks) { confirmedClicks.add(btn); }
+                if (confirmedForms) { confirmedForms.add(subForm); }
+                try {
+                    btn.click();
+                } finally {
+                    if (confirmedClicks) { confirmedClicks.delete(btn); }
+                    if (confirmedForms) { confirmedForms.delete(subForm); }
+                }
+            });
         }
     }, true);
 
