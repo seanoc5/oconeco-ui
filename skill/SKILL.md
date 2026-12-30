@@ -323,7 +323,7 @@ CSS `working.css`), never a small muted status line and never `job-progress`. Pu
   w.step('Reading 6 documents', {n: 2, of: 5}); w.beat()` on each token; `w.done()` / `w.hide()`.
 - Shows: accent glyph, current step in ink, `n of N` when known, elapsed seconds, Stop (only when
   `onStop` is given; Esc stops a running answer before it closes the panel).
-- **No event for 20 s:** "still waiting on the model, 34 s" in the `--warn` tone; any `step` or `beat` clears it.
+- **No event for 20 s:** keeps the current step and adds the stall text, "Reading 6 documents · still waiting on the model (2 of 5), 34 s" (no step: "still waiting on the model, 34 s"), in the `--warn` tone; any `step` or `beat` clears it.
 - **`job-progress` vs `working`:** polled server job with counts, rate and ETA is `job-progress`; one
   in-flight call with browser-side events and an unknown total is `working`. Never both.
 - Reduced motion: still glyph, seconds keep counting. Only the step text is the live region.
