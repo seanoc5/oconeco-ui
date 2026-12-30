@@ -15,8 +15,9 @@
  *   w.beat();                       // activity without a new step (a token arrived): clears a stall
  *   w.done('Done');  w.cancel();  w.fail('The answer failed');  w.hide();
  *
- * Stall: when no step() or beat() arrives for `stallMs` (20 s) the line reads "still waiting on the model,
- * 34 s" (seconds since the last event) in the --warn tone, so stuck is distinguishable from slow.
+ * Stall: when no step() or beat() arrives for `stallMs` (20 s) the line reads "Reading 6 documents · still
+ * waiting on the model (2 of 5), 34 s" (seconds since the last event) in the --warn tone, so stuck is
+ * distinguishable from slow. With no step set it reads "still waiting on the model, 34 s".
  * prefers-reduced-motion: the glyph stays still; the seconds keep counting.
  * Accessibility: only the step text sits in the role="status" aria-live="polite" region, so a screen reader
  * hears step changes and the one-time stall notice, never the ticking seconds (those are aria-hidden).
@@ -144,7 +145,8 @@
             }
         }
         function paintText() {
-            textEl.textContent = stalled ? stallText : step;
+            // a step in progress stays visible beside the stall notice (n of N follows from nEl, never repeated here)
+            textEl.textContent = stalled ? (step ? step + ' · ' + stallText : stallText) : step;
         }
         function paint() {
             var t = now();
