@@ -95,3 +95,20 @@ test('a boosted link asks the dirty-guard question once and cancelling stays on 
   await expect(page.locator('dialog[open][data-oc-confirm-dialog]')).toHaveCount(0);
   expect(page.url()).toContain('forms-interop.html');
 });
+
+test('invalid data-form-validate form: clicking a submit button with its own click handler shows errors, runs no handler, opens no dialog', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.goto(url(testInfo));
+  await page.evaluate(() => {
+    window.__handlerRuns = 0;
+    document.getElementById('go').addEventListener('click', () => { window.__handlerRuns += 1; });
+  });
+  await page.click('#go');
+  await expect(page.locator('#name-error')).toBeVisible();
+  await expect(page.locator('dialog[open][data-oc-confirm-dialog]')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__handlerRuns)).toBe(0);
+  expect(submits).toBe(0);
+  await page.fill('#name', 'Acme');
+  await page.click('#go');
+  await expect(page.locator('dialog[open][data-oc-confirm-dialog]')).toHaveCount(1); // valid: asks exactly once
+});

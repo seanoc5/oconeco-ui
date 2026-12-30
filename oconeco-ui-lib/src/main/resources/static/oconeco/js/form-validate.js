@@ -17,7 +17,7 @@
  *   - `data-error-message="..."` on a field replaces the browser's wording. A server-rendered `.ui-error`
  *     (Thymeleaf `th:errors`) next to the field is replaced by the client message the first time the field is checked.
  *
- * API: window.formValidate = { validateField(field) -> bool, validateForm(form) -> bool, clear(form) }.
+ * API: window.formValidate = { validateField(field) -> bool, validateForm(form) -> bool, clear(form), allowsSubmit(form, submitter) -> bool }.
  */
 (function (global) {
     'use strict';
@@ -186,5 +186,16 @@
     else prepare(document);
     document.addEventListener('htmx:load', function (e) { prepare(e.target); });
 
-    global.formValidate = { validateField: validateField, validateForm: validateForm, clear: clear };
+    // Click-time hook for scripts that act on a submit button before the submit event exists
+    // (confirm-dialog.js asks on click for a button with its own data-oconeco-confirm). Returns true
+    // when the caller may go on (not a data-form-validate form, the button has formnovalidate, or the
+    // form is valid); returns false after showing the same inline errors, summary and focus as a
+    // submit would, so the caller must not ask or submit.
+    function allowsSubmit(form, submitter) {
+        if (!form || !form.matches || !form.matches(FORM)) return true;
+        if (submitter && submitter.formNoValidate) return true;
+        return validateForm(form);
+    }
+
+    global.formValidate = { validateField: validateField, validateForm: validateForm, clear: clear, allowsSubmit: allowsSubmit };
 })(window);
