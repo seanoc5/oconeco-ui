@@ -318,3 +318,62 @@ test('split.js loading before keymap.js still registers Alt+Backslash, exactly o
   expect((await page.evaluate(() => window.__regs)).filter((id) => id === 'split.rail')).toHaveLength(1);
   expect(await page.evaluate(() => window.__saves)).toEqual([JSON.stringify({ panelId: 'cols', open: false })]);
 });
+
+// ---- a handle wrapped in a page's own breakpoint element (oconeco-ui#460) -------------------
+
+async function wrapped(page, testInfo, width, name = 'split-wrapped.html') {
+  await page.setViewportSize({ width, height: 800 });
+  await page.goto(fixtureUrl(name, testInfo));
+  await page.evaluate(() => {
+    window.__saves = [];
+    window.fetch = (url, opts) => { window.__saves.push(JSON.parse(opts.body)); return Promise.resolve({}); };
+  });
+}
+const rowOpen = (page) => page.locator('#row').getAttribute('data-oc-split-open');
+
+test('wrapped handle: chevron collapses, a click on the handle restores, and the handle stays visible', async ({ page }, testInfo) => {
+  await wrapped(page, testInfo, 1600);
+  await page.click('#chev');
+  expect(await rowOpen(page)).toBe('false');
+  await expect(page.locator('#rest')).toBeHidden();
+  await expect(page.locator('#handle')).toBeVisible();
+  await expect(page.locator('#handle')).toHaveAttribute('aria-expanded', 'false');
+  await page.click('#handle');
+  expect(await rowOpen(page)).toBe('true');
+  await expect(page.locator('#rest')).toBeVisible();
+  expect(await page.evaluate(() => window.__saves)).toEqual([{ panelId: 'cols', open: false }, { panelId: 'cols', open: true }]);
+});
+
+test('wrapped handle: Enter and Alt+Backslash collapse and restore', async ({ page }, testInfo) => {
+  await wrapped(page, testInfo, 1600);
+  await page.focus('#handle');
+  await page.keyboard.press('Enter');
+  expect(await rowOpen(page)).toBe('false');
+  await expect(page.locator('#handle')).toBeVisible();
+  await page.keyboard.press('Enter');
+  expect(await rowOpen(page)).toBe('true');
+  await page.keyboard.press('Alt+Backslash');
+  expect(await rowOpen(page)).toBe('false');
+  await expect(page.locator('#handle')).toBeVisible();
+  await page.keyboard.press('Alt+Backslash');
+  expect(await rowOpen(page)).toBe('true');
+});
+
+test('wrapped handle: at 1280px (stacked) nothing collapses', async ({ page }, testInfo) => {
+  await wrapped(page, testInfo, 1280);
+  await page.keyboard.press('Alt+Backslash');
+  await expect(page.locator('#rest')).toBeVisible();
+  expect(await page.evaluate(() => window.__saves)).toEqual([]);
+});
+
+test('wrapped handle: a saved collapse survives a reload at 1600px, and does not hide the rail at 1280px', async ({ page }, testInfo) => {
+  await wrapped(page, testInfo, 1600, 'split-wrapped-saved.html');
+  await expect(page.locator('#row')).toHaveAttribute('data-oc-split-open', 'false');
+  await expect(page.locator('#rest')).toBeHidden();
+  await expect(page.locator('#handle')).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator('#rest')).toBeVisible(); // stacked: the rail must not stay hidden with no handle
+  await page.setViewportSize({ width: 1600, height: 800 });
+  await expect(page.locator('#rest')).toBeHidden();
+  await expect(page.locator('#handle')).toBeVisible();
+});
