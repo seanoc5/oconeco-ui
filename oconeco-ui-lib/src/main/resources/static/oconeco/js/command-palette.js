@@ -1799,13 +1799,31 @@
         resultsList.appendChild(li);
     }
 
+    var retryRecordsWaiting = false; // set by Try again, cleared when any lookup answer lands (applyRecords)
+
+    /** True while a Try again lookup is waiting for its answer (oconeco-ui#443): the line says "Searching…", never "No results". */
+    function retryRecordsPending() {
+        return retryRecordsWaiting && recordsStatus === 'pending';
+    }
+
     /** Re-runs the lookup for the text already typed (Try again on the failure line): no retyping, no reload. */
     function retryRecords() {
+        if (retryRecordsPending()) {
+            if (input) {
+                input.focus();
+            }
+            return; // a second click while the first lookup is out: one request only
+        }
         if (currentMode === 'command') {
             recomputeCommandResults(true);
         } else if (currentMode === 'search') {
             if (searchStatus === 'ok' && contentRecordsApply()) {
                 scheduleRecords(input.value.trim()); // only the record lookup: the keyword and meaning-based results on screen stay put
+                if (recordsStatus === 'pending') {
+                    retryRecordsWaiting = true;
+                    rebuildSearchResults();
+                    renderResults(); // swaps the failure line (and its button) for "Searching…"; focus goes to the search box below
+                }
             } else {
                 scheduleSearch();
             }
@@ -3993,8 +4011,16 @@
         // The Content tab's record lookup failed or came back partial: say so first, so "No results" never reads as the answer (oconeco-ui#434).
         var lookupFailed = hasQuery && contentRecordsApply() && !signedOut && input.value.trim().length >= ENTITY_MIN_CHARS
             && (recordsStatus === 'unavailable' || recordsStatus === 'partial');
+        var retrying = hasQuery && retryRecordsPending();
         if (lookupFailed) {
             appendRecordsFailure(true);
+        } else if (retrying) {
+            var wait = document.createElement('li');
+            wait.id = 'command-palette-records-retrying';
+            wait.className = 'px-4 py-2 text-sm text-ink-muted';
+            wait.textContent = 'Searching…';
+            wait.addEventListener('mousedown', function (e) { e.preventDefault(); }); // a repeat click lands here: keep focus in the search box
+            resultsList.appendChild(wait);
         }
         if (!hasQuery) {
             appendSearchMessage('Type to search. Content, concepts, forums and terms appear here, grouped.');
@@ -4037,7 +4063,7 @@
             if (searchWebNotice) {
                 appendWebNotice(searchWebNotice);
             }
-            if (visibleSearchGroups.length === 0 && !searchWebNotice && !lookupFailed && !currentResults.some(function (r) { return r.kind === 'record'; })) {
+            if (visibleSearchGroups.length === 0 && !searchWebNotice && !lookupFailed && !retrying && !currentResults.some(function (r) { return r.kind === 'record'; })) {
                 appendSearchMessage(searchNote ? 'No results. ' + searchNote : 'No results for this query.');
             } else if (searchNote) {
                 appendSearchMessage(searchNote);
@@ -4055,7 +4081,7 @@
         }
         if (statusEl) {
             var countText = searchResultTotal + (searchResultTotal === 1 ? ' result' : ' results');
-            if (searchStatus !== 'ok' || (lookupFailed && searchResultTotal === 0)) {
+            if (searchStatus !== 'ok' || ((lookupFailed || retrying) && searchResultTotal === 0)) {
                 statusEl.textContent = ''; // a failed lookup with nothing found is not "0 results"; the failure line (role status) already speaks (oconeco-ui#434)
             } else {
                 statusEl.textContent = lookupFailed ? countText + ' shown, some missing' : countText; // never a complete-sounding count over a failed or partial lookup
@@ -4085,6 +4111,7 @@
     }
 
     function applyRecords(status, rows) {
+        retryRecordsWaiting = false;
         recordsStatus = status;
         recordResults = rows;
         if (currentMode === 'search') {
@@ -6428,6 +6455,7 @@
             window.keymap.popLayer('omnibar');
         }
         cancelRecordRequest(); // Esc/close also aborts the in-flight record request (design 4.6)
+        setFailureLive(''); // a screen reader must not find the old error on the page after the palette closed (oconeco-ui#443)
         cancelSearch(); // ... and the pending or in-flight search (issue #2150)
         resetAllExtras();
         cancelRecentTab();

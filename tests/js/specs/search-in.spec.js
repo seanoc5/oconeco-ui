@@ -34,6 +34,7 @@ async function open(page, testInfo, opts = {}) {
     }
     if (p === '/api/nav/palette/entities') {
       state.entityCalls++;
+      if (state.entityHold) await state.entityHold; // a slow server: the test releases the answer (oconeco-ui#443)
       if (state.entityFail) return route.fulfill(state.entityFail);
       const on = (k) => state.types.find((t) => t.key === k).on;
       const results = [];
@@ -369,5 +370,35 @@ test('All, None and Invert carry no native title', async ({ page }, testInfo) =>
   for (const a of ['all', 'none', 'invert']) {
     await expect(bulk(page, a)).not.toHaveAttribute('title', /.*/);
     await expect(bulk(page, a)).toHaveAttribute('data-hover-card-trigger', /heuresis-searchin-bulk-card-/);
+  }
+});
+
+// Issue #443 (leftover of #447): closing the palette empties the live region, and a re-render keeps it as it was.
+test('closing the palette empties the failure live region', async ({ page }, testInfo) => {
+  await open(page, testInfo, { pages: true, entries: ENTRIES, entityFail: { status: 504, body: '' } });
+  const live = page.locator('#command-palette-failure-live');
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('alpha');
+  await expect(live).toContainText('Error:');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#heuresis-input')).toBeHidden();
+  await expect(live).toBeEmpty();
+});
+
+test('the explanation on All, None and Invert opens on hover and on keyboard focus', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  await page.keyboard.press('Control+K');
+  for (const a of ['all', 'none', 'invert']) {
+    const card = page.locator('#heuresis-searchin-bulk-card-' + a);
+    await expect(card).toBeHidden();
+    await bulk(page, a).hover();
+    await expect(card).toBeVisible();
+    await page.mouse.move(2, 2);
+    await expect(card).toBeHidden();
+    await bulk(page, a).focus();
+    await page.keyboard.press('i'); // a focused trigger opens its card on 'i' (hover-card.js)
+    await expect(card).toBeVisible();
+    await page.locator('#heuresis-input').focus();
+    await expect(card).toBeHidden();
   }
 });

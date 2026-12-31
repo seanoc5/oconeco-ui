@@ -24,7 +24,7 @@ async function open(page, testInfo, opts = {}) {
   const calls = [];
   const bodies = [];
   const ctl = { entityFail: opts.entityFail || null };
-  await page.route('**/api/**', (route) => {
+  await page.route('**/api/**', async (route) => {
     const req = route.request();
     const p = new URL(req.url()).pathname;
     calls.push(p);
@@ -36,6 +36,9 @@ async function open(page, testInfo, opts = {}) {
       return route.fulfill(answer);
     }
     if (p === '/api/nav/palette/entities' || p === '/api/nav/palette/entities/shorthand') {
+      if (ctl.hold) {
+        await ctl.hold; // a slow server: the test releases the answer (oconeco-ui#443)
+      }
       if (ctl.entityFail) {
         return route.fulfill(ctl.entityFail); // a failed or partial record lookup (oconeco-ui#434); the test clears it before Try again
       }
@@ -327,6 +330,60 @@ test('Content: Try again re-runs only the record lookup, keeping the keyword res
   await expect(page.locator('#command-palette-results')).toContainText('Settings guide');
   await expect(page.locator('#command-palette-status')).toHaveText('2 results');
   expect(searchCalls()).toBe(before); // no new keyword search
+});
+
+// Issue #443: Try again must show progress, take one request however often it is clicked, and never flash "No results".
+test('Content: Try again shows "Searching…" in place of the error, sends one request for two clicks, and never says "No results" (#443)', async ({ page }, testInfo) => {
+  const { ctl, calls } = await open(page, testInfo, { features: 'search ask jump heuresis', entities: [QUESTION], entityFail: { status: 504, body: '' } });
+  await page.keyboard.press('Control+K');
+  await tab(page, 'content').click();
+  await page.locator('#heuresis-input').fill('settings');
+  const failed = page.locator('#command-palette-records-failed');
+  await expect(failed).toContainText('Couldn’t search');
+  const results = page.locator('#command-palette-results');
+  await expect(results).toContainText('Settings guide'); // the keyword search has answered: Try again re-runs only the lookup
+  let release;
+  ctl.hold = new Promise((r) => { release = r; });
+  ctl.entityFail = null;
+  const lookups = () => calls.filter((c) => c === '/api/nav/palette/entities').length;
+  const before = lookups();
+  const retry = page.locator('#command-palette-records-retry');
+  await retry.dblclick(); // two quick clicks
+  await expect(page.locator('#command-palette-records-retrying')).toHaveText('Searching…');
+  await expect(failed).toHaveCount(0);
+  await expect(retry).toHaveCount(0);
+  await expect(page.locator('#heuresis-input')).toBeFocused();
+  await expect(results).not.toContainText('No results');
+  await page.waitForTimeout(400);
+  await expect(page.locator('#command-palette-records-retrying')).toHaveText('Searching…');
+  await expect(results).not.toContainText('No results');
+  release();
+  await expect(results).toContainText('Settings question');
+  await expect(page.locator('#command-palette-records-retrying')).toHaveCount(0);
+  expect(lookups() - before).toBe(1);
+});
+
+// Issue #443 (leftover of #447): a re-render with the same failure must not touch the live region, or a screen reader says it twice.
+test('Content: a re-render with an unchanged failure leaves the live region alone (#443)', async ({ page }, testInfo) => {
+  await open(page, testInfo, { features: 'search ask jump heuresis', entities: [QUESTION], entityFail: { status: 504, body: '' } });
+  await page.keyboard.press('Control+K');
+  await tab(page, 'content').click();
+  await page.locator('#heuresis-input').fill('settings');
+  const live = page.locator('#command-palette-failure-live');
+  await expect(live).toContainText('Error:');
+  await expect(page.locator('#command-palette-results')).toContainText('Settings guide');
+  await live.evaluate((el) => {
+    window.__liveMutations = 0;
+    window.__listRenders = 0;
+    new MutationObserver((m) => { window.__liveMutations += m.length; }).observe(el, { childList: true, characterData: true, subtree: true });
+    new MutationObserver((m) => { window.__listRenders += m.length; }).observe(document.getElementById('command-palette-results'), { childList: true });
+  });
+  await page.getByRole('button', { name: 'Grouped' }).click(); // re-renders the Content list without asking again; the failure is unchanged
+  await expect(page.getByRole('button', { name: 'Grouped' })).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.__listRenders)).toBeGreaterThan(0); // the list really was rebuilt
+  await expect(live).toContainText('Error:');
+  expect(await page.evaluate(() => window.__liveMutations)).toBe(0);
 });
 
 test('Content: a partial record lookup shows the warning line beside the rows it did get (#434)', async ({ page }, testInfo) => {
