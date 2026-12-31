@@ -161,18 +161,25 @@
         return err && err.message ? err.message : 'Ask is unavailable right now.';
     }
 
+    // Elements already set up. A WeakSet, not an attribute (UI-TPL-07): htmx's history cache stores the page as an HTML
+    // string, so an attribute would come back on a NEW element with no listeners and make it look set up (oconeco-ui#391).
+    var bound = typeof WeakSet === 'function' ? new WeakSet() : null;
+
     function init(root) {
-        if (root.hasAttribute('data-ask-bound')) {
-            return;
+        if (bound) {
+            if (bound.has(root)) { return; }
+            bound.add(root);
         }
-        root.setAttribute('data-ask-bound', '');
         var sessionId = root.getAttribute('data-ask-session');
         var endpoint = root.getAttribute('data-ask-endpoint') || DEFAULT_ENDPOINT;
         var log = root.querySelector('[data-ask-log]');
         var form = root.querySelector('[data-ask-form]');
         var field = form ? form.querySelector('input[type="text"], textarea') : null;
         var sendBtn = form ? form.querySelector('button[type="submit"]') : null;
+        // Two markers tell a snapshot apart (oconeco-ui#391): `data-ask-sending` = the question's POST is still pending, no run
+        // is known to exist; `data-ask-live` = the POST was accepted, a run is in flight and a restored page re-attaches to it.
         var live = root.querySelector('[data-ask-live]');
+        var sending = root.querySelector('[data-ask-sending]');
         var source = null;
         var busy = false;
         var run = 0;        // bumped by every follow-up; a late POST response for an older one opens no stream
@@ -208,7 +215,10 @@
             return !(m && m.content === 'off');
         }
 
+        // The raw Markdown of a finished answer also lives in `data-ask-raw`: the element's property (`oconecoRaw`) is gone
+        // after a Back restore, and the rendered HTML alone would re-render as one run-on paragraph (oconeco-ui#391).
         function showAnswer(el, raw) {
+            el.setAttribute('data-ask-raw', String(raw == null ? '' : raw));
             if (window.OconecoMarkdown) {
                 window.OconecoMarkdown.show(el, raw, markdownOn());
             } else {
@@ -223,8 +233,10 @@
 
         function renderAnswers() {
             root.querySelectorAll('[data-ask-answer]').forEach(function (el) {
-                if (el.hasAttribute('data-ask-live')) { return; } // still streaming: rendered when it finishes
-                if (el.oconecoRaw === undefined) { el.oconecoRaw = el.textContent; }
+                if (el.hasAttribute('data-ask-live') || el.hasAttribute('data-ask-sending')) { return; } // still sending or streaming: rendered when it finishes
+                if (el.oconecoRaw === undefined) {
+                    el.oconecoRaw = el.hasAttribute('data-ask-raw') ? el.getAttribute('data-ask-raw') : el.textContent;
+                }
                 showAnswer(el, el.oconecoRaw);
             });
         }
@@ -432,7 +444,7 @@
             workEnd();
             setBusy(false);
             finalizeStepLog(activeRunLog, true);
-            if (live) { live.removeAttribute('data-ask-live'); }
+            if (live) { live.removeAttribute('data-ask-live'); live.removeAttribute('data-ask-sending'); }
             finishAnswer();
             addNote('Stopped. Send a follow-up when you are ready.');
             if (field) { field.focus(); }
@@ -454,7 +466,7 @@
             live = document.createElement('div');
             live.className = 'text-ink whitespace-pre-wrap break-words';
             live.setAttribute('data-ask-answer', '');
-            live.setAttribute('data-ask-live', '');
+            live.setAttribute('data-ask-sending', ''); // becomes data-ask-live once the POST is accepted
             log.appendChild(q);
             log.appendChild(live);
             window.scrollTo(0, document.body.scrollHeight);
@@ -477,6 +489,7 @@
             closeStream();
             if (typeof EventSource === 'undefined') {
                 addNote('This browser cannot stream answers.');
+                if (live) { live.removeAttribute('data-ask-live'); }
                 setBusy(false);
                 return;
             }
@@ -708,6 +721,7 @@
                 }
                 field.value = '';
                 addTurn(text);
+                var turnLive = live; // this turn's answer slot: a later turn replaces `live`
                 setBusy(true);
                 var thisRun = ++run;
                 workStart('Thinking');
@@ -718,9 +732,17 @@
                     body: JSON.stringify({ message: text })
                 }).then(function (response) {
                     if (!response.ok) { throw new Error(failureText(response.status)); }
-                    if (thisRun !== run || stoppedRun === thisRun) { return; } // Stop was pressed during the POST: no stream
+                    if (!root.isConnected) { cleanup(); return; } // the page was left during the POST: this copy is detached, open no stream
+                    if (thisRun !== run || stoppedRun === thisRun) { turnLive.removeAttribute('data-ask-sending'); return; } // Stop was pressed during the POST: no stream
+                    turnLive.removeAttribute('data-ask-sending');
+                    turnLive.setAttribute('data-ask-live', ''); // accepted: a restored page may now re-attach
                     stream();
                 }).catch(function (e) {
+                    // No stream will ever fill this turn's answer: it must not stay marked, or a restored page
+                    // would re-attach and replay the previous run under this question (oconeco-ui#391).
+                    turnLive.removeAttribute('data-ask-sending');
+                    turnLive.removeAttribute('data-ask-live');
+                    if (live === turnLive) { live = null; }
                     if (stoppedRun !== thisRun) {
                         workEnd();
                         setBusy(false);
@@ -732,13 +754,34 @@
 
         syncMdBtn();
         renderAnswers();
-        if (root.getAttribute('data-ask-running') === 'true' && live) {
-            live.textContent = ''; // the stream replays this answer from its first token
+        // A live answer element means a run was accepted and in flight when this markup was written: the server said so
+        // (`data-ask-running="true"`), or the page was left mid-stream and restored from htmx's history cache, which
+        // keeps `data-ask-running="false"`, disabled controls and a half-written answer. Either way the stream replays
+        // the answer from its first token, so start it empty and attach (a finished run is replayed in full).
+        // A sending answer means the page was left while the POST was pending: nobody knows whether the server took the
+        // question, so open no stream (it could replay the previous run), free the form and say so.
+        if (sending) {
+            sending.removeAttribute('data-ask-sending');
+            sending.textContent = '';
+            sending.removeAttribute('data-ask-raw');
+            sending.oconecoRaw = '';
+            live = null;
+            setBusy(false);
+            addNote('You left this page while your question was being sent. Reload to see whether it was answered.');
+            if (field) { field.focus(); }
+        } else if (live) {
+            // The step log the restored markup holds for this answer sits right before it; the replay builds its own.
+            var prev = live.previousElementSibling;
+            if (prev && prev.hasAttribute('data-ask-steps') && prev.parentNode) { prev.parentNode.removeChild(prev); }
+            live.textContent = '';
+            live.removeAttribute('data-ask-raw');
+            live.oconecoRaw = '';
             setBusy(true);
             workStart('Thinking');
             stream();
-        } else if (field) {
-            field.focus();
+        } else {
+            setBusy(false); // a restored page may carry the disabled controls of a follow-up that was in flight
+            if (field) { field.focus(); }
         }
     }
 
