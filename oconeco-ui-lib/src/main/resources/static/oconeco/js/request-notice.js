@@ -5,7 +5,7 @@
  *   - Network failure ("Can't reach the server"): an htmx request that gets no answer (`htmx:sendError`,
  *     `htmx:timeout`) or a `fetch` that rejects. Clears itself on the next HTTP response of any kind
  *     (an answer, even a 500, proves the server is reachable), or with the close button.
- *   - 401 ("You're signed out" + Sign in link): stays until closed or the page reloads, since a
+ *   - 401 ("You're signed out" + Sign in link): stays until closed or the page reloads (even if a network notice shows over it for a while), since a
  *     public endpoint answering 200 does not mean the session came back.
  *
  * It only observes. htmx events are listened to on `document`; `window.fetch` is wrapped so the caller
@@ -40,6 +40,8 @@
     var current = null;      // 'network' | 'auth' | null: the kind on screen (or dismissed)
     var dismissed = false;   // the person closed the current kind; stay quiet until it clears
     var leaving = false;     // the page is unloading: failures now are cancellations, not outages
+    var authOn = false;      // a 401 was seen: the signed-out notice outlives a network notice shown over it
+    var authDismissed = false; // the person closed the signed-out notice
     var box = null;
 
     function sameOrigin(url) {
@@ -91,6 +93,9 @@
         close.textContent = '×';
         close.addEventListener('click', function () {
             dismissed = true;
+            if (current === 'auth') {
+                authDismissed = true;
+            }
             render();
         });
         bar.appendChild(close);
@@ -101,15 +106,21 @@
         if (leaving || (kind !== 'network' && kind !== 'auth')) {
             return;
         }
+        if (kind === 'auth') {
+            authOn = true;
+        }
         if (current === kind) {
             return; // already showing (or closed by the person): do not re-announce
         }
         current = kind;
-        dismissed = false;
+        // A signed-out notice the person closed stays closed when it comes back after a network notice.
+        dismissed = kind === 'auth' ? authDismissed : false;
         render();
     }
 
     function clear() {
+        authOn = false;
+        authDismissed = false;
         if (!current) {
             return;
         }
@@ -118,12 +129,23 @@
         render();
     }
 
+    /** The network is back: end the network notice, and show the signed-out notice again if it is still owed. */
+    function endNetwork() {
+        if (authOn) {
+            current = 'auth';
+            dismissed = authDismissed;
+            render();
+        } else {
+            clear();
+        }
+    }
+
     /** An HTTP answer arrived: the server is reachable. A 401 reports signed-out; anything else ends a network notice. */
     function answered(status) {
         if (status === 401) {
             report('auth');
         } else if (current === 'network') {
-            clear();
+            endNetwork();
         }
     }
 

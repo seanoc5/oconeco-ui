@@ -186,3 +186,36 @@ test('closing the notice keeps it closed while the outage lasts, and it returns 
   await page.click('#htmx-ping');
   await expect(shown(page)).toBeVisible();
 });
+
+test('signed-out comes back after a network failure that replaced it', async ({ page }) => {
+  mode = 'signedout';
+  await page.click('#htmx-ping');
+  await expect(shown(page)).toHaveAttribute('data-kind', 'auth');
+  mode = 'down';
+  await page.click('#htmx-ping');
+  await expect(shown(page)).toHaveAttribute('data-kind', 'network');
+  mode = 'up';
+  await page.click('#htmx-ping');
+  await expect(page.locator('#out')).toHaveText('pong');
+  await expect(shown(page)).toHaveAttribute('data-kind', 'auth');
+  await expect(shown(page)).toContainText('signed out');
+});
+
+test('a signed-out notice the person closed stays closed after a network failure and recovery', async ({ page }) => {
+  mode = 'signedout';
+  await page.click('#htmx-ping');
+  await shown(page).locator('button[aria-label="Dismiss"]').click();
+  await expect(notice(page)).toBeHidden();
+  mode = 'down';
+  await page.click('#htmx-ping');
+  await expect(shown(page)).toHaveAttribute('data-kind', 'network');
+  mode = 'up';
+  await page.click('#htmx-ping');
+  await expect(page.locator('#out')).toHaveText('pong');
+  await page.waitForTimeout(200);
+  await expect(notice(page)).toBeHidden();
+  mode = 'signedout'; // a later 401 is the same signed-out session the person already closed
+  await page.click('#htmx-ping');
+  await page.waitForTimeout(200);
+  await expect(notice(page)).toBeHidden();
+});
