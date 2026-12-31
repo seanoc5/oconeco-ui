@@ -1239,3 +1239,77 @@ test('Content: closing and reopening the palette while a Try again lookup is out
   await expect(dialog(page)).toHaveAttribute('open', '');
   await expect(page.locator('#command-palette-records-retrying')).toHaveCount(0);
 });
+
+// ---- Touch taps: pointerup and click can be separate tasks (#439, review of PR #455) ----
+// A browser may send the click of a tap after pointerup in a later task. The rebuild must wait for that click.
+
+async function tapParts(page, locator) {
+  const handle = await locator.elementHandle();
+  const point = async (type, extra) => handle.evaluate((el, a) => {
+    const r = el.getBoundingClientRect();
+    const init = { bubbles: true, cancelable: true, composed: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: a.buttons };
+    el.dispatchEvent(new PointerEvent(a.type, init));
+  }, { type, buttons: extra });
+  return {
+    down: () => point('pointerdown', 1),
+    up: () => point('pointerup', 0),
+    // What a browser does: the click goes to the pressed node only if that node is still on the page.
+    click: () => handle.evaluate((el) => { if (el.isConnected) { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })); } }),
+  };
+}
+
+async function openWithMoreDocs(page, testInfo) {
+  const docs = Array.from({ length: 5 }, (_, i) => ({
+    id: 70 + i, title: 'Settings doc ' + i, snippet: 'Snippet ' + i, url: '/content/' + (70 + i), channel: 'solr',
+  }));
+  const o = await open(page, testInfo, {
+    features: 'search ask jump heuresis',
+    state: { layout: 'grouped' },
+    entities: [QUESTION],
+    searchGroups: [{ key: 'content', label: 'Content', count: 5, items: docs }],
+  });
+  await page.keyboard.press('Control+K');
+  let release;
+  o.ctl.hold = new Promise((r) => { release = r; });
+  await page.locator('#heuresis-input').fill('settings');
+  const moreDocs = page.locator('#command-palette-results').getByRole('link', { name: 'More documents' });
+  await expect(moreDocs).toBeVisible();
+  return { ...o, release, moreDocs };
+}
+
+test('All: a tap whose click arrives in a later task than pointerup still reaches "More documents" (#439)', async ({ page }, testInfo) => {
+  const { release, moreDocs } = await openWithMoreDocs(page, testInfo);
+  const tap = await tapParts(page, moreDocs);
+  await tap.down();
+  release(); // the record lookup answers while the finger is down
+  await page.waitForTimeout(300);
+  await tap.up();
+  await page.waitForTimeout(100); // the click comes in a later task, before the fallback wait runs out
+  await tap.click();
+  await expect(tab(page, 'content')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#command-palette-results')).toContainText('Settings question'); // the held rebuild ran after the click
+});
+
+test('All: a press released with no click still shows the held results (#439)', async ({ page }, testInfo) => {
+  const { release, moreDocs } = await openWithMoreDocs(page, testInfo);
+  const tap = await tapParts(page, moreDocs);
+  await tap.down();
+  release();
+  await page.waitForTimeout(300);
+  await expect(page.locator('#command-palette-results')).not.toContainText('Settings question'); // held while the pointer is down
+  await tap.up(); // dragged off the row or a long press: no click follows
+  await expect(page.locator('#command-palette-results')).toContainText('Settings question');
+});
+
+test('All: closing the palette mid-press and reopening it leaves the list free to update (#439)', async ({ page }, testInfo) => {
+  const { release, moreDocs } = await openWithMoreDocs(page, testInfo);
+  const tap = await tapParts(page, moreDocs);
+  await tap.down();
+  await page.keyboard.press('Escape'); // closed with the finger still down; no pointerup is ever seen
+  await expect(dialog(page)).not.toHaveAttribute('open', '');
+  await page.keyboard.press('Control+K');
+  await expect(dialog(page)).toHaveAttribute('open', '');
+  release();
+  await page.locator('#heuresis-input').fill('settings guide');
+  await expect(page.locator('#command-palette-results')).toContainText('Settings question');
+});

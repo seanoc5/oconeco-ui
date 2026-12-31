@@ -3337,44 +3337,110 @@
     }
 
     // A click is press + release on the same node. A lookup that lands in between would rebuild the list, the pressed node
-    // would be replaced, and the browser would drop the click (oconeco-ui#439). So while a pointer is pressed in the list,
-    // a rebuild waits; it runs right after the release (and the click that follows it).
-    var listPressed = false;
+    // would be replaced, and the browser would drop the click (oconeco-ui#439). So the list is held from pointerdown until the
+    // click that belongs to the press has been handled. Mouse and touch differ: a touch tap may deliver its click in a later
+    // task than pointerup, so pointerup alone must not end the hold. It starts a short fallback wait instead. When the click
+    // arrives, the hold ends at its capture phase, so a rebuild the row's own handler asks for runs normally inside that
+    // handler; a rebuild still waiting from the press is flushed one task later, after every handler has run (a synchronous
+    // redraw from the capture listener would replace the row before its handler). A release that never produces a click (drag
+    // off the row, long press, scroll) ends the hold when the wait runs out. pointercancel ends it at once: no click follows.
+    var LIST_CLICK_WAIT_MS = 400;
+    var listPressed = false; // a pointer is down in the list
+    var listHoldTimer = null; // fallback wait after pointerup (or the zero-delay step after a click)
+    var listFlushTimer = null; // the one-task step after a click
     var renderDeferred = false;
 
-    function endListPress() {
+    function listHeld() {
+        return listPressed || listHoldTimer !== null;
+    }
+
+    function clearListHoldTimer() {
+        if (listHoldTimer !== null) {
+            clearTimeout(listHoldTimer);
+            listHoldTimer = null;
+        }
+    }
+
+    // Ends the hold and runs the rebuild that was waiting, if any. Every path out of the hold goes through here.
+    function clearListFlushTimer() {
+        if (listFlushTimer !== null) {
+            clearTimeout(listFlushTimer);
+            listFlushTimer = null;
+        }
+    }
+
+    function releaseListHold() {
+        listPressed = false;
+        clearListHoldTimer();
+        clearListFlushTimer();
+        if (renderDeferred) {
+            renderDeferred = false;
+            renderResults();
+        }
+    }
+
+    // Drops the hold without rebuilding (the palette closed or opened: its own render follows).
+    function resetListHold() {
+        listPressed = false;
+        clearListHoldTimer();
+        clearListFlushTimer();
+        renderDeferred = false;
+    }
+
+    function startListPress() {
+        clearListHoldTimer(); // a press during the fallback wait takes over the hold: the old timer must not end it
+        clearListFlushTimer(); // ... and so must a pending flush from the click before it
+        listPressed = true;
+    }
+
+    function endListPress(event) {
         if (!listPressed) {
             return;
         }
+        if (event && event.type === 'pointercancel') {
+            releaseListHold();
+            return;
+        }
         listPressed = false;
-        setTimeout(function () { // the click fires right after pointerup in the same task: rebuild after it
-            if (renderDeferred && !listPressed) {
-                renderDeferred = false;
-                renderResults();
-            }
-        }, 0);
+        clearListHoldTimer();
+        listHoldTimer = setTimeout(releaseListHold, LIST_CLICK_WAIT_MS); // no click came: do not hold the list forever
     }
 
     function watchListPress() {
         resultsList.addEventListener('pointerdown', function (event) {
             if (event.isPrimary !== false) {
-                listPressed = true;
+                startListPress();
             }
         }, true);
         document.addEventListener('pointerup', endListPress, true);
         document.addEventListener('pointercancel', endListPress, true);
+        // The click that follows the release. Capture phase, so the hold is over before the row's own handler runs; it does not
+        // redraw itself. What is still waiting is flushed in a later task (unless a new press has started by then).
+        document.addEventListener('click', function () {
+            if (listHoldTimer !== null && !listPressed) {
+                clearListHoldTimer();
+                clearListFlushTimer();
+                listFlushTimer = setTimeout(function () {
+                    listFlushTimer = null;
+                    if (!listHeld() && renderDeferred) {
+                        releaseListHold();
+                    }
+                }, 0);
+            }
+        }, true);
         document.addEventListener('pointermove', function (event) { // a release the page never heard of: do not hold the list forever
             if (listPressed && event.buttons === 0) {
-                endListPress();
+                endListPress(event);
             }
         }, true);
     }
 
     function renderResults() {
-        if (listPressed) {
+        if (listHeld()) {
             renderDeferred = true;
             return;
         }
+        renderDeferred = false; // this rebuild covers whatever was waiting
         resultsList.innerHTML = '';
         beginFailureLive();
         syncSearchIn();
@@ -6490,6 +6556,7 @@
             return;
         }
         isOpen = false;
+        resetListHold(); // a press cut short by closing must not leave the list held after reopening (oconeco-ui#439)
         if (window.keymap) {
             window.keymap.popLayer('omnibar');
         }
