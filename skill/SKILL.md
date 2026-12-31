@@ -56,6 +56,15 @@ Load the oconeco-web-ui skill before writing markup.
   `oconeco/button`, `oconeco/confirm-dialog`, `oconeco/composer`, `oconeco/hover-card`, `oconeco/view-prefs-toolbar`,
   `oconeco/entity-icons`, `oconeco/taxonomy`, `oconeco/display-mode`, plus `keymap.js`, the omnibar
   (`command-palette.js`) and the toasts. See `docs/oconeco-ui-lib.md`.
+- **Panel help and dense settings cards (UI-PNL-09, UI-PNL-15, UI-PNL-16; decided 2026-12-31, #423):** every titled
+  panel passes `help` (`PanelHelp`), which gives the title's short hover card and a visible `i` "About <title>" button
+  right after the title (real button, 24px or more; click, Enter or Space opens a popover, Esc or an outside click
+  closes it; it never folds the panel). The popover says what the card shows, how to read it, when to use it and links
+  the guide, about 120 words at most (`PanelHelp(text, keys, moreHref, shows, howToRead, whenToUse, guideHref)`). A card
+  of many settings may offer **Compact / Expanded** (never Basic / Advanced; default Compact, remembered per viewer):
+  Compact shows each setting as one `name value` button that opens its control in a popover, marks changed settings,
+  keeps unset ones behind "More" and prints no explanations inline (they live in the popover or About). Rule text only;
+  no shared fragment until a second page needs it.
 - **corpusminder** is still the prototype: a new shared piece is built and proven there,
   then moved into the lib. Still app-local in corpusminder today: `fragments/ui/field`
   (edit in place) and the chrome (left menu, header, Focused/Complete toggle). The shared themes

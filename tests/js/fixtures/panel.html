@@ -31,6 +31,20 @@
   <div id="p3-body" data-panel-body>three</div>
 </section>
 
+<!-- About this card (oconeco-ui#423): the button after the title opens a native popover; the markup panel.html renders. -->
+<section id="p5" data-panel>
+  <div id="band5" data-panel-band style="display:flex;gap:8px;padding:6px">
+    <button type="button" id="t5" data-panel-toggle aria-expanded="true" aria-controls="p5-body">v</button>
+    <h2 id="p5-title">Five</h2>
+    <button type="button" id="about-btn5" data-panel-about-btn popovertarget="p5-about" aria-label="About Five" style="min-width:24px;min-height:24px">i</button>
+  </div>
+  <div id="p5-about" data-panel-about popover="auto" role="dialog" aria-label="About Five" style="position:fixed;width:200px">
+    <p>What it shows: five things.</p><p>How to read it: left to right.</p><p>When to use it: daily.</p><p><a href="#guide5">Open the guide</a></p>
+  </div>
+  <div id="p5-body" data-panel-body>five body</div>
+</section>
+<button type="button" id="outside5">outside</button>
+
 <!-- Resize moves the content: a flex-column body holding a data-fill table whose wrapper scrolls (the markup oconeco/table renders). -->
 <section id="p4" data-panel>
   <div data-panel-band><button type="button" id="t4" data-panel-toggle aria-expanded="true" aria-controls="p4-body">v</button><h2>Four</h2></div>

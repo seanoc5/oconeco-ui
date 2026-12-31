@@ -23,6 +23,7 @@ These were requested on 2026-12-09 and are open issues; they are **not** rules y
 
 | Date | Correction or request | Rule ids | From |
 |---|---|---|---|
+| 2026-12-31 | Every card needs a visible way to find its explanation, and a dense settings card needs a short form (asked 2026-12-30 on the Solr tuning page; he had not discovered the hover-only help): an `i` "About this card" button on every titled card, and Compact / Expanded (default Compact) for cards with many settings. | UI-PNL-15, UI-PNL-16 | #423 |
 | 2026-12-29 | Six first-draft rules changed ("yes 381"): larger text (body 15px, tables at least 14px, labels at least 12px; 14px "seems small to me"), search home page exempt from density, Ask on a full page ("full page, not right side bar"), pager at the bottom and "also at the top if space allows", checkboxes only where a bulk action exists, and a confirmation before restarting or redeploying an app. | UI-COL-09, UI-GEN-03, UI-OMN-09, UI-PGR-04, UI-TBL-43, UI-FRS-02 | #381 |
 | 2026-12-29 | Footer is optional: the rule said "no footer on working pages", which Sean had not asked for; his 2026-10-31 request was only that a footer stay plain. | UI-FRM-09 | L3, corrected 2026-12-29 |
 | 2026-12-28 | Status columns show a coloured glyph plus a short word (`Failed`, `Running`, `Pending`), ruling B1 on tension T3 of the #330 deep dive; the compact-glyph rule of 2026-12-08 now applies to metadata columns only (Visibility, Owner, Pipeline stage, Notes presence, Content type with optional legend). | UI-TBL-65, UI-TBL-15, UI-TBL-16 | #337 |

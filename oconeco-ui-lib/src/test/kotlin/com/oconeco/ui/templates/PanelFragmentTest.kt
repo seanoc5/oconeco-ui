@@ -7,6 +7,7 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver
 import com.oconeco.ui.panel.PanelState
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -313,6 +314,38 @@ class PanelFragmentTest {
         val none = render("help-full")
         assertFalse(none.contains("data-panel-help"), none)
         assertFalse(none.contains("data-hover-card-trigger"), none)
+    }
+
+    @Test
+    fun `help draws an About button and popover with the three parts and a guide link`() {
+        val help = com.oconeco.ui.panel.PanelHelp(
+            text = "Short.", moreHref = "/docs/more",
+            shows = "Every job.", howToRead = "Red rows failed.", whenToUse = "After a crawl.", guideHref = "/guide/jobs",
+        )
+        val html = render("help-full", mapOf("help" to help))
+        assertContains(html, """data-panel-about-btn""")
+        assertContains(html, """popovertarget="p15-about"""")
+        assertContains(html, """aria-label="About Jobs"""")
+        assertContains(html, """<div id="p15-about" data-panel-about popover="auto" role="dialog"""")
+        val about = html.substringAfter("""id="p15-about"""")
+        assertTrue(about.indexOf("Every job.") < about.indexOf("Red rows failed."), html)
+        assertTrue(about.indexOf("Red rows failed.") < about.indexOf("After a crawl."), html)
+        assertContains(html, """<a href="/guide/jobs" class="text-accent hover:underline">Open the guide</a>""")
+        assertFalse(html.contains("title=\""), html)
+        assertFalse(html.contains("th:"), html)
+        assertEquals(8, help.aboutWordCount)
+    }
+
+    @Test
+    fun `text-only help still has an About popover that falls back to text and More, and no help has no button`() {
+        val html = render("help-full", mapOf("help" to com.oconeco.ui.panel.PanelHelp("Just text.", moreHref = "/docs/x")))
+        assertContains(html, """popovertarget="p15-about"""")
+        assertContains(html, "Just text.")
+        assertContains(html, """<a href="/docs/x" class="text-accent hover:underline">Open the guide</a>""")
+        assertFalse(html.contains("How to read it"), html)
+        val none = render("help-full")
+        assertFalse(none.contains("data-panel-about"), none)
+        assertFalse(none.contains("popovertarget"), none)
     }
 
     @Test
