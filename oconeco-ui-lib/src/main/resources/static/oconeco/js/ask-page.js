@@ -486,6 +486,7 @@
             closeStream();
             if (typeof EventSource === 'undefined') {
                 addNote('This browser cannot stream answers.');
+                if (live) { live.removeAttribute('data-ask-live'); }
                 setBusy(false);
                 return;
             }
@@ -717,6 +718,7 @@
                 }
                 field.value = '';
                 addTurn(text);
+                var turnLive = live; // this turn's answer slot: a later turn replaces `live`
                 setBusy(true);
                 var thisRun = ++run;
                 workStart('Thinking');
@@ -730,6 +732,10 @@
                     if (thisRun !== run || stoppedRun === thisRun) { return; } // Stop was pressed during the POST: no stream
                     stream();
                 }).catch(function (e) {
+                    // No stream will ever fill this turn's answer: it must not stay marked in flight, or a restored page
+                    // would re-attach and replay the previous run under this question (oconeco-ui#391).
+                    turnLive.removeAttribute('data-ask-live');
+                    if (live === turnLive) { live = null; }
                     if (stoppedRun !== thisRun) {
                         workEnd();
                         setBusy(false);
@@ -746,6 +752,9 @@
         // keeps `data-ask-running="false"`, disabled controls and a half-written answer. Either way the stream replays
         // the answer from its first token, so start it empty and attach (a finished run is replayed in full).
         if (live) {
+            // The step log the restored markup holds for this answer sits right before it; the replay builds its own.
+            var prev = live.previousElementSibling;
+            if (prev && prev.hasAttribute('data-ask-steps') && prev.parentNode) { prev.parentNode.removeChild(prev); }
             live.textContent = '';
             live.removeAttribute('data-ask-raw');
             live.oconecoRaw = '';

@@ -37,7 +37,8 @@ async function setup(page, htmxDir, state) {
     const m = u.pathname.match(/^\/api\/agent\/sessions\/([^/]+)\/(messages|events)$/);
     if (m && m[2] === 'messages') {
       state.messages.push({ session: m[1], body: JSON.parse(req.postData()) });
-      return route.fulfill({ status: 202, body: '' });
+      const status = state.postStatuses ? state.postStatuses.shift() : 202;
+      return route.fulfill({ status: status || 202, body: '' });
     }
     if (m && m[2] === 'events') {
       state.events++;
@@ -155,4 +156,52 @@ test('setting up the same live Ask page twice stays harmless: one stream, one po
   await expect(page.locator('[data-ask-answer]').nth(1)).toHaveText('A reply.');
   expect(s.messages).toHaveLength(1);
   expect(s.events).toBe(1);
+});
+
+test('a failed send, then Back: the failed question shows no answer, no stream opens, and the form works', async ({ page }, testInfo) => {
+  const s = state({ postStatuses: [500, 202], frames: [['token', { content: 'Fresh answer.' }], ['done', { status: 'DONE' }]] });
+  await setup(page, testInfo.project.metadata.htmxDir, s);
+  await page.goto(ORIGIN + '/ask');
+  await form(page).fill('Fails?');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-ask-note]')).toHaveCount(1);
+  await expect(page.locator('[data-ask-live]')).toHaveCount(0);
+  await leaveAndBack(page);
+  await page.waitForTimeout(300);
+  expect(s.events).toBe(0);
+  await expect(page.locator('[data-ask-question]').nth(1)).toHaveText('Fails?');
+  await expect(page.locator('[data-ask-answer]').nth(1)).toHaveText('');
+  await expect(form(page)).toBeEnabled();
+  await form(page).fill('Works?');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-ask-answer]').nth(2)).toHaveText('Fresh answer.');
+  await expect(page.locator('[data-ask-answer]').nth(1)).toHaveText('');
+});
+
+test('a failed send followed by a successful follow-up puts the answer under the right question', async ({ page }, testInfo) => {
+  const s = state({ postStatuses: [500, 202], frames: [['token', { content: 'Right answer.' }], ['done', { status: 'DONE' }]] });
+  await setup(page, testInfo.project.metadata.htmxDir, s);
+  await page.goto(ORIGIN + '/ask');
+  await form(page).fill('Fails?');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-ask-note]')).toHaveCount(1);
+  await form(page).fill('Works?');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-ask-answer]').nth(2)).toHaveText('Right answer.');
+  await expect(page.locator('[data-ask-answer]').nth(1)).toHaveText('');
+  await expect(page.locator('[data-ask-live]')).toHaveCount(0);
+});
+
+test('after Back to a page left mid-answer with steps, the replay shows one step log for that answer and earlier ones keep theirs', async ({ page }, testInfo) => {
+  const steps = '<details data-ask-steps><summary data-ask-steps-summary>Steps</summary><ol data-ask-steps-list></ol></details>';
+  const html = ASK('true', '').replace('<div data-ask-question>First</div>', '<div data-ask-question>First</div>' + steps.replace('Steps', 'Earlier steps'))
+    .replace('<div data-ask-answer></div>', '<div data-ask-answer>Done.</div><div data-ask-question>Second</div>' + steps + '<div data-ask-answer data-ask-live="true"></div>');
+  const s = state({ html, first: 'hang', frames: [['status', { message: 'Searching', step: 1, maxSteps: 5 }], ['token', { content: 'Full answer.' }], ['done', { status: 'DONE' }]] });
+  await setup(page, testInfo.project.metadata.htmxDir, s);
+  await page.goto(ORIGIN + '/ask');
+  await expect.poll(() => s.events).toBe(1);
+  await leaveAndBack(page);
+  await expect(page.locator('[data-ask-answer]').nth(1)).toHaveText('Full answer.');
+  await expect(page.locator('[data-ask-steps]')).toHaveCount(2);
+  await expect(page.locator('[data-ask-steps]').first().locator('summary')).toHaveText('Earlier steps');
 });
