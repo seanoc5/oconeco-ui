@@ -29,6 +29,8 @@ async function openPage(page, testInfo) {
       emit(type, data) {
         const evt = data === undefined ? {} : { data: JSON.stringify(data) };
         (this.l[type] || []).forEach((fn) => fn(evt));
+        // like a real EventSource, a named `error` frame also reaches the onerror handler
+        if (type === 'error' && data !== undefined && this.onerror) { this.onerror(evt); }
       }
     };
     // the run produces an event: stored for replay, and sent live on the newest connection
@@ -146,4 +148,14 @@ test('swapping the page out during the wait leaves no timer or stream', async ({
   });
   await page.clock.runFor(30_000);
   expect(await sources(page)).toBe(1);
+});
+
+test('a server error frame is not a dropped connection: no reconnect, one note, done still ends the run', async ({ page }, testInfo) => {
+  await openPage(page, testInfo);
+  await produce(page, 'error', { message: 'model unavailable' });
+  await produce(page, 'done', { status: 'ERROR' });
+  await page.clock.runFor(30_000);
+  expect(await sources(page)).toBe(1);
+  await expect(page.locator('[data-ask-note]')).toHaveText(['The answer failed: model unavailable']);
+  await expect(page.locator('#ask')).toHaveAttribute('aria-busy', 'false');
 });

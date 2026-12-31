@@ -628,8 +628,10 @@
             }));
             // A bare 'error' (no data) is a dropped connection. Close it and open a fresh stream after a short delay
             // (a full replay, see above), up to RECONNECT_MAX tries in a row; then give up with the friendly note.
-            es.onerror = function () {
+            es.onerror = function (event) {
                 if (!root.isConnected) { cleanup(); return; }
+                // A server `event: error` frame (it carries data) also reaches this handler: not a dropped connection.
+                if (event && typeof event.data === 'string') { return; }
                 if (source !== es) { return; }
                 if (reconnectTries >= RECONNECT_MAX) {
                     closeStream();
