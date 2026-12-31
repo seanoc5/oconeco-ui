@@ -1,6 +1,11 @@
-// A dropped Ask stream is reopened by the page itself, so the server replays the whole answer and nothing is lost
-// or doubled (issue #376). The fake server models corpusminder: a fresh EventSource (no Last-Event-ID) gets the full
-// replay; an automatic browser reconnect would get only the events after the id -- which the page must never rely on.
+// A dropped Ask stream is reopened by the page itself and resumed without losing or doubling anything (issue #376).
+// The fake server models corpusminder AgentApiController / AgentEventPublisher:
+//   - every connection starts with a `status` frame "connected" that has no id;
+//   - live events of a running session carry id = a per-session sequence number (event.lastEventId), rising by 1;
+//   - a new EventSource (no Last-Event-ID) of a RUNNING session gets only the newest 200 events (REPLAY_BUFFER), with ids;
+//   - a FINISHED session is replayed in full from the database and none of those frames has an id.
+// A dropped connection dispatches a bare `error` event (no data) to every `error` listener in registration order, then to
+// onerror -- the page's own `error` listener was registered first, which is what hid the retry limit before.
 const { test, expect } = require('@playwright/test');
 const { fixtureUrl } = require('./helpers');
 
@@ -17,45 +22,53 @@ async function openPage(page, testInfo) {
   await page.clock.install({ time: 1_000_000 });
   await page.addInitScript(() => {
     window.__sources = [];
-    window.__server = []; // every event the run has produced so far: [type, data]
+    window.__server = []; // every event the run has produced: {t, d, id}
+    window.__finished = false;
+    window.__seq = 0;
+    window.__BUFFER = 200;
     window.EventSource = class {
       constructor(url) {
         this.url = url; this.readyState = 1; this.l = {}; window.__sources.push(this);
-        // a new connection: open, then the full replay of what the run has produced so far
-        setTimeout(() => { if (!this.closed) { this.seen = window.__server.length; this.emit('open'); window.__server.forEach(([t, d]) => this.emit(t, d)); } }, 0);
+        setTimeout(() => {
+          if (this.closed) { return; }
+          this.emit('open');
+          this.emit('status', { message: 'connected' }); // no id, on every connection
+          if (window.__finished) {
+            window.__server.forEach(({ t, d }) => this.emit(t, d)); // full replay from the database, no ids
+          } else {
+            window.__server.slice(-window.__BUFFER).forEach(({ t, d, id }) => this.emit(t, d, id));
+          }
+        }, 0);
       }
       addEventListener(type, fn) { (this.l[type] = this.l[type] || []).push(fn); }
       close() { this.readyState = 2; this.closed = true; }
-      emit(type, data) {
-        const evt = data === undefined ? {} : { data: JSON.stringify(data) };
+      emit(type, data, id) {
+        const evt = data === undefined ? { type } : { type, data: JSON.stringify(data), lastEventId: id === undefined ? '' : String(id) };
         (this.l[type] || []).forEach((fn) => fn(evt));
         // like a real EventSource, a named `error` frame also reaches the onerror handler
         if (type === 'error' && data !== undefined && this.onerror) { this.onerror(evt); }
       }
     };
-    // the run produces an event: stored for replay, and sent live on the newest connection
+    // the run produces an event: stored (and buffered) with the next id, and sent live on a connection that is up
     window.__produce = (type, data) => {
-      window.__server.push([type, data]);
+      const id = ++window.__seq;
+      window.__server.push({ t: type, d: data, id });
+      if (type === 'done') { window.__finished = true; }
       const es = window.__sources[window.__sources.length - 1];
-      if (es && !es.closed) { es.seen = window.__server.length; es.emit(type, data); }
+      if (es && !es.closed && !es.dead) { es.emit(type, data, id); }
     };
-    // A dropped connection. If the page leaves the source open, the browser reconnects it by itself with
-    // Last-Event-ID and the server resumes: only the events after the last one delivered come back.
     window.__drop = () => {
       const es = window.__sources[window.__sources.length - 1];
-      es.readyState = 0; es.onerror();
-      if (!es.closed) {
-        const rest = window.__server.slice(es.seen || 0);
-        es.seen = window.__server.length;
-        es.emit('open');
-        rest.forEach(([t, d]) => es.emit(t, d));
-      }
+      es.readyState = 0; es.dead = true;
+      const bare = { type: 'error' }; // no data
+      (es.l.error || []).forEach((fn) => fn(bare));
+      if (es.onerror) { es.onerror(bare); }
     };
   });
   await page.goto(fixtureUrl('ask-page.html', testInfo) + '&s=s1&running=1');
   await expect(page.locator('#ask')).toHaveAttribute('data-ask-bound', '');
   await page.clock.pauseAt(1_000_000 + 60_000); // time now moves only with runFor
-  await page.clock.runFor(10); // the first connection's open + (empty) replay
+  await page.clock.runFor(10); // the first connection's open + connected frame
 }
 
 const produce = (page, type, data) => page.evaluate(([t, d]) => window.__produce(t, d), [type, data]);
@@ -113,7 +126,7 @@ test('a run that finished while the page was down shows its full answer once, wi
 test('retries back off, stop at the limit, then the friendly message shows', async ({ page }, testInfo) => {
   await openPage(page, testInfo);
   await produce(page, 'token', { content: 'Some text.' });
-  await page.evaluate(() => { window.__server.length = 0; }); // the server is unreachable from here on: no replay
+  await page.evaluate(() => { window.__server.length = 0; }); // the server is unreachable from here on: only the connected frame
   const waits = [1_000, 2_000, 4_000, 8_000, 8_000];
   for (let i = 0; i < waits.length; i++) {
     await drop(page);
@@ -158,4 +171,80 @@ test('a server error frame is not a dropped connection: no reconnect, one note, 
   expect(await sources(page)).toBe(1);
   await expect(page.locator('[data-ask-note]')).toHaveText(['The answer failed: model unavailable']);
   await expect(page.locator('#ask')).toHaveAttribute('aria-busy', 'false');
+});
+
+// --- lossless resume (issue #376): the page keeps its text and skips what it already rendered ---
+
+const tok = (i) => `t${i} `;
+const joined = (from, to) => Array.from({ length: to - from }, (_, k) => tok(from + k)).join('');
+async function tokens(page, from, to) {
+  await page.evaluate(([a, b]) => { for (let i = a; i < b; i++) { window.__produce('token', { content: `t${i} ` }); } }, [from, to]);
+}
+
+test('(a) drop after 300 tokens: the whole text is kept and nothing is doubled', async ({ page }, testInfo) => {
+  await openPage(page, testInfo);
+  await tokens(page, 0, 300);
+  await drop(page);
+  await tokens(page, 300, 305); // made while down: the buffer now holds ids 106..305
+  await page.clock.runFor(1_010);
+  expect(await sources(page)).toBe(2);
+  await expect(answer(page)).toHaveText(joined(0, 305).trim());
+  await produce(page, 'token', { content: 'end' });
+  await produce(page, 'done', { status: 'DONE' });
+  await expect(answer(page)).toHaveText((joined(0, 305) + 'end').trim());
+  await expect(page.locator('[data-ask-note]')).toHaveCount(0);
+});
+
+test('(b) the session finished during the drop: the id-less full replay shows the text once', async ({ page }, testInfo) => {
+  await openPage(page, testInfo);
+  await produce(page, 'status', { message: 'Step 1: calling the model...', step: 1, maxSteps: 4, phase: 'model' });
+  await tokens(page, 0, 300);
+  await drop(page);
+  await tokens(page, 300, 305);
+  await produce(page, 'done', { status: 'DONE' });
+  await page.clock.runFor(1_010);
+  await expect(answer(page)).toHaveText(joined(0, 305).trim());
+  await expect(rows(page)).toHaveCount(1);
+  await expect(page.locator('[data-ask-note]')).toHaveCount(0);
+  await expect(page.locator('#ask')).toHaveAttribute('aria-busy', 'false');
+});
+
+test('(c) more than 200 events missed: the kept text stays and a note says part may be missing', async ({ page }, testInfo) => {
+  await openPage(page, testInfo);
+  await tokens(page, 0, 10);
+  await drop(page);
+  await tokens(page, 10, 260); // the buffer holds ids 61..260 only; ids 11..60 are gone
+  await page.clock.runFor(1_010);
+  await expect(answer(page)).toHaveText((joined(0, 10) + joined(60, 260)).trim());
+  await expect(page.locator('[data-ask-note]')).toHaveCount(1);
+  await expect(page.locator('[data-ask-note]')).toContainText('may be missing');
+});
+
+test('(d) the step log is not doubled when the stream resumes', async ({ page }, testInfo) => {
+  await openPage(page, testInfo);
+  await produce(page, 'status', { message: 'Step 1: calling the model...', step: 1, maxSteps: 4, phase: 'model' });
+  await produce(page, 'tool_call', { toolName: 'searchCorpus', args: JSON.stringify({ query: 'rivers' }), step: 1, maxSteps: 4 });
+  await produce(page, 'tool_result', { toolName: 'searchCorpus', hitCount: 3, step: 1, maxSteps: 4 });
+  await tokens(page, 0, 300);
+  await drop(page);
+  await page.clock.runFor(1_010);
+  await expect(answer(page)).toHaveText(joined(0, 300).trim());
+  await expect(rows(page)).toHaveText([
+    'Step 1 of 4 · calling the model...',
+    "Step 1 of 4 · searchCorpus 'rivers' → 3 hits",
+  ]);
+  await expect(page.locator('[data-ask-steps-summary]')).toContainText('1 tool call');
+  await expect(page.locator('[data-ask-note]')).toHaveCount(0);
+});
+
+test('a server that accepts and sends only the connected frame, then drops, still hits the retry limit', async ({ page }, testInfo) => {
+  await openPage(page, testInfo);
+  await produce(page, 'token', { content: 'x ' });
+  await page.evaluate(() => { window.__server.length = 0; });
+  for (let i = 0; i < 5; i++) {
+    await drop(page);
+    await page.clock.runFor(8_000); // the new connection opens and sends `connected`
+  }
+  await drop(page);
+  await expect(page.locator('[data-ask-note]')).toContainText('Connection interrupted');
 });
