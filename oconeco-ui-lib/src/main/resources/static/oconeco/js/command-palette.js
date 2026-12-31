@@ -102,6 +102,7 @@
     var statusEl = null;
     var modeChip = null;
     var modeLive = null;
+    var failureLive = null; // always-present live region that speaks lookup failures (oconeco-ui#432)
     var anchorEl = null;
 
     var payloadEntries = null; // NavPaletteEntry[] once loaded
@@ -1816,9 +1817,16 @@
 
     /**
      * The failed (or partial) record lookup, first in the list (oconeco-ui#412): icon + text so colour is never the only signal,
-     * role status so it is announced without blocking, naming the kinds that were not searched, with Try again.
+     * no role of its own (the text is spoken through the always-present #command-palette-failure-live), naming the kinds that were not searched, with Try again.
      * Nothing when the lookup is off or fine; a signed-out failure keeps its own notice.
      */
+    /** Same text again is a no-op, so a re-render never makes the screen reader repeat the failure. */
+    function setFailureLive(text) {
+        if (failureLive && failureLive.textContent !== text) {
+            failureLive.textContent = text;
+        }
+    }
+
     function appendRecordsFailure(searchesRecords) {
         if (!searchesRecords || signedOut || (recordsStatus !== 'unavailable' && recordsStatus !== 'partial')) {
             return;
@@ -1835,8 +1843,7 @@
             text = 'Couldn’t search ' + searchedKindsText(searchInList) + ': ' + lookupFailureReason(recordsFailureStatus);
         }
         var li = document.createElement('li');
-        li.setAttribute('role', 'status');
-        li.id = 'command-palette-records-failed';
+        li.id = 'command-palette-records-failed'; // spoken through #command-palette-failure-live, so no role here (oconeco-ui#432)
         li.className = 'px-4 py-2 text-sm text-bad';
         li.appendChild(document.createTextNode('✕ '));
         var sr = document.createElement('span');
@@ -1852,6 +1859,7 @@
         retry.addEventListener('click', retryRecords);
         li.appendChild(retry);
         resultsList.appendChild(li);
+        setFailureLive((recordsStatus === 'partial' ? 'Warning: ' : 'Error: ') + text);
     }
 
     /** With every Search in kind off, say so instead of showing a list that looks like "no matches" (oconeco-ui#412). */
@@ -2936,6 +2944,7 @@
 
     function renderAsk() {
         resultsList.innerHTML = '';
+        setFailureLive('');
         emptyState.classList.add('hidden');
         var query = input.value.trim();
         currentResults = [];
@@ -3295,6 +3304,7 @@
 
     function renderResults() {
         resultsList.innerHTML = '';
+        setFailureLive('');
         syncSearchIn();
 
         if (currentMode === 'search') {
@@ -3958,6 +3968,7 @@
 
     function renderSearch() {
         resultsList.innerHTML = '';
+        setFailureLive('');
         var hasQuery = input.value.trim().length >= SEARCH_MIN_CHARS;
         emptyState.classList.add('hidden');
         if (signedOut) {
@@ -5227,6 +5238,7 @@
         heuresisDialog.appendChild(heuresisFoot);
 
         document.body.appendChild(heuresisDialog);
+        document.body.dispatchEvent(new CustomEvent('htmx:load', { detail: { elt: heuresisDialog } })); // hover-card.js binds the triggers
         heuresisDialog.addEventListener('keydown', handleHeuresisKeydown); // keymap-exempt: the dialog's own tab keys and Esc while focus is inside it
         // 'close' is dispatched as a later task: if the dialog was reopened in between (Esc, then a quick
         // keystroke in the launcher), the late event must not shut the new one.
@@ -5420,7 +5432,15 @@
             b.className = 'heuresis-searchin-bulk-btn';
             b.setAttribute('data-search-in-bulk', pair[0]);
             b.textContent = pair[1];
-            b.title = pair[0] === 'all' ? 'Search in every kind' : pair[0] === 'none' ? 'Search in no kind' : 'Swap which kinds are searched';
+            var cardId = 'heuresis-searchin-bulk-card-' + pair[0];
+            b.setAttribute('data-hover-card-trigger', cardId); // a hover card, never title= (policy section 5)
+            var card = document.createElement('div');
+            card.id = cardId;
+            card.className = 'hidden fixed z-50 rounded-md border border-line-strong bg-surface px-2 py-1 text-xs shadow-lg';
+            card.setAttribute('popover', 'auto');
+            card.setAttribute('role', 'tooltip');
+            card.textContent = pair[0] === 'all' ? 'Search in every kind' : pair[0] === 'none' ? 'Search in no kind' : 'Swap which kinds are searched';
+            bulk.appendChild(card);
             b.addEventListener('click', function () { bulkSearchIn(pair[0]); });
             bulk.appendChild(b);
         });
@@ -6426,6 +6446,18 @@
         statusEl = document.getElementById('command-palette-status');
         modeChip = document.getElementById('command-palette-mode-chip');
         modeLive = document.getElementById('command-palette-mode-live');
+        // Screen readers often skip a live region that appears together with its text, so the failure is spoken
+        // through this one element that is in the page from the start; the visible list line carries no role (oconeco-ui#432).
+        failureLive = document.getElementById('command-palette-failure-live');
+        if (!failureLive && overlay && overlay.parentNode) {
+            failureLive = document.createElement('p');
+            failureLive.id = 'command-palette-failure-live';
+            failureLive.className = 'sr-only';
+            failureLive.setAttribute('role', 'status');
+            failureLive.setAttribute('aria-live', 'polite');
+            failureLive.setAttribute('aria-atomic', 'true');
+            overlay.parentNode.insertBefore(failureLive, overlay);
+        }
         anchorEl = document.getElementById('command-palette-anchor');
         if (!overlay || !input || !resultsList || !emptyState) {
             return;

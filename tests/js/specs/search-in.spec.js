@@ -252,7 +252,7 @@ test('a failed lookup is an error line at the top naming the kinds, and Try agai
   await page.keyboard.press('Control+K');
   await page.keyboard.type('alpha');
   const line = page.locator('#command-palette-records-failed');
-  await expect(line).toHaveAttribute('role', 'status');
+  await expect(line).not.toHaveAttribute('role', /.+/); // announced through the always-present live region instead (#432)
   await expect(line).toContainText('✕');
   await expect(line).toContainText('Couldn’t search forums: the search server didn’t answer in time.');
   await expect(page.locator('#command-palette-results > li').first()).toHaveAttribute('id', 'command-palette-records-failed');
@@ -339,4 +339,35 @@ test('turning a record kind on refreshes the record rows once the save lands, wi
   await expect(options(page).filter({ hasText: 'Alpha comment' })).toHaveCount(1);
   expect(state.entityCalls).toBeGreaterThan(calls);
   await expect(page.locator('#heuresis-input')).toHaveValue('alpha');
+});
+
+// Issue #432: a live region that appears together with its text is often not announced, so the failure text goes
+// into one region that is always in the page; it is empty again after a good lookup.
+test('the always-present live region holds the failure text, and is empty again after a good lookup', async ({ page }, testInfo) => {
+  const state = await open(page, testInfo, { pages: true, entries: ENTRIES });
+  const live = page.locator('#command-palette-failure-live');
+  await expect(live).toHaveAttribute('role', 'status');
+  await expect(live).toHaveCount(1);
+  await expect(live).toBeEmpty(); // present before any failure
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('alpha');
+  await expect(options(page)).toHaveCount(1);
+  await expect(live).toBeEmpty();
+  state.entityFail = { status: 504, body: '' };
+  await page.locator('#heuresis-input').fill('alphb');
+  await expect(live).toContainText('Error: Couldn’t search forums: the search server didn’t answer in time.');
+  await expect(page.locator('#command-palette-records-failed')).not.toHaveAttribute('role', /.+/);
+  state.entityFail = null;
+  await page.locator('#command-palette-records-retry').click();
+  await expect(page.locator('#command-palette-records-failed')).toHaveCount(0);
+  await expect(live).toBeEmpty();
+});
+
+test('All, None and Invert carry no native title', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  await page.keyboard.press('Control+K');
+  for (const a of ['all', 'none', 'invert']) {
+    await expect(bulk(page, a)).not.toHaveAttribute('title', /.*/);
+    await expect(bulk(page, a)).toHaveAttribute('data-hover-card-trigger', /heuresis-searchin-bulk-card-/);
+  }
 });
