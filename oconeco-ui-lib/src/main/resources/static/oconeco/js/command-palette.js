@@ -111,7 +111,7 @@
     var recordResults = []; // EntityJumpResultRow[] from the server (already authorized)
     var recordsStatus = 'idle'; // idle | pending | ok | partial | unavailable
     var recordsFailureStatus = 0; // HTTP status behind 'unavailable' (0 = no answer), for the failure line (oconeco-ui#412)
-    var recordsMissing = []; // kinds a 'partial' answer left out, when the server names them
+    var recordsFailures = []; // the server's `failures` as [{label, reason, fallback}] on a partial or unavailable answer; [] when it names none
     var shorthandActive = false; // true while the input matches the grammar AND entityJumpEnabled (issue #1367)
     var entityJumpEnabled = false; // payload.entityJump: off by default, so no request and no "unavailable" line
     var currentResults = []; // flat selectable list: {kind, item}[], screens+records or (shorthand) records+screens
@@ -1820,10 +1820,11 @@
             return;
         }
         var text;
-        if (recordsStatus === 'partial') {
-            text = recordsMissing.length > 0
-                ? 'Some results are missing: couldn’t search ' + recordsMissing.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.'
-                : 'Some results are missing: part of the search didn’t finish.';
+        var named = failuresText(recordsFailures, recordsStatus === 'partial');
+        if (named) {
+            text = named; // the server said which kinds and why: prefer that over the generic status-code wording
+        } else if (recordsStatus === 'partial') {
+            text = 'Some results are missing: part of the search didn’t finish.';
         } else if (shorthandActive) {
             text = 'Couldn’t look up that record: ' + lookupFailureReason(recordsFailureStatus);
         } else {
@@ -4066,7 +4067,7 @@
     // The "Search in" row (oconeco-ui#172): GET/PUT /api/v1/me/palette-types speak {types:[{key,label,defaultOn,on}]}
     // out and {types:{key:boolean}} in. The PUT replaces every earlier choice, so it always carries every kind.
     var SEARCH_IN_ENDPOINT = '/api/v1/me/palette-types';
-    // `?pages=true` asks the server to list the Pages kind (corpusminder-spring#5584). Without it the list is unchanged, and a
+    // `?pages=true` asks the server to list the Pages kind (corpusminder-spring PR #5599, for issue #5584). Without it the list is unchanged, and a
     // PUT without it replaces a saved Pages choice, so every call carries it (oconeco-ui#412).
     var SEARCH_IN_URL = SEARCH_IN_ENDPOINT + '?pages=true';
     var WEB_KIND = 'Web'; // the one toggle with no server results: it only shows the hand-off row
@@ -4141,14 +4142,68 @@
         return 'the search server had a problem.';
     }
 
-    /** Names of the kinds a "partial" answer left out (the server may send them as strings or {label|key}); [] when it does not say. */
-    function partialMissing(body) {
-        var raw = body && (body.missing || body.failed || body.failedKinds || body.unavailable);
+    /**
+     * The server's `failures` ([{type, reason, fallback}], omitted when nothing failed) as [{label, reason, fallback}].
+     * `type` is the palette kind key; its label comes from the Search in options when one matches (case-insensitive), else
+     * the type in lower case. `reason` is off | timeout | down; `fallback` means name matching stood in for that kind.
+     */
+    function partialFailures(body, options) {
+        var raw = body && body.failures;
         if (!Array.isArray(raw)) {
             return [];
         }
-        return raw.map(function (k) { return typeof k === 'string' ? k : (k && (k.label || k.key)) || ''; })
-            .filter(function (k) { return k; }).map(function (k) { return k.toLowerCase(); });
+        var out = [];
+        raw.forEach(function (f) {
+            var type = f && typeof f.type === 'string' ? f.type : '';
+            if (!type) {
+                return;
+            }
+            var opt = (options || []).filter(function (o) { return o.key.toLowerCase() === type.toLowerCase(); })[0];
+            out.push({ label: (opt && opt.label ? opt.label : type).toLowerCase(), reason: f.reason, fallback: f.fallback === true });
+        });
+        return out;
+    }
+
+    function joinNames(names) {
+        return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+    }
+
+    /** One failure reason in plain words. */
+    function failureReasonText(reason) {
+        return reason === 'off' ? 'search isn’t turned on for it'
+            : reason === 'timeout' ? 'the search server didn’t answer in time'
+            : reason === 'down' ? 'the search server is down'
+            : 'the search server had a problem';
+    }
+
+    /**
+     * The line for a failed or partial lookup that names its kinds, or '' when `failures` is empty (the caller then keeps its
+     * generic wording). Kinds matched by name only (`fallback`) were not "unsearchable": they get their own sentence.
+     */
+    function failuresText(failures, partial) {
+        var failed = (failures || []).filter(function (f) { return !f.fallback; });
+        var nameOnly = (failures || []).filter(function (f) { return f.fallback; }).map(function (f) { return f.label; });
+        var parts = [];
+        if (failed.length > 0) {
+            var groups = [];
+            failed.forEach(function (f) {
+                var g = groups.filter(function (x) { return x.reason === f.reason; })[0];
+                if (!g) {
+                    groups.push(g = { reason: f.reason, labels: [] });
+                }
+                g.labels.push(f.label);
+            });
+            parts.push(groups.length === 1
+                ? 'couldn’t search ' + joinNames(groups[0].labels) + ': ' + failureReasonText(groups[0].reason) + '.'
+                : 'couldn’t search ' + groups.map(function (g) { return joinNames(g.labels) + ' (' + failureReasonText(g.reason) + ')'; }).join('; ') + '.');
+        }
+        // (name-only kinds are reported in their own sentence below)
+        var nameSentence = nameOnly.length > 0 ? (joinNames(nameOnly) + ' were matched by name only.').replace(/^./, function (c) { return c.toUpperCase(); }) : '';
+        var failedSentence = parts.length > 0 ? parts[0] : '';
+        if (failedSentence) {
+            failedSentence = partial ? 'Some results are missing: ' + failedSentence : failedSentence.replace(/^./, function (c) { return c.toUpperCase(); });
+        }
+        return [failedSentence, nameSentence].filter(function (t) { return t; }).join(' ');
     }
 
     /** Where the Web hand-off row goes: Discover with the typed text. A same-origin page, never a web engine. */
@@ -4190,7 +4245,7 @@
                 var status = body && body.status === 'partial' ? 'partial'
                     : body && body.status === 'ok' ? 'ok' : 'unavailable';
                 recordsFailureStatus = -1; // an answer that says neither ok nor partial: the server had a problem
-                recordsMissing = status === 'partial' ? partialMissing(body) : [];
+                recordsFailures = status === 'ok' ? [] : partialFailures(body, searchInList);
                 recordMore = status === 'unavailable' ? { ALL: false, PLACE: false, CONTENT: false } : tabMore(parseHasMore(body));
                 applyRecords(status, status === 'unavailable' ? [] : ((body && body.results) || []));
             })
@@ -4204,6 +4259,7 @@
                 }
                 inFlight = null;
                 recordsFailureStatus = failureStatus(e);
+                recordsFailures = [];
                 applyRecords('unavailable', []);
             });
     }
@@ -4262,6 +4318,7 @@
                 inFlight = null;
                 var status = body && body.status === 'ok' ? 'ok' : 'unavailable';
                 recordsFailureStatus = -1;
+                recordsFailures = [];
                 applyRecords(status, status === 'ok' ? ((body && body.results) || []) : []);
             })
             .catch(function (e) {
@@ -4274,6 +4331,7 @@
                 }
                 inFlight = null;
                 recordsFailureStatus = failureStatus(e);
+                recordsFailures = [];
                 applyRecords('unavailable', []);
             });
     }
@@ -5436,8 +5494,7 @@
                     searchInList = searchInConfirmed;
                     syncSearchIn();
                     if (isOpen && currentMode === 'command') {
-                        rebuildResults();
-                        renderResults();
+                        recomputeScreens(); // the optimistic change emptied the screens: score them again for the restored choice
                     }
                     return null;
                 }
@@ -5471,6 +5528,9 @@
                 }
                 searchInList = searchInConfirmed; // not saved: show what the server still has
                 syncSearchIn();
+                if (isOpen && currentMode === 'command') {
+                    recomputeScreens(); // the optimistic change emptied the screens: score them again for the restored choice
+                }
                 searchInRow.querySelector('[data-search-in-note]').textContent = 'Could not save. Try again.';
             })
             .then(function () {

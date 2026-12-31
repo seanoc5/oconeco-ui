@@ -264,12 +264,6 @@ test('a failed lookup is an error line at the top naming the kinds, and Try agai
   await expect(page.locator('#heuresis-input')).toHaveValue('alpha');
 });
 
-test('a partial answer says what is missing', async ({ page }, testInfo) => {
-  await open(page, testInfo, { entityFail: { json: { status: 'partial', results: [], missing: ['Comments'] } } });
-  await page.keyboard.press('Control+K');
-  await page.keyboard.type('alpha');
-  await expect(page.locator('#command-palette-records-failed')).toContainText('Some results are missing: couldn’t search comments.');
-});
 
 test('no failure line when the lookup is fine', async ({ page }, testInfo) => {
   await open(page, testInfo);
@@ -277,4 +271,72 @@ test('no failure line when the lookup is fine', async ({ page }, testInfo) => {
   await page.keyboard.type('alpha');
   await expect(options(page)).toHaveCount(1);
   await expect(page.locator('#command-palette-records-failed')).toHaveCount(0);
+});
+
+// The server's `failures` field: [{type, reason: off|timeout|down, fallback?}] (EntityJumpPaletteService).
+test('a partial answer names the failed kind from `failures`, with the label from the Search in row', async ({ page }, testInfo) => {
+  await open(page, testInfo, { entityFail: { json: { status: 'partial', results: [], failures: [{ type: 'Comment', reason: 'timeout' }] } } });
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('alpha');
+  await expect(page.locator('#command-palette-records-failed')).toContainText('Some results are missing: couldn’t search comments: the search server didn’t answer in time.');
+});
+
+test('a kind matched by name only is not reported as unsearched', async ({ page }, testInfo) => {
+  await open(page, testInfo, { entityFail: { json: { status: 'partial', results: [], failures: [{ type: 'Forum', reason: 'down', fallback: true }] } } });
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('alpha');
+  const line = page.locator('#command-palette-records-failed');
+  await expect(line).toContainText('Forums were matched by name only.');
+  await expect(line).not.toContainText('couldn’t search');
+});
+
+test('an unavailable answer with `failures` prefers the server’s kinds and reason over the status wording', async ({ page }, testInfo) => {
+  await open(page, testInfo, { entityFail: { json: { status: 'unavailable', failures: [{ type: 'Forum', reason: 'off' }] } } });
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('alpha');
+  await expect(page.locator('#command-palette-records-failed')).toContainText('Couldn’t search forums: search isn’t turned on for it.');
+});
+
+test('an unavailable answer without `failures` keeps the generic wording', async ({ page }, testInfo) => {
+  await open(page, testInfo, { entityFail: { json: { status: 'unavailable' } } });
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('alpha');
+  await expect(page.locator('#command-palette-records-failed')).toContainText('Couldn’t search forums: the search server had a problem.');
+});
+
+for (const [name, status] of [['refused with 403', 403], ['failing with 500', 500]]) {
+  test('Pages off with the save ' + name + ' brings the screens back without retyping', async ({ page }, testInfo) => {
+    await open(page, testInfo, { pages: true, entries: ENTRIES, putStatus: status });
+    await page.keyboard.press('Control+K');
+    await page.keyboard.type('ui');
+    await expect(options(page).filter({ hasText: 'UI Kit' })).toHaveCount(1);
+    await kind(page, 'Pages').click();
+    await expect.poll(async () => (await kind(page, 'Pages').getAttribute('aria-pressed'))).toBe('true'); // put back
+    await expect(options(page).filter({ hasText: 'UI Kit' })).toHaveCount(1);
+    await expect(page.locator('#command-palette-nothing-selected')).toHaveCount(0);
+    await expect(page.locator('#heuresis-input')).toHaveValue('ui');
+  });
+}
+
+test('a failed save of None brings the screens back and drops "Nothing selected"', async ({ page }, testInfo) => {
+  await open(page, testInfo, { pages: true, entries: ENTRIES, putStatus: 500 });
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('ui');
+  await bulk(page, 'none').click();
+  await expect(page.locator('#search-in-note, [data-search-in-note]')).toContainText('Could not save. Try again.');
+  await expect(page.locator('#command-palette-nothing-selected')).toHaveCount(0);
+  await expect(options(page).filter({ hasText: 'UI Kit' })).toHaveCount(1);
+});
+
+test('turning a record kind on refreshes the record rows once the save lands, without retyping', async ({ page }, testInfo) => {
+  const state = await open(page, testInfo);
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('alpha');
+  await expect(options(page).filter({ hasText: 'Alpha forum' })).toHaveCount(1);
+  await expect(options(page).filter({ hasText: 'Alpha comment' })).toHaveCount(0);
+  const calls = state.entityCalls;
+  await kind(page, 'Comment').click();
+  await expect(options(page).filter({ hasText: 'Alpha comment' })).toHaveCount(1);
+  expect(state.entityCalls).toBeGreaterThan(calls);
+  await expect(page.locator('#heuresis-input')).toHaveValue('alpha');
 });

@@ -10,7 +10,7 @@ const src = fs.readFileSync(path.join(__dirname, '../../oconeco-ui-lib/src/main/
 const m = src.match(/\/\/ BEGIN search-in[^\n]*\n([\s\S]*?)\/\/ END search-in/);
 assert.ok(m, 'BEGIN search-in / END search-in markers not found');
 const ctx = {};
-vm.runInNewContext(m[1] + '\nthis.o = searchInOptions; this.b = searchInBody; this.f = searchInFlip; this.w = searchInWebOn; this.u = webHandoffUrl; this.E = SEARCH_IN_ENDPOINT; this.U = SEARCH_IN_URL; this.bulk = searchInBulk; this.pagesOn = searchInPagesOn; this.nothing = searchInNothing; this.kinds = searchedKindsText; this.why = lookupFailureReason; this.missing = partialMissing;', ctx);
+vm.runInNewContext(m[1] + '\nthis.o = searchInOptions; this.b = searchInBody; this.f = searchInFlip; this.w = searchInWebOn; this.u = webHandoffUrl; this.E = SEARCH_IN_ENDPOINT; this.U = SEARCH_IN_URL; this.bulk = searchInBulk; this.pagesOn = searchInPagesOn; this.nothing = searchInNothing; this.kinds = searchedKindsText; this.why = lookupFailureReason; this.pf = partialFailures; this.ft = failuresText;', ctx);
 
 const API = { types: [
   { key: 'Forum', label: 'Forum', defaultOn: true, on: true },
@@ -88,7 +88,32 @@ test('failure reasons are plain words', () => {
   assert.equal(ctx.why(504), 'the search server didn’t answer in time.');
   assert.equal(ctx.why(500), 'the search server had a problem.');
 });
-test('a partial answer names its missing kinds when it can', () => {
-  assert.deepEqual(JSON.parse(JSON.stringify(ctx.missing({ status: 'partial', missing: ['Forums', { key: 'Comment' }] }))), ['forums', 'comment']);
-  assert.deepEqual(JSON.parse(JSON.stringify(ctx.missing({ status: 'partial' }))), []);
+
+// The server's `failures` shape (EntityJumpPaletteService): [{type, reason: off|timeout|down, fallback?}], omitted when nothing failed.
+const plain = (v) => JSON.parse(JSON.stringify(v));
+const OPTS = [{ key: 'Forum', label: 'Forums', on: true }, { key: 'Comment', label: 'Comments', on: true }];
+test('failures are read from the `failures` field, labelled from the Search in options, else the type in lower case', () => {
+  assert.deepEqual(plain(ctx.pf({ status: 'partial', failures: [{ type: 'Forum', reason: 'timeout' }, { type: 'DOCUMENT', reason: 'down', fallback: true }] }, OPTS)),
+    [{ label: 'forums', reason: 'timeout', fallback: false }, { label: 'document', reason: 'down', fallback: true }]);
+  assert.deepEqual(plain(ctx.pf({ status: 'partial' }, OPTS)), []);
+  assert.deepEqual(plain(ctx.pf({ status: 'partial', missing: ['Forums'] }, OPTS)), []); // the old guessed names are gone
+});
+test('a partial answer names the kinds that failed and why', () => {
+  const f = (arr) => ctx.ft(ctx.pf({ failures: arr }, OPTS), true);
+  assert.equal(f([{ type: 'Forum', reason: 'timeout' }]), 'Some results are missing: couldn’t search forums: the search server didn’t answer in time.');
+  assert.equal(f([{ type: 'Forum', reason: 'down' }, { type: 'Comment', reason: 'down' }]), 'Some results are missing: couldn’t search forums and comments: the search server is down.');
+  assert.equal(f([{ type: 'Forum', reason: 'off' }, { type: 'Comment', reason: 'timeout' }]),
+    'Some results are missing: couldn’t search forums (search isn’t turned on for it); comments (the search server didn’t answer in time).');
+});
+test('kinds matched by name only are not reported as unsearched', () => {
+  const f = (arr, partial) => ctx.ft(ctx.pf({ failures: arr }, OPTS), partial);
+  assert.equal(f([{ type: 'Forum', reason: 'timeout', fallback: true }], true), 'Forums were matched by name only.');
+  assert.equal(f([{ type: 'Forum', reason: 'timeout', fallback: true }, { type: 'Comment', reason: 'down', fallback: true }], true), 'Forums and comments were matched by name only.');
+  assert.equal(f([{ type: 'Forum', reason: 'timeout', fallback: true }, { type: 'Comment', reason: 'down' }], true),
+    'Some results are missing: couldn’t search comments: the search server is down. Forums were matched by name only.');
+});
+test('unavailable with failures names the kinds and the reason; with none it returns empty so the generic wording stays', () => {
+  assert.equal(ctx.ft(ctx.pf({ status: 'unavailable', failures: [{ type: 'Forum', reason: 'off' }] }, OPTS), false), 'Couldn’t search forums: search isn’t turned on for it.');
+  assert.equal(ctx.ft(ctx.pf({ status: 'unavailable' }, OPTS), false), '');
+  assert.equal(ctx.ft([], true), '');
 });
