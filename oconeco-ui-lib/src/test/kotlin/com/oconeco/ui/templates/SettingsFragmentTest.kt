@@ -6,7 +6,7 @@ import com.oconeco.ui.settings.SettingKind
 import com.oconeco.ui.settings.SettingRowModel
 import com.oconeco.ui.settings.SettingUndoTrigger
 import com.oconeco.ui.settings.SettingsPageModel
-import org.thymeleaf.TemplateEngine
+import org.thymeleaf.spring6.SpringTemplateEngine
 import org.thymeleaf.context.Context
 import org.thymeleaf.templatemode.TemplateMode
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver
@@ -17,7 +17,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SettingsFragmentTest {
-    private val engine = TemplateEngine().apply {
+    private val engine = SpringTemplateEngine().apply {
         setTemplateResolver(ClassLoaderTemplateResolver().apply {
             prefix = "templates/"
             suffix = ".html"

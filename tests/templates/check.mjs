@@ -14,6 +14,7 @@
 //   no-interactive-in-tooltip                    interactive element (<a>, <button>, etc.) inside role="tooltip"
 //   no-native-confirm          (UI-FRS-03)       hx-confirm, or confirm()/alert() (bare or window./globalThis./self.)
 //   no-literal-colour          (UI-COL-01)       literal Tailwind palette classes or dark:* variants
+//   panel-option-keys          (UI-TPL-14, #344) unknown key in the inline opts map of oconeco/panel :: box / boxslots
 //
 // Usage:
 //   node check.mjs [options] [<dir-or-file>...]
@@ -82,6 +83,11 @@ export const RULES = {
     id: 'no-plain-post-row-form',
     policy: 'UI-FRS-02',
     summary: '<form method="post"> without hx-post/put/patch/delete in a table cell / row-actions (full-page reload instead of an in-place swap, P6)',
+  },
+  'panel-option-keys': {
+    id: 'panel-option-keys',
+    policy: 'UI-TPL-14',
+    summary: 'unknown key in the inline opts map of oconeco/panel :: box / boxslots (a typo would otherwise be ignored silently)',
   },
 };
 
@@ -1026,6 +1032,99 @@ function lineOffsetWithin(text, index) {
   return count;
 }
 
+// panel-option-keys (UI-TPL-14, #344). Keep equal to PanelOptions.KEYS in oconeco-ui-lib (a node test checks it).
+export const PANEL_OPTION_KEYS = [
+  'open', 'resizable', 'fit', 'headingLevel', 'help', 'bodyClass', 'cueClass',
+  'advanced', 'advancedCount', 'itemSingular', 'itemPlural',
+];
+const PANEL_BOX_CALL_RE = /oconeco\/panel\s*::\s*(box|boxslots)\s*\(/g;
+
+/** Split `text` on top-level `sep` characters, ignoring those inside quotes, (), {} and []. */
+function splitTopLevel(text, sep) {
+  const parts = [];
+  let depth = 0;
+  let quote = null;
+  let cur = '';
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quote) {
+      cur += c;
+      if (c === '\\') cur += text[++i] ?? '';
+      else if (c === quote) quote = null;
+      continue;
+    }
+    if (c === "'" || c === '"') { quote = c; cur += c; continue; }
+    if (c === '(' || c === '{' || c === '[') depth++;
+    else if (c === ')' || c === '}' || c === ']') depth--;
+    if (c === sep && depth === 0) { parts.push(cur); cur = ''; continue; }
+    cur += c;
+  }
+  parts.push(cur);
+  return parts;
+}
+
+/** The text between the `(` at `open` and its matching `)`, or null when unbalanced. */
+function balancedArgs(text, open) {
+  let depth = 0;
+  let quote = null;
+  for (let i = open; i < text.length; i++) {
+    const c = text[i];
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote) quote = null;
+      continue;
+    }
+    if (c === "'" || c === '"') quote = c;
+    else if (c === '(') depth++;
+    else if (c === ')' && --depth === 0) return text.slice(open + 1, i);
+  }
+  return null;
+}
+
+function editDistance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+
+/**
+ * Problems in the `opts` argument (4th) of every `oconeco/panel :: box(...)` / `boxslots(...)` call in one
+ * th:replace / th:insert value: `{ call, problem }` where problem is a plain-words message. Only an inline map
+ * literal is checked (a variable or a PanelOptions object has no keys to read here); `#{...}` is flagged because
+ * Thymeleaf reads it as a message key, not a map.
+ */
+export function panelOptionProblems(attrValue) {
+  const problems = [];
+  PANEL_BOX_CALL_RE.lastIndex = 0;
+  for (const m of attrValue.matchAll(PANEL_BOX_CALL_RE)) {
+    const args = balancedArgs(attrValue, m.index + m[0].length - 1);
+    if (args == null) continue;
+    const opts = splitTopLevel(args, ',')[3]?.trim();
+    if (!opts) continue;
+    if (opts.startsWith('#{')) {
+      problems.push({ call: m[1], problem: 'opts starts with #{, which Thymeleaf reads as a message key; write ${ {key: value} } (space after ${)' });
+      continue;
+    }
+    const map = /^\$\{\s*\{([\s\S]*)\}\s*\}$/.exec(opts);
+    if (!map) continue;
+    for (const entry of splitTopLevel(map[1], ',')) {
+      const colon = splitTopLevel(entry, ':');
+      if (colon.length < 2) continue; // empty map `{:}` or a trailing comma
+      const key = colon[0].trim().replace(/^(['"])([\s\S]*)\1$/, '$2');
+      if (!key || PANEL_OPTION_KEYS.includes(key)) continue;
+      const near = PANEL_OPTION_KEYS.find((k) => editDistance(k.toLowerCase(), key.toLowerCase()) <= 2);
+      problems.push({
+        call: m[1],
+        problem: `unknown panel option "${key}"${near ? ` (did you mean "${near}"?)` : ''}; allowed: ${PANEL_OPTION_KEYS.join(', ')}`,
+      });
+    }
+  }
+  return problems;
+}
+
 function formatViolation(v) {
   return `${v.file}:${v.line}: [${v.rule}] ${v.message}`;
 }
@@ -1203,6 +1302,24 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
             elementStartLine: elStartLine,
             message: `<form method="post"> in a table row/cell reloads the page; add hx-post (or hx-put/hx-patch/hx-delete) with hx-target/hx-swap for an in-place swap (P6)`,
           });
+        }
+      }
+
+      // 9. panel-option-keys (UI-TPL-14, #344)
+      if (enabledRules.has('panel-option-keys')) {
+        for (const attrName of ['th:replace', 'th:insert', 'th:include']) {
+          if (!a[attrName] || !a[attrName].includes('oconeco/panel')) continue;
+          const loc = attrLoc(node, attrName);
+          for (const { call, problem } of panelOptionProblems(a[attrName])) {
+            emit({
+              rule: 'panel-option-keys',
+              line: loc?.startLine ?? elStartLine,
+              spanStart: loc?.startLine ?? elStartLine,
+              spanEnd: loc?.endLine ?? elStartLine,
+              elementStartLine: elStartLine,
+              message: `oconeco/panel :: ${call}(...): ${problem} (UI-TPL-14)`,
+            });
+          }
         }
       }
 

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Each pair renders the same panel through box/boxslots and through the long panelfit chain; the test compares them. -->
+<div th:fragment="plain-box"><th:block th:replace="~{oconeco/panel :: box('b1', 'Plain', ~{:: bx}, null)}" /><p th:fragment="bx">body</p></div>
+<div th:fragment="plain-old"><th:block th:replace="~{oconeco/panel :: panelfit('b1', 'Plain', null, null, null, ~{:: bx}, null, null, null, null, null, null, null, null, null, null)}" /><p th:fragment="bx">body</p></div>
+
+<div th:fragment="empty-map-box"><th:block th:replace="~{oconeco/panel :: box('b1', 'Plain', ~{:: bx}, ${ {:} })}" /><p th:fragment="bx">body</p></div>
+
+<div th:fragment="inline-box"><th:block th:replace="~{oconeco/panel :: box('b2', 'Inline', ~{:: bx}, ${ {open: false, resizable: false, fit: false, headingLevel: 'h3', bodyClass: 'px-3', cueClass: 'oc-origin-source', advanced: true, advancedCount: 2, itemSingular: 'row', itemPlural: 'rows'} })}" /><p th:fragment="bx">body</p></div>
+<div th:fragment="inline-old"><th:block th:replace="~{oconeco/panel :: panelfit('b2', 'Inline', null, null, 'resize-none px-3', ~{:: bx}, 'oc-origin-source', null, 'h3', false, true, 2, 'row', 'rows', null, false)}" /><p th:fragment="bx">body</p></div>
+
+<div th:fragment="object-box"><th:block th:replace="~{oconeco/panel :: box('b2', 'Inline', ~{:: bx}, ${opts})}" /><p th:fragment="bx">body</p></div>
+
+<div th:fragment="help-box"><th:block th:replace="~{oconeco/panel :: box('b3', 'Helped', ~{:: bx}, ${ {help: help} })}" /><p th:fragment="bx">body</p></div>
+<div th:fragment="help-old"><th:block th:replace="~{oconeco/panel :: panelhelp('b3', 'Helped', null, null, null, ~{:: bx}, null, null, 'h2', true, false, null, null, null, ${help})}" /><p th:fragment="bx">body</p></div>
+
+<div th:fragment="slots-box"><th:block th:replace="~{oconeco/panel :: boxslots('b4', 'Slots', ~{:: bx}, ${ {resizable: true} }, ~{:: right}, ~{:: aside}, null)}" /><p th:fragment="bx">body</p><span th:fragment="right">right-side</span><th:block th:fragment="aside"><span>aside-side</span></th:block></div>
+<div th:fragment="slots-old"><th:block th:replace="~{oconeco/panel :: panelfit('b4', 'Slots', ~{:: aside}, ~{:: right}, null, ~{:: bx}, null, null, 'h2', true, false, null, null, null, null, true)}" /><p th:fragment="bx">body</p><span th:fragment="right">right-side</span><th:block th:fragment="aside"><span>aside-side</span></th:block></div>
+
+<div th:fragment="resize-class-box"><th:block th:replace="~{oconeco/panel :: box('b5', 'Own class', ~{:: bx}, ${ {bodyClass: 'resize-y overflow-auto min-h-16'} })}" /><p th:fragment="bx">body</p></div>
+<div th:fragment="resize-class-old"><th:block th:replace="~{oconeco/panel :: panel('b5', 'Own class', null, 'resize-y overflow-auto min-h-16', ~{:: bx})}" /><p th:fragment="bx">body</p></div>
+</body>
+</html>

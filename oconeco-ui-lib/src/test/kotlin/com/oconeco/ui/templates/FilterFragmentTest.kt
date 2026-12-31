@@ -1,7 +1,7 @@
 package com.oconeco.ui.templates
 
 import com.oconeco.ui.table.TableModelBuilder
-import org.thymeleaf.TemplateEngine
+import org.thymeleaf.spring6.SpringTemplateEngine
 import org.thymeleaf.context.Context
 import org.thymeleaf.templatemode.TemplateMode
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver
@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 
 /** Issue #191: oconeco/filters renders a panel whose form applies on change. tests/js/specs/filters.spec.js drives it in a browser. */
 class FilterFragmentTest {
-    private val engine = TemplateEngine().apply {
+    private val engine = SpringTemplateEngine().apply {
         setTemplateResolver(ClassLoaderTemplateResolver().apply {
             prefix = "templates/"
             suffix = ".html"

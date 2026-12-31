@@ -41,7 +41,7 @@
     <div class="oc-settings-grid">
         <th:block th:each="group : ${settings.groups}">
             <!-- Settings groups are fixed lists of controls (do not grow dynamically), so opt out of vertical resize and viewport-fit. -->
-            <th:block th:replace="~{oconeco/panel :: panelfit(${group.id}, ${group.name}, null, ~{:: settings-group-count}, 'resize-none', ~{:: settings-group-body}, null, null, 'h2', true, false, null, null, null, ${group.help}, false)}"></th:block>
+            <th:block th:replace="~{oconeco/panel :: boxslots(${group.id}, ${group.name}, ~{:: settings-group-body}, ${ {resizable: false, fit: false, help: group.help} }, ~{:: settings-group-count}, null, null)}"></th:block>
             <th:block th:remove="all">
                 <span th:fragment="settings-group-count" class="ui-hint tabular-nums" th:text="${#lists.size(group.rows)}">0</span>
                 <div th:fragment="settings-group-body" class="oc-settings-rows">
