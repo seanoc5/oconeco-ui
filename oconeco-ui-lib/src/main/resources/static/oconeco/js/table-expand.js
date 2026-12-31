@@ -1066,6 +1066,8 @@
     if (!sizeWatcher) window.addEventListener('resize', refreshAllSoon);
     // A table inside a folded panel has no layout until the panel opens.
     document.addEventListener('oconeco:panel-toggle', refreshAllSoon);
+    // The split rail collapsing or a column drag changes every table's width (oconeco-ui#338).
+    document.addEventListener('oconeco:layout-change', refreshAllSoon);
 
     // Cache-miss Back (issue #93): the fetched page arrives all-collapsed, but the in-memory
     // open-row state can still name the row that was open before paging. htmx.onLoad runs in the

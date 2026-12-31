@@ -23,25 +23,62 @@
  without SpEL's ?. so it also works under plain OGNL Thymeleaf). The id and the
  default appear three times (row attribute, th:style, handle call): keep them equal.
 
+ Collapsing the rail (oconeco-ui#338): add data-oc-split-open to the row from the saved state, and
+ put the stationary toggle in the page toolbar:
+
+   <div data-oc-split="forum-cols" ... th:attr="data-oc-split-open=${splitPs != null and splitPs.open == false ? 'false' : 'true'}">
+   <th:block th:replace="~{oconeco/split :: toggle('forum-cols', 'Details', null)}"></th:block>
+
+ Writing data-oc-split-open is recommended: it avoids a flash of the open rail. Without it split.js
+ reads the state from the handle's server-rendered aria-expanded on load and after an htmx swap
+ (saving nothing), so a page that has not been updated still comes back as it was left.
+
+ The row's rail is every child that is not the start column or the handle. Collapsed, the start
+ column takes the whole row and the handle stays docked at the right edge with a chevron. Open
+ state saves as {panelId, open} beside widthPct, and every row with the same id stays in step.
+
  oconeco/js/split.js does the rest: pointer drag, double-click back to the default, and the arrow
- keys (2% a step) plus Home/End on the focused handle. It clamps the start column to 30-80% unless
+ keys (2% a step) plus Home/End on the focused handle, Enter on the handle (collapse/restore) and
+ Alt+Backslash anywhere (not while typing). It clamps the start column to 30-80% unless
  the row sets data-oc-split-min / data-oc-split-max. With <meta name="oconeco-panel-prefs-url">
  it PUTs {panelId: <split id>, widthPct} there, the same store as panel collapse and height
  (com.oconeco.ui.panel.PanelState.widthPct). Never localStorage.
 -->
-<div th:fragment="handle(id, defaultPct)"
+<!-- handle(id, defaultPct): the usual 30-80% bounds. handleRange sets the SSR aria-valuemin/max to
+     match a row's data-oc-split-min / data-oc-split-max. aria-controls names the start column:
+     give it id="<split id>-start" (first row only when ids repeat). -->
+<th:block th:fragment="handle(id, defaultPct)"><th:block th:replace="~{oconeco/split :: handleRange(${id}, ${defaultPct}, 30, 80)}"></th:block></th:block>
+
+<div th:fragment="handleRange(id, defaultPct, min, max)"
      th:with="ps=${panelStates != null ? panelStates.get(id) : null},
-              pct=${ps != null and ps.widthPct != null ? ps.widthPct : defaultPct}"
+              pct=${ps != null and ps.widthPct != null ? ps.widthPct : defaultPct},
+              collapsed=${ps != null and ps.open == false}"
      data-oc-split-handle
      role="separator"
      aria-orientation="vertical"
      tabindex="0"
-     aria-valuemin="30"
-     aria-valuemax="80"
+     th:attr="aria-controls=${id + '-start'},aria-valuemin=${min},aria-valuemax=${max},aria-expanded=${collapsed ? 'false' : 'true'}"
      th:aria-valuenow="${pct}"
-     aria-label="Resize columns (drag, or arrow keys; double-click resets)"
-     class="group hidden lg:flex self-stretch w-2 shrink-0 cursor-col-resize touch-none select-none items-center justify-center rounded-sm hover:bg-band focus-visible:outline-2 focus-visible:outline-accent">
+     aria-label="Resize columns (drag, or arrow keys; double-click resets; Enter hides or shows the side panel)"
+     class="group relative hidden lg:flex self-stretch w-2 shrink-0 cursor-col-resize touch-none select-none items-center justify-center rounded-sm hover:bg-band focus-visible:outline-2 focus-visible:outline-accent after:absolute after:inset-y-0 after:-inset-x-2 after:content-['']">
     <span aria-hidden="true" class="h-12 w-1 rounded-full bg-line-strong group-hover:bg-accent group-focus-visible:bg-accent group-[.is-dragging]:bg-accent"></span>
+    <span aria-hidden="true" data-oc-split-chevron class="absolute top-2 left-1/2 -translate-x-1/2 z-10 flex size-6 items-center justify-center rounded-full bg-surface text-ink-muted shadow-sm hover:text-accent cursor-pointer">
+        <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>
+    </span>
 </div>
+
+<!-- toggle(id, label, badge): the stationary toolbar button. Same place open or closed. It carries
+     aria-expanded only (no aria-pressed, no aria-controls: nothing asks the app to give the rail an id). badge is a
+     count of active rail items (null or 0 shows none). Hidden below lg, where the rail stacks. -->
+<button th:fragment="toggle(id, label, badge)" type="button"
+        th:with="ps=${panelStates != null ? panelStates.get(id) : null},
+                 collapsed=${ps != null and ps.open == false}"
+        th:attr="data-oc-split-toggle=${id},aria-expanded=${collapsed ? 'false' : 'true'}"
+        data-frame-tip="Hide or show the side panel (Alt+\)"
+        class="hidden lg:inline-flex items-center gap-1.5 px-2 py-1 text-sm rounded-md hover:bg-band focus-visible:outline-2 focus-visible:outline-accent">
+    <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M12.5 4v12"/></svg>
+    <span th:text="${label}">Details</span>
+    <span th:if="${badge != null and badge > 0}" th:text="${badge}" class="min-w-5 rounded-full bg-accent-soft px-1.5 text-xs text-center">0</span>
+</button>
 </body>
 </html>

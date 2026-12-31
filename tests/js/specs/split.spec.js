@@ -1,5 +1,12 @@
 const { test, expect } = require('@playwright/test');
+const fs = require('fs');
+const path = require('path');
 const { fixtureUrl } = require('./helpers');
+
+const ORIGIN = 'http://app.test';
+const NODE_MODULES = path.resolve(__dirname, '../node_modules');
+const FIXTURES = path.resolve(__dirname, '../fixtures');
+const LIB_JS = path.resolve(__dirname, '../../../oconeco-ui-lib/src/main/resources/static/oconeco/js');
 
 let pageErrors;
 test.beforeEach(({ page }) => {
@@ -105,4 +112,209 @@ test('a splitter swapped in by htmx works too', async ({ page }, testInfo) => {
   expect(await s.saves()).toEqual([
     { url: '/me/panel-prefs', method: 'PUT', body: { panelId: 'cols2', widthPct: 80 } },
   ]);
+});
+
+// ---- collapsing the right rail (oconeco-ui#338) ---------------------------------------------
+
+const isOpen = (page) => page.locator('#row').getAttribute('data-oc-split-open');
+
+for (const width of [1440, 1280]) {
+  test(`at ${width}px the toggle collapses and restores the rail, saves open, and the main column fills the row`, async ({ page }, testInfo) => {
+    const s = await setup(page, testInfo, width);
+    const toggleBefore = await page.locator('#toggle').boundingBox();
+    await page.click('#toggle');
+    expect(await isOpen(page)).toBe('false');
+    await expect(page.locator('#rest')).toBeHidden();
+    expect(await startWidth(page)).toBeCloseTo(990, 0); // 1000px row minus the 10px handle
+    await expect(page.locator('#toggle')).toHaveAttribute('aria-expanded', 'false');
+    // Stationary: the same box open or closed.
+    expect(await page.locator('#toggle').boundingBox()).toEqual(toggleBefore);
+    await page.click('#toggle');
+    expect(await isOpen(page)).toBe('true');
+    expect(await startWidth(page)).toBe(600); // width survives the round trip
+    expect(await s.saves()).toEqual([
+      { url: '/me/panel-prefs', method: 'PUT', body: { panelId: 'cols', open: false } },
+      { url: '/me/panel-prefs', method: 'PUT', body: { panelId: 'cols', open: true } },
+    ]);
+  });
+}
+
+test('Alt+Backslash toggles the rail, but not while typing', async ({ page }, testInfo) => {
+  const s = await setup(page, testInfo);
+  await page.keyboard.press('Alt+Backslash');
+  expect(await isOpen(page)).toBe('false');
+  await page.keyboard.press('Alt+Backslash');
+  expect(await isOpen(page)).toBe('true');
+  await page.focus('#typing');
+  await page.keyboard.press('Alt+Backslash');
+  expect(await isOpen(page)).toBe('true');
+  expect((await s.saves()).map((x) => x.body.open)).toEqual([false, true]);
+});
+
+test('Enter on the focused separator collapses and restores; arrows do nothing while collapsed', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.focus('#handle');
+  await page.keyboard.press('Enter');
+  expect(await isOpen(page)).toBe('false');
+  await expect(page.locator('#handle')).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('#handle')).toHaveAttribute('aria-valuenow', '60');
+  await page.keyboard.press('Enter');
+  expect(await isOpen(page)).toBe('true');
+});
+
+test('while collapsed a click on the handle restores; open, a plain click does not collapse', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.click('#handle');
+  expect(await isOpen(page)).toBe('true');
+  await page.click('#toggle');
+  expect(await isOpen(page)).toBe('false');
+  await page.click('#handle');
+  expect(await isOpen(page)).toBe('true');
+});
+
+test('a chevron click collapses an open rail', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.click('#chevb'); // second row's chevron: still drives the shared id
+  expect(await isOpen(page)).toBe('false');
+});
+
+test('rows sharing a split id stay in step on width and open state', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.focus('#handle');
+  await page.keyboard.press('End');
+  await expect(page.locator('#handleb')).toHaveAttribute('aria-valuenow', '80');
+  expect(await page.evaluate(() => document.getElementById('startb').getBoundingClientRect().width)).toBe(800);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#restb')).toBeHidden();
+  expect(await page.locator('#rowb').getAttribute('data-oc-split-open')).toBe('false');
+  await page.click('#handleb');
+  await expect(page.locator('#rest')).toBeVisible();
+  expect(await isOpen(page)).toBe('true');
+});
+
+test('every change fires oconeco:layout-change', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.evaluate(() => { window.__layout = []; document.addEventListener('oconeco:layout-change', (e) => window.__layout.push(e.detail)); });
+  await page.click('#toggle');
+  await page.focus('#handle');
+  await page.click('#toggle');
+  await page.focus('#handle');
+  await page.keyboard.press('ArrowRight');
+  const seen = await page.evaluate(() => window.__layout);
+  expect(seen[0]).toMatchObject({ splitId: 'cols', open: false });
+  expect(seen[1]).toMatchObject({ splitId: 'cols', open: true });
+  expect(seen[seen.length - 1]).toMatchObject({ open: true, widthPct: 62 });
+});
+
+test('narrow (stacked) viewport: shortcut and handle do nothing and nothing is saved', async ({ page }, testInfo) => {
+  const s = await setup(page, testInfo, 800);
+  await page.keyboard.press('Alt+Backslash');
+  expect(await isOpen(page)).toBe('true');
+  await page.evaluate(() => document.getElementById('handle').focus());
+  await page.keyboard.press('Enter');
+  expect(await isOpen(page)).toBe('true');
+  expect(await s.saves()).toEqual([]);
+});
+
+// ---- fix round for PR #457 ------------------------------------------------------------------
+
+
+// A double-click as the browser reports it: click, click, dblclick, all on the handle element. (Playwright's
+// own dblclick() re-aims the second click at the old coordinates, which miss the handle once the rail reopens and it moves.)
+const dblclickHandle = (page) => page.evaluate(() => {
+  const h = document.getElementById('handle');
+  for (const [type, detail] of [['click', 1], ['click', 2], ['dblclick', 2]]) {
+    h.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, detail, button: 0 }));
+  }
+});
+
+test('a double-click that begins on a collapsed handle only reopens: width stays 60, no widthPct save', async ({ page }, testInfo) => {
+  const s = await setup(page, testInfo);
+  await page.click('#toggle'); // collapse
+  await dblclickHandle(page);
+  expect(await isOpen(page)).toBe('true');
+  await expect(page.locator('#handle')).toHaveAttribute('aria-valuenow', '60');
+  expect(await startWidth(page)).toBe(600);
+  const saves = await s.saves();
+  expect(saves.filter((x) => 'widthPct' in x.body)).toEqual([]);
+  expect(saves.map((x) => x.body.open)).toEqual([false, true]);
+});
+
+test('a later double-click on the open handle still resets the width', async ({ page }, testInfo) => {
+  const s = await setup(page, testInfo);
+  await page.click('#toggle');
+  await dblclickHandle(page);
+  await page.waitForTimeout(1100);
+  await dblclickHandle(page);
+  await expect(page.locator('#handle')).toHaveAttribute('aria-valuenow', '70');
+  expect((await s.saves()).filter((x) => 'widthPct' in x.body)).toEqual([
+    { url: '/me/panel-prefs', method: 'PUT', body: { panelId: 'cols', widthPct: 70 } },
+  ]);
+});
+
+test('no data-oc-split-open on the row: a reload takes the collapsed state from the handle, saving nothing', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(fixtureUrl('split-legacy.html', testInfo));
+  await expect(page.locator('#row')).toHaveAttribute('data-oc-split-open', 'false');
+  await expect(page.locator('#rest')).toBeHidden();
+  await page.evaluate(() => { window.__saves = []; window.fetch = (u, o) => { window.__saves.push(o.body); return Promise.resolve({}); }; });
+  await page.click('#handle'); // and it still toggles from there
+  await expect(page.locator('#row')).toHaveAttribute('data-oc-split-open', 'true');
+  expect(await page.evaluate(() => window.__saves)).toEqual([JSON.stringify({ panelId: 'cols', open: true })]);
+});
+
+test('no data-oc-split-open on the row: an htmx-swapped row takes the state from its handle, saving nothing', async ({ page }, testInfo) => {
+  // Served from a stubbed origin, not file://: Firefox will not let a file:// page request /__frag, so the swap
+  // would never happen there. Same approach as tabs.spec.js and table-pager.spec.js.
+  const htmxDir = testInfo.project.metadata.htmxDir;
+  const fragment = '<div id="row2" data-oc-split="cols2" data-oc-split-default="50" style="--oc-split-start:50%">'
+    + '<div data-oc-split-start>a</div>'
+    + '<div id="h2" data-oc-split-handle role="separator" tabindex="0" aria-valuenow="50" aria-expanded="false"></div><div id="rest2">b</div></div>';
+  // Same script order load.js uses: htmx, tinykeys, keymap, then the widget.
+  const pageHtml = fs.readFileSync(path.join(FIXTURES, 'split-legacy.html'), 'utf8').replace(/<script src="load\.js"[^>]*><\/script>/,
+    '<script src="/htmx.js"></script><script src="/tinykeys.js"></script><script src="/keymap.js"></script><script src="/split.js"></script>');
+  const assets = {
+    '/htmx.js': fs.readFileSync(path.join(NODE_MODULES, htmxDir, 'dist/htmx.min.js')),
+    '/tinykeys.js': fs.readFileSync(path.join(NODE_MODULES, 'tinykeys/dist/tinykeys.umd.js')),
+    '/keymap.js': fs.readFileSync(path.join(LIB_JS, 'keymap.js')),
+    '/split.js': fs.readFileSync(path.join(LIB_JS, 'split.js')),
+  };
+  await page.route(`${ORIGIN}/**`, (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (assets[pathname]) return route.fulfill({ status: 200, contentType: 'text/javascript', body: assets[pathname] });
+    if (pathname === '/__frag') return route.fulfill({ status: 200, contentType: 'text/html', body: fragment });
+    return route.fulfill({ status: 200, contentType: 'text/html', body: pageHtml });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${ORIGIN}/`);
+  await page.evaluate(() => { window.__saves = []; window.fetch = (u, o) => { window.__saves.push(o.body); return Promise.resolve({}); }; });
+  // htmx initialises in its own timer after DOMContentLoaded; a request sent before that is refused.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  await page.evaluate(() => window.htmx.ajax('GET', '/__frag', { target: '#swap-target', swap: 'innerHTML' }));
+  await expect(page.locator('#row2')).toHaveAttribute('data-oc-split-open', 'false');
+  await expect(page.locator('#rest2')).toBeHidden();
+  expect(await page.evaluate(() => window.__saves)).toEqual([]);
+});
+
+test('split.js loading before keymap.js still registers Alt+Backslash, exactly once', async ({ page }, testInfo) => {
+  await page.addInitScript(() => {
+    window.__regs = [];
+    let km;
+    Object.defineProperty(window, 'keymap', {
+      configurable: true,
+      get() { return km; },
+      set(v) {
+        km = v;
+        if (v && v.register) { const r = v.register; v.register = function (b) { window.__regs.push(b && b.id); return r.apply(this, arguments); }; }
+      },
+    });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(fixtureUrl('split-reversed.html', testInfo));
+  await page.evaluate(() => { window.__saves = []; window.fetch = (u, o) => { window.__saves.push(o.body); return Promise.resolve({}); }; });
+  await page.keyboard.press('Alt+Backslash');
+  await expect(page.locator('#row')).toHaveAttribute('data-oc-split-open', 'false');
+  expect((await page.evaluate(() => window.__regs)).filter((id) => id === 'split.rail')).toHaveLength(1);
+  expect(await page.evaluate(() => window.__saves)).toEqual([JSON.stringify({ panelId: 'cols', open: false })]);
 });

@@ -1,0 +1,19 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>split reversed-order fixture</title>
+<meta name="oconeco-panel-prefs-url" content="/me/panel-prefs">
+<script src="load.js" data-widgets="split" data-split-first="1"></script>
+<style>
+  body { margin: 0; }
+  #row { display: flex; width: 1000px; }
+  #start { flex: 0 0 var(--oc-split-start); min-width: 0; }
+  #handle { width: 10px; flex: 0 0 10px; }
+  #rest { flex: 1; min-width: 0; }
+  [data-oc-split][data-oc-split-open="false"] > :not([data-oc-split-start]):not([data-oc-split-handle]) { display: none !important; }
+</style>
+</head><body>
+<div id="row" data-oc-split="cols" data-oc-split-default="70" data-oc-split-open="true" style="--oc-split-start: 60%">
+  <div id="start" data-oc-split-start>main</div>
+  <div id="handle" data-oc-split-handle role="separator" tabindex="0" aria-valuemin="30" aria-valuemax="80" aria-valuenow="60" aria-expanded="true"></div>
+  <div id="rest">rail</div>
+</div>
+</body></html>

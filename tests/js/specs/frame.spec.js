@@ -156,6 +156,21 @@ test('focus mode hides oconeco/split handle and expands split + CSS grid main co
   expect(await width(page, '#grid-main')).toBe(beforeGrid);
 });
 
+test('a collapsed split rail stays collapsed through focus mode, and focus mode never saves split open state (oconeco-ui#338)', async ({ page }, testInfo) => {
+  const s = await open(page, testInfo, null, WIDE);
+  await page.evaluate(() => document.getElementById('split-demo').setAttribute('data-oc-split-open', 'false'));
+  await expect(page.locator('#split-rail')).toBeHidden();
+  const rowW = await width(page, '#split-demo');
+  expect(await width(page, '#split-start')).toBeGreaterThanOrEqual(rowW - 20); // minus the handle and one gap
+  await page.click('#focus');
+  await page.click('#exit');
+  await expect(page.locator('#split-rail')).toBeHidden(); // still collapsed: focus never reopened it
+  expect(await page.locator('#split-demo').getAttribute('data-oc-split-open')).toBe('false');
+  expect((await s.saves()).filter((b) => b.panelId === 'demo-cols')).toEqual([]);
+  await page.evaluate(() => document.getElementById('split-demo').setAttribute('data-oc-split-open', 'true'));
+  await expect(page.locator('#split-rail')).toBeVisible();
+});
+
 test('data-focus-collapse folds open auxiliary panels and <details> without saving, restoring prior state on exit', async ({ page }, testInfo) => {
   const s = await open(page, testInfo, null, WIDE);
   await expect(page.locator('#aux-open-body')).toBeVisible();
