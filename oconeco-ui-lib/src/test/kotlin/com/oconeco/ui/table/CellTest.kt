@@ -129,6 +129,46 @@ class CellTest {
     }
 
     @Test
+    fun `status cell is a fragment with word, tone token and default icon (issue 337)`() {
+        val c = Cell.status("FAILED", "Failed", StatusTone.BAD)
+        assertEquals(CellKind.FRAGMENT, c.kind)
+        assertEquals("oconeco/glyph :: status('FAILED', 'Failed', 'bad', 'remove')", c.fragment)
+        assertEquals("oconeco/glyph :: status('x', 'Running', 'accent-text', 'dot')", Cell.status("x", "Running", StatusTone.ACTIVE).fragment)
+        assertEquals("oconeco/glyph :: status('p', 'Pending', 'warn', 'skip')", Cell.status("p", "Pending", StatusTone.WARN, "skip").fragment)
+        assertEquals(CellKind.EMPTY, Cell.status(null, null).kind)
+        assertEquals(CellKind.EMPTY, Cell.status("", " ").kind)
+        assertTrue("'x" !in Cell.status("k", "a') + evil('", StatusTone.OK).fragment!!.substringAfter("'k', '").substringBefore("', 'ok'"))
+    }
+
+    @Test
+    fun `status cell renders glyph plus visible word on one line without title or hover card (issue 337)`() {
+        val resolver = ClassLoaderTemplateResolver().apply {
+            prefix = "templates/"; suffix = ".html"; templateMode = TemplateMode.HTML
+        }
+        val engine = TemplateEngine().apply { setTemplateResolver(resolver) }
+        val ctx = Context().apply { setVariable("cell", Cell.status("FAILED", "Failed", StatusTone.BAD)) }
+        val html = engine.process("test/glyph-callers", setOf("cellOne"), ctx)
+        assertTrue(html.contains("color:var(--bad)"), html)
+        assertTrue(html.contains("data-status=\"FAILED\""), html)
+        assertTrue(html.contains("whitespace-nowrap"), html)
+        assertTrue(html.contains(">Failed<"), html)
+        assertTrue(html.contains("<svg"), html)
+        assertTrue(html.contains("aria-hidden=\"true\""), html)
+        assertFalse(html.contains("title="), html)
+        assertFalse(html.contains("data-hover-card-trigger"), html)
+    }
+
+    @Test
+    fun `every status tone colour token is in the contrast-tested set (issue 337)`() {
+        val css = java.io.File("src/main/resources/static/oconeco/css/themes.css").readText()
+        for (t in StatusTone.values()) {
+            assertTrue(Regex("""--${t.colorToken}:""").containsMatchIn(css), "theme token --${t.colorToken} missing")
+        }
+        val contrast = java.io.File("src/test/kotlin/com/oconeco/ui/theme/ThemesCssContrastTest.kt").readText()
+        for (t in StatusTone.values()) assertTrue("\"${t.colorToken}\"" in contrast, "--${t.colorToken} not covered by ThemesCssContrastTest")
+    }
+
+    @Test
     fun `glyph cell is a fragment with a unique card id and a sanitised label`() {
         val a = Cell.contentType("PDF")
         val b = Cell.contentType("PDF")
