@@ -113,12 +113,22 @@
         var f = guardedAncestor(e.target);
         if (f) setTimeout(function () { sync(f); }, 0);
     });
+    // Does a submit target navigate this very page? _top / _parent do when there is no frame above us.
+    function targetsThisPage(t) {
+        if (t === '_self') return true;
+        if (t === '_top') return global.top === global;
+        if (t === '_parent') return global.parent === global;
+        return !!global.name && t === String(global.name).toLowerCase(); // named browsing context that is this window
+    }
     document.addEventListener('submit', function (e) {
         // Bubble phase: form-validate.js stops an invalid submit in the capture phase, so it never lands here.
         var f = guardedAncestor(e.target);
         if (!f || e.defaultPrevented) return;
-        var target = (e.submitter && e.submitter.getAttribute('formtarget')) || f.getAttribute('target'); // attributes: a field named "target" shadows the property
-        if (target && target !== '_self') return; // result opens elsewhere: this page stays, so it is not "on its way out"
+        // Attributes, not properties: a field named "target" shadows the property. A submitter's formtarget (even
+        // "_self") overrides the form's target; an empty formtarget counts as absent.
+        var ft = e.submitter && e.submitter.getAttribute('formtarget');
+        var target = String(ft || f.getAttribute('target') || '').trim().toLowerCase();
+        if (target && !targetsThisPage(target)) return; // result opens elsewhere: this page stays, so it is not "on its way out"
         submitting.add(f);
     });
 

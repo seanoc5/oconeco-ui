@@ -361,6 +361,31 @@ test.describe('dirty-leave guard', () => {
     expect(await beforeUnloadPrevented(page)).toBe(true);
   });
 
+  test('a dirty form with target=_top saves with no prompt (page is not framed)', async ({ page }) => {
+    await page.evaluate(() => document.getElementById('f').setAttribute('target', '_top'));
+    await fakeSubmit(page);
+    expect(await beforeUnloadPrevented(page)).toBe(false);
+  });
+
+  test('target is compared case-insensitively: _TOP saves with no prompt', async ({ page }) => {
+    await page.evaluate(() => document.getElementById('f').setAttribute('target', '_TOP'));
+    await fakeSubmit(page);
+    expect(await beforeUnloadPrevented(page)).toBe(false);
+  });
+
+  test('a submit button formtarget=_blank overrides a form target=_self and keeps the warning', async ({ page }) => {
+    await page.evaluate(() => {
+      document.getElementById('f').setAttribute('target', '_self');
+      document.getElementById('go').setAttribute('formtarget', '_blank');
+    });
+    await fillValid(page);
+    await page.evaluate(() => {
+      const f = document.getElementById('f');
+      f.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true, submitter: document.getElementById('go') }));
+    });
+    expect(await beforeUnloadPrevented(page)).toBe(true);
+  });
+
   test('an invalid submit does not clear the guard', async ({ page }) => {
     await page.fill('#notes', 'x');
     await page.click('#go');                 // name and email missing: stopped by form-validate
