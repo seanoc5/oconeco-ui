@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>split wrapped-handle fixture with the real frame.css</title>
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/frame.css">
+<script src="load.js" data-widgets="split"></script>
+<style>
+  body { margin: 0; }
+  #row { display: flex; width: 1000px; }
+  #start { flex: 0 0 var(--oc-split-start); min-width: 0; }
+  #handle { display: flex; width: 10px; flex: 0 0 10px; }
+  #rest { flex: 1; min-width: 0; }
+  #wrap { display: none; }
+  @media (min-width: 96rem) { #wrap { display: contents; } }
+  @media (max-width: 95.99rem) { #row { display: block; } #start { width: auto; } }
+</style>
+</head><body>
+<div id="row" data-oc-split="cols" data-oc-split-default="70" data-oc-split-open="false" style="--oc-split-start: 60%">
+  <div id="start" data-oc-split-start>main
+    <div id="inner" data-oc-split="nested" data-oc-split-open="true">
+      <div data-oc-split-start>a</div>
+      <div id="nwrap"><div id="nhandle" data-oc-split-handle role="separator" tabindex="0" aria-valuenow="50" aria-expanded="true">n</div></div>
+      <div>b</div>
+    </div>
+  </div>
+  <div id="wrap">
+    <div id="handle" data-oc-split-handle role="separator" aria-orientation="vertical" tabindex="0"
+         aria-valuemin="30" aria-valuemax="80" aria-valuenow="60" aria-expanded="false"><span id="chev" data-oc-split-chevron>&gt;</span></div>
+  </div>
+  <div id="rest" data-frame="details">rail</div>
+</div>
+</body></html>

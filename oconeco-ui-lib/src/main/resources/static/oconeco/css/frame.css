@@ -84,7 +84,8 @@ html [data-frame="autofocus-mode"] {
   html.oc-frame-focus [data-frame="details"] { display: none !important; }
 
   /* Expand oconeco/split rows whose right rail is hidden in focus mode, and hide the drag handle. */
-  html.oc-frame-focus [data-oc-split]:has(> [data-frame="details"]) > [data-oc-split-handle] {
+  html.oc-frame-focus [data-oc-split]:has(> [data-frame="details"]) > [data-oc-split-handle],
+  html.oc-frame-focus [data-oc-split]:has(> [data-frame="details"]) > [data-oc-split-keep] {
     display: none !important;
   }
   html.oc-frame-focus [data-oc-split]:has(> [data-frame="details"]) > [data-oc-split-start] {

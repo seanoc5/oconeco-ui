@@ -108,7 +108,9 @@
         var top = h;
         while (top.parentElement && top.parentElement !== row) top = top.parentElement;
         if (top !== h && top.parentElement === row) top.setAttribute('data-oc-split-keep', '');
-        if (document.documentElement.classList.contains('oc-frame-focus')) return; // focus mode hides the handle itself; keep the last answer
+        // A handle swapped in on its own comes with the server's aria-expanded; the row's state wins.
+        if (row.hasAttribute('data-oc-split-open')) h.setAttribute('aria-expanded', isOpen(row) ? 'true' : 'false');
+        if (document.documentElement.classList.contains('oc-frame-focus')) return; // frame.css hides the handle (and its wrapper) in focus mode; keep the last answer and recompute on leaving
         var shown = h.getClientRects().length > 0;
         if (shown) row.removeAttribute('data-oc-split-stacked');
         else row.setAttribute('data-oc-split-stacked', '');
@@ -321,9 +323,25 @@
             if (expanded === 'true' || expanded === 'false') row.setAttribute('data-oc-split-open', expanded);
         });
     }
-    function init(root) { syncOpenFromHandles(root); refreshAll(root); }
+    function init(root) {
+        syncOpenFromHandles(root);
+        refreshAll(root);
+        // A swap may bring in only the handle's wrapper (or anything inside a row): the enclosing row
+        // must still be refreshed, or the new wrapper never gets data-oc-split-keep.
+        var enclosing = root && root.closest ? root.closest('[data-oc-split]') : null;
+        if (enclosing && enclosing !== root) { syncOpenFromHandles(enclosing); refreshRow(enclosing); }
+    }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { init(document); });
     else init(document);
+    // Resizes during focus mode are not measured (the handle is hidden); measure again on leaving it.
+    if (window.MutationObserver) {
+        var wasFocus = document.documentElement.classList.contains('oc-frame-focus');
+        new MutationObserver(function () {
+            var now = document.documentElement.classList.contains('oc-frame-focus');
+            if (wasFocus && !now) refreshAll(document);
+            wasFocus = now;
+        }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    }
     document.addEventListener('htmx:load', function (event) { init(event.target); });
 
     document.addEventListener('pointerdown', delegate(onPointerdown));
