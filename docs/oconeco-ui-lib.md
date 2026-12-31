@@ -558,6 +558,16 @@ with no saved choice picks `night` or its default in step 2.
 Adding or changing a theme: edit `themes.css` and `OconEcoThemes` together. `ThemesCssContrastTest`
 fails if the two disagree, a token is missing, or any text/background pair is under 4.5:1.
 
+## Table row classes: `table-rows.css` (oconeco-ui#411)
+
+`oconeco/table` puts named classes on its rows instead of repeating utility lists: `oc-row` (`<tr>`: hover and selected tint, accent edge, focus ring), `oc-cell` (`<td>` padding, font size, line height), `oc-row-clip` (the one-line clip box), `oc-row-snippet`, `oc-row-chevron`. A 48-row, 4-column table went from 615,314 to 315,781 bytes. The rules are in `static/oconeco/css/table-rows.css`, plain CSS with no Tailwind build step.
+
+- **Every app that renders `oconeco/table` must link it once in its layout, after `themes.css`:** `<link rel="stylesheet" th:href="@{/oconeco/css/table-rows.css}">`. Without it rows lose padding, tints, the one-line clip and the chevron.
+- No `app.css` rebuild is needed for these classes. A rebuild only drops the old utilities that nothing emits any more.
+- The CSS is deliberately not in a cascade layer: the old utilities beat an app's element rules like `td { ... }`, and so does this file.
+- Page knobs stay CSS variables: `--cell-py`, `--row-h`, `--table-fs`, `--oc-row-max`.
+- Template comments inside the table fragments use `<!--/* ... */-->` so Thymeleaf drops them from the response.
+
 ## In-place table (issue #8)
 
 `TableModelBuilder.inPlace()` makes sort and pager links swap `#<tableId>-wrap` via htmx (with

@@ -37,9 +37,9 @@
 
     <div th:replace="~{:: pager(${table}, 'top')}"></div>
 
-    <!-- Compact/full number toggle (issue #1301): number-toggle.js (loaded globally) sets this
+    <!--/* Compact/full number toggle (issue #1301): number-toggle.js (loaded globally) sets this
          button's label and flips the wrapper's data-number-mode attribute above, which the
-         .cell-number-compact/.cell-number-full CSS rules key off of. -->
+         .cell-number-compact/.cell-number-full CSS rules key off of. */-->
     <div th:if="${table.numberToggle}" class="flex justify-end px-1 pb-1">
         <button type="button" data-number-toggle-btn class="text-xs text-ink-muted hover:text-ink underline">Show full numbers</button>
     </div>
@@ -70,16 +70,16 @@
         <button type="button" data-bulk-clear th:attr="data-bulk-table=${table.tableId}" class="btn-quiet ml-auto">Clear</button>
     </div>
 
-    <!-- border-line-strong (issue #1205): this wrapper had no border at all before, relying on
-         shadow alone to separate the table from the page background. -->
-    <!-- Bounded sub-table panel (issue #1497, UI policy section 5's "Sub-tables"): overflow-y-auto
+    <!--/* border-line-strong (issue #1205): this wrapper had no border at all before, relying on
+         shadow alone to separate the table from the page background. */-->
+    <!--/* Bounded sub-table panel (issue #1497, UI policy section 5's "Sub-tables"): overflow-y-auto
          plus an inline max-height (not a Tailwind arbitrary-value class, since boundedHeightRem is
          a runtime value the CSS build's class scanner would never see) lets the panel scroll
-         internally with a sticky header, instead of growing the whole detail page. -->
-    <!-- Fill (oconeco-ui#181): inside an oconeco/panel body this is the part that takes the height the
+         internally with a sticky header, instead of growing the whole detail page. */-->
+    <!--/* Fill (oconeco-ui#181): inside an oconeco/panel body this is the part that takes the height the
          panel's size leaves (the root above is data-fill, the body a flex column) and scrolls within
          it; the header row below stays sticky and the pagers (shrink-0) stay in view. Outside a panel
-         the root is a plain block and flex-1 / min-h-0 do nothing. -->
+         the root is a plain block and flex-1 / min-h-0 do nothing. */-->
     <div class="bg-surface border border-line-strong rounded-lg shadow overflow-x-auto overflow-y-auto flex-1 min-h-0" data-oc-scroll
          th:style="${table.boundedHeightRem == null} ? null : |max-height:${table.boundedHeightRem}rem;|">
         <div th:if="${table.error == null and not #lists.isEmpty(table.rows)}">
@@ -87,16 +87,16 @@
                    th:classappend="${table.oneLineRows} ? (${table.hasPopout} ? 'w-full [&>tbody>tr:not([data-detail])>td:nth-last-child(2)]:whitespace-nowrap [&>tbody>tr:not([data-detail])>td:last-child]:whitespace-nowrap' : 'w-full [&>tbody>tr:not([data-detail])>td:last-child]:whitespace-nowrap') : (${table.primaryColumnWidthPercent == null} ? '' : 'w-full')"
                    th:attr="data-table-expand=${table.expandMode},data-details-panel-target=${table.detailsPanelTarget},data-table-expand-lazy=${table.lazyDetail} ? 'true' : null,data-bulk-select=${table.selectable} ? 'kit' : null,data-one-line=${table.oneLineRows} ? 'true' : null,data-wrap-rows-reason=${table.wrapRowsReason},data-table-tree=${table.tree} ? 'true' : null,role=${table.tree} ? 'treegrid' : null"
                    th:style="${table.oneLineRows} ? 'width:100%;' : (${table.primaryColumnWidthPercent == null} ? null : 'table-layout:fixed;')">
-                <!-- One-line rows (UI policy §5) use auto layout: the primary column takes what is left
+                <!--/* One-line rows (UI policy §5) use auto layout: the primary column takes what is left
                      (oneLinePrimaryWidthPercent on its <th>), a column with widthRem (also its
                      min-width) or widthPercent gets that width, and an unsized column fits its content
                      up to its maxWidthRem, else 16rem. Cells of sized columns carry max-width:0 so their one-line content
                      can't widen them (fixed layout would instead split unsized columns evenly with the
                      primary one). The actions cell (the app's own <td>, so it can't carry a class from here) doesn't wrap: it is the last
                      cell, or the one before the pop-out cell when the table has one; the pop-out cell never wraps either.
-                     Detail rows (data-detail) are skipped so their single <td colspan> wraps inside the card. -->
-                <!-- text-label/font-semibold (issue #1205): matches ui/mini-table's own header
-                     styling, promoted here so every index page's column headers use it too. -->
+                     Detail rows (data-detail) are skipped so their single <td colspan> wraps inside the card. */-->
+                <!--/* text-label/font-semibold (issue #1205): matches ui/mini-table's own header
+                     styling, promoted here so every index page's column headers use it too. */-->
                 <thead class="bg-surface-2 sticky top-0 z-10">
                 <tr>
                     <th th:if="${table.selectable}" class="px-2 py-1 w-8">
@@ -135,10 +135,10 @@
                         <span th:if="${col.sortHref == null}" th:text="${col.label}"
                               th:attr="tabindex=${hasColHelp} ? '0' : null,data-hover-card-trigger=${hasColHelp} ? ${table.tableId + '-colhelp-' + col.key} : null"
                               th:classappend="${hasColHelp} ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent' : ''">Column</span>
-                        <!-- Header help (issue #176, formatted HTML issue #305, policy: hover cards, never title=):
+                        <!--/* Header help (issue #176, formatted HTML issue #305, policy: hover cards, never title=):
                              the column's `helpHtml` or `title` as a hover card. The trigger sits on the focusable
                              element (the sort link, or a tabindex=0 label span when not sortable) so hover AND
-                             focus + 'i' open it; the <th> itself never takes focus. -->
+                             focus + 'i' open it; the <th> itself never takes focus. */-->
                         <div th:if="${hasColHelp}" th:id="${table.tableId + '-colhelp-' + col.key}" data-column-help
                              th:class="${col.helpHtml != null} ? 'hidden fixed z-50 max-w-sm rounded-md border border-line-strong bg-surface px-3 py-2 text-xs font-normal normal-case text-ink shadow-lg whitespace-normal break-words' : 'hidden fixed z-50 max-w-xs rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs font-normal normal-case text-ink shadow-lg whitespace-normal break-words'"
                              popover="auto"
@@ -155,10 +155,10 @@
                 </tr>
                 </thead>
                 <tbody class="bg-surface divide-y divide-hairline">
-                <!-- th:each and a parameterized th:replace must NOT share one tag here: on this
+                <!--/* th:each and a parameterized th:replace must NOT share one tag here: on this
                      engine version that silently leaves the called fragment's own parameters
                      (table, row, oob below) unbound (null), throwing deep inside row() instead
-                     of at the call site. Splitting onto a nested th:block avoids it. -->
+                     of at the call site. Splitting onto a nested th:block avoids it. */-->
                 <th:block th:each="tableRow : ${table.rows}">
                     <th:block th:replace="~{oconeco/table :: row(${table}, ${tableRow}, false)}"></th:block>
                 </th:block>
@@ -176,9 +176,9 @@
         </div>
     </div>
 
-    <!-- One-line rows (UI policy §5): the one shared hover card for cut-off cells. hover-card.js
+    <!--/* One-line rows (UI policy §5): the one shared hover card for cut-off cells. hover-card.js
          fills it with the hovered cell's fuller text, but only when that cell is really cut off.
-         Outside the scroll box, so its overflow never clips the card. -->
+         Outside the scroll box, so its overflow never clips the card. */-->
     <div th:if="${table.oneLineRows}" th:id="${table.tableId + '-clip-card'}" data-hover-card-clip-card
          class="hidden fixed z-50 max-w-md rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs text-ink shadow-lg whitespace-normal break-words"
          popover="auto" role="tooltip"></div>
@@ -217,7 +217,7 @@
  needed the outer row's poll to carry it along. `row()` below still composes this with the detail
  `<tr>` for the normal full-table render.
 -->
-<tr th:fragment="dataRow(table, row)" class="[&:not([data-selected=true]):hover]:bg-row-hover [&[data-selected=true]]:bg-row-selected focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent [&[data-selected=true]]:shadow-[inset_4px_0_0_0_var(--accent)] [&[data-expanded=true]:not([data-selected=true])]:bg-row-hover" tabindex="-1" data-expanded="false"
+<tr th:fragment="dataRow(table, row)" class="oc-row" tabindex="-1" data-expanded="false"
     th:with="tree=${table.tree ? table.treeStates.get(row.id) : null}"
     th:id="${table.tableId + '-row-' + row.id}"
     th:classappend="${(row.rowCssClass != null ? row.rowCssClass : '') + (tree != null and tree.hidden ? ' hidden' : '')}"
@@ -233,9 +233,9 @@
                th:name="${table.selectionParamName}" th:value="${row.id}"
                class="rounded border-line-strong text-accent focus:ring-accent" aria-label="Select row"/>
     </td>
-    <td class="px-3 py-[var(--cell-py,4px)] text-[length:var(--table-fs,max(14px,var(--text-sm,14px)))] leading-[var(--text-sm--line-height,1.4286)]" th:classappend="${table.oneLineRows} ? 'overflow-hidden' : ''"
+    <td class="oc-cell" th:classappend="${table.oneLineRows} ? 'overflow-hidden' : ''"
         th:style="${table.oneLineRows} ? 'max-width:0;' : null">
-        <!-- One-line rows: the label line and the snippet line are each one clip box (truncate, and
+        <!--/* One-line rows: the label line and the snippet line are each one clip box (truncate, and
              max-height one line so a <br/> or stacked <div>s in app markup can't add lines; the
              rest shows in the hover card). leading-[var(--row-h,28px)] -my-[var(--cell-py,4px)] borrows the cell's vertical padding
              into 1lh (--row-h) so bordered inline badges/chips (.badge, .ui-badge, .type-chip) fit
@@ -245,17 +245,17 @@
              leading-[var(--row-h,28px)] so explicit text-sm/text-xs utilities on a first block cannot shrink it below
              1lh and expose line 2. th:remove="tag" drops the wrapper in wrapRows rendering.
              An expanded row (data-expanded="true", table-expand.js) lifts the clip and restores
-             leading-5 my-0. -->
-        <!-- Leading glyph = the expand button, label = a link (the pop-out icon, last column, is the other; UI policy §5, issues #107, #195): the
+             leading-5 my-0. */-->
+        <!--/* Leading glyph = the expand button, label = a link (the pop-out icon, last column, is the other; UI policy §5, issues #107, #195): the
              glyph toggles the row open (table-expand.js; in a details-panel table it loads the panel),
              the label is a real <a> to the detail page (Ctrl/middle-click opens a new tab). A table the
              lib does not expand (expandMode null) shows the glyph as plain decoration. Outside the clip
              box, so it is never cut off. There is no separate chevron column: the open state is
-             aria-expanded on this button plus the row's data-expanded cue. -->
+             aria-expanded on this button plus the row's data-expanded cue. */-->
         <div th:remove="${table.oneLineRows} ? none : tag" class="flex items-center gap-1.5 min-w-0">
-        <!-- Tree mode: ~1rem of indent per level, then the toggle (parents) or a spacer of the same
+        <!--/* Tree mode: ~1rem of indent per level, then the toggle (parents) or a spacer of the same
              width (leaves), so every label lines up. The toggle is a button, so a click on it never
-             also expands the row (table-expand.js); it is out of the tab order, as ←/→ drive it. -->
+             also expands the row (table-expand.js); it is out of the tab order, as ←/→ drive it. */-->
         <th:block th:if="${tree != null}">
             <span aria-hidden="true" class="inline-block shrink-0" th:style="|width:${row.depth}rem;|" data-tree-indent></span>
             <button th:if="${tree.parent}" type="button" data-tree-toggle tabindex="-1"
@@ -266,20 +266,20 @@
         <button th:if="${table.expandMode != null}" type="button" data-table-expand-toggle
                 class="inline-flex shrink-0 align-middle p-0.5 rounded text-ink-muted hover:text-accent focus-visible:text-accent"
                 th:attr="data-expand-cue=${row.entityIcon == null and table.entityIcon == null} ? 'true' : null,aria-label=${'Details: ' + row.primaryLabel},aria-expanded=${table.expandMode != 'panel'} ? 'false' : null,aria-controls=${table.expandMode == 'kit' and table.detailRowFragment != null} ? ${table.tableId + '-detail-row-' + row.id} : null">
-            <!-- Expand cue (issue #178): a small muted chevron, ~60% opacity until the row is hovered or
+            <!--/* Expand cue (issue #178): a small muted chevron, ~60% opacity until the row is hovered or
                  selected, rotating a quarter turn when the row is open. Never the diagonal arrow. A row
-                 or table that sets its own entity icon keeps that icon here instead. -->
+                 or table that sets its own entity icon keeps that icon here instead. */-->
             <span th:if="${row.entityIcon == null and table.entityIcon == null}" aria-hidden="true" data-expand-chevron
-                  class="inline-block w-4 text-center leading-none opacity-60 transition-transform [tr:hover_&]:opacity-100 [tr[data-selected=true]_&]:opacity-100 [tr[data-expanded=true]_&]:rotate-90 [tr[data-expanded=true]_&]:opacity-100">▸</span>
+                  class="oc-row-chevron">▸</span>
             <th:block th:unless="${row.entityIcon == null and table.entityIcon == null}"><svg th:replace="~{oconeco/entity-icons :: icon(${row.entityIcon} ?: ${table.entityIcon})}"></svg></th:block>
         </button>
-        <!-- No expand mode: the glyph is only the table's own entity icon, never the generic `expand`
-             (a control look-alike that does nothing; issue #176). No icon set, no glyph. -->
+        <!--/* No expand mode: the glyph is only the table's own entity icon, never the generic `expand`
+             (a control look-alike that does nothing; issue #176). No icon set, no glyph. */-->
         <span th:if="${table.expandMode == null and row.primaryHref != null and (row.entityIcon != null or table.entityIcon != null)}" aria-hidden="true"
               class="inline-flex shrink-0 align-middle p-0.5 text-ink-muted">
             <svg th:replace="~{oconeco/entity-icons :: icon(${row.entityIcon} ?: ${table.entityIcon})}"></svg>
         </span>
-        <div th:remove="${table.oneLineRows} ? none : tag" class="truncate min-w-0 flex-1 leading-[var(--row-h,28px)] -my-[var(--cell-py,4px)] max-h-[1lh] [&_*]:min-w-0 [tr[data-expanded=true]_&]:whitespace-normal [tr[data-expanded=true]_&]:max-h-[var(--oc-row-max,50vh)] [tr[data-expanded=true]_&]:overflow-y-auto [tr[data-expanded=true]_&]:leading-5 [tr[data-expanded=true]_&]:my-0 [tr:not([data-expanded=true])_&_:is(div,p,ul,ol,li,dl,dt,dd,pre,blockquote,.block,.flex-col>*):not(.badge):not(.ui-badge):not(.type-chip):not([popover]):not([popover]_*)]:leading-[var(--row-h,28px)]" data-hover-card-clip
+        <div th:remove="${table.oneLineRows} ? none : tag" class="oc-row-clip flex-1" data-hover-card-clip
              th:attr="data-hover-card-trigger=${table.tableId + '-clip-card'}">
         <span class="font-medium [tr[data-selected=true]_&]:font-semibold text-ink" data-row-label
               th:attr="data-hover-card-trigger=${row.primaryHoverCardMeta == null ? null : ('hover-card-' + row.primaryHoverCardMeta.id)}">
@@ -289,11 +289,11 @@
                 <span th:unless="${row.primaryLabelHtml != null}" th:text="${row.primaryLabel}">Label</span>
             </a>
         </span>
-        <!-- th:if and th:replace on the same tag don't compose here: fragment
+        <!--/* th:if and th:replace on the same tag don't compose here: fragment
              inclusion resolves (and renders) before th:if's condition is applied,
              so a null meta would still reach hover-card.html's own `meta.id` and
              throw. Splitting onto two tags makes the outer th:if gate the whole
-             subtree, same as any other conditional block. -->
+             subtree, same as any other conditional block. */-->
         <th:block th:if="${row.primaryHoverCardMeta != null}">
             <div th:replace="~{oconeco/hover-card :: card(${row.primaryHoverCardMeta})}"></div>
         </th:block>
@@ -303,16 +303,16 @@
         </div>
         <div th:if="${row.primarySnippetHtml != null}"
              class="mt-0.5 text-xs text-ink-muted max-w-xl [&_mark]:bg-warn-soft [&_mark]:text-ink [&_mark]:px-0.5"
-             th:classappend="${table.oneLineRows} ? 'truncate min-w-0 max-h-[1lh] [tr[data-expanded=true]_&]:whitespace-normal [tr[data-expanded=true]_&]:max-h-[var(--oc-row-max,50vh)] [tr[data-expanded=true]_&]:overflow-y-auto' : ''"
+             th:classappend="${table.oneLineRows} ? 'oc-row-snippet' : ''"
              th:attr="data-hover-card-clip=${table.oneLineRows} ? 'true' : null,data-hover-card-trigger=${table.oneLineRows} ? ${table.tableId + '-clip-card'} : null"
              th:utext="${row.primarySnippetHtml}"></div>
     </td>
     <td th:each="col : ${table.columns}"
-        th:class="'px-3 py-[var(--cell-py,4px)] text-[length:var(--table-fs,max(14px,var(--text-sm,14px)))] leading-[var(--text-sm--line-height,1.4286)] text-ink ' + (${col.align.name() == 'RIGHT'} ? 'text-right tabular-nums' : '')"
+        th:class="'oc-cell text-ink ' + (${col.align.name() == 'RIGHT'} ? 'text-right tabular-nums' : '')"
         th:classappend="${table.oneLineRows} ? 'overflow-hidden' : ''"
         th:style="${table.oneLineRows} ? (${col.widthPercent != null or col.widthRem != null} ? 'max-width:0;' : null) : (${col.maxWidthRem == null} ? null : |max-width:${col.maxWidthRem}rem;overflow-wrap:anywhere;|)"
         th:with="cell=${row.cells.get(col.key)}">
-        <div th:remove="${table.oneLineRows} ? none : tag" class="truncate min-w-0 leading-[var(--row-h,28px)] -my-[var(--cell-py,4px)] max-h-[1lh] [&_*]:min-w-0 [tr[data-expanded=true]_&]:whitespace-normal [tr[data-expanded=true]_&]:max-h-[var(--oc-row-max,50vh)] [tr[data-expanded=true]_&]:overflow-y-auto [tr[data-expanded=true]_&]:leading-5 [tr[data-expanded=true]_&]:my-0 [tr:not([data-expanded=true])_&_:is(div,p,ul,ol,li,dl,dt,dd,pre,blockquote,.block,.flex-col>*):not(.badge):not(.ui-badge):not(.type-chip):not([popover]):not([popover]_*)]:leading-[var(--row-h,28px)]" data-hover-card-clip
+        <div th:remove="${table.oneLineRows} ? none : tag" class="oc-row-clip" data-hover-card-clip
              th:classappend="${col.widthPercent == null and col.widthRem == null and col.maxWidthRem == null} ? 'max-w-64' : ''"
              th:style="${table.oneLineRows and col.widthPercent == null and col.widthRem == null and col.maxWidthRem != null} ? |max-width:${col.maxWidthRem}rem;| : null"
              th:attr="data-hover-card-trigger=${table.tableId + '-clip-card'}">
@@ -327,9 +327,9 @@
         </div>
     </td>
     <th:block th:if="${table.actionsFragment != null}">
-        <td class="px-3 py-[var(--cell-py,4px)] text-[length:var(--table-fs,max(14px,var(--text-sm,14px)))] leading-[var(--text-sm--line-height,1.4286)]" th:replace="~{__${table.actionsFragment}__(row=${row.raw})}"></td>
+        <td class="oc-cell" th:replace="~{__${table.actionsFragment}__(row=${row.raw})}"></td>
     </th:block>
-    <td th:if="${table.hasPopout}" class="px-1 py-[var(--cell-py,4px)] text-[length:var(--table-fs,max(14px,var(--text-sm,14px)))] leading-[var(--text-sm--line-height,1.4286)] text-center whitespace-nowrap" data-cell="popout" style="width:2rem;">
+    <td th:if="${table.hasPopout}" class="oc-cell oc-cell-popout text-center whitespace-nowrap" data-cell="popout" style="width:2rem;">
         <!--/* th:if and th:replace on one tag don't compose (see the hover-card note above): split. */-->
         <th:block th:if="${row.primaryHref != null}">
             <span th:replace="~{oconeco/popout :: link(${row.primaryHref}, ${row.primaryLabel}, ${table.tableId + '-popout-' + row.id})}"></span>
@@ -385,8 +385,8 @@
                 <span> of </span>
                 <span class="font-medium" th:text="${table.page.totalElements}">100</span>
             </span>
-            <!-- One page: no controls, so the plain "Page 1 of 1" stays here. More pages: the page number
-                 lives in the editable box beside Previous/Next (issue #193), not repeated here. -->
+            <!--/* One page: no controls, so the plain "Page 1 of 1" stays here. More pages: the page number
+                 lives in the editable box beside Previous/Next (issue #193), not repeated here. */-->
             <th:block th:if="${table.page.totalPages <= 1}">
                 <span th:class="'mx-2 text-ink-muted ' + ${countCls}">|</span>
                 <span th:class="${pageCls}">
@@ -399,9 +399,9 @@
         </th:block>
     </div>
     <div class="flex items-center gap-3">
-        <!-- Rows per page (issue #193): bottom bar only, from `sm` up, and only when there is more than the
+        <!--/* Rows per page (issue #193): bottom bar only, from `sm` up, and only when there is more than the
              smallest size to show. Saves the same view pref as the Save button (view-prefs-toolbar.js);
-             the Table settings menu keeps its own Rows per page section. -->
+             the Table settings menu keeps its own Rows per page section. */-->
         <label th:if="${position == 'bottom' and table.page.totalElements > 0 and not #lists.isEmpty(table.pageSizeOptions) and table.page.totalElements > table.pageSizeOptions[0]}"
                class="hidden sm:flex items-center gap-1.5 text-ink-muted">
             <span>Rows</span>
@@ -425,7 +425,7 @@
             <a th:if="${table.page.nextHref != null}" th:href="${table.page.nextHref}" th:attr="hx-get=${table.inPlace} ? ${table.page.nextHref} : null,hx-target=${table.inPlace} ? ${table.swapTarget} : null,hx-swap=${table.inPlace} ? 'outerHTML' : null,hx-push-url=${table.inPlace} ? 'true' : null,hx-indicator=${table.inPlace} ? ${table.loadingSelector} : null,data-hover-card-trigger=${pagerId + '-next-card'}" data-pager="next"
                class="px-3 py-1.5 text-sm border border-line-strong rounded-md bg-surface text-ink hover:bg-surface-2">Next</a>
             <span th:if="${table.page.nextHref == null}" class="px-3 py-1.5 text-sm border border-line-strong rounded-md bg-surface-2 text-ink-muted">Next</span>
-            <!-- Hover cards (never title=) carrying the live key hint; keymap.js fills the <kbd>. -->
+            <!--/* Hover cards (never title=) carrying the live key hint; keymap.js fills the <kbd>. */-->
             <div th:if="${table.page.prevHref != null}" th:id="${pagerId + '-prev-card'}" popover="auto" role="tooltip"
                  class="hidden fixed z-50 rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs text-ink shadow-lg">Previous page <kbd class="btn-kbd-hint" data-keymap-hint="table-pager.prev">[</kbd></div>
             <div th:if="${table.page.nextHref != null}" th:id="${pagerId + '-next-card'}" popover="auto" role="tooltip"

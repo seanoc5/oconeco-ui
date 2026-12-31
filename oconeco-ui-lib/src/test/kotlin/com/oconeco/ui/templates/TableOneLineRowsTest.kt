@@ -125,6 +125,29 @@ class TableOneLineRowsTest {
     }
 
     @Test
+    fun `rows, cells, chevron and clip boxes carry named classes, not repeated utility lists (#411)`() {
+        val rows = (1..48).map { i ->
+            TableRow(id = i.toLong(), primaryHref = "/posts/$i", primaryLabel = "Post $i", primarySnippetHtml = "a <mark>match</mark>",
+                cells = mapOf("linked" to Cell.text("x"), "created" to Cell.text("2026-11-16"), "notes" to Cell.text("n")))
+        }
+        val table = TableModelBuilder("posts", "/posts")
+            .primaryColumn("Title")
+            .column("linked", "Linked to", widthPercent = 25)
+            .column("created", "Created", widthRem = 7)
+            .column("notes", "Notes", maxWidthRem = 20)
+            .rows(rows)
+            .page(0, 48, 48, 1, 48)
+            .build()
+        val html = engine.process("oconeco/table", setOf("table(table)"), Context().apply { setVariable("table", table) })
+        // 48 rows x 4 columns rendered 615,314 bytes with the utility lists, 315,781 with named classes and no per-row comments.
+        assertTrue(html.toByteArray().size < 340_000, "48-row table is ${html.toByteArray().size} bytes")
+        assertEquals(48, Regex("<tr[^>]*class=\"oc-row\"").findAll(html).count(), html)
+        assertFalse(html.contains("text-[length:var(--table-fs"), "cell font utilities are repeated per cell")
+        assertFalse(html.contains("-my-[var(--cell-py"), "clip utilities are repeated per cell")
+        assertFalse(html.contains("[tr[data-expanded=true]_&amp;]"), "chevron or clip variants are repeated per row")
+    }
+
+    @Test
     fun `one-line clip boxes borrow cell vertical padding into 1lh so inline badges and record-kind chips keep their borders`() {
         val table = TableModelBuilder("corpora", "/corpora")
             .primaryColumn("Title")
@@ -143,11 +166,11 @@ class TableOneLineRowsTest {
             .page(0, 20, 1, 1, 1)
             .build()
         val html = engine.process("oconeco/table", setOf("table(table)"), Context().apply { setVariable("table", table) })
-        // primary label/badge clip box + two data-column clip boxes all carry leading-[var(--row-h,28px)] -my-[var(--cell-py,4px)] max-h-[1lh],
-        // enforce leading-[var(--row-h,28px)] on collapsed descendant blocks, and restore leading-5 my-0 when expanded
+        // primary label/badge clip box + two data-column clip boxes all carry the named class oc-row-clip (css/table-rows.css),
+        // the clip rules (collapsed-descendant line height, expanded restore) live in table-rows.css and are checked by table-one-line.spec.js
         assertEquals(
             3,
-            Regex("class=\"truncate min-w-0 (?:flex-1 )?leading-\\[var\\(--row-h,28px\\)\\] -my-\\[var\\(--cell-py,4px\\)\\] max-h-\\[1lh\\] \\[!*&_\\*\\]:min-w-0 \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:whitespace-normal \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:max-h-\\[var\\(--oc-row-max,50vh\\)\\] \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:overflow-y-auto \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:leading-5 \\[tr\\[data-expanded=true\\]_(?:&|&amp;)\\]:my-0 \\[tr:not\\(\\[data-expanded=true\\]\\)_(?:&|&amp;)_:is\\(div,p,ul,ol,li,dl,dt,dd,pre,blockquote,\\.block,\\.flex-col(?:>|&gt;)\\*\\):not\\(\\.badge\\):not\\(\\.ui-badge\\):not\\(\\.type-chip\\):not\\(\\[popover\\]\\):not\\(\\[popover\\]_\\*\\)\\]:leading-\\[var\\(--row-h,28px\\)\\]\"")
+            Regex("class=\"oc-row-clip(?: flex-1)?\"")
                 .findAll(html).count(),
             html
         )
@@ -172,7 +195,6 @@ class TableOneLineRowsTest {
             .build()
         val html = engine.process("oconeco/table", setOf("table(table)"), Context().apply { setVariable("table", table) })
         assertContains(html, "<div class=\"text-sm font-medium\">Line one</div><div class=\"text-xs text-ink-muted\">Line two</div>")
-        assertContains(html, ":leading-[var(--row-h,28px)]")
-        assertContains(html, "max-w-64")
+        assertContains(html, "class=\"oc-row-clip max-w-64\"")
     }
 }

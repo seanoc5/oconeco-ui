@@ -248,7 +248,7 @@ class TableTreeTest {
         assertContains(html, "data-hover-card-trigger=\"forums-colhelp-docs\"")
         assertContains(html, "id=\"forums-colhelp-docs\"")
         assertContains(html, "Documents in this forum")
-        assertContains(html, "hover]:bg-row-hover")
+        assertContains(html, "class=\"oc-row\"")
         assertFalse(html.contains("hover:bg-accent/10"), "row hover now uses the --row-hover token")
         assertFalse(html.contains("&mdash;") || html.contains("—"), "empty cells render blank (issue #305, UI-TBL-10)")
         assertFalse(html.contains("cell-empty"), "empty cells render blank without muted dash (issue #305)")

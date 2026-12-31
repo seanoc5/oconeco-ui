@@ -1,0 +1,60 @@
+/*
+ * table-rows.css: the named classes the shared table (templates/oconeco/table.html) puts on every
+ * row, cell, chevron and one-line clip box (oconeco-ui#411). They replace utility lists of up to
+ * ~400 characters that were repeated per cell, which made a 48-row page about 130 KB bigger.
+ * Look and behaviour are the same as the old lists; each rule below is one utility, spelled out.
+ *
+ * LOAD IT: every app that renders `oconeco/table` must link this file once in its layout, after
+ * themes.css:  <link rel="stylesheet" th:href="@{/oconeco/css/table-rows.css}">
+ * Without it the rows lose padding, hover/selected tint, the one-line clip and the chevron.
+ * It is plain CSS (no Tailwind build step, no app.css rebuild) and needs only the theme tokens
+ * --row-hover, --row-selected and --accent from themes.css. Not in a cascade layer on purpose: the
+ * old utilities beat an app's element rules (td { ... }), and so does this.
+ * Per-page knobs stay CSS variables the page may set: --cell-py, --row-h, --table-fs, --oc-row-max.
+ */
+
+/* <tr>: hover tint, selected tint + 4px accent edge, keyboard focus ring */
+.oc-row:not([data-selected=true]):hover { background-color: var(--row-hover); }
+.oc-row[data-selected=true] { background-color: var(--row-selected); box-shadow: inset 4px 0 0 0 var(--accent); }
+.oc-row[data-expanded=true]:not([data-selected=true]) { background-color: var(--row-hover); }
+.oc-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* <td>: padding, font size and line height shared by every body cell */
+.oc-cell {
+  padding: var(--cell-py, 4px) 0.75rem;
+  font-size: var(--table-fs, max(14px, var(--text-sm, 14px)));
+  line-height: var(--text-sm--line-height, 1.4286);
+}
+.oc-cell-popout { padding-left: 0.25rem; padding-right: 0.25rem; }
+
+/* one-line clip box: one row-height line, rest of the text in the hover card; the open row shows it all */
+.oc-row-clip {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  min-width: 0;
+  line-height: var(--row-h, 28px);
+  margin-top: calc(var(--cell-py, 4px) * -1); margin-bottom: calc(var(--cell-py, 4px) * -1);
+  max-height: 1lh;
+}
+.oc-row-clip * { min-width: 0; }
+tr[data-expanded=true] .oc-row-clip {
+  white-space: normal; max-height: var(--oc-row-max, 50vh); overflow-y: auto;
+  line-height: 1.25rem; margin-top: 0; margin-bottom: 0;
+}
+tr:not([data-expanded=true]) .oc-row-clip :is(div,p,ul,ol,li,dl,dt,dd,pre,blockquote,.block,.flex-col>*):not(.badge):not(.ui-badge):not(.type-chip):not([popover]):not([popover] *) {
+  line-height: var(--row-h, 28px);
+}
+
+/* the snippet line under the label (same clip, without the line-height trick) */
+.oc-row-snippet {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  min-width: 0; max-height: 1lh;
+}
+tr[data-expanded=true] .oc-row-snippet { white-space: normal; max-height: var(--oc-row-max, 50vh); overflow-y: auto; }
+
+/* the ▸ chevron: dim, bright on hover/selected, quarter turn when open */
+.oc-row-chevron {
+  display: inline-block; width: 1rem; text-align: center; line-height: 1; opacity: 0.6;
+  transition: transform 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+tr:hover .oc-row-chevron, tr[data-selected=true] .oc-row-chevron { opacity: 1; }
+tr[data-expanded=true] .oc-row-chevron { transform: rotate(90deg); opacity: 1; }
