@@ -106,3 +106,106 @@ test('a splitter swapped in by htmx works too', async ({ page }, testInfo) => {
     { url: '/me/panel-prefs', method: 'PUT', body: { panelId: 'cols2', widthPct: 80 } },
   ]);
 });
+
+// ---- collapsing the right rail (oconeco-ui#338) ---------------------------------------------
+
+const isOpen = (page) => page.locator('#row').getAttribute('data-oc-split-open');
+
+for (const width of [1440, 1280]) {
+  test(`at ${width}px the toggle collapses and restores the rail, saves open, and the main column fills the row`, async ({ page }, testInfo) => {
+    const s = await setup(page, testInfo, width);
+    const toggleBefore = await page.locator('#toggle').boundingBox();
+    await page.click('#toggle');
+    expect(await isOpen(page)).toBe('false');
+    await expect(page.locator('#rest')).toBeHidden();
+    expect(await startWidth(page)).toBeCloseTo(990, 0); // 1000px row minus the 10px handle
+    await expect(page.locator('#toggle')).toHaveAttribute('aria-expanded', 'false');
+    // Stationary: the same box open or closed.
+    expect(await page.locator('#toggle').boundingBox()).toEqual(toggleBefore);
+    await page.click('#toggle');
+    expect(await isOpen(page)).toBe('true');
+    expect(await startWidth(page)).toBe(600); // width survives the round trip
+    expect(await s.saves()).toEqual([
+      { url: '/me/panel-prefs', method: 'PUT', body: { panelId: 'cols', open: false } },
+      { url: '/me/panel-prefs', method: 'PUT', body: { panelId: 'cols', open: true } },
+    ]);
+  });
+}
+
+test('Alt+Backslash toggles the rail, but not while typing', async ({ page }, testInfo) => {
+  const s = await setup(page, testInfo);
+  await page.keyboard.press('Alt+Backslash');
+  expect(await isOpen(page)).toBe('false');
+  await page.keyboard.press('Alt+Backslash');
+  expect(await isOpen(page)).toBe('true');
+  await page.focus('#typing');
+  await page.keyboard.press('Alt+Backslash');
+  expect(await isOpen(page)).toBe('true');
+  expect((await s.saves()).map((x) => x.body.open)).toEqual([false, true]);
+});
+
+test('Enter on the focused separator collapses and restores; arrows do nothing while collapsed', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.focus('#handle');
+  await page.keyboard.press('Enter');
+  expect(await isOpen(page)).toBe('false');
+  await expect(page.locator('#handle')).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('#handle')).toHaveAttribute('aria-valuenow', '60');
+  await page.keyboard.press('Enter');
+  expect(await isOpen(page)).toBe('true');
+});
+
+test('while collapsed a click on the handle restores; open, a plain click does not collapse', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.click('#handle');
+  expect(await isOpen(page)).toBe('true');
+  await page.click('#toggle');
+  expect(await isOpen(page)).toBe('false');
+  await page.click('#handle');
+  expect(await isOpen(page)).toBe('true');
+});
+
+test('a chevron click collapses an open rail', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.click('#chevb'); // second row's chevron: still drives the shared id
+  expect(await isOpen(page)).toBe('false');
+});
+
+test('rows sharing a split id stay in step on width and open state', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.focus('#handle');
+  await page.keyboard.press('End');
+  await expect(page.locator('#handleb')).toHaveAttribute('aria-valuenow', '80');
+  expect(await page.evaluate(() => document.getElementById('startb').getBoundingClientRect().width)).toBe(800);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#restb')).toBeHidden();
+  expect(await page.locator('#rowb').getAttribute('data-oc-split-open')).toBe('false');
+  await page.click('#handleb');
+  await expect(page.locator('#rest')).toBeVisible();
+  expect(await isOpen(page)).toBe('true');
+});
+
+test('every change fires oconeco:layout-change', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.evaluate(() => { window.__layout = []; document.addEventListener('oconeco:layout-change', (e) => window.__layout.push(e.detail)); });
+  await page.click('#toggle');
+  await page.focus('#handle');
+  await page.click('#toggle');
+  await page.focus('#handle');
+  await page.keyboard.press('ArrowRight');
+  const seen = await page.evaluate(() => window.__layout);
+  expect(seen[0]).toMatchObject({ splitId: 'cols', open: false });
+  expect(seen[1]).toMatchObject({ splitId: 'cols', open: true });
+  expect(seen[seen.length - 1]).toMatchObject({ open: true, widthPct: 62 });
+});
+
+test('narrow (stacked) viewport: shortcut and handle do nothing and nothing is saved', async ({ page }, testInfo) => {
+  const s = await setup(page, testInfo, 800);
+  await page.keyboard.press('Alt+Backslash');
+  expect(await isOpen(page)).toBe('true');
+  await page.evaluate(() => document.getElementById('handle').focus());
+  await page.keyboard.press('Enter');
+  expect(await isOpen(page)).toBe('true');
+  expect(await s.saves()).toEqual([]);
+});

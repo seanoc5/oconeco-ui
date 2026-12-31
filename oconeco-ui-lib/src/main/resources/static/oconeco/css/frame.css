@@ -92,6 +92,22 @@ html [data-frame="autofocus-mode"] {
     max-width: 100% !important;
   }
 
+  /* Collapsed right rail (oconeco-ui#338): oconeco/split rows with data-oc-split-open="false" hide
+     everything but the start column and the handle; the start column takes the whole row and the
+     handle stays docked at the right edge as the restore control. Independent of focus mode: this
+     attribute is never touched by it. */
+  [data-oc-split][data-oc-split-open="false"] > :not([data-oc-split-start]):not([data-oc-split-handle]) {
+    display: none !important;
+  }
+  [data-oc-split][data-oc-split-open="false"] > [data-oc-split-start] {
+    flex: 1 1 100% !important;
+    max-width: 100% !important;
+  }
+  [data-oc-split][data-oc-split-open="false"] > [data-oc-split-handle] { cursor: pointer; }
+  [data-oc-split-handle] [data-oc-split-chevron] svg { transition: transform 120ms ease-out; }
+  [data-oc-split][data-oc-split-open="false"] [data-oc-split-chevron] svg { transform: rotate(180deg); }
+  html.oc-frame-focus [data-oc-split-toggle] { display: none !important; }
+
   /* Collapse 2-column CSS Grid layouts whose right helper rail is hidden so main claims full width. */
   html.oc-frame-focus :has(> [data-frame="details"]):not([data-oc-split]) {
     grid-template-columns: minmax(0, 1fr) !important;

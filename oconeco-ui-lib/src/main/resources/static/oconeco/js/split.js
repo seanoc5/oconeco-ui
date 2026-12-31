@@ -8,7 +8,21 @@
  * Large screens only: below 64rem (Tailwind's lg) the handle is hidden by CSS and every input here
  * is ignored.
  *
- * Keys: ArrowLeft/ArrowRight move 2%, Home/End go to the min/max. These listen on the handle
+ * Collapse (oconeco-ui#338): the rail (everything in the row that is not the start column or the
+ * handle) hides when the row has data-oc-split-open="false" (frame.css, lg and up only). Open state
+ * is independent of the left menu and of Focus Mode: focus mode hides the rail by its own CSS and
+ * never touches this attribute or the saved `open`, so leaving focus restores what was there.
+ * Ways to toggle: a [data-oc-split-toggle="<id>"] button (oconeco/split :: toggle), Enter on the
+ * focused separator (WAI-ARIA window splitter), a click on the handle's chevron or, while
+ * collapsed, anywhere on the handle, and Alt+Backslash (keymap id split.rail, typingGuard).
+ * Saved as {panelId: <split id>, open} to the same prefs URL as the width.
+ *
+ * Every row sharing one data-oc-split id stays in step on BOTH width and open state, so an app
+ * with several rows of one table-like layout (CorpusMinder's forum-cols) needs no observer glue.
+ * Each change fires a bubbling `oconeco:layout-change` ({splitId, open, widthPct}) on document so
+ * panel.js and table-expand.js refit.
+ *
+ * Keys: ArrowLeft/ArrowRight move 2%, Home/End go to the min/max, Enter collapses/restores. These listen on the handle
  * element itself, never the document: keymap.js's own header exempts a widget that owns arrow
  * keys scoped to itself, and a focused role="separator" is that (WAI-ARIA window splitter pattern).
  * Nothing here is a page shortcut, so nothing is registered with keymap.js.
@@ -36,12 +50,13 @@
         return headers;
     }
 
-    function save(splitId, pct) {
+    function save(splitId, field) {
+        if (typeof field === 'number') field = { widthPct: field };
         var meta = document.querySelector('meta[name="oconeco-panel-prefs-url"]');
         if (!meta || !meta.content || !splitId) return;
         fetch(meta.content, {
             method: 'PUT', credentials: 'same-origin', headers: csrfHeaders(),
-            body: JSON.stringify({ panelId: splitId, widthPct: pct })
+            body: JSON.stringify(Object.assign({ panelId: splitId }, field))
         }).catch(function () { /* a lost save only costs the remembered width */ });
     }
 
@@ -60,15 +75,63 @@
         return num(handle.getAttribute('aria-valuenow'), num(row.dataset.ocSplitDefault, 70));
     }
 
-    /** Sets the start column to [pct] (clamped, whole percent) and returns what it set. */
+    function rowsOf(splitId) {
+        var all = document.querySelectorAll('[data-oc-split]');
+        var out = [];
+        for (var i = 0; i < all.length; i++) if (all[i].dataset.ocSplit === splitId) out.push(all[i]);
+        return out;
+    }
+
+    function handleIn(row) {
+        for (var i = 0; i < row.children.length; i++) {
+            if (row.children[i].hasAttribute('data-oc-split-handle')) return row.children[i];
+        }
+        return null;
+    }
+
+    function layoutChanged(row) {
+        document.dispatchEvent(new CustomEvent('oconeco:layout-change', { detail: {
+            splitId: row.dataset.ocSplit, open: isOpen(row), widthPct: num(handleIn(row) && handleIn(row).getAttribute('aria-valuenow'), null)
+        } }));
+    }
+
+    /** Sets the start column to [pct] (clamped, whole percent) on every row of this split id; returns what it set. */
     function apply(row, handle, pct) {
         var b = bounds(row);
         var clamped = Math.round(Math.min(b.max, Math.max(b.min, pct)));
-        row.style.setProperty('--oc-split-start', clamped + '%');
-        handle.setAttribute('aria-valuenow', String(clamped));
-        handle.setAttribute('aria-valuemin', String(b.min));
-        handle.setAttribute('aria-valuemax', String(b.max));
+        var rows = rowsOf(row.dataset.ocSplit);
+        if (rows.indexOf(row) < 0) rows.push(row);
+        rows.forEach(function (r) {
+            r.style.setProperty('--oc-split-start', clamped + '%');
+            var h = handleIn(r) || (r === row ? handle : null);
+            if (!h) return;
+            h.setAttribute('aria-valuenow', String(clamped));
+            h.setAttribute('aria-valuemin', String(b.min));
+            h.setAttribute('aria-valuemax', String(b.max));
+        });
+        layoutChanged(row);
         return clamped;
+    }
+
+    function isOpen(row) { return row.getAttribute('data-oc-split-open') !== 'false'; }
+
+    /** Opens or collapses the rail on every row of [row]'s split id, saves it, and returns the new state. */
+    function setOpen(row, open) {
+        var id = row.dataset.ocSplit;
+        rowsOf(id).forEach(function (r) {
+            r.setAttribute('data-oc-split-open', open ? 'true' : 'false');
+            var h = handleIn(r);
+            if (h) h.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        document.querySelectorAll('[data-oc-split-toggle]').forEach(function (b) {
+            if (b.getAttribute('data-oc-split-toggle') === id) {
+                b.setAttribute('aria-expanded', open ? 'true' : 'false');
+                b.setAttribute('aria-pressed', open ? 'false' : 'true');
+            }
+        });
+        save(id, { open: open });
+        layoutChanged(row);
+        return open;
     }
 
     function rowOf(handle) { return handle.closest('[data-oc-split]'); }
@@ -92,9 +155,14 @@
             case 'ArrowRight': next = now + STEP; break;
             case 'Home': next = b.min; break;
             case 'End': next = b.max; break;
+            case 'Enter':
+                event.preventDefault();
+                setOpen(row, !isOpen(row));
+                return;
             default: return;
         }
         event.preventDefault();
+        if (!isOpen(row)) return; // a collapsed rail has no width to move
         var set = apply(row, handle, next);
         if (set !== now) saveSoon(row.dataset.ocSplit, set);
     }
@@ -103,6 +171,7 @@
         var handle = event.currentTarget;
         var row = rowOf(handle);
         if (!row || !isLarge() || event.button !== 0) return;
+        if (!isOpen(row) || (event.target && event.target.closest && event.target.closest('[data-oc-split-chevron]'))) return; // a click, handled below
         event.preventDefault();
         var before = current(row, handle);
         var rect = row.getBoundingClientRect();
@@ -129,7 +198,8 @@
     function onDblclick(event) {
         var handle = event.currentTarget;
         var row = rowOf(handle);
-        if (!row || !isLarge()) return;
+        if (!row || !isLarge() || !isOpen(row)) return;
+        if (event.target && event.target.closest && event.target.closest('[data-oc-split-chevron]')) return;
         var before = current(row, handle);
         var set = apply(row, handle, num(row.dataset.ocSplitDefault, 70));
         if (set !== before) save(row.dataset.ocSplit, set);
@@ -148,9 +218,43 @@
             var handle = handleFrom(event);
             if (!handle) return;
             fn({ currentTarget: handle, button: event.button, pointerId: event.pointerId, clientX: event.clientX,
-                 key: event.key, preventDefault: function () { event.preventDefault(); } });
+                 key: event.key, target: event.target, preventDefault: function () { event.preventDefault(); } });
         };
     }
+
+    // Chevron click collapses/restores; while collapsed, a click anywhere on the handle restores.
+    document.addEventListener('click', function (event) {
+        var handle = handleFrom(event);
+        if (handle) {
+            var row = rowOf(handle);
+            if (!row || !isLarge()) return;
+            var onChevron = event.target.closest('[data-oc-split-chevron]');
+            if (onChevron || !isOpen(row)) setOpen(row, !isOpen(row));
+            return;
+        }
+        var toggle = event.target && event.target.closest ? event.target.closest('[data-oc-split-toggle]') : null;
+        if (!toggle) return;
+        var target = rowsOf(toggle.getAttribute('data-oc-split-toggle'))[0];
+        if (target) setOpen(target, !isOpen(target));
+    });
+
+    // Alt+Backslash (remappable in Settings -> Keyboard). Not while typing, not at stacked widths, not in focus mode.
+    function railShortcut() {
+        if (!window.keymap || !window.keymap.register) return;
+        window.keymap.register({
+            id: 'split.rail', scope: 'global', keys: ['Alt+Backslash'], label: 'Collapse or restore the right-hand panel column',
+            typingGuard: true,
+            handler: function (event) {
+                if (!isLarge() || document.documentElement.classList.contains('oc-frame-focus')) return;
+                var t = document.querySelector('[data-oc-split-toggle]');
+                var row = t ? rowsOf(t.getAttribute('data-oc-split-toggle'))[0] : document.querySelector('[data-oc-split]');
+                if (!row) return;
+                event.preventDefault();
+                setOpen(row, !isOpen(row));
+            }
+        });
+    }
+    railShortcut();
 
     document.addEventListener('pointerdown', delegate(onPointerdown));
     document.addEventListener('dblclick', delegate(onDblclick));

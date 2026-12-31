@@ -192,7 +192,7 @@
     // Other things that change the room a panel has (oconeco-ui#335): a tab becoming visible (its
     // panels were measured at 0 while hidden), a frame/focus-mode change (a [data-focus-collapse]
     // panel above folds or unfolds) and the site header pinning or unpinning.
-    ['oconeco:tab-show', 'oconeco:frame-change', 'oconeco:header-pin'].forEach(function (name) {
+    ['oconeco:tab-show', 'oconeco:frame-change', 'oconeco:header-pin', 'oconeco:layout-change'].forEach(function (name) {
         document.addEventListener(name, queueFit);
     });
 
