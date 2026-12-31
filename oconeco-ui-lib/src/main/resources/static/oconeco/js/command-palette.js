@@ -3336,7 +3336,45 @@
         }
     }
 
+    // A click is press + release on the same node. A lookup that lands in between would rebuild the list, the pressed node
+    // would be replaced, and the browser would drop the click (oconeco-ui#439). So while a pointer is pressed in the list,
+    // a rebuild waits; it runs right after the release (and the click that follows it).
+    var listPressed = false;
+    var renderDeferred = false;
+
+    function endListPress() {
+        if (!listPressed) {
+            return;
+        }
+        listPressed = false;
+        setTimeout(function () { // the click fires right after pointerup in the same task: rebuild after it
+            if (renderDeferred && !listPressed) {
+                renderDeferred = false;
+                renderResults();
+            }
+        }, 0);
+    }
+
+    function watchListPress() {
+        resultsList.addEventListener('pointerdown', function (event) {
+            if (event.isPrimary !== false) {
+                listPressed = true;
+            }
+        }, true);
+        document.addEventListener('pointerup', endListPress, true);
+        document.addEventListener('pointercancel', endListPress, true);
+        document.addEventListener('pointermove', function (event) { // a release the page never heard of: do not hold the list forever
+            if (listPressed && event.buttons === 0) {
+                endListPress();
+            }
+        }, true);
+    }
+
     function renderResults() {
+        if (listPressed) {
+            renderDeferred = true;
+            return;
+        }
         resultsList.innerHTML = '';
         beginFailureLive();
         syncSearchIn();
@@ -4108,6 +4146,7 @@
             inFlight = null;
         }
         requestSeq++;
+        retryRecordsWaiting = false; // an edit, a close or a new lookup ends the wait for the Try again answer; retryRecords() sets it again after this (oconeco-ui#439)
     }
 
     function applyRecords(status, rows) {
@@ -6486,6 +6525,9 @@
         overlay = document.getElementById('command-palette-overlay');
         input = document.getElementById('command-palette-input');
         resultsList = document.getElementById('command-palette-results');
+        if (resultsList) {
+            watchListPress();
+        }
         emptyState = document.getElementById('command-palette-empty');
         statusEl = document.getElementById('command-palette-status');
         modeChip = document.getElementById('command-palette-mode-chip');
