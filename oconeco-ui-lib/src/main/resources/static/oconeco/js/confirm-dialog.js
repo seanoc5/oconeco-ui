@@ -403,6 +403,24 @@
         return false;
     }
 
+    // True when the element's hx-trigger gives its submit trigger a delay: or throttle: modifier.
+    // htmx then raises htmx:confirm later than the click, so a click-time mark cannot cover it.
+    function hasDelayedSubmitTrigger(el) {
+        if (!el || !el.getAttribute) { return false; }
+        var raw = el.getAttribute('hx-trigger') || el.getAttribute('data-hx-trigger') || '';
+        if (!raw) { return false; }
+        // Drop [filter] expressions so commas/colons inside them cannot split or fake a modifier.
+        var specs = raw.replace(/\[[^\]]*\]/g, '').split(',');
+        for (var i = 0; i < specs.length; i++) {
+            var tokens = specs[i].trim().split(/\s+/);
+            if (tokens[0] !== 'submit') { continue; }
+            for (var j = 1; j < tokens.length; j++) {
+                if (/^(delay|throttle):/.test(tokens[j])) { return true; }
+            }
+        }
+        return false;
+    }
+
     function readAttr(primary, fallback, name) {
         if (primary && primary.getAttribute) {
             var v = primary.getAttribute(name);
@@ -600,12 +618,14 @@
         // Form-level attributes still ask at submit time. Confirming re-clicks the button with the
         // button and its form marked confirmed, so the native submit (submitter name/value and
         // validation) passes without a second prompt. The marks only live for that synchronous
-        // re-click, so a form whose submit htmx handles is left to htmx:confirm: htmx may raise it
-        // later (hx-trigger="submit delay:..."/throttle), after the marks are gone, and would ask a
-        // second time. A button there that has its own click handler must call
-        // OconecoConfirmDialog.confirm() itself.
+        // re-click, so only a form whose htmx submit is delayed or throttled (hx-trigger="submit
+        // delay:..."/throttle:...) is left to htmx:confirm: htmx raises it after the marks are gone
+        // and would ask a second time. A button there that has its own click handler must call
+        // OconecoConfirmDialog.confirm() itself. An undelayed htmx form asks here: asking twice is
+        // acceptable, running unconfirmed is not.
         if (btn && isFormSubmitButton(btn) && btn.hasAttribute('data-oconeco-confirm') &&
-            !isHandledByHtmx(btn, 'click', e) && !isHandledByHtmx(btn.form, 'submit', e)) {
+            !isHandledByHtmx(btn, 'click', e) &&
+            !(isHandledByHtmx(btn.form, 'submit', e) && hasDelayedSubmitTrigger(btn.form))) {
             if ((confirmedClicks && confirmedClicks.has(btn)) ||
                 (confirmedForms && confirmedForms.has(btn.form))) {
                 return;
