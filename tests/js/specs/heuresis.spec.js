@@ -23,6 +23,7 @@ async function open(page, testInfo, opts = {}) {
   const saves = [];
   const calls = [];
   const bodies = [];
+  const ctl = { entityFail: opts.entityFail || null };
   await page.route('**/api/**', (route) => {
     const req = route.request();
     const p = new URL(req.url()).pathname;
@@ -35,6 +36,9 @@ async function open(page, testInfo, opts = {}) {
       return route.fulfill(answer);
     }
     if (p === '/api/nav/palette/entities' || p === '/api/nav/palette/entities/shorthand') {
+      if (ctl.entityFail) {
+        return route.fulfill(ctl.entityFail); // a failed or partial record lookup (oconeco-ui#434); the test clears it before Try again
+      }
       const answer = { json: { status: 'ok', results: opts.entities || [TOPIC] } };
       if (opts.entityDelayMs) {
         return new Promise((resolve) => setTimeout(resolve, opts.entityDelayMs)).then(() => route.fulfill(answer));
@@ -93,7 +97,7 @@ async function open(page, testInfo, opts = {}) {
   }
   await page.goto(fixtureUrl('omnibar.html', testInfo) + q);
   await expect(page.locator('#heuresis-dialog')).toHaveCount(1); // built at init, just before the keys are registered
-  return { saves, calls, bodies };
+  return { saves, calls, bodies, ctl };
 }
 
 const dialog = (page) => page.locator('#heuresis-dialog');
@@ -285,6 +289,52 @@ test('Content lists content records (a question) under the search groups, and no
   await expect(rows.first()).toContainText('Settings guide');
   await expect(page.locator('#command-palette-results')).toContainText('Settings question');
   await expect(page.locator('#command-palette-results')).not.toContainText('Settings migration');
+});
+
+test('Content: a failed record lookup shows the error line, never "No results", and Try again works (#434)', async ({ page }, testInfo) => {
+  const { ctl } = await open(page, testInfo, { features: 'search ask jump heuresis', searchGroups: [], entities: [QUESTION], entityFail: { status: 504, body: '' } });
+  await page.keyboard.press('Control+K');
+  await tab(page, 'content').click();
+  await page.locator('#heuresis-input').fill('settings');
+  const line = page.locator('#command-palette-records-failed');
+  await expect(line).toContainText('Couldn’t search');
+  await expect(line).toHaveAttribute('role', 'status');
+  await expect(page.locator('#command-palette-results')).not.toContainText('No results');
+  await expect(page.locator('#command-palette-status')).not.toContainText('0 results'); // the failure line speaks; the count must not
+  await expect(page.locator('#command-palette-status')).toHaveText('');
+  ctl.entityFail = null;
+  await page.locator('#command-palette-records-retry').click();
+  await expect(line).toHaveCount(0);
+  await expect(page.locator('#command-palette-results')).toContainText('Settings question');
+  await expect(page.locator('#command-palette-status')).toHaveText('1 result');
+});
+
+test('Content: Try again re-runs only the record lookup, keeping the keyword results (#434)', async ({ page }, testInfo) => {
+  const { ctl, calls } = await open(page, testInfo, { features: 'search ask jump heuresis', entities: [QUESTION], entityFail: { status: 504, body: '' } });
+  await page.keyboard.press('Control+K');
+  await tab(page, 'content').click();
+  await page.locator('#heuresis-input').fill('settings');
+  await expect(page.locator('#command-palette-records-failed')).toContainText('Couldn’t search');
+  await expect(page.locator('#command-palette-results')).toContainText('Settings guide');
+  await expect(page.locator('#command-palette-status')).toHaveText('1 result shown, some missing'); // one keyword row, lookup incomplete
+  const searchCalls = () => calls.filter((c) => c === '/api/v1/query/omnibar').length;
+  const before = searchCalls();
+  ctl.entityFail = null;
+  await page.locator('#command-palette-records-retry').click();
+  await expect(page.locator('#command-palette-records-failed')).toHaveCount(0);
+  await expect(page.locator('#command-palette-results')).toContainText('Settings question');
+  await expect(page.locator('#command-palette-results')).toContainText('Settings guide');
+  await expect(page.locator('#command-palette-status')).toHaveText('2 results');
+  expect(searchCalls()).toBe(before); // no new keyword search
+});
+
+test('Content: a partial record lookup shows the warning line beside the rows it did get (#434)', async ({ page }, testInfo) => {
+  await open(page, testInfo, { features: 'search ask jump heuresis', entityFail: { json: { status: 'partial', results: [QUESTION], failures: [{ type: 'Comment', reason: 'timeout' }] } } });
+  await page.keyboard.press('Control+K');
+  await tab(page, 'content').click();
+  await page.locator('#heuresis-input').fill('settings');
+  await expect(page.locator('#command-palette-records-failed')).toContainText('Some results are missing');
+  await expect(page.locator('#command-palette-results')).toContainText('Settings question');
 });
 
 test('"#" moves to Content; Ctrl+Shift+F opens Content; "g t" opens Places prefilled', async ({ page }, testInfo) => {
