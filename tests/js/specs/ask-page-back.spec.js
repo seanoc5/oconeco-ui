@@ -30,13 +30,14 @@ const ASK = (running, answer, extra) => '<section data-ask-page data-ask-session
 // state.answerFrames: frames of every stream after the first; state.first: 'hang' (first stream never ends) or frames.
 async function setup(page, htmxDir, state) {
   const htmxJs = read(path.join(NODE_MODULES, htmxDir, 'dist/htmx.js'));
-  await page.route(`${ORIGIN}/**`, (route) => {
+  await page.route(`${ORIGIN}/**`, async (route) => {
     const req = route.request();
     const u = new URL(req.url());
     const ok = (body, type) => route.fulfill({ status: 200, contentType: type, body, headers: { 'cache-control': 'no-store' } });
     const m = u.pathname.match(/^\/api\/agent\/sessions\/([^/]+)\/(messages|events)$/);
     if (m && m[2] === 'messages') {
       state.messages.push({ session: m[1], body: JSON.parse(req.postData()) });
+      if (state.holdPost) await state.holdPost; // keep the POST pending
       const status = state.postStatuses ? state.postStatuses.shift() : 202;
       return route.fulfill({ status: status || 202, body: '' });
     }
@@ -204,4 +205,44 @@ test('after Back to a page left mid-answer with steps, the replay shows one step
   await expect(page.locator('[data-ask-answer]').nth(1)).toHaveText('Full answer.');
   await expect(page.locator('[data-ask-steps]')).toHaveCount(2);
   await expect(page.locator('[data-ask-steps]').first().locator('summary')).toHaveText('Earlier steps');
+});
+
+test('leaving while the POST is still pending, then Back: no stream, no old answer under the new question, a note, and the form works', async ({ page }, testInfo) => {
+  let release;
+  const s = state({ holdPost: new Promise((r) => { release = r; }), frames: [['token', { content: 'Fresh answer.' }], ['done', { status: 'DONE' }]] });
+  await setup(page, testInfo.project.metadata.htmxDir, s);
+  await page.goto(ORIGIN + '/ask');
+  await form(page).fill('Pending?');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => s.messages.length).toBe(1);
+  await expect(page.locator('[data-ask-sending]')).toHaveCount(1);
+  await expect(page.locator('[data-ask-live]')).toHaveCount(0);
+  await leaveAndBack(page);
+  release();
+  await page.waitForTimeout(300);
+  expect(s.events).toBe(0);
+  await expect(page.locator('[data-ask-sending], [data-ask-live]')).toHaveCount(0);
+  await expect(page.locator('[data-ask-question]').nth(1)).toHaveText('Pending?');
+  await expect(page.locator('[data-ask-answer]').nth(1)).toHaveText('');
+  await expect(page.locator('[data-ask-note]')).toContainText('left this page while your question was being sent');
+  await expect(form(page)).toBeEnabled();
+  await form(page).fill('Works?');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-ask-answer]').nth(2)).toHaveText('Fresh answer.');
+  await expect(page.locator('[data-ask-answer]').nth(1)).toHaveText('');
+});
+
+test('leaving mid-stream after the POST was accepted, then Back: it still re-attaches', async ({ page }, testInfo) => {
+  const s = state({ first: 'hang', frames: [['token', { content: 'Full answer.' }], ['done', { status: 'DONE' }]] });
+  await setup(page, testInfo.project.metadata.htmxDir, s);
+  await page.goto(ORIGIN + '/ask');
+  await form(page).fill('Streaming?');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => s.events).toBe(1);
+  await expect(page.locator('[data-ask-live]')).toHaveCount(1);
+  await leaveAndBack(page);
+  await expect(page.locator('[data-ask-answer]').nth(1)).toHaveText('Full answer.');
+  await expect(page.locator('[data-ask-page]')).toHaveAttribute('aria-busy', 'false');
+  expect(s.events).toBe(2);
+  expect(s.messages).toHaveLength(1);
 });
