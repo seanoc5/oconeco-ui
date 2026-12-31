@@ -456,6 +456,7 @@
             note.setAttribute('data-ask-note', '');
             note.textContent = text;
             log.appendChild(note);
+            return note;
         }
 
         function addTurn(question) {
@@ -508,6 +509,9 @@
                 answered = false;
                 runLog.answered = false;
                 if (live) { live.textContent = ''; live.oconecoRaw = ''; }
+                // the replay about to render repeats the failure frame, so its earlier note goes (issue #435)
+                (runLog.errorNotes || []).forEach(function (n) { if (n.parentNode) { n.parentNode.removeChild(n); } });
+                runLog.errorNotes = [];
                 resetStepLog(runLog);
             }
             // One gate for every frame. A bare `error` (a dropped connection, no data) is never progress. The `connected`
@@ -535,7 +539,10 @@
                         }
                     }
                     if (seq !== null) {
-                        if (seq <= runLog.lastSeq) { return; } // already rendered before the drop
+                        // A browser keeps the previous lastEventId for an id-less frame, so on a first connection a
+                        // `done` or server `error` frame can look like a duplicate: never skip those (issue #435).
+                        var terminal = name === 'done' || name === 'error';
+                        if (seq <= runLog.lastSeq && !(terminal && !reconnecting)) { return; } // already rendered before the drop
                         runLog.lastSeq = seq;
                     }
                     if (!neutral) { reconnectTries = 0; } // real progress only
@@ -665,7 +672,7 @@
                     var prefix = currentStepPrefix(runLog, d);
                     appendStepRow(runLog, 'error', joinPrefix(prefix, 'Error: ' + String(d.message).trim()));
                     updateSummary(runLog, false);
-                    addNote('The answer failed: ' + d.message);
+                    (runLog.errorNotes = runLog.errorNotes || []).push(addNote('The answer failed: ' + d.message));
                 }
             }));
             es.addEventListener('done', onJson('done', function (d) {

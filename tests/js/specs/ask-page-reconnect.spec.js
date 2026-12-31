@@ -43,6 +43,8 @@ async function openPage(page, testInfo) {
       addEventListener(type, fn) { (this.l[type] = this.l[type] || []).push(fn); }
       close() { this.readyState = 2; this.closed = true; }
       emit(type, data, id) {
+        // like a browser, an id-less frame (id null) reports the previous frame's id on the same connection
+        if (id === null) { id = this.lastId === undefined ? '' : this.lastId; } else if (id !== undefined) { this.lastId = id; }
         const evt = data === undefined ? { type } : { type, data: JSON.stringify(data), lastEventId: id === undefined ? '' : String(id) };
         (this.l[type] || []).forEach((fn) => fn(evt));
         // like a real EventSource, a named `error` frame also reaches the onerror handler
@@ -50,12 +52,12 @@ async function openPage(page, testInfo) {
       }
     };
     // the run produces an event: stored (and buffered) with the next id, and sent live on a connection that is up
-    window.__produce = (type, data) => {
+    window.__produce = (type, data, noId) => {
       const id = ++window.__seq;
       window.__server.push({ t: type, d: data, id });
       if (type === 'done') { window.__finished = true; }
       const es = window.__sources[window.__sources.length - 1];
-      if (es && !es.closed && !es.dead) { es.emit(type, data, id); }
+      if (es && !es.closed && !es.dead) { es.emit(type, data, noId ? null : id); }
     };
     window.__drop = () => {
       const es = window.__sources[window.__sources.length - 1];
@@ -247,4 +249,31 @@ test('a server that accepts and sends only the connected frame, then drops, stil
   }
   await drop(page);
   await expect(page.locator('[data-ask-note]')).toContainText('Connection interrupted');
+});
+
+// --- issue #435 ---
+
+test('an id-less done frame after id-carrying frames still ends the run', async ({ page }, testInfo) => {
+  await openPage(page, testInfo);
+  await produce(page, 'token', { content: 'Answer.' });
+  await page.evaluate(() => window.__produce('done', { status: 'DONE' }, true)); // the browser reports the previous id
+  await expect(page.locator('#ask')).toHaveAttribute('aria-busy', 'false');
+});
+
+test('an id-less server error frame after id-carrying frames is not skipped', async ({ page }, testInfo) => {
+  await openPage(page, testInfo);
+  await produce(page, 'token', { content: 'Answer.' });
+  await page.evaluate(() => window.__produce('error', { message: 'boom' }, true));
+  await expect(page.locator('[data-ask-note]')).toHaveText(['The answer failed: boom']);
+});
+
+test('a finished-run replay that repeats an error frame shows "The answer failed" once', async ({ page }, testInfo) => {
+  await openPage(page, testInfo);
+  await produce(page, 'error', { message: 'boom' });
+  await expect(page.locator('[data-ask-note]')).toHaveCount(1);
+  await drop(page);
+  await produce(page, 'done', { status: 'ERROR' });
+  await page.clock.runFor(1_010);
+  await expect(page.locator('[data-ask-note]')).toHaveText(['The answer failed: boom']);
+  await expect(page.locator('#ask')).toHaveAttribute('aria-busy', 'false');
 });
