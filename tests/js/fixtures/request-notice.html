@@ -1,0 +1,31 @@
+<!doctype html>
+<html data-theme="charcoal">
+<head>
+<meta charset="utf-8">
+<title>request-notice fixture</title>
+<!-- Served over http by specs/request-notice.spec.js so an unreachable, recovering and signed-out server
+     can be exercised across htmx builds. -->
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/request-notice.css">
+<script src="load.js" data-widgets="request-notice"></script>
+<style>body { margin: 16px; font: 14px/1.4 sans-serif; background: var(--page); color: var(--ink); }</style>
+</head>
+<body>
+<main>
+  <button id="htmx-ping" type="button" hx-get="/ping" hx-target="#out" hx-swap="innerHTML">htmx ping</button>
+  <button id="htmx-hang" type="button" hx-get="/hang" hx-target="#out" hx-swap="innerHTML">htmx hang</button>
+  <button id="htmx-optout" type="button" data-no-request-notice hx-get="/ping" hx-target="#out" hx-swap="innerHTML">htmx opt-out</button>
+  <div data-no-request-notice><button id="htmx-optout-ancestor" type="button" hx-get="/ping" hx-target="#out" hx-swap="innerHTML">htmx opt-out (ancestor)</button></div>
+  <button id="fetch-ping" type="button">fetch ping</button>
+  <div id="out">idle</div>
+</main>
+<script>
+  document.getElementById('fetch-ping').addEventListener('click', function () {
+    window.__fetchResult = 'pending';
+    fetch('/ping').then(function (r) { return r.text(); }).then(
+      function (t) { window.__fetchResult = 'ok:' + t; },
+      function (e) { window.__fetchResult = 'error:' + e.name; });
+  });
+</script>
+</body>
+</html>
