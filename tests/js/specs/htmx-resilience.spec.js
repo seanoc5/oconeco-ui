@@ -37,6 +37,8 @@ function resetServerState() {
     toggleFormStatus: 500,
     lastGetQuery: null,
     bodyReceived: [],
+    pillStored: false,
+    pillWrites: [],
   };
 }
 
@@ -123,6 +125,30 @@ test.beforeAll(async () => {
       };
       if (delay > 0) setTimeout(send, delay).unref();
       else send();
+      return;
+    }
+
+    // Real-server pill endpoints for the double-click rule (oconeco-ui#378). The stored value
+    // changes the moment the request ARRIVES, then the answer is delayed, as a real handler with a
+    // slow database would behave. A client abort does not undo a write the server already made.
+    //   /flip-pill: "flip it" (the unsafe shape under hx-sync replace)
+    //   /set-pill:  "store exactly this value" (the safe shape; reads `on` from the body)
+    if (url.pathname === '/flip-pill' || url.pathname === '/set-pill') {
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => {
+        if (url.pathname === '/flip-pill') {
+          state.pillStored = !state.pillStored;
+        } else {
+          state.pillStored = new URLSearchParams(Buffer.concat(chunks).toString()).get('on') === 'true';
+        }
+        state.pillWrites.push(state.pillStored);
+        setTimeout(() => {
+          if (res.destroyed) return;
+          res.writeHead(200, { 'Content-Type': 'text/plain' });
+          res.end('ok');
+        }, 400).unref();
+      });
       return;
     }
 
@@ -601,4 +627,86 @@ test('timeout after the request body was sent rolls the toggle back with an erro
   await expect(pill).toHaveAttribute('aria-pressed', 'false', { timeout: 4000 });
   await expect(pill).not.toHaveAttribute('data-optimistic-pending', 'true');
   await expect(page.locator('#toast-container')).toHaveCount(1);
+});
+
+// ---- Double clicks: the pill must end matching what the server stored (oconeco-ui#378) --------
+// Two clicks 120 ms apart on an optimistic pill whose server takes 400 ms to answer. Real server,
+// so a cancelled request is one the server may already have handled (page.route cannot model that).
+
+async function addServerPill(page, { path, sync = '', vals = '' }) {
+  await page.evaluate(({ path, sync, vals }) => {
+    const b = document.createElement('button');
+    b.id = 'server-pill';
+    b.type = 'button';
+    b.className = 'ui-badge ui-badge-neutral';
+    b.setAttribute('aria-pressed', 'false');
+    b.setAttribute('aria-label', 'Server pill');
+    b.setAttribute('data-optimistic-toggle', '');
+    b.setAttribute('hx-post', path);
+    b.setAttribute('hx-swap', 'none');
+    if (sync) b.setAttribute('hx-sync', sync);
+    if (vals) b.setAttribute('hx-vals', vals);
+    b.textContent = 'Off';
+    document.getElementById('toggles-section').appendChild(b);
+    window.htmx.process(b);
+  }, { path, sync, vals });
+  return page.locator('#server-pill');
+}
+
+// The documented explicit-value pattern: the posted value is the opposite of what the pill shows
+// when the click arrives. hx-vals is read before the optimistic flip, and a replaced request has
+// already been rolled back by then, so the pill reads its last confirmed state.
+const EXPLICIT_VALS = "js:{on: document.getElementById('server-pill').getAttribute('aria-pressed') !== 'true'}";
+
+async function doubleClickAndSettle(page, pill) {
+  await pill.click();
+  await page.waitForTimeout(120);
+  await pill.click();
+  await expect(pill).not.toHaveAttribute('data-optimistic-pending', 'true', { timeout: 4000 });
+  await page.waitForTimeout(500); // let any still-running request finish
+  await expect(pill).not.toHaveAttribute('data-optimistic-pending', 'true');
+}
+
+test('two quick clicks on a flip pill with the default sync end matching the server', async ({ page }) => {
+  const pill = await addServerPill(page, { path: '/flip-pill' });
+  await doubleClickAndSettle(page, pill);
+  expect(state.pillWrites).toEqual([true, false]);
+  expect(state.pillStored).toBe(false);
+  await expect(pill).toHaveAttribute('aria-pressed', 'false');
+  await expect(pill).toHaveText('Off');
+});
+
+test('two quick clicks on an explicit-value pill with hx-sync replace end matching the server', async ({ page }) => {
+  const pill = await addServerPill(page, { path: '/set-pill', sync: 'this:replace', vals: EXPLICIT_VALS });
+  await doubleClickAndSettle(page, pill);
+  // The second click replaces the first request; the first was already rolled back to Off, so the
+  // pill asks for On again. Both requests say "store On": idempotent, so cancelling is harmless.
+  expect(state.pillWrites).toEqual([true, true]);
+  expect(state.pillStored).toBe(true);
+  await expect(pill).toHaveAttribute('aria-pressed', 'true');
+  await expect(pill).toHaveText('On');
+  await expect(page.locator('#toast-container')).toHaveCount(0);
+});
+
+test('a single click on an explicit-value pill posts the wanted value and the pill matches', async ({ page }) => {
+  const pill = await addServerPill(page, { path: '/set-pill', sync: 'this:replace', vals: EXPLICIT_VALS });
+  await pill.click();
+  await expect(pill).not.toHaveAttribute('data-optimistic-pending', 'true', { timeout: 4000 });
+  expect(state.pillStored).toBe(true);
+  await expect(pill).toHaveAttribute('aria-pressed', 'true');
+  // And back off again.
+  await pill.click();
+  await expect(pill).not.toHaveAttribute('data-optimistic-pending', 'true', { timeout: 4000 });
+  expect(state.pillStored).toBe(false);
+  await expect(pill).toHaveAttribute('aria-pressed', 'false');
+});
+
+// Pins the hazard the docs warn about: "flip it" plus hx-sync replace can leave the pill showing
+// the opposite of the server. Kept as a documented-failure test so a change in htmx or in the
+// resilience script that fixes or worsens it is noticed.
+test('flip pill with hx-sync replace can end opposite to the server (documented hazard)', async ({ page }) => {
+  const pill = await addServerPill(page, { path: '/flip-pill', sync: 'this:replace' });
+  await doubleClickAndSettle(page, pill);
+  const shown = (await pill.getAttribute('aria-pressed')) === 'true';
+  expect(shown).not.toBe(state.pillStored);
 });

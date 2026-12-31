@@ -620,6 +620,16 @@ Also load `oconeco/css/request-notice.css` and `oconeco/js/request-notice.js` on
 - **Slow-swap dimming:** HTMX swaps targeting a table, panel, or container that run past ~350 ms dim existing content to 60% opacity (`.oc-swap-dimmed`) with `aria-busy="true"` and zero layout collapse. Do not add a new loading spinner or fight `click-feedback` over `aria-busy`. Opt out with `data-no-dim` or `data-no-resilience` (`every` polls are skipped).
 - **Inline panel error + Retry:** fragment/panel failures (`htmx:responseError`, `htmx:sendError`, `htmx:timeout`) render a compact `--bad`/`--bad-soft` inline error box (`role="alert"`) inside the panel (or before `<table>` when targeting `<tbody>`) with one plain-language sentence (never raw JSON), a copyable error code/timestamp, and **Retry**. Retry replays `GET` automatically; for non-`GET` methods it re-triggers the original element so confirmation still applies. Swapped 422 validation fragments are preserved; opt out with `data-no-error-card` or `data-no-resilience`.
 - **Optimistic toggles:** mark boolean state pills (`aria-pressed`), switches (`aria-checked`), or checkboxes with `data-optimistic-toggle` (optional `data-on-label` / `data-off-label`, `data-on-class` / `data-off-class`, `data-error-message`). They flip immediately on click and roll back automatically with `window.toast.error(...)` on failure.
+- **Optimistic pills, quick double clicks:** the pill flips at once and a second quick click cancels the first request, but the server may already have handled it, so a "flip it" endpoint under `hx-sync="this:replace"` can leave the pill opposite to the stored value (measured: pill On, server Off). Pick one: (a) keep the default sync (requests queue and each flip lands); (b) post the wanted value, not "flip it", e.g. `hx-vals="js:{on: document.getElementById('digest-pill').getAttribute('aria-pressed') !== 'true'}"` with an endpoint that stores `on` (a repeated request is then harmless, so `this:replace` is safe); or (c) swap in the server's state (no `data-optimistic-toggle`). Checkboxes already send their own value, so they are safe either way.
+
+  ```html
+  <!-- Explicit value: the pill asks for the opposite of what it shows when clicked. -->
+  <button id="digest-pill" type="button" class="ui-badge ui-badge-neutral"
+          aria-pressed="false" data-optimistic-toggle
+          hx-post="/settings/digest" hx-swap="none"
+          hx-sync="this:replace"
+          hx-vals="js:{on: document.getElementById('digest-pill').getAttribute('aria-pressed') !== 'true'}">Off</button>
+  ```
 - Theme tokens only; respects `prefers-reduced-motion`. Details: `docs/oconeco-ui-lib.md`, "HTMX resilience".
 
 ## Checklist for any UI change
