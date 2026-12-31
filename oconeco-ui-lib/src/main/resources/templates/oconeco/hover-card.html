@@ -29,6 +29,7 @@
             <dt class="text-ink-muted">Id</dt>
             <dd class="flex items-center gap-1.5 text-ink tabular-nums">
                 <span th:text="${meta.id}">123</span>
+                <!-- ui-lint-ignore: no-raw-button tiny copy chip inside a hover card; a full btn-* would dwarf the id (#365) -->
                 <button type="button"
                         class="rounded border border-line-strong px-1.5 py-0.5 text-ink-muted hover:bg-surface-2 hover:text-ink"
                         th:attr="data-hover-card-copy=${meta.id}"

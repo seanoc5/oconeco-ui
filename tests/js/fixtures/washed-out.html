@@ -23,12 +23,12 @@
   <div data-check="band" class="flex px-3 py-1.5 bg-band"><h2 data-check="heading" class="text-base font-bold text-ink">Documents</h2></div>
   <div class="border-t">
     <table>
-      <thead class="bg-surface-2"><tr>
+      <thead data-check="thead" class="bg-surface-2"><tr>
         <th data-check="label" class="px-3 py-1 text-xs font-semibold text-label uppercase">Name</th>
         <th class="px-3 py-1 text-xs font-semibold text-label uppercase">Type</th>
         <th class="px-3 py-1 text-xs font-semibold text-label uppercase">Status</th>
       </tr></thead>
-      <tbody>
+      <tbody data-check="tbody" class="bg-surface">
         <tr><td class="px-3 py-1 text-sm"><a data-check="link" class="text-link" href="#">Quarterly report</a></td>
             <td data-check="body" class="px-3 py-1 text-sm text-ink">PDF</td>
             <td class="px-3 py-1 text-sm"><span data-check="status" data-soft="ok" class="rounded-full px-2 text-xs text-ok bg-ok-soft">Done</span></td></tr>
@@ -49,6 +49,8 @@
     <p class="text-sm"><span class="text-xs font-semibold text-label uppercase">Created</span> <span data-check="body" class="text-ink">2026-10-02</span></p>
     <p class="text-xs"><span data-check="muted" class="text-ink-muted">Created by the weekly crawler</span></p>
     <p class="text-sm bg-accent-soft px-2"><span data-check="status" data-soft="accent" class="text-ink">Selected</span></p>
+    <!-- .btn-secondary on the card body (oconeco/button). components.css is loaded by the spec only once themes.css defines --control-bg (#295). -->
+    <p><button type="button" data-check="control" class="btn-secondary">Cancel</button></p>
   </div>
 </section>
 <!-- Palette result list. The active row's class string is command-palette.js ROW_ACTIVE_CLASS; the title, snippet and badge are

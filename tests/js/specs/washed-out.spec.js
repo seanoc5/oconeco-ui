@@ -34,10 +34,19 @@ const { test, expect } = require('@playwright/test');
 const SELECTED = { edge: 3, edgeWidth: 4, fill: 1.40, fillVsHover: 1.25, weight: 600 };
 const LEVELS = { light: { pageCard: 1.18, bandCard: 1.40, bandPage: 1.15 }, dark: { pageCard: 4, bandCard: 8 } };
 const EXEMPT_FROM_LEVELS = new Set(['high-contrast']);
+//  surfaces (oconeco-ui#365) separation that needs no threshold, only "not the same colour": a card header band must not paint the
+//          same fill as its card body (white-on-white h2 headers), a table <thead> must not paint the same fill as its <tbody>, and,
+//          once themes.css defines --control-bg (#295), a .btn-secondary must not paint the same fill as the card body it sits on.
+//          Unlike the level rules above, high-contrast is NOT exempt: its levels come from borders, but a band that is pixel-identical
+//          to its body still reads as one flat sheet. Exact RGB equality is the failure, so a one-step difference passes here and is the
+//          job of the level thresholds (bands) or of review (table head).
+const sameRgb = (a, b) => a.length === 3 && b.length === 3 && a.every((v, i) => v === b[i]);
 const MIN = { body: 7, muted: 4.5, heading: 4.5, edge: 3, status: 4.5, link: 4.5, label: 4.5, 'selected-muted': 4.5, headingScale: 1.1, headingWeight: 700 };
 
 const themesCss = process.env.THEMES_CSS
   || path.join(__dirname, '../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css');
+const HAS_CONTROL_BG = /--control-bg\s*:/.test(fs.readFileSync(themesCss, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''));
+const COMPONENTS_CSS = path.join(path.dirname(themesCss), 'components.css');
 const THEMES = [...new Set([...fs.readFileSync(themesCss, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
   .matchAll(/data-theme="([a-z0-9-]+)"/g)].map((m) => m[1]))];
 
@@ -79,6 +88,7 @@ for (const theme of THEMES) {
         el.className = `${classes[el.dataset.src]} ${extra}`.trim();
       });
     }, SRC_CLASSES);
+    if (HAS_CONTROL_BG) await page.addStyleTag({ path: path.join(__dirname, '../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/components.css') });
     const found = await page.evaluate(() => {
       const rgb = (s) => (s.match(/[\d.]+/g) || []).map(Number);
       const bgOf = (el) => { // first ancestor-or-self fill that is not transparent
@@ -109,6 +119,11 @@ for (const theme of THEMES) {
           row.surface = rgb(cs.backgroundColor).slice(0, 3);
           row.page = rgb(getComputedStyle(document.body).backgroundColor).slice(0, 3);
           row.width = parseFloat(cs.borderTopWidth);
+        } else if (row.kind === 'thead' || row.kind === 'tbody') {
+          row.fill = bgOf(el);
+        } else if (row.kind === 'control') {
+          row.fill = rgb(cs.backgroundColor).slice(0, 3);
+          row.surface = bgOf(el.parentElement);
         } else if (row.kind === 'band') {
           row.band = rgb(cs.backgroundColor).slice(0, 3);
           row.surface = rgb(getComputedStyle(el.parentElement).backgroundColor).slice(0, 3);
@@ -126,7 +141,13 @@ for (const theme of THEMES) {
     const problems = [];
     const bodySize = found.find((r) => r.kind === 'body').size;
     for (const r of found) {
+      if (r.kind === 'thead' || r.kind === 'tbody') continue; // compared as a pair below
+      if (r.kind === 'control') {
+        if (HAS_CONTROL_BG && sameRgb(r.fill, r.surface)) problems.push(`.btn-secondary fill rgb(${r.fill}) is identical to the card body it sits on (--control-bg must differ from --surface)`);
+        continue;
+      }
       if (r.kind === 'band') {
+        if (sameRgb(r.band, r.surface)) problems.push(`card header band fill rgb(${r.band}) is identical to the card body fill`);
         if (EXEMPT_FROM_LEVELS.has(theme)) continue;
         const L = r.dark ? LEVELS.dark : LEVELS.light;
         const gap = r.dark
@@ -169,6 +190,10 @@ for (const theme of THEMES) {
         if (r.size < bodySize * MIN.headingScale) problems.push(`heading "${r.text}": ${r.size}px is not ${MIN.headingScale}x the ${bodySize}px body text`);
       }
     }
+    const thead = found.find((r) => r.kind === 'thead');
+    const tbody = found.find((r) => r.kind === 'tbody');
+    if (!thead || !tbody) problems.push('fixture has no thead/tbody pair to check');
+    else if (sameRgb(thead.fill, tbody.fill)) problems.push(`table header fill rgb(${thead.fill}) is identical to the table body fill`);
     expect(problems, `${theme}\n` + problems.join('\n')).toEqual([]);
   });
 }

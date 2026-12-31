@@ -697,3 +697,112 @@ test('--base catches new th:attr onclick confirm() and javascript:confirm() href
   assert.match(run.stdout, /page\.html:2: \[no-native-confirm\]/);
   assert.match(run.stdout, /page\.html:3: \[no-native-confirm\]/);
 });
+
+// --- #365: no-hand-filter-form (UI-FLT-01), no-raw-button (UI-DET-07), no-plain-post-row-form (P6) ---
+const hits = (html, rule, file = 'sample.html') => lintSourceEntries(html, file).filter((v) => v.rule === rule);
+
+test('no-hand-filter-form: flags a hand-built GET filter form, spares the shared panel, search/export forms and opt-outs', () => {
+  const html = [
+    '<form method="get" action="/x"><select name="type"></select></form>',                         // 1 flagged
+    '<form method="GET" th:action="@{/x}"><input type="text" name="q"></form>',                    // 2 flagged
+    '<form hx-get="/x"><input type="checkbox" name="open"></form>',                                // 3 flagged (htmx GET)
+    '<form method="get" data-filters-form><select name="type"></select></form>',                   // shared panel markup
+    '<form method="get" data-not-filter-form="jump to page"><input type="text" name="p"></form>',  // documented opt-out
+    '<form method="get"><input type="hidden" name="id"><button type="submit">Download</button></form>', // no filter control
+    '<form method="get"><textarea name="t"></textarea></form>',                                    // not a filter
+    '<form method="post"><select name="type"></select></form>',                                    // POST
+    '<form hx-post="/x"><select name="type"></select></form>',                                     // htmx POST
+    '<form method="get" th:replace="~{oconeco/filters :: panel(1)}"><select></select></form>',     // fragment call
+    '<!-- ui-lint-ignore: no-hand-filter-form legacy admin page -->',
+    '<form method="get"><select name="ignored"></select></form>',
+    '<form method="get"><select name="ignored2"></select></form>',                                 // 13 flagged: marker only covers 12
+    '',
+  ].join('\n');
+  assert.deepEqual(hits(html, 'no-hand-filter-form').map((h) => h.line), [1, 2, 3, 13]);
+});
+
+test('no-hand-filter-form: the lib filters fragment itself is exempt by path', () => {
+  const html = '<form method="get"><select name="type"></select></form>\n';
+  assert.equal(hits(html, 'no-hand-filter-form', 'oconeco-ui-lib/templates/oconeco/filters.html').length, 0);
+  assert.equal(hits(html, 'no-hand-filter-form', 'app/templates/admin/routing.html').length, 1);
+});
+
+test('no-hand-filter-form: ignore marker needs a reason', () => {
+  const html = '<!-- ui-lint-ignore: no-hand-filter-form -->\n<form method="get"><select name="t"></select></form>\n';
+  const found = hits(html, 'no-hand-filter-form');
+  assert.equal(found.length, 1);
+  assert.match(found[0].message, /ui-lint-ignore needs a reason/);
+});
+
+test('no-raw-button: flags inline border+padding or solid-fill+padding buttons, spares btn-*, icon toggles, pills and menu rows', () => {
+  const html = [
+    '<button type="button" class="border px-3 py-1 rounded">Save</button>',                         // 1 flagged
+    '<button type="submit" th:class="|rounded border-line-strong px-2 hover:bg-band|">Go</button>', // 2 flagged (th:class, border-*)
+    '<button type="button" class="bg-accent text-surface px-3 py-1">Run</button>',                  // 3 flagged (solid fill)
+    '<button type="button" class="hover:border px-2">Hover border</button>',                        // 4 flagged (variant stripped)
+    '<button type="button" class="btn-secondary border px-3">Ok</button>',                          // btn-*
+    '<button type="button" class="p-0.5 text-ink-muted"><svg></svg><span class="sr-only">x</span></button>', // padding only
+    '<button type="button" class="border-0 px-2 bg-transparent">Plain</button>',                    // border-0
+    '<button type="button" aria-pressed="true" class="border px-2 rounded-full">On</button>',        // state pill
+    '<button type="button" role="tab" class="border px-2">Tab</button>',                             // tab
+    '<a href="/x" class="border px-3 py-1">Link as button</a>',                                      // only <button>
+    '<!-- ui-lint-ignore: no-raw-button composer chip -->',
+    '<button type="button" class="border px-2">Ignored</button>',
+    '<button type="button" class="border px-2">Not ignored</button>',                                // 13 flagged
+    '',
+  ].join('\n');
+  assert.deepEqual(hits(html, 'no-raw-button').map((h) => h.line), [1, 2, 3, 4, 13]);
+});
+
+test('no-raw-button: the oconeco/button fragment itself is exempt by path', () => {
+  const html = '<button type="button" class="border px-3">x</button>\n';
+  assert.equal(hits(html, 'no-raw-button', 'oconeco-ui-lib/templates/oconeco/button.html').length, 0);
+});
+
+test('no-plain-post-row-form: flags non-HTMX POST forms in td / row-actions, spares hx-post, GET, and forms outside rows', () => {
+  const html = [
+    '<table><tbody><tr>',
+    '<td><form method="post" action="/a"><button>Del</button></form></td>',                          // 2 flagged
+    '<td><form method="POST" th:action="@{/b}"><button>Del</button></form></td>',                    // 3 flagged
+    '<td><form method="post" hx-post="/c" hx-target="closest tr"><button>Del</button></form></td>',  // htmx
+    '<td><form method="post" th:attr="hx-post=@{/d}"><button>Del</button></form></td>',              // htmx via th:attr
+    '<td><form method="get" action="/e"><button>Open</button></form></td>',                          // GET
+    '<td>',
+    '<!-- ui-lint-ignore: no-plain-post-row-form export download needs a real navigation -->',
+    '<form method="post" action="/f"><button>Export</button></form></td>',                           // ignored
+    '</tr></tbody></table>',
+    '<div class="flex row-actions"><form method="post" action="/g"><button>Del</button></form></div>', // 11 flagged
+    '<form method="post" action="/h"><button>Save</button></form>',                                  // not in a row
+    '',
+  ].join('\n');
+  assert.deepEqual(hits(html, 'no-plain-post-row-form').map((h) => h.line), [2, 3, 11]);
+});
+
+test('no-plain-post-row-form: a td-leading fragment (no <table>) is still treated as a cell', () => {
+  const html = '<td><form method="post" action="/a"><button>Del</button></form></td>\n';
+  assert.equal(hits(html, 'no-plain-post-row-form').length, 1);
+});
+
+test('--base flags the three #365 rules only on added lines and ignores untouched legacy ones', () => {
+  const legacy = [
+    '<form method="get"><select name="old"></select></form>',
+    '<button type="button" class="border px-2">Old</button>',
+    '<table><tr><td><form method="post" action="/old"><button>Old</button></form></td></tr></table>',
+    '',
+  ].join('\n');
+  assert.equal(ratchetCase(legacy, legacy + '<p>unrelated</p>\n').status, 0);
+  const run = ratchetCase(
+    legacy,
+    legacy + [
+      '<form method="get"><select name="new"></select></form>',
+      '<button type="button" class="border px-2">New</button>',
+      '<table><tr><td><form method="post" action="/new"><button>New</button></form></td></tr></table>',
+      '',
+    ].join('\n'),
+  );
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.match(run.stdout, /page\.html:4: \[no-hand-filter-form\]/);
+  assert.match(run.stdout, /page\.html:5: \[no-raw-button\]/);
+  assert.match(run.stdout, /page\.html:6: \[no-plain-post-row-form\]/);
+  assert.doesNotMatch(run.stdout, /page\.html:[123]:/);
+});
