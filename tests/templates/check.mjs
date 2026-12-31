@@ -68,6 +68,21 @@ export const RULES = {
     policy: 'UI-COL-01',
     summary: 'literal Tailwind palette classes (bg-white, text-gray-*, dark:*) instead of theme tokens',
   },
+  'no-hand-filter-form': {
+    id: 'no-hand-filter-form',
+    policy: 'UI-FLT-01',
+    summary: 'hand-built GET filter <form> (select/input controls) outside oconeco/filters :: panel',
+  },
+  'no-raw-button': {
+    id: 'no-raw-button',
+    policy: 'UI-DET-07',
+    summary: 'raw <button> with inline border/padding classes instead of oconeco/button (btn-primary|secondary|danger|quiet)',
+  },
+  'no-plain-post-row-form': {
+    id: 'no-plain-post-row-form',
+    policy: 'UI-FRS-02',
+    summary: '<form method="post"> without hx-post/put/patch/delete in a table cell / row-actions (full-page reload instead of an in-place swap, P6)',
+  },
 };
 
 export const ALL_RULE_IDS = Object.keys(RULES);
@@ -118,6 +133,24 @@ const COLOUR_BEARING_ATTRS = new Set([
 ]);
 
 const CLASS_ONLY_ATTRS = new Set(['class', 'th:class', 'th:classappend']);
+
+// no-hand-filter-form / no-raw-button / no-plain-post-row-form (#365)
+const METHOD_GET_RE = /^\s*get\s*$/i;
+const METHOD_POST_RE = /^\s*post\s*$/i;
+const HX_VERBS = ['post', 'put', 'patch', 'delete'];
+// Every spelling of a non-GET htmx verb: plain, data-, th:, th:data-.
+const HX_NON_GET_ATTRS = HX_VERBS.flatMap((v) => [`hx-${v}`, `data-hx-${v}`, `th:hx-${v}`, `th:data-hx-${v}`]);
+const TH_ATTR_HX_NON_GET_RE = /(?:^|[,\s])(?:data-)?hx-(?:post|put|patch|delete)\s*=/i;
+const hasHxNonGet = (a) => hasAnyAttr(a, HX_NON_GET_ATTRS) || [...TH_ATTR_NAMES].some((n) => a[n] && TH_ATTR_HX_NON_GET_RE.test(a[n]));
+const FILTER_FORM_EXEMPT_ATTRS = ['data-filters-form', 'data-not-filter-form', 'th:replace', 'th:insert'];
+const FILTER_FORM_BLOCKING_INPUT_TYPES = new Set(['password', 'file']);
+const FILTER_FORM_NON_CONTROL_INPUT_TYPES = new Set(['hidden', 'submit', 'button', 'reset', 'image']);
+const BORDER_CLASS_NONE_RE = /^border-(?:0|none|transparent|collapse|separate|spacing.*|[xytblrse]-0)$/;
+const PADDING_CLASS_RE = /^-?p[xytblrse]?-(?:\d|\[)/;
+const SOLID_FILL_CLASS_RE = /^bg-(?:accent|bad|ok|warn|link|ink|sidebar|header)(?:\/\d+)?$/;
+const BUTTON_KIND_CLASS_RE = /^btn(?:-|$)/;
+const RAW_BUTTON_EXEMPT_ROLES = new Set(['tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'switch', 'treeitem']);
+const ROW_ACTIONS_CLASS_RE = /(?:^|[\s'"|])row-actions?(?=$|[\s'"|])/;
 
 const INTERACTIVE_TAGS = new Set(['a', 'button', 'select', 'textarea']);
 const INTERACTIVE_ROLES = new Set(['button', 'link', 'menuitem', 'checkbox', 'radio', 'switch', 'tab']);
@@ -860,6 +893,131 @@ function isInteractiveElement(tag, a) {
   return false;
 }
 
+// Class tokens of a node from class / th:class / th:classappend / th:attrappend (class=...),
+// with Thymeleaf quoting, pipes and braces treated as separators. Variant prefixes (hover:) are kept.
+function classTokens(a) {
+  const out = [];
+  for (const name of ['class', 'th:class', 'th:classappend']) {
+    if (!a[name]) continue;
+    for (const t of a[name].split(/[\s'"|?${}()]+/)) if (t && t !== ':') out.push(t);
+  }
+  return out;
+}
+
+const stripVariants = (token) => token.replace(/^(?:[\w-]+:)*!?/, '');
+
+function descendants(node, pred, out = []) {
+  for (const c of [...(node.childNodes || []), ...(node.content ? [node.content] : [])]) {
+    if (c.tagName && pred(c)) out.push(c);
+    descendants(c, pred, out);
+  }
+  return out;
+}
+
+function formMethod(a) {
+  return a.method ?? a['th:method'] ?? null;
+}
+
+function hasAnyAttr(a, names) {
+  return names.some((n) => n in a);
+}
+
+// Split a th:attr-style value ("a=${x}, b='y'") on top-level commas (not inside quotes, parens, braces).
+function splitThAttrAssignments(text) {
+  const parts = [];
+  let depth = 0;
+  let quote = null;
+  let cur = '';
+  for (const ch of text) {
+    if (quote) {
+      if (ch === quote) quote = null;
+    } else if (ch === "'" || ch === '"' || ch === '|') {
+      quote = ch;
+    } else if (ch === '(' || ch === '{' || ch === '[') {
+      depth++;
+    } else if (ch === ')' || ch === '}' || ch === ']') {
+      depth--;
+    } else if (ch === ',' && depth === 0) {
+      parts.push(cur);
+      cur = '';
+      continue;
+    }
+    cur += ch;
+  }
+  if (cur.trim()) parts.push(cur);
+  return parts;
+}
+
+// Every spelling of attribute `name`: plain, data-, th:, th:data-, and as an assignment inside
+// th:attr / th:attrappend / th:attrprepend. Returns { present, value } where `value` is the literal string
+// when it can be read ('tab', |tab|, plain attribute text) and null when it is an expression we cannot read
+// (or the attribute is absent).
+function attrAnySpelling(a, name) {
+  const names = new Set([name, `data-${name}`, `th:${name}`, `th:data-${name}`]);
+  let present = false;
+  let value = null;
+  const literal = (v) => {
+    const m = /^\s*(?:'([^']*)'|"([^"]*)"|\|([^|$#*@~{}]*)\|)\s*$/.exec(v);
+    return m ? (m[1] ?? m[2] ?? m[3]) : null;
+  };
+  for (const n of names) {
+    if (!(n in a)) continue;
+    present = true;
+    if (!n.startsWith('th:')) value = a[n];
+    else value = literal(a[n] ?? '');
+  }
+  for (const k of TH_ATTR_NAMES) {
+    if (!(k in a) || a[k] == null) continue;
+    for (const part of splitThAttrAssignments(a[k])) {
+      const eq = part.indexOf('=');
+      if (eq < 0) continue;
+      const key = part.slice(0, eq).trim().toLowerCase();
+      if (!names.has(key)) continue;
+      present = true;
+      value = literal(part.slice(eq + 1));
+    }
+  }
+  return { present, value };
+}
+const hasAttrAnySpelling = (a, name) => attrAnySpelling(a, name).present;
+
+// A GET form (method="get", or htmx hx-get) that holds filter-like controls and is not the shared filters panel.
+function isHandBuiltFilterForm(node, a) {
+  const method = formMethod(a);
+  const isGet = (method != null && METHOD_GET_RE.test(method)) || hasAttrAnySpelling(a, 'hx-get');
+  if (!isGet) return false;
+  if (method != null && !METHOD_GET_RE.test(method)) return false;
+  if (hasHxNonGet(a)) return false;
+  if (hasAnyAttr(a, FILTER_FORM_EXEMPT_ATTRS)) return false;
+  const inputType = (n) => (attrsMap(n).type ?? 'text').trim().toLowerCase();
+  const controls = descendants(node, (n) => ['select', 'input', 'textarea'].includes(n.tagName.toLowerCase()));
+  if (controls.some((n) => n.tagName.toLowerCase() === 'textarea')) return false;
+  if (controls.some((n) => n.tagName.toLowerCase() === 'input' && FILTER_FORM_BLOCKING_INPUT_TYPES.has(inputType(n)))) return false;
+  return controls.some(
+    (n) => n.tagName.toLowerCase() === 'select' || !FILTER_FORM_NON_CONTROL_INPUT_TYPES.has(inputType(n)),
+  );
+}
+
+// A <button> that looks like a hand-built button: inline padding plus either a border or a solid fill,
+// and no btn-* class. Padding alone (icon toggles, menu rows, p-0.5 glyph buttons) is not flagged.
+function rawButtonStyle(a) {
+  if (hasAttrAnySpelling(a, 'aria-pressed')) return null; // state pill (UI-FRS-12), any spelling
+  const role = attrAnySpelling(a, 'role');
+  if (role.present) {
+    if (role.value == null) return null; // role set by an expression we cannot read: do not guess
+    if (RAW_BUTTON_EXEMPT_ROLES.has(role.value.trim().toLowerCase())) return null;
+  }
+  if ('th:replace' in a || 'th:insert' in a) return null;
+  const tokens = classTokens(a).map(stripVariants);
+  if (tokens.some((t) => BUTTON_KIND_CLASS_RE.test(t))) return null;
+  const pad = tokens.find((t) => PADDING_CLASS_RE.test(t));
+  if (!pad) return null;
+  const look = tokens.find(
+    (t) => t === 'border' || (t.startsWith('border-') && !BORDER_CLASS_NONE_RE.test(t)) || SOLID_FILL_CLASS_RE.test(t),
+  );
+  return look ? `${look} ${pad}` : null;
+}
+
 function lineOffsetWithin(text, index) {
   let count = 0;
   for (let i = 0; i < index; i++) {
@@ -986,8 +1144,9 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
       );
 
   // `insideTooltip` is null, or the { start, end } lines of the enclosing role="tooltip" container's start tag.
-  const visit = (node, insideTooltip = null) => {
+  const visit = (node, insideTooltip = null, inRowCell = false) => {
     let nextInsideTooltip = insideTooltip;
+    let nextInRowCell = inRowCell;
 
     if (node.tagName) {
       const tag = node.tagName.toLowerCase();
@@ -995,6 +1154,57 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
       const startTagLoc = node.sourceCodeLocation?.startTag ?? node.sourceCodeLocation;
       const elStartLine = startTagLoc?.startLine ?? 0;
       const elStartTagEnd = startTagLoc?.endLine ?? elStartLine;
+      if (tag === 'td' || ROW_ACTIONS_CLASS_RE.test(` ${classTokens(a).join(' ')} `) || 'data-row-actions' in a) {
+        nextInRowCell = true;
+      }
+
+      // 6. no-hand-filter-form (UI-FLT-01, #365): the shared fragment itself and table-search are exempt by markup
+      //    (data-filters-form); the lib's own mini-table keeps its small GET form.
+      if (enabledRules.has('no-hand-filter-form') && tag === 'form' && !/(?:^|\/)oconeco\/(?:mini-table|filters|table-search)\.html$/.test(file.replace(/\\/g, '/'))) {
+        if (isHandBuiltFilterForm(node, a)) {
+          const endTagLoc = node.sourceCodeLocation?.endTag;
+          emit({
+            rule: 'no-hand-filter-form',
+            line: elStartLine,
+            spanStart: elStartLine,
+            spanEnd: elStartTagEnd,
+            // Adding or removing the closing tag changes which controls the form owns.
+            extraSpans: endTagLoc ? [[endTagLoc.startLine, endTagLoc.endLine]] : [],
+            elementStartLine: elStartLine,
+            message: `<form method="get"> with filter controls is hand-built; use th:replace="~{oconeco/filters :: panel(...)}" (UI-FLT-01), or data-not-filter-form="<reason>" for a non-filter GET form`,
+          });
+        }
+      }
+
+      // 7. no-raw-button (UI-DET-07, #365)
+      if (enabledRules.has('no-raw-button') && tag === 'button' && !/(?:^|\/)oconeco\/button\.html$/.test(file.replace(/\\/g, '/'))) {
+        const style = rawButtonStyle(a);
+        if (style) {
+          emit({
+            rule: 'no-raw-button',
+            line: elStartLine,
+            spanStart: elStartLine,
+            spanEnd: elStartTagEnd,
+            elementStartLine: elStartLine,
+            message: `<button> styled inline with "${style}"; use oconeco/button (btn-primary|secondary|danger|quiet) (UI-DET-07)`,
+          });
+        }
+      }
+
+      // 8. no-plain-post-row-form (P6 / UI-FRS-02, #365)
+      if (enabledRules.has('no-plain-post-row-form') && tag === 'form' && inRowCell) {
+        const method = formMethod(a);
+        if (method != null && METHOD_POST_RE.test(method) && !hasHxNonGet(a)) {
+          emit({
+            rule: 'no-plain-post-row-form',
+            line: elStartLine,
+            spanStart: elStartLine,
+            spanEnd: elStartTagEnd,
+            elementStartLine: elStartLine,
+            message: `<form method="post"> in a table row/cell reloads the page; add hx-post (or hx-put/hx-patch/hx-delete) with hx-target/hx-swap for an in-place swap (P6)`,
+          });
+        }
+      }
 
       // 0. whitespace-pre-children (UI-DET-15, #160)
       if (enabledRules.has('whitespace-pre-children') && tag !== 'pre') {
@@ -1247,8 +1457,8 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
       }
     }
 
-    for (const c of node.childNodes || []) visit(c, nextInsideTooltip);
-    if (node.content) visit(node.content, nextInsideTooltip); // <template> contents
+    for (const c of node.childNodes || []) visit(c, nextInsideTooltip, nextInRowCell);
+    if (node.content) visit(node.content, nextInsideTooltip, nextInRowCell); // <template> contents
   };
 
   visit(doc, null);
