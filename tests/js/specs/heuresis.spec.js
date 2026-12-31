@@ -300,10 +300,32 @@ test('Content: a failed record lookup shows the error line, never "No results", 
   await expect(line).toContainText('Couldn’t search');
   await expect(line).toHaveAttribute('role', 'status');
   await expect(page.locator('#command-palette-results')).not.toContainText('No results');
+  await expect(page.locator('#command-palette-status')).not.toContainText('0 results'); // the failure line speaks; the count must not
+  await expect(page.locator('#command-palette-status')).toHaveText('');
   ctl.entityFail = null;
   await page.locator('#command-palette-records-retry').click();
   await expect(line).toHaveCount(0);
   await expect(page.locator('#command-palette-results')).toContainText('Settings question');
+  await expect(page.locator('#command-palette-status')).toHaveText('1 result');
+});
+
+test('Content: Try again re-runs only the record lookup, keeping the keyword results (#434)', async ({ page }, testInfo) => {
+  const { ctl, calls } = await open(page, testInfo, { features: 'search ask jump heuresis', entities: [QUESTION], entityFail: { status: 504, body: '' } });
+  await page.keyboard.press('Control+K');
+  await tab(page, 'content').click();
+  await page.locator('#heuresis-input').fill('settings');
+  await expect(page.locator('#command-palette-records-failed')).toContainText('Couldn’t search');
+  await expect(page.locator('#command-palette-results')).toContainText('Settings guide');
+  await expect(page.locator('#command-palette-status')).toHaveText('1 result shown, some missing'); // one keyword row, lookup incomplete
+  const searchCalls = () => calls.filter((c) => c === '/api/v1/query/omnibar').length;
+  const before = searchCalls();
+  ctl.entityFail = null;
+  await page.locator('#command-palette-records-retry').click();
+  await expect(page.locator('#command-palette-records-failed')).toHaveCount(0);
+  await expect(page.locator('#command-palette-results')).toContainText('Settings question');
+  await expect(page.locator('#command-palette-results')).toContainText('Settings guide');
+  await expect(page.locator('#command-palette-status')).toHaveText('2 results');
+  expect(searchCalls()).toBe(before); // no new keyword search
 });
 
 test('Content: a partial record lookup shows the warning line beside the rows it did get (#434)', async ({ page }, testInfo) => {
