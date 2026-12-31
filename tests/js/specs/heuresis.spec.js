@@ -298,7 +298,8 @@ test('Content: a failed record lookup shows the error line, never "No results", 
   await page.locator('#heuresis-input').fill('settings');
   const line = page.locator('#command-palette-records-failed');
   await expect(line).toContainText('Couldn’t search');
-  await expect(line).toHaveAttribute('role', 'status');
+  await expect(page.locator('#command-palette-failure-live')).toContainText('Couldn’t search'); // spoken through the always-present region (#432)
+  await expect(line).not.toHaveAttribute('role', /.+/);
   await expect(page.locator('#command-palette-results')).not.toContainText('No results');
   await expect(page.locator('#command-palette-status')).not.toContainText('0 results'); // the failure line speaks; the count must not
   await expect(page.locator('#command-palette-status')).toHaveText('');
