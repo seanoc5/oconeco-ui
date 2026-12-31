@@ -11,6 +11,11 @@ test.afterEach(() => {
   expect(pageErrors).toEqual([]);
 });
 
+const PAGES = { key: 'Pages', label: 'Pages & commands', defaultOn: true, on: true };
+const ENTRIES = [
+  { id: 'kit', name: 'UI Kit', route: '/ui-kit', summary: 'Component gallery', sectionName: 'Admin', keywords: 'components' },
+  { id: 'info', name: 'App Info', route: '/app-info', summary: 'Version, build and button details', sectionName: 'Admin', keywords: 'about' },
+];
 const KINDS = () => [
   { key: 'Forum', label: 'Forums', defaultOn: true, on: true },
   { key: 'Comment', label: 'Comments', defaultOn: false, on: false },
@@ -19,15 +24,17 @@ const KINDS = () => [
 
 // Stateful stand-in for corpusminder: GET/PUT of the choice, and an entity lookup that answers by it.
 async function open(page, testInfo, opts = {}) {
-  const state = { types: KINDS(), puts: [], urls: [], getStatus: opts.getStatus || 200, putStatus: opts.putStatus || 200 };
+  const state = { types: opts.pages ? [PAGES, ...KINDS()] : KINDS(), entityFail: opts.entityFail || null, entityCalls: 0, puts: [], urls: [], getStatus: opts.getStatus || 200, putStatus: opts.putStatus || 200 };
   await page.route('**/api/**', async (route) => {
     const req = route.request();
     const p = new URL(req.url()).pathname;
     state.urls.push(req.url());
     if (p === '/api/nav/palette') {
-      return route.fulfill({ json: { entries: [], entityJump: true }, headers: { ETag: '"v1"' } });
+      return route.fulfill({ json: { entries: opts.entries || [], entityJump: true }, headers: { ETag: '"v1"' } });
     }
     if (p === '/api/nav/palette/entities') {
+      state.entityCalls++;
+      if (state.entityFail) return route.fulfill(state.entityFail);
       const on = (k) => state.types.find((t) => t.key === k).on;
       const results = [];
       if (on('Forum')) results.push({ type: 'FORUM', id: 1, title: 'Alpha forum', route: '/forums/1' });
@@ -36,10 +43,12 @@ async function open(page, testInfo, opts = {}) {
     }
     if (p === '/api/v1/me/palette-types') {
       if (req.method() === 'GET') {
+        state.getUrl = req.url();
         return state.getStatus === 200 ? route.fulfill({ json: { types: state.types } }) : route.fulfill({ status: state.getStatus, body: '' });
       }
       if (req.method() === 'PUT') {
         state.puts.push(JSON.parse(req.postData()));
+        state.putUrls = (state.putUrls || []).concat(req.url());
         if (state.holdFirstPut && state.puts.length === 1) await state.holdFirstPut; // oconeco-ui#174: keep the first save in flight
         if (state.putStatus !== 200) return route.fulfill({ status: state.putStatus, body: '' });
         const body = JSON.parse(req.postData()).types;
@@ -168,4 +177,166 @@ test('two quick toggles save one at a time and the server ends on the newest cho
   await expect.poll(() => state.types.map((t) => t.on)).toEqual([true, true, true]);
   await expect(kind(page, 'Comment')).toHaveAttribute('aria-pressed', 'true');
   await expect(kind(page, 'Web')).toHaveAttribute('aria-pressed', 'true');
+});
+
+// --- oconeco-ui#412: Pages & commands, short matches, failure line, All / None / Invert ---
+
+const options = (page) => page.locator('#command-palette-results li[role="option"]');
+const bulk = (page, a) => page.locator('[data-search-in-bulk="' + a + '"]');
+
+test('Pages & commands shows first only when the API returns it, and every call asks for it', async ({ page }, testInfo) => {
+  const state = await open(page, testInfo, { pages: true });
+  await page.keyboard.press('Control+K');
+  await expect(page.locator('[data-search-in]').first()).toHaveAttribute('data-search-in', 'Pages');
+  await expect(kind(page, 'Pages')).toHaveText('Pages & commands');
+  await kind(page, 'Forum').click();
+  await expect.poll(() => state.puts.length).toBe(1);
+  expect(new URL(state.getUrl).searchParams.get('pages')).toBe('true');
+  expect(new URL(state.putUrls[0]).searchParams.get('pages')).toBe('true');
+  expect(state.puts[0].types.Pages).toBe(true);
+  await page.unrouteAll();
+  await open(page, testInfo); // an app whose API has no Pages kind: no toggle
+  await page.keyboard.press('Control+K');
+  await expect(kind(page, 'Forum')).toBeVisible();
+  await expect(kind(page, 'Pages')).toHaveCount(0);
+});
+
+test('Pages off lists no screens, None then Forum lists only forums, and the choice needs no extra lookup', async ({ page }, testInfo) => {
+  const state = await open(page, testInfo, { pages: true, entries: ENTRIES });
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('ui');
+  await expect(options(page).filter({ hasText: 'UI Kit' })).toHaveCount(1);
+  await expect(options(page).filter({ hasText: 'App Info' })).toHaveCount(0); // "ui" is mid-word in the description only
+  await bulk(page, 'none').click();
+  await expect(page.locator('#command-palette-nothing-selected')).toContainText('Nothing selected to search');
+  await expect(options(page).filter({ hasText: 'UI Kit' })).toHaveCount(0);
+  await kind(page, 'Forum').click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('alpha');
+  await expect(options(page)).toHaveCount(1);
+  await expect(options(page).first()).toContainText('Alpha forum');
+  await expect(page.locator('#command-palette-nothing-selected')).toHaveCount(0);
+  expect(state.puts.map((b) => b.types)).toEqual([
+    { Pages: false, Forum: false, Comment: false, Web: false },
+    { Pages: false, Forum: true, Comment: false, Web: false },
+  ]);
+});
+
+test('All, None and Invert each make one save, skip Web in All and Invert, and are keyboard operable', async ({ page }, testInfo) => {
+  const state = await open(page, testInfo, { pages: true });
+  await page.keyboard.press('Control+K');
+  await kind(page, 'Web').click();
+  await expect.poll(() => state.puts.length).toBe(1);
+  await bulk(page, 'all').click();
+  await expect.poll(() => state.puts.length).toBe(2);
+  expect(state.puts[1].types).toEqual({ Pages: true, Forum: true, Comment: true, Web: true }); // Web stayed as it was
+  await bulk(page, 'invert').click();
+  await expect.poll(() => state.puts.length).toBe(3);
+  expect(state.puts[2].types).toEqual({ Pages: false, Forum: false, Comment: false, Web: true });
+  await bulk(page, 'none').focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => state.puts.length).toBe(4);
+  expect(state.puts[3].types).toEqual({ Pages: false, Forum: false, Comment: false, Web: false });
+  await expect(kind(page, 'Forum')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('All, None and Invert are disabled for a guest, like the toggles', async ({ page }, testInfo) => {
+  await open(page, testInfo, { putStatus: 403 });
+  await page.keyboard.press('Control+K');
+  await kind(page, 'Comment').click();
+  for (const a of ['all', 'none', 'invert']) await expect(bulk(page, a)).toBeDisabled();
+});
+
+test('a failed lookup is an error line at the top naming the kinds, and Try again re-runs it without retyping', async ({ page }, testInfo) => {
+  const state = await open(page, testInfo, { pages: true, entries: ENTRIES, entityFail: { status: 504, body: '' } });
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('alpha');
+  const line = page.locator('#command-palette-records-failed');
+  await expect(line).toHaveAttribute('role', 'status');
+  await expect(line).toContainText('✕');
+  await expect(line).toContainText('Couldn’t search forums: the search server didn’t answer in time.');
+  await expect(page.locator('#command-palette-results > li').first()).toHaveAttribute('id', 'command-palette-records-failed');
+  await expect(page.locator('#command-palette-empty')).toHaveClass(/hidden/); // "No matches." would read as the answer
+  state.entityFail = null;
+  await page.locator('#command-palette-records-retry').click();
+  await expect(line).toHaveCount(0);
+  await expect(options(page).filter({ hasText: 'Alpha forum' })).toHaveCount(1);
+  await expect(page.locator('#heuresis-input')).toHaveValue('alpha');
+});
+
+
+test('no failure line when the lookup is fine', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('alpha');
+  await expect(options(page)).toHaveCount(1);
+  await expect(page.locator('#command-palette-records-failed')).toHaveCount(0);
+});
+
+// The server's `failures` field: [{type, reason: off|timeout|down, fallback?}] (EntityJumpPaletteService).
+test('a partial answer names the failed kind from `failures`, with the label from the Search in row', async ({ page }, testInfo) => {
+  await open(page, testInfo, { entityFail: { json: { status: 'partial', results: [], failures: [{ type: 'Comment', reason: 'timeout' }] } } });
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('alpha');
+  await expect(page.locator('#command-palette-records-failed')).toContainText('Some results are missing: couldn’t search comments: the search server didn’t answer in time.');
+});
+
+test('a kind matched by name only is not reported as unsearched', async ({ page }, testInfo) => {
+  await open(page, testInfo, { entityFail: { json: { status: 'partial', results: [], failures: [{ type: 'Forum', reason: 'down', fallback: true }] } } });
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('alpha');
+  const line = page.locator('#command-palette-records-failed');
+  await expect(line).toContainText('Forums were matched by name only.');
+  await expect(line).not.toContainText('couldn’t search');
+});
+
+test('an unavailable answer with `failures` prefers the server’s kinds and reason over the status wording', async ({ page }, testInfo) => {
+  await open(page, testInfo, { entityFail: { json: { status: 'unavailable', failures: [{ type: 'Forum', reason: 'off' }] } } });
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('alpha');
+  await expect(page.locator('#command-palette-records-failed')).toContainText('Couldn’t search forums: search isn’t turned on for it.');
+});
+
+test('an unavailable answer without `failures` keeps the generic wording', async ({ page }, testInfo) => {
+  await open(page, testInfo, { entityFail: { json: { status: 'unavailable' } } });
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('alpha');
+  await expect(page.locator('#command-palette-records-failed')).toContainText('Couldn’t search forums: the search server had a problem.');
+});
+
+for (const [name, status] of [['refused with 403', 403], ['failing with 500', 500]]) {
+  test('Pages off with the save ' + name + ' brings the screens back without retyping', async ({ page }, testInfo) => {
+    await open(page, testInfo, { pages: true, entries: ENTRIES, putStatus: status });
+    await page.keyboard.press('Control+K');
+    await page.keyboard.type('ui');
+    await expect(options(page).filter({ hasText: 'UI Kit' })).toHaveCount(1);
+    await kind(page, 'Pages').click();
+    await expect.poll(async () => (await kind(page, 'Pages').getAttribute('aria-pressed'))).toBe('true'); // put back
+    await expect(options(page).filter({ hasText: 'UI Kit' })).toHaveCount(1);
+    await expect(page.locator('#command-palette-nothing-selected')).toHaveCount(0);
+    await expect(page.locator('#heuresis-input')).toHaveValue('ui');
+  });
+}
+
+test('a failed save of None brings the screens back and drops "Nothing selected"', async ({ page }, testInfo) => {
+  await open(page, testInfo, { pages: true, entries: ENTRIES, putStatus: 500 });
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('ui');
+  await bulk(page, 'none').click();
+  await expect(page.locator('#search-in-note, [data-search-in-note]')).toContainText('Could not save. Try again.');
+  await expect(page.locator('#command-palette-nothing-selected')).toHaveCount(0);
+  await expect(options(page).filter({ hasText: 'UI Kit' })).toHaveCount(1);
+});
+
+test('turning a record kind on refreshes the record rows once the save lands, without retyping', async ({ page }, testInfo) => {
+  const state = await open(page, testInfo);
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('alpha');
+  await expect(options(page).filter({ hasText: 'Alpha forum' })).toHaveCount(1);
+  await expect(options(page).filter({ hasText: 'Alpha comment' })).toHaveCount(0);
+  const calls = state.entityCalls;
+  await kind(page, 'Comment').click();
+  await expect(options(page).filter({ hasText: 'Alpha comment' })).toHaveCount(1);
+  expect(state.entityCalls).toBeGreaterThan(calls);
+  await expect(page.locator('#heuresis-input')).toHaveValue('alpha');
 });
