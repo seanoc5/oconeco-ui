@@ -46,7 +46,10 @@ const MIN = { body: 7, muted: 4.5, heading: 4.5, edge: 3, status: 4.5, link: 4.5
 const themesCss = process.env.THEMES_CSS
   || path.join(__dirname, '../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css');
 const HAS_CONTROL_BG = /--control-bg\s*:/.test(fs.readFileSync(themesCss, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''));
-const COMPONENTS_CSS = path.join(path.dirname(themesCss), 'components.css');
+const LIB_CSS_DIR = path.join(__dirname, '../../../oconeco-ui-lib/src/main/resources/static/oconeco/css');
+// components.css travels with a THEMES_CSS copy when one sits beside it; otherwise use the lib's own.
+const COMPONENTS_CSS = [path.join(path.dirname(themesCss), 'components.css'), path.join(LIB_CSS_DIR, 'components.css')]
+  .find((f) => fs.existsSync(f));
 const THEMES = [...new Set([...fs.readFileSync(themesCss, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
   .matchAll(/data-theme="([a-z0-9-]+)"/g)].map((m) => m[1]))];
 
@@ -88,7 +91,7 @@ for (const theme of THEMES) {
         el.className = `${classes[el.dataset.src]} ${extra}`.trim();
       });
     }, SRC_CLASSES);
-    if (HAS_CONTROL_BG) await page.addStyleTag({ path: path.join(__dirname, '../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/components.css') });
+    if (HAS_CONTROL_BG) await page.addStyleTag({ path: COMPONENTS_CSS });
     const found = await page.evaluate(() => {
       const rgb = (s) => (s.match(/[\d.]+/g) || []).map(Number);
       const bgOf = (el) => { // first ancestor-or-self fill that is not transparent

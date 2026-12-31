@@ -806,3 +806,29 @@ test('--base flags the three #365 rules only on added lines and ignores untouche
   assert.match(run.stdout, /page\.html:6: \[no-plain-post-row-form\]/);
   assert.doesNotMatch(run.stdout, /page\.html:[123]:/);
 });
+
+test('no-plain-post-row-form: every htmx verb in every spelling spares a row form; a bare form still flags', () => {
+  const spellings = (v) => [
+    `hx-${v}="/x"`, `data-hx-${v}="/x"`, `th:hx-${v}="@{/x}"`, `th:data-hx-${v}="@{/x}"`,
+    `th:attr="hx-${v}=@{/x}"`, `th:attrappend="data-hx-${v}=@{/x}"`, `th:attrprepend="hx-${v}=@{/x}"`,
+  ];
+  for (const v of ['post', 'put', 'patch', 'delete']) {
+    for (const attr of spellings(v)) {
+      const html = `<table><tbody><tr><td><form method="post" ${attr}><button>Go</button></form></td></tr></tbody></table>\n`;
+      assert.equal(hits(html, 'no-plain-post-row-form').length, 0, `${v}: ${attr}`);
+    }
+  }
+  const bare = '<table><tbody><tr><td><form method="post" hx-get="/x"><button>Go</button></form></td></tr></tbody></table>\n';
+  assert.equal(hits(bare, 'no-plain-post-row-form').length, 1);
+});
+
+test('no-hand-filter-form: a GET-looking form carrying any non-GET htmx verb (any spelling) is not a filter form', () => {
+  for (const v of ['post', 'put', 'patch', 'delete']) {
+    for (const attr of [`hx-${v}="/x"`, `data-hx-${v}="/x"`, `th:hx-${v}="@{/x}"`, `th:data-hx-${v}="@{/x}"`,
+      `th:attr="hx-${v}=@{/x}"`, `th:attrappend="hx-${v}=@{/x}"`, `th:attrprepend="data-hx-${v}=@{/x}"`]) {
+      const html = `<form method="get" ${attr}><select name="t"></select></form>\n`;
+      assert.equal(hits(html, 'no-hand-filter-form').length, 0, `${v}: ${attr}`);
+    }
+  }
+  assert.equal(hits('<form method="get"><select name="t"></select></form>\n', 'no-hand-filter-form').length, 1);
+});

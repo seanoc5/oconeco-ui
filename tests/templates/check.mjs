@@ -81,7 +81,7 @@ export const RULES = {
   'no-plain-post-row-form': {
     id: 'no-plain-post-row-form',
     policy: 'UI-FRS-02',
-    summary: 'non-HTMX <form method="post"> in a table cell / row-actions (full-page reload instead of an in-place swap, P6)',
+    summary: '<form method="post"> without hx-post/put/patch/delete in a table cell / row-actions (full-page reload instead of an in-place swap, P6)',
   },
 };
 
@@ -137,9 +137,11 @@ const CLASS_ONLY_ATTRS = new Set(['class', 'th:class', 'th:classappend']);
 // no-hand-filter-form / no-raw-button / no-plain-post-row-form (#365)
 const METHOD_GET_RE = /^\s*get\s*$/i;
 const METHOD_POST_RE = /^\s*post\s*$/i;
-const HX_NON_GET_ATTRS = ['hx-post', 'hx-put', 'hx-patch', 'hx-delete'];
-const HX_POST_ATTRS = ['hx-post', 'data-hx-post', 'th:hx-post', 'th:data-hx-post'];
-const TH_ATTR_HX_POST_RE = /(?:^|[,\s])(?:data-)?hx-post\s*=/i;
+const HX_VERBS = ['post', 'put', 'patch', 'delete'];
+// Every spelling of a non-GET htmx verb: plain, data-, th:, th:data-.
+const HX_NON_GET_ATTRS = HX_VERBS.flatMap((v) => [`hx-${v}`, `data-hx-${v}`, `th:hx-${v}`, `th:data-hx-${v}`]);
+const TH_ATTR_HX_NON_GET_RE = /(?:^|[,\s])(?:data-)?hx-(?:post|put|patch|delete)\s*=/i;
+const hasHxNonGet = (a) => hasAnyAttr(a, HX_NON_GET_ATTRS) || [...TH_ATTR_NAMES].some((n) => a[n] && TH_ATTR_HX_NON_GET_RE.test(a[n]));
 const FILTER_FORM_EXEMPT_ATTRS = ['data-filters-form', 'data-not-filter-form', 'th:replace', 'th:insert'];
 const FILTER_FORM_BLOCKING_INPUT_TYPES = new Set(['password', 'file']);
 const FILTER_FORM_NON_CONTROL_INPUT_TYPES = new Set(['hidden', 'submit', 'button', 'reset', 'image']);
@@ -926,7 +928,7 @@ function isHandBuiltFilterForm(node, a) {
   const isGet = (method != null && METHOD_GET_RE.test(method)) || hasAnyAttr(a, ['hx-get', 'data-hx-get', 'th:hx-get']);
   if (!isGet) return false;
   if (method != null && !METHOD_GET_RE.test(method)) return false;
-  if (hasAnyAttr(a, [...HX_NON_GET_ATTRS, ...HX_NON_GET_ATTRS.map((n) => `data-${n}`)])) return false;
+  if (hasHxNonGet(a)) return false;
   if (hasAnyAttr(a, FILTER_FORM_EXEMPT_ATTRS)) return false;
   const inputType = (n) => (attrsMap(n).type ?? 'text').trim().toLowerCase();
   const controls = descendants(node, (n) => ['select', 'input', 'textarea'].includes(n.tagName.toLowerCase()));
@@ -1129,15 +1131,14 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
       // 8. no-plain-post-row-form (P6 / UI-FRS-02, #365)
       if (enabledRules.has('no-plain-post-row-form') && tag === 'form' && inRowCell) {
         const method = formMethod(a);
-        const thAttrPost = ['th:attr', 'th:attrappend', 'th:attrprepend'].some((n) => a[n] && TH_ATTR_HX_POST_RE.test(a[n]));
-        if (method != null && METHOD_POST_RE.test(method) && !hasAnyAttr(a, HX_POST_ATTRS) && !thAttrPost) {
+        if (method != null && METHOD_POST_RE.test(method) && !hasHxNonGet(a)) {
           emit({
             rule: 'no-plain-post-row-form',
             line: elStartLine,
             spanStart: elStartLine,
             spanEnd: elStartTagEnd,
             elementStartLine: elStartLine,
-            message: `<form method="post"> in a table row/cell reloads the page; add hx-post with hx-target/hx-swap for an in-place swap (P6)`,
+            message: `<form method="post"> in a table row/cell reloads the page; add hx-post (or hx-put/hx-patch/hx-delete) with hx-target/hx-swap for an in-place swap (P6)`,
           });
         }
       }
