@@ -288,6 +288,23 @@ test.describe('dirty-leave guard', () => {
     expect(types).toEqual([]);
   });
 
+  test('a form with fields named id and target still counts as sent after a save and Back', async ({ page }) => {
+    const types = [];
+    page.on('dialog', (d) => { types.push(d.type()); d.dismiss(); });
+    await page.evaluate(() => {
+      const f = document.getElementById('f');
+      f.insertAdjacentHTML('afterbegin', '<input type="hidden" name="id" value="5"><input type="hidden" name="target" value="_blank">');
+    });
+    await fillValid(page);
+    await Promise.all([page.waitForURL('**/submit'), page.click('#go')]);
+    await page.goBack();
+    await expect(page.locator('#f')).toBeVisible();
+    expect(await page.evaluate(() => window.dirtyGuard.anyDirty())).toBe(false);
+    await page.click('#away');
+    await page.waitForURL('**/forms-away.html');
+    expect(types).toEqual([]);
+  });
+
   test('real save, Back, then a new edit warns again', async ({ page }) => {
     await fillValid(page);
     await Promise.all([page.waitForURL('**/submit'), page.click('#go')]);

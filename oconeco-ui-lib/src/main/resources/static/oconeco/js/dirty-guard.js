@@ -117,13 +117,13 @@
         // Bubble phase: form-validate.js stops an invalid submit in the capture phase, so it never lands here.
         var f = guardedAncestor(e.target);
         if (!f || e.defaultPrevented) return;
-        var target = (e.submitter && e.submitter.formTarget) || f.target;
+        var target = (e.submitter && e.submitter.getAttribute('formtarget')) || f.getAttribute('target'); // attributes: a field named "target" shadows the property
         if (target && target !== '_self') return; // result opens elsewhere: this page stays, so it is not "on its way out"
         submitting.add(f);
     });
 
     function guardedForms() { return Array.prototype.slice.call(document.querySelectorAll(SEL)); }
-    function formKey(f) { return f.id || String(guardedForms().indexOf(f)); }
+    function formKey(f) { return f.getAttribute('id') || String(guardedForms().indexOf(f)); }
     function storeKey() { return STORE + location.pathname + location.search; }
     function store(fn) { try { return fn(global.sessionStorage); } catch (err) { return null; } }
 
