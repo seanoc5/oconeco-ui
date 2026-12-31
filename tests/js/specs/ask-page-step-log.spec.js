@@ -263,22 +263,27 @@ test('parallel tool calls match tool_result by toolName; SSE open resets the log
   await expect(stepRows(page)).toHaveText(['Step 2 of 6 · running tools']);
 });
 
-test('htmx:beforeCleanupElement closes the stream and stops working timers when swapped out', async ({ page }, testInfo) => {
-  await openPage(page, testInfo, { fakeClock: true });
+for (const via of ['document', 'the Ask root alone']) {
+  test(`htmx:beforeCleanupElement on ${via} closes the stream and stops working timers when swapped out`, async ({ page }, testInfo) => {
+    await openPage(page, testInfo, { fakeClock: true });
 
-  await emit(page, 'status', { message: 'Step 1: calling the model...', step: 1, maxSteps: 4 });
-  await page.evaluate(() => {
-    const ask = document.getElementById('ask');
-    document.dispatchEvent(new CustomEvent('htmx:beforeCleanupElement', { detail: { elt: ask }, bubbles: true }));
-    ask.dispatchEvent(new CustomEvent('htmx:beforeCleanupElement', { bubbles: true }));
+    await emit(page, 'status', { message: 'Step 1: calling the model...', step: 1, maxSteps: 4 });
+    await page.evaluate((target) => {
+      const ask = document.getElementById('ask');
+      if (target === 'document') {
+        document.dispatchEvent(new CustomEvent('htmx:beforeCleanupElement', { detail: { elt: ask } }));
+      } else {
+        ask.dispatchEvent(new CustomEvent('htmx:beforeCleanupElement', { bubbles: true }));
+      }
+    }, via === 'document' ? 'document' : 'root');
+    expect(await page.evaluate(() => window.__sources[0].closed)).toBe(true);
+
+    // Elapsed timer should no longer advance after cleanup
+    const elapsedBefore = await workLine(page).locator('[data-working-elapsed]').textContent();
+    await page.clock.runFor(10_000);
+    expect(await workLine(page).locator('[data-working-elapsed]').textContent()).toBe(elapsedBefore);
   });
-  expect(await page.evaluate(() => window.__sources[0].closed)).toBe(true);
-
-  // Elapsed timer should no longer advance after cleanup
-  const elapsedBefore = await workLine(page).locator('[data-working-elapsed]').textContent();
-  await page.clock.runFor(10_000);
-  expect(await workLine(page).locator('[data-working-elapsed]').textContent()).toBe(elapsedBefore);
-});
+}
 
 test('network drop mid-answer shows the friendly message and ends the step log (no step left running)', async ({ page }, testInfo) => {
   await openPage(page, testInfo, { fakeClock: true });
@@ -290,6 +295,11 @@ test('network drop mid-answer shows the friendly message and ends the step log (
     es.readyState = 2; // a dropped connection the browser gave up reconnecting
     es.onerror();
   });
+  // The page retries on its own (5 tries, backoff) before it gives up; every retry drops again here.
+  for (let i = 0; i < 5; i++) {
+    await page.clock.runFor(8_000);
+    await page.evaluate(() => { const es = window.__sources[window.__sources.length - 1]; es.readyState = 2; es.onerror(); });
+  }
 
   await expect(page.locator('[data-ask-note]')).toContainText('Connection interrupted or your session expired — reload the page and try again.');
   const summary = stepsBox(page).locator('[data-ask-steps-summary]');

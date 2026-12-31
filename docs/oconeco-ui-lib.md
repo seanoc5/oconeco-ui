@@ -279,9 +279,16 @@ button moves the same agent session to the page (no new question). The page cont
   - `done`: `status`, optional `answeredAtCap`, optional `stepCount` (used for the summary step count when higher than observed `step` frames).
 - **Markdown (#249):** finished answers render as formatted text in the side panel and on the page, through `static/oconeco/js/markdown-lite.js` (load it before `command-palette.js` / `ask-page.js`; without it answers stay plain text). The renderer builds DOM nodes and never puts model text in `innerHTML`: headings, bold/italic, inline and fenced code, bullet/numbered lists (one nested level), paragraphs, and links only for `http(s)` and site-relative URLs (anything else, and any raw HTML such as `<img onerror=...>`, shows as the characters). While an answer streams it is plain text; it is rendered when the stream ends (done, Stop or a dropped connection). A "Markdown: on/off" button (panel header, page header) flips it; off shows the raw text in a `whitespace-pre-wrap` block. The choice is `PanelState.askMarkdown` (null = on) on panel id `heuresis`, saved through the same prefs PUT as `askIn`; the app renders it back as `<meta name="oconeco-ask-markdown" content="on|off">` (absent = on), which the page reads and the panel uses when Heuresis is not on. Tests: `tests/js/specs/ask-markdown.spec.js`, `PanelStateAskMarkdownUpdateTest`; screenshots in `docs/evidence/249-markdown/`.
 - **Auto mode question words (#249):** two or more words starting with who what why how should can is does explain summarize summarise compare where when which whose are do did will would could was were has have list, or "tell me ..." (three or more words); a trailing `?` always counts. One word alone never flips. Unit test: `tests/js/question-shaped.test.js`. The server-side copy (corpusminder's `OmnibarModeRules.kt`) is filed separately.
-- **Replay requirement:** attaching to a running session must replay the current answer from its first token; the page starts the live answer
-  empty and appends what arrives.
-- **Tests:** `tests/js/specs/ask-page.spec.js`, `ask-page-working.spec.js` and `ask-page-step-log.spec.js` (fixture `tests/js/fixtures/ask-page.html`), `AskPageFragmentTest`, `PanelStateAskInUpdateTest`.
+- **Replay requirement (#376):** every stream the page opens must replay the current answer and steps from the first event; the page
+  starts the live answer and step log empty on each `open` and appends what arrives. A new `EventSource` sends no `Last-Event-ID`, so
+  it gets that replay. The browser's own automatic reconnect does send it, and the server (corpusminder `AgentApiController.streamSessionEvents`,
+  issue #845) then skips what was delivered, which would leave the page truncated after its reset. So on a dropped connection the page
+  closes the source itself and opens a new one: delays 1, 2, 4, 8, 8 s, at most 5 tries in a row (the count resets when any frame arrives),
+  then the "Connection interrupted" note. Stop, a finished answer and an htmx swap-out cancel a pending retry. A run that finished meanwhile is
+  replayed in full and ends with `done`, so no false "No answer came back." The server's replay buffer (`REPLAY_BUFFER` in
+  `AgentEventPublisher`) is not in this repo and its size was not checked: a run whose events outgrow it would replay only the newest
+  ones after a drop; that limit is server-side (see the PR for #376).
+- **Tests:** `tests/js/specs/ask-page.spec.js`, `ask-page-working.spec.js` and `ask-page-step-log.spec.js`, `ask-page-reconnect.spec.js` (fixture `tests/js/fixtures/ask-page.html`), `AskPageFragmentTest`, `PanelStateAskInUpdateTest`.
 
 ## Text annotations (SAMlytics#807)
 

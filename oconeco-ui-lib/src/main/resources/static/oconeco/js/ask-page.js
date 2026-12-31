@@ -17,6 +17,9 @@
  *     done        {status, answeredAtCap?, stepCount?}
  * Attaching to a running session must REPLAY the current answer from its first token: the page starts the live
  * answer empty and appends whatever arrives, so a stream that only sent new tokens would drop the start.
+ * A dropped connection is reconnected by the page itself (close, short backoff, new EventSource, at most 5 tries in a
+ * row), never by the browser's automatic retry: that one sends Last-Event-ID and gets only the events after it, which
+ * the page's reset-on-open would then show as a truncated answer (issue #376).
  *
  * Waiting is shown with the shared working indicator (oconeco/working, js/working.js, oconeco-ui#204), the same line the
  * side panel uses: same step wording, n of N when the server sends it, seconds, the stall notice, and Stop. Without
@@ -36,6 +39,9 @@
     if (window.__ocAskPageLoaded) return;
     window.__ocAskPageLoaded = true;
 
+    var RECONNECT_MAX = 5;
+    var RECONNECT_BASE_MS = 1000;
+    var RECONNECT_CAP_MS = 8000;
     var DEFAULT_ENDPOINT = '/api/agent/sessions';
     var ARG_MAX_CHARS = 60;
 
@@ -168,6 +174,8 @@
         var run = 0;        // bumped by every follow-up; a late POST response for an older one opens no stream
         var stoppedRun = 0; // the run Stop was pressed on
         var activeRunLog = null;
+        var reconnectTimer = null; // a pending re-open after a dropped connection (issue #376)
+        var reconnectTries = 0;    // consecutive drops without a frame in between
         var runStartedAt = 0;
         var mdBtn = root.querySelector('[data-ask-markdown]');
         var workEl = root.querySelector('[data-working]');
@@ -447,13 +455,19 @@
         }
 
         function closeStream() {
+            if (reconnectTimer !== null) {
+                clearTimeout(reconnectTimer);
+                reconnectTimer = null;
+            }
+            reconnectTries = 0;
             if (source) {
                 source.close();
                 source = null;
             }
         }
 
-        function stream() {
+        // `resumeLog` is the run log of a stream that dropped: the new stream keeps its clock and replays into it.
+        function stream(resumeLog) {
             closeStream();
             if (typeof EventSource === 'undefined') {
                 addNote('This browser cannot stream answers.');
@@ -463,16 +477,18 @@
             var es = new EventSource(endpoint + '/' + encodeURIComponent(sessionId) + '/events', { withCredentials: true });
             source = es;
             var answered = false;
-            var runLog = createRunLog(runStartedAt);
+            var runLog = resumeLog || createRunLog(runStartedAt);
             activeRunLog = runLog;
             function onJson(handler) {
                 return function (event) {
                     if (!root.isConnected) { cleanup(); return; }
+                    reconnectTries = 0; // the stream is alive again
                     try { handler(JSON.parse(event.data)); } catch (e) { /* a malformed frame is skipped */ }
                 };
             }
-            // Every (re)connect replays the current answer from its first token, so start the live answer over:
-            // an automatic reconnect after a network blip would otherwise append the replay to the text already shown.
+            // Every stream this page opens replays the current answer from its first token (a new EventSource sends no
+            // Last-Event-ID), so start the live answer and step log over. A dropped connection is never left to the
+            // browser's own reconnect: that one sends Last-Event-ID, gets only the rest, and would follow this reset.
             es.addEventListener('open', function () {
                 if (!root.isConnected) { cleanup(); return; }
                 answered = false;
@@ -610,10 +626,12 @@
                 finishAnswer();
                 if (field) { field.focus(); }
             }));
-            // A bare 'error' (no data) is a dropped connection; EventSource would reconnect forever.
+            // A bare 'error' (no data) is a dropped connection. Close it and open a fresh stream after a short delay
+            // (a full replay, see above), up to RECONNECT_MAX tries in a row; then give up with the friendly note.
             es.onerror = function () {
                 if (!root.isConnected) { cleanup(); return; }
-                if (source === es && es.readyState === 2) {
+                if (source !== es) { return; }
+                if (reconnectTries >= RECONNECT_MAX) {
                     closeStream();
                     workEnd();
                     setBusy(false);
@@ -621,7 +639,18 @@
                     if (live) { live.removeAttribute('data-ask-live'); }
                     finishAnswer();
                     addNote(NETWORK_ERROR_TEXT);
+                    return;
                 }
+                var tries = reconnectTries + 1;
+                closeStream(); // also resets the counter and clears any timer, so set the counter after
+                reconnectTries = tries;
+                reconnectTimer = setTimeout(function () {
+                    reconnectTimer = null;
+                    if (!root.isConnected) { cleanup(); return; }
+                    var keep = reconnectTries;
+                    stream(runLog);
+                    reconnectTries = keep; // stream() starts with closeStream(); a frame resets it
+                }, Math.min(RECONNECT_BASE_MS * Math.pow(2, tries - 1), RECONNECT_CAP_MS));
             };
         }
 
