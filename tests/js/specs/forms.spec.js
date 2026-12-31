@@ -14,6 +14,7 @@ let server;
 let origin;
 let hits;
 let bodies;
+let hangs;
 
 function field(id, mode, value) {
   const hide = mode === 'ok' ? ' data-save-status-hide="1200"' : '';
@@ -26,6 +27,7 @@ function field(id, mode, value) {
 test.beforeAll(async () => {
   server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/hang') { hangs = (hangs || 0) + 1; return; } // a submit that never answers: the user presses Stop
     if (url.pathname === '/submit') { res.setHeader('Content-Type', 'text/html'); res.end('<!doctype html><title>done</title>done'); return; }
     if (url.pathname === '/save') {
       const mode = url.searchParams.get('mode');
@@ -53,11 +55,12 @@ test.beforeAll(async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   origin = 'http://127.0.0.1:' + server.address().port;
 });
-test.afterAll(() => server.close());
+test.afterAll(() => { server.closeAllConnections(); server.close(); });
 
 let pageErrors;
 test.beforeEach(({ page }) => {
   hits = 0;
+  hangs = 0;
   bodies = [];
   pageErrors = [];
   page.on('pageerror', (e) => pageErrors.push(e.message));
@@ -230,29 +233,114 @@ test.describe('dirty-leave guard', () => {
     expect(types).toEqual([]);
   });
 
-  // A synthetic submit event has no navigation behind it, so it models a native submit the user then stopped.
-  // Name and email are required, so fill them or form-validate stops the submit before the guard sees it.
-  const fakeSubmit = async (page) => {
+  // Real browser behaviour (issue #428): a native submit, the browser's own Stop, and a real leave with the
+  // browser's own beforeunload prompt. Name and email are required, so fill them or form-validate stops the submit.
+  const fillValid = async (page) => {
     await page.fill('#name', 'Acme');
     await page.fill('#email', 'a@b.co');
-    await page.evaluate(() => {
-    document.getElementById('f').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    });
+    await page.fill('#notes', 'x');
   };
 
-  test('after a stopped submit, the next edit brings the leave warning back', async ({ page }) => {
-    await page.fill('#notes', 'x');
+  // The browser's Stop button (Chrome DevTools protocol Page.stopLoading; Firefox has no equivalent here).
+  const stopLoading = async (page) => {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Page.stopLoading');
+  };
+
+  test('real Stop: pressing Stop on a native submit and leaving without typing again still warns', async ({ page }) => {
+    const types = [];
+    page.on('dialog', (d) => { types.push(d.type()); d.dismiss(); });
+    await fillValid(page);
+    await page.evaluate(() => document.getElementById('f').setAttribute('action', '/hang'));
+    await page.click('#go', { noWaitAfter: true });
+    await expect.poll(() => hangs).toBe(1);
+    expect(types).toEqual([]);                       // the submit's own leave is free
+    await stopLoading(page);
+    await page.click('#away', { noWaitAfter: true });
+    await expect.poll(() => types).toContain('beforeunload');
+    expect(page.url()).toContain('forms.html');
+  });
+
+  test('real Stop: typing again after Stop keeps the form dirty', async ({ page }) => {
+    await fillValid(page);
+    await page.evaluate(() => document.getElementById('f').setAttribute('action', '/hang'));
+    await page.click('#go', { noWaitAfter: true });
+    await expect.poll(() => hangs).toBe(1);
+    await stopLoading(page);
+    await page.fill('#notes', 'xy');
+    await expect(page.locator('#f')).toHaveAttribute('data-dirty', 'true');
+  });
+
+  test('real save, then Back: the restored form does not warn about changes that were already sent', async ({ page }) => {
+    const types = [];
+    page.on('dialog', (d) => { types.push(d.type()); d.dismiss(); });
+    await fillValid(page);
+    await Promise.all([page.waitForURL('**/submit'), page.click('#go')]);
+    await page.goBack();
+    await page.waitForURL('**/forms.html**');
+    await expect(page.locator('#f')).toBeVisible();
+    // Whether the browser kept the page in its back/forward cache or reloaded it and restored the typed values
+    // depends on the browser, so check what the user sees: no warning, no dirty mark.
+    expect(await page.evaluate(() => window.dirtyGuard.anyDirty())).toBe(false);
+    await expect(page.locator('#f')).not.toHaveAttribute('data-dirty', 'true');
+    await page.click('#away');
+    await page.waitForURL('**/forms-away.html');
+    expect(types).toEqual([]);
+  });
+
+  test('real save, Back, then a new edit warns again', async ({ page }) => {
+    await fillValid(page);
+    await Promise.all([page.waitForURL('**/submit'), page.click('#go')]);
+    await page.goBack();
+    await expect(page.locator('#f')).toBeVisible();
+    await page.fill('#notes', 'changed after coming back');
+    expect(await page.evaluate(() => window.dirtyGuard.anyDirty())).toBe(true);
+  });
+
+  // Synthetic events for the pieces a headless browser cannot always produce (it may keep the back/forward
+  // cache switched off). A synthetic submit has no navigation behind it, so it models a native submit.
+  const fakeSubmit = async (page) => {
+    await fillValid(page);
+    await page.evaluate(() => {
+      document.getElementById('f').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+  };
+  const pagehide = (page) => page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+  const pageshow = (page) => page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+
+  test('the submit uses up its mark at its own beforeunload; the next leave warns', async ({ page }) => {
     await fakeSubmit(page);
-    expect(await beforeUnloadPrevented(page)).toBe(false);   // submitting: page is on its way out
+    expect(await beforeUnloadPrevented(page)).toBe(false);   // the submit's own leave
+    expect(await beforeUnloadPrevented(page)).toBe(true);    // stopped, then leaving again
+  });
+
+  test('after a stopped submit, the next edit brings the leave warning back', async ({ page }) => {
+    await fakeSubmit(page);
     await page.fill('#notes', 'xy');
     expect(await beforeUnloadPrevented(page)).toBe(true);
   });
 
-  test('a page restored from the back/forward cache warns again (pageshow clears the submit mark)', async ({ page }) => {
-    await page.fill('#notes', 'x');
+  test('a cached page restored after the submit really left (pagehide) is clean: the edits were sent', async ({ page }) => {
     await fakeSubmit(page);
     expect(await beforeUnloadPrevented(page)).toBe(false);
-    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+    await pagehide(page);
+    await pageshow(page);
+    expect(await beforeUnloadPrevented(page)).toBe(false);
+    await expect(page.locator('#f')).not.toHaveAttribute('data-dirty', 'true');
+    await page.fill('#notes', 'later edit');                 // and it still guards new edits
+    expect(await beforeUnloadPrevented(page)).toBe(true);
+  });
+
+  test('a restored page whose submit never left (no pagehide) keeps warning', async ({ page }) => {
+    await fakeSubmit(page);
+    expect(await beforeUnloadPrevented(page)).toBe(false);
+    await pageshow(page);
+    expect(await beforeUnloadPrevented(page)).toBe(true);
+  });
+
+  test('a submit that opens in another tab does not turn the leave warning off', async ({ page }) => {
+    await page.evaluate(() => document.getElementById('f').setAttribute('target', '_blank'));
+    await fakeSubmit(page);
     expect(await beforeUnloadPrevented(page)).toBe(true);
   });
 
