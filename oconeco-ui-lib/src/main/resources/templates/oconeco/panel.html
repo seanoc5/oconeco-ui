@@ -104,7 +104,30 @@
  falls back to text, the guide link to moreHref). The title's hover card stays as the short version.
  After each toggle panel.js fires a bubbling `oconeco:panel-toggle` CustomEvent on the section
  (detail {panelId, open}) so a panel's content can load on first open.
+
+ box / boxslots (oconeco-ui#344, UI-TPL-14 amended): the way to call a panel from now on. The 16-argument
+ panelfit chain above grew one trailing argument per feature, so callers wrote runs of null/false placeholders
+ (and a swapped pair of them failed silently). box takes the four things every panel has and one `opts` map for
+ everything optional:
+   th:replace="~{oconeco/panel :: box('p1', 'Jobs', ~{:: jobs-body}, ${ {open: false, headingLevel: 'h3'} })}"
+ `opts` is either an inline SpEL map (note the space after `${`: `${{` is Thymeleaf's conversion syntax, not a
+ map) or a com.oconeco.ui.panel.PanelOptions; null means all defaults. Keys: open, resizable, fit,
+ headingLevel, help, bodyClass, cueClass, advanced, advancedCount, itemSingular, itemPlural (meanings in
+ PanelOptions.kt; absent or null = the default every other overload uses). A key outside that list does nothing
+ at render time, so `tests/templates/check.mjs` rule `panel-option-keys` fails the build on it instead.
+ Fragment-valued slots cannot live inside a SpEL map, so a caller that needs headerRight, titleAside or cues
+ uses boxslots(id, title, body, opts, headerRight, titleAside, cues); box is boxslots with those three null.
+ Every older signature (panel ... panelfit) stays as it was: callers need not change and no behaviour moved.
+ New code should call box; the old chain is deprecated, not removed.
 -->
+<th:block th:fragment="box(id, title, body, opts)"
+          th:replace="~{oconeco/panel :: boxslots(${id}, ${title}, ${body}, ${opts}, null, null, null)}"></th:block>
+
+<!--/* no whitespace between the two blocks: the output must equal a direct panelfit call byte for byte */-->
+<th:block th:fragment="boxslots(id, title, body, opts, headerRight, titleAside, cues)"
+          th:with="oBodyClass=${opts != null ? opts['bodyClass'] : null},
+                   oBodyClassFull=${opts != null and opts['resizable'] == false ? ('resize-none' + (oBodyClass != null ? ' ' + oBodyClass : '')) : oBodyClass}"><th:block th:replace="~{oconeco/panel :: panelfit(${id}, ${title}, ${titleAside}, ${headerRight}, ${oBodyClassFull}, ${body}, ${opts != null ? opts['cueClass'] : null}, ${cues}, ${opts != null ? opts['headingLevel'] : null}, ${opts != null ? opts['open'] : null}, ${opts != null ? opts['advanced'] : null}, ${opts != null ? opts['advancedCount'] : null}, ${opts != null ? opts['itemSingular'] : null}, ${opts != null ? opts['itemPlural'] : null}, ${opts != null ? opts['help'] : null}, ${opts != null ? opts['fit'] : null})}"></th:block></th:block>
+
 <th:block th:fragment="panel(id, title, headerRight, bodyClass, body)"
           th:replace="~{oconeco/panel :: panelx(${id}, ${title}, null, ${headerRight}, ${bodyClass}, ${body})}"></th:block>
 

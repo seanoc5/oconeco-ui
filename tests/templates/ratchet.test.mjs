@@ -876,3 +876,50 @@ test('no-hand-filter-form: hx-get in any spelling (plain, data-, th:, th:data-, 
   }
   assert.equal(hits('<form th:attr="hx-target=\'#t\'"><select name="t"></select></form>\n', 'no-hand-filter-form').length, 0);
 });
+
+// --- #344: panel-option-keys (UI-TPL-14) ---
+test('panel-option-keys: flags unknown keys in an inline opts map, with a did-you-mean, and spares valid maps', () => {
+  const html = [
+    `<th:block th:replace="~{oconeco/panel :: box('a', 'A', ~{:: b}, \${ {open: false, headingLevel: 'h3'} })}"></th:block>`,   // 1 ok
+    `<th:block th:replace="~{oconeco/panel :: box('a', 'A', ~{:: b}, \${ {opne: false} })}"></th:block>`,                         // 2 typo
+    `<th:block th:replace="~{oconeco/panel :: box('a', 'A', ~{:: b}, \${ {'resizeable': false, fit: false} })}"></th:block>`,     // 3 quoted typo
+    `<th:block th:replace="~{oconeco/panel :: boxslots('a', 'A', ~{:: b}, \${ {help: g.help, bogus: 1} }, ~{:: r}, null, null)}"></th:block>`, // 4 unknown, no near match
+    `<th:block th:replace="~{oconeco/panel :: box('a', 'A', ~{:: b}, \${opts})}"></th:block>`,                                    // variable: nothing to read
+    `<th:block th:replace="~{oconeco/panel :: box('a', 'A', ~{:: b}, null)}"></th:block>`,                                        // null
+    `<th:block th:replace="~{oconeco/panel :: box('a', 'A', ~{:: b}, \${ {:} })}"></th:block>`,                                   // empty map
+    `<th:block th:replace="~{oconeco/panel :: box('a', 'A', ~{:: b}, #{open: false})}"></th:block>`,                              // 9 message-key syntax
+    `<th:block th:replace="~{oconeco/panel :: panelfit('a', 'A', null, null, null, ~{:: b}, null, null, 'h2', true, false, null, null, null, null, true)}"></th:block>`, // old chain untouched
+    `<th:block th:replace="~{oconeco/panel :: box('a', 'A', ~{:: b}, \${ {open: x != null ? {1,2}.size() > 1 : false, nope: 1} })}"></th:block>`, // 11 nested braces/commas
+    '<!-- ui-lint-ignore: panel-option-keys experimental key under test -->',
+    `<th:block th:replace="~{oconeco/panel :: box('a', 'A', ~{:: b}, \${ {zzz: 1} })}"></th:block>`,                               // ignored
+    '',
+  ].join('\n');
+  const found = hits(html, 'panel-option-keys');
+  assert.deepEqual(found.map((h) => h.line), [2, 3, 4, 8, 10]);
+  assert.match(found[0].message, /unknown panel option "opne" \(did you mean "open"\?\)/);
+  assert.match(found[1].message, /unknown panel option "resizeable" \(did you mean "resizable"\?\)/);
+  assert.match(found[2].message, /unknown panel option "bogus"; allowed: open, resizable/);
+  assert.match(found[3].message, /message key/);
+  assert.match(found[4].message, /unknown panel option "nope"/);
+});
+
+test('panel-option-keys: th:insert works too, and the rule is listed', () => {
+  const html = `<div th:insert="~{oconeco/panel :: box('a', 'A', ~{:: b}, \${ {headingLevl: 'h3'} })}"></div>\n`;
+  assert.equal(hits(html, 'panel-option-keys').length, 1);
+  const r = runCheck(['--list-rules']);
+  assert.match(r.stdout, /panel-option-keys/);
+});
+
+test('panel-option-keys: the allowed list equals PanelOptions.KEYS in the lib', async () => {
+  const { PANEL_OPTION_KEYS } = await import('./check.mjs');
+  const kt = (await import('node:fs')).readFileSync(
+    join(repoRoot, 'oconeco-ui-lib/src/main/kotlin/com/oconeco/ui/panel/PanelOptions.kt'), 'utf8');
+  const list = /val KEYS: List<String> = listOf\(([\s\S]*?)\)\s*\n/.exec(kt)[1];
+  const kotlinKeys = [...list.matchAll(/"([A-Za-z]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(PANEL_OPTION_KEYS, kotlinKeys);
+});
+
+test('panel-option-keys: every box call in the lib templates uses known keys', () => {
+  const r = runCheck(['--rules', 'panel-option-keys', join(repoRoot, 'oconeco-ui-lib/src/main/resources/templates')]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});

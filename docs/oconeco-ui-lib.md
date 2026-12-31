@@ -478,6 +478,23 @@ How it holds together: the header always keeps its slot in the page flow (it is 
 - **Band click folds.** A click anywhere on the header band folds or unfolds, except on `a, button, input, select, textarea, label, summary, [role=button], [contenteditable], [data-no-fold]`, inside a hover card, or a click that ends a text selection. The band has a pointer cursor and a hover tint; `aria-expanded` stays on the chevron button.
 - **Help.** `panelhelp(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen, advanced, advancedCount, itemSingular, itemPlural, help)` is `panelnoun` plus a trailing `help`: a `com.oconeco.ui.panel.PanelHelp(text, keys, moreHref)` shown as a hover card on the title (hover, or focus and `i`; the title takes `tabindex=0`; never `title=`). `panelnoun` and everything above it keep their signatures and pass no help. Every panel should have one; there is no template lint in this repo yet, so a reviewer (or an app's own lint) checks for the gap.
 
+## Panel options: `box(id, title, body, opts)` (oconeco-ui#344, UI-TPL-14)
+
+The `panel` … `panelfit` chain grew one trailing argument per feature and ended at 16 positional arguments, so callers wrote runs of `null` / `false` and a swapped pair failed silently. New code calls the four-argument fragment instead; every older signature still renders exactly as before (a test compares the two outputs byte for byte).
+
+```html
+<th:block th:replace="~{oconeco/panel :: box('jobs', 'Jobs', ~{:: jobs-body}, ${ {open: false, headingLevel: 'h3', help: jobsHelp} })}"></th:block>
+<!-- also needs a right-hand control, a title aside or cue chips: boxslots, same opts, three fragment slots after it -->
+<th:block th:replace="~{oconeco/panel :: boxslots('jobs', 'Jobs', ~{:: jobs-body}, ${ {resizable: false} }, ~{:: jobs-right}, ~{:: jobs-aside}, null)}"></th:block>
+```
+
+- **`opts` is a map or nothing.** Pass an inline SpEL map, a `com.oconeco.ui.panel.PanelOptions` (a read-only `Map` of the options that were set), or `null` for every default. Write `${ {...} }` with a space after `${`: `${{` is Thymeleaf's conversion syntax, not a map. A map literal is SpEL, so it needs the Spring dialect (all four apps have it; the lib's own fragment tests now use `SpringTemplateEngine`). A plain-OGNL engine cannot read it.
+- **Keys** (anything absent or null keeps the default every older overload used): `open` (first-sight state; a saved state wins; default true), `resizable` (false adds `resize-none`; default true), `fit` (false opts out of viewport-fit; default true), `headingLevel` (`h2` default to `h6`), `help` (`PanelHelp`), `bodyClass`, `cueClass`, `advanced`, `advancedCount`, `itemSingular`, `itemPlural`.
+- **Why `boxslots` exists.** A fragment expression (`~{:: x}`) cannot sit inside a SpEL map, so `headerRight`, `titleAside` and `cues` are positional arguments of `boxslots(id, title, body, opts, headerRight, titleAside, cues)`; `box` is `boxslots` with those three null.
+- **Typos fail CI.** An unknown key renders nothing different, so the template linter rule `panel-option-keys` (see the rules table below) rejects it with a did-you-mean. It reads only an inline map; a `PanelOptions` value is checked by the compiler.
+- **Migrating a caller.** Map the old positions by name: `panelfit(id, title, titleAside, headerRight, bodyClass, body, cueClass, cues, level, defaultOpen, advanced, advancedCount, itemSingular, itemPlural, help, fit)` becomes `boxslots(id, title, body, {bodyClass, cueClass, headingLevel: level, open: defaultOpen, advanced, advancedCount, itemSingular, itemPlural, help, fit}, headerRight, titleAside, cues)`. `bodyClass: 'resize-none'` can be written `resizable: false`. Done in the lib: `settings.html` (group panels) and `filters.html` (the Filters panel). App templates move at their own pace.
+- **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add a "Panel options" section there with four panels: plain `box` with `null`, an `open: false` panel, an `h3` panel with `help`, and a `boxslots` panel with a header-right control. Tests: `PanelBoxFragmentTest`, `tests/templates/ratchet.test.mjs` (`panel-option-keys`).
+
 ## Empty cards and Basic / Advanced view (oconeco-ui#142, UI policy §5 "Detail pages")
 
 Two page-level rules, both saved per user on the server (the `panelStates` map and the `oconeco-panel-prefs-url` endpoint; no localStorage).
@@ -813,6 +830,7 @@ For the palette, put the same map on the input: `data-omnibar-kind-aliases='{"th
 | `no-hand-filter-form` | `UI-FLT-01` (#365) | `<form method="get">` (or `hx-get`) holding a `<select>` or visible `<input>` outside `oconeco/filters :: panel` | `data-filters-form` (the shared panel), `data-not-filter-form="<reason>"` for a non-filter GET form, `th:replace`/`th:insert`, forms with a `<textarea>`/password/file input, POST forms; the lib's `filters`, `table-search` and `mini-table` templates |
 | `no-raw-button` | `UI-DET-07` (#365) | `<button>` carrying inline padding (`p-*`/`px-*`/`py-*`) plus a border (`border`, `border-*`) or a solid fill (`bg-accent`, `bg-bad`, ...) and no `btn-*` class | `oconeco/button` (`btn-primary\|secondary\|danger\|quiet`), `aria-pressed` state pills, `role="tab"`/`menuitem`/`switch`, padding-only icon toggles, `th:replace`; `// ui-lint-ignore` for a tiny in-context chip |
 | `no-plain-post-row-form` | `UI-FRS-02` (P6, #365) | `<form method="post">` without `hx-post`, `hx-put`, `hx-patch` or `hx-delete` (plain, `data-`, `th:`, `th:data-`, or inside `th:attr`/`th:attrappend`/`th:attrprepend`) inside a `<td>` or an element with class `row-actions` / attribute `data-row-actions` (a full-page reload instead of an in-place swap) | any of the four verbs, e.g. `hx-post` / `th:attr="hx-delete=..."`; `<!-- ui-lint-ignore: no-plain-post-row-form <reason> -->` for a real navigation such as a file download |
+| `panel-option-keys` | `UI-TPL-14` (#344) | An unknown key in the inline `opts` map (4th argument) of `oconeco/panel :: box(...)` / `boxslots(...)`, in `th:replace` / `th:insert` / `th:include`; and an `opts` written `#{...}`, which Thymeleaf reads as a message key | A variable or `PanelOptions` value (nothing to read), `null`, or inline `<!-- ui-lint-ignore: panel-option-keys <reason> -->` |
 
 ### CLI usage, ignore markers, and allowlists
 
