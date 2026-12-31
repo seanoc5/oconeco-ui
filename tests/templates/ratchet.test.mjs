@@ -592,6 +592,21 @@ test('--base catches a tooltip container end tag moved below an untouched link',
   assert.match(run.stdout, /\[no-interactive-in-tooltip\]/);
 });
 
+test('--base catches a link pulled into a tooltip by deleting the tooltip\'s own end tag and the next wrapper start (#414)', () => {
+  const base = ['<div role="tooltip">', '<p>a</p>', '</div>', '<div>', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const edited = ['<div role="tooltip">', '<p>a</p>', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const run = ratchetCase(base, edited);
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.match(run.stdout, /\[no-interactive-in-tooltip\]/);
+});
+
+test('--base still ignores a balanced sibling element deleted above an untouched tooltip link (#375 guard)', () => {
+  const base = ['<div role="tooltip">', '<p>a</p>', '<div><span>b</span></div>', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const edited = ['<div role="tooltip">', '<p>a</p>', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const run = ratchetCase(base, edited);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+});
+
 test('--base catches role="tooltip" added on a multi-line container start tag over untouched links', () => {
   const base = ['<div', '  popover="auto"', '  class="x">', '  <p>a</p>', '  <a href="/x">l</a>', '</div>', ''].join('\n');
   const edited = ['<div', '  popover="auto"', '  role="tooltip"', '  class="x">', '  <p>a</p>', '  <a href="/x">l</a>', '</div>', ''].join('\n');
