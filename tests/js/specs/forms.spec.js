@@ -230,6 +230,32 @@ test.describe('dirty-leave guard', () => {
     expect(types).toEqual([]);
   });
 
+  // A synthetic submit event has no navigation behind it, so it models a native submit the user then stopped.
+  // Name and email are required, so fill them or form-validate stops the submit before the guard sees it.
+  const fakeSubmit = async (page) => {
+    await page.fill('#name', 'Acme');
+    await page.fill('#email', 'a@b.co');
+    await page.evaluate(() => {
+    document.getElementById('f').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+  };
+
+  test('after a stopped submit, the next edit brings the leave warning back', async ({ page }) => {
+    await page.fill('#notes', 'x');
+    await fakeSubmit(page);
+    expect(await beforeUnloadPrevented(page)).toBe(false);   // submitting: page is on its way out
+    await page.fill('#notes', 'xy');
+    expect(await beforeUnloadPrevented(page)).toBe(true);
+  });
+
+  test('a page restored from the back/forward cache warns again (pageshow clears the submit mark)', async ({ page }) => {
+    await page.fill('#notes', 'x');
+    await fakeSubmit(page);
+    expect(await beforeUnloadPrevented(page)).toBe(false);
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+    expect(await beforeUnloadPrevented(page)).toBe(true);
+  });
+
   test('an invalid submit does not clear the guard', async ({ page }) => {
     await page.fill('#notes', 'x');
     await page.click('#go');                 // name and email missing: stopped by form-validate
