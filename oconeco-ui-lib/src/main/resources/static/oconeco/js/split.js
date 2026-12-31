@@ -25,7 +25,8 @@
  * Keys: ArrowLeft/ArrowRight move 2%, Home/End go to the min/max, Enter collapses/restores. These listen on the handle
  * element itself, never the document: keymap.js's own header exempts a widget that owns arrow
  * keys scoped to itself, and a focused role="separator" is that (WAI-ARIA window splitter pattern).
- * Nothing here is a page shortcut, so nothing is registered with keymap.js.
+ * The arrow/Home/End/Enter keys above are not page shortcuts, so they are not registered with keymap.js. The one
+ * page shortcut, Alt+Backslash (collapse the rail), is: id split.rail, registered below once keymap.js has loaded.
  *
  * Nothing is bound per element up front (see the delegation note at the bottom), so no htmx hook
  * is needed.

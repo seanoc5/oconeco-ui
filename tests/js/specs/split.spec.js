@@ -1,5 +1,12 @@
 const { test, expect } = require('@playwright/test');
-const { fixtureUrl, swapIn, stubFrag } = require('./helpers');
+const fs = require('fs');
+const path = require('path');
+const { fixtureUrl } = require('./helpers');
+
+const ORIGIN = 'http://app.test';
+const NODE_MODULES = path.resolve(__dirname, '../node_modules');
+const FIXTURES = path.resolve(__dirname, '../fixtures');
+const LIB_JS = path.resolve(__dirname, '../../../oconeco-ui-lib/src/main/resources/static/oconeco/js');
 
 let pageErrors;
 test.beforeEach(({ page }) => {
@@ -258,14 +265,33 @@ test('no data-oc-split-open on the row: a reload takes the collapsed state from 
 });
 
 test('no data-oc-split-open on the row: an htmx-swapped row takes the state from its handle, saving nothing', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await stubFrag(page);
-  await page.goto(fixtureUrl('split-legacy.html', testInfo));
-  await page.evaluate(() => { window.__saves = []; window.fetch = (u, o) => { window.__saves.push(o.body); return Promise.resolve({}); }; });
-  await swapIn(page, '#swap-target',
-    '<div id="row2" data-oc-split="cols2" data-oc-split-default="50" style="--oc-split-start:50%">'
+  // Served from a stubbed origin, not file://: Firefox will not let a file:// page request /__frag, so the swap
+  // would never happen there. Same approach as tabs.spec.js and table-pager.spec.js.
+  const htmxDir = testInfo.project.metadata.htmxDir;
+  const fragment = '<div id="row2" data-oc-split="cols2" data-oc-split-default="50" style="--oc-split-start:50%">'
     + '<div data-oc-split-start>a</div>'
-    + '<div id="h2" data-oc-split-handle role="separator" tabindex="0" aria-valuenow="50" aria-expanded="false"></div><div id="rest2">b</div></div>');
+    + '<div id="h2" data-oc-split-handle role="separator" tabindex="0" aria-valuenow="50" aria-expanded="false"></div><div id="rest2">b</div></div>';
+  // Same script order load.js uses: htmx, tinykeys, keymap, then the widget.
+  const pageHtml = fs.readFileSync(path.join(FIXTURES, 'split-legacy.html'), 'utf8').replace(/<script src="load\.js"[^>]*><\/script>/,
+    '<script src="/htmx.js"></script><script src="/tinykeys.js"></script><script src="/keymap.js"></script><script src="/split.js"></script>');
+  const assets = {
+    '/htmx.js': fs.readFileSync(path.join(NODE_MODULES, htmxDir, 'dist/htmx.min.js')),
+    '/tinykeys.js': fs.readFileSync(path.join(NODE_MODULES, 'tinykeys/dist/tinykeys.umd.js')),
+    '/keymap.js': fs.readFileSync(path.join(LIB_JS, 'keymap.js')),
+    '/split.js': fs.readFileSync(path.join(LIB_JS, 'split.js')),
+  };
+  await page.route(`${ORIGIN}/**`, (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (assets[pathname]) return route.fulfill({ status: 200, contentType: 'text/javascript', body: assets[pathname] });
+    if (pathname === '/__frag') return route.fulfill({ status: 200, contentType: 'text/html', body: fragment });
+    return route.fulfill({ status: 200, contentType: 'text/html', body: pageHtml });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${ORIGIN}/`);
+  await page.evaluate(() => { window.__saves = []; window.fetch = (u, o) => { window.__saves.push(o.body); return Promise.resolve({}); }; });
+  // htmx initialises in its own timer after DOMContentLoaded; a request sent before that is refused.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  await page.evaluate(() => window.htmx.ajax('GET', '/__frag', { target: '#swap-target', swap: 'innerHTML' }));
   await expect(page.locator('#row2')).toHaveAttribute('data-oc-split-open', 'false');
   await expect(page.locator('#rest2')).toBeHidden();
   expect(await page.evaluate(() => window.__saves)).toEqual([]);
