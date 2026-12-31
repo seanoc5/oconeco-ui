@@ -68,9 +68,13 @@ class TableRowExpandTest {
         // open-but-not-selected row: lighter raised background only, never the accent bar
         assertContains(html, "[&[data-expanded=true]:not([data-selected=true])]:bg-row-hover")
         assertFalse(html.contains("[&[data-expanded=true]]:shadow-"), html)
-        // selected row (178): heavy tint plus the 3px accent bar; hover is the light tint
+        // selected row (178): heavy tint plus the 4px accent bar; hover is the light tint
         assertContains(html, "[&[data-selected=true]]:bg-row-selected")
-        assertContains(html, "[&[data-selected=true]]:shadow-[inset_3px_0_0_0_var(--accent)]")
+        assertContains(html, "[&[data-selected=true]]:shadow-[inset_4px_0_0_0_var(--accent)]")
+        // UI-GEN-15 (#413): the bold sits on the label itself (it has its own font-medium, which beats a weight inherited from the td);
+        // the td carries no weight, so snippets, badges and dates in the cell keep their normal weight
+        assertTrue(Regex("<span class=\"font-medium \\[tr\\[data-selected=true\\]_&\\]:font-semibold text-ink\" data-row-label").containsMatchIn(html), html)
+        assertFalse(html.contains("<td class=\"[tr[data-selected=true]_&]:font-semibold"), html)
         assertContains(html, "[&:not([data-selected=true]):hover]:bg-row-hover")
         // the glyph button points at the row's detail row
         assertContains(html, "aria-controls=\"posts-detail-row-1\"")

@@ -1946,9 +1946,12 @@
 
     var ROW_CLASS = 'px-4 py-2.5 flex items-center justify-between gap-3 cursor-pointer text-sm';
     // The selected row is the theme accent (policy: buttons, links, focus rings and the selected
-    // row share it): a 4px accent bar plus the soft tint. The old bg-indigo-50 was a literal
-    // colour and, on a white panel, too pale to tell which row Enter would open.
-    var ROW_ACTIVE_CLASS = ' bg-accent-soft shadow-[inset_4px_0_0_var(--accent)]';
+    // row share it): a 4px accent bar, the --row-selected fill and a bold label (UI-GEN-15, #413). Was a literal
+    // bg-indigo-50, then the pale accent-soft: too faint to tell which row Enter would open.
+    // Only the result's title carries PAL_LABEL_CLASS and turns bold: the title sets its own font-medium, which beats a
+    // weight inherited from the <li>, and snippets, badges and chips must keep their normal weight.
+    var PAL_LABEL_CLASS = 'oc-pal-label';
+    var ROW_ACTIVE_CLASS = ' bg-row-selected shadow-[inset_4px_0_0_var(--accent)] [&_.oc-pal-label]:font-semibold';
     var ROW_IDLE_CLASS = ' hover:bg-surface-2';
 
     function rowKey(result) {
@@ -2350,6 +2353,7 @@
         var nameRow = document.createElement('div');
         nameRow.className = 'flex items-center gap-2 text-ink font-medium truncate';
         var nameSpan = document.createElement('span');
+        nameSpan.className = PAL_LABEL_CLASS;
         appendHighlighted(nameSpan, entry.name, currentQueryText(), TITLE_WINDOW);
         nameRow.appendChild(nameSpan);
         if (entry.retired) {
@@ -2402,7 +2406,7 @@
             line.appendChild(chip);
         }
         var title = document.createElement('div');
-        title.className = 'min-w-0 text-ink font-medium truncate';
+        title.className = 'min-w-0 text-ink font-medium truncate ' + PAL_LABEL_CLASS;
         appendHighlighted(title, row.title, query, TITLE_WINDOW);
         line.appendChild(title);
         left.appendChild(line);
@@ -3101,6 +3105,7 @@
         var nameRow = document.createElement('div');
         nameRow.className = 'flex items-center gap-2 text-ink font-medium truncate';
         var nameSpan = document.createElement('span');
+        nameSpan.className = PAL_LABEL_CLASS;
         appendHighlighted(nameSpan, item.label, query, TITLE_WINDOW);
         nameRow.appendChild(nameSpan);
         if (item.meta) {
@@ -3797,7 +3802,7 @@
         var left = document.createElement('div');
         left.className = 'min-w-0 flex flex-col';
         var title = document.createElement('div');
-        title.className = result.kind === 'discover' || result.kind === 'ask' || result.kind === 'define' || result.kind === 'tab' ? 'text-accent font-medium truncate' : 'text-ink font-medium truncate';
+        title.className = result.kind === 'discover' || result.kind === 'ask' || result.kind === 'define' || result.kind === 'tab' ? 'text-accent font-medium truncate ' + PAL_LABEL_CLASS : 'text-ink font-medium truncate ' + PAL_LABEL_CLASS;
         if (result.kind === 'tab') {
             title.textContent = result.item.title;
         } else {

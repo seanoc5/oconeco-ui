@@ -4,7 +4,7 @@ const { test, expect } = require('@playwright/test');
 const { fixtureUrl } = require('./helpers');
 
 // Issue #178: hover = light tint, selected (keyboard cursor / last clicked row) = heavy tint plus a
-// 3px accent bar; the expand cue is a muted chevron that turns when the row opens.
+// 4px accent bar; the expand cue is a muted chevron that turns when the row opens.
 const THEMES_CSS = path.join(__dirname, '..', '..', '..', 'oconeco-ui-lib', 'src', 'main',
   'resources', 'static', 'oconeco', 'css', 'themes.css');
 
@@ -41,7 +41,7 @@ test.describe('row states in the browser', () => {
     expect(hover).not.toBe(plain);
     expect(selected).not.toBe(hover);
     expect(selected).not.toBe(plain);
-    expect(await bar(page, 1)).toContain('3px');
+    expect(await bar(page, 1)).toContain('4px');
   });
 
   test('hovering the selected row keeps the selected look; selection moves with the cursor', async ({ page }) => {
@@ -71,7 +71,7 @@ test.describe('row states in the browser', () => {
     await page.keyboard.press('j');                   // cursor moves to B
     await expect(page.locator('#t-row-2')).toHaveAttribute('data-selected', 'true');
     await expect(page.locator('#t-row-1')).toHaveAttribute('data-expanded', 'true');
-    expect(await bar(page, 2)).toContain('3px');
+    expect(await bar(page, 2)).toContain('4px');
     expect(await bar(page, 1)).toBe('none');
     expect(await bar(page, 3)).toBe('none');
   });
@@ -87,6 +87,6 @@ test.describe('row states in the browser', () => {
     });
     await expect(page.locator('#t-row-2')).toHaveAttribute('data-selected', 'true');
     await expect(page.locator('#t-row-1')).not.toHaveAttribute('data-selected', 'true');
-    expect(await bar(page, 2)).toContain('3px');
+    expect(await bar(page, 2)).toContain('4px');
   });
 });

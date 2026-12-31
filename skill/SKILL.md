@@ -148,10 +148,14 @@ Load the oconeco-web-ui skill before writing markup.
    Key/Legend. Fading-green freshness tokens `--fresh-1`…`--fresh-4` on a
    fast (days/weeks) or slow (months/years) scale, never red.
    **Row states (2026-12-08):** hover = light tint (`--row-hover`); selected = keyboard
-   cursor row or last clicked/expanded row = heavy tint (`--row-selected`) plus a 3px accent
-   left bar, kept when the pointer leaves, and unchanged by hovering it (`data-selected`, set by
+   cursor row or last clicked/expanded row = heavy tint (`--row-selected`) plus a 4px accent
+   left bar and a bold label (the label element itself, not the cell), kept when the pointer leaves, and unchanged by hovering it (`data-selected`, set by
    `table-expand.js`). The expand cue is a muted chevron `▸` (60% opacity until row hover, turns
    when open), never `↗`. The pop-out icon (below, 2026-12-09) is the one "open detail page" glyph; the lib draws it and the chevron.
+   **Selected items are obvious (2026-12-30, UI-GEN-15, #413):** rows, tree nodes, lists, side-menu items and palette results show the
+   selection with at least two cues besides hue (`--row-selected` fill, 4px accent edge, bold primary text); hover, focus and selected stay
+   distinguishable; "calm"/"quiet" rules never apply to the current selection. Edge >= 3:1 against the surface, text on the fill >= 4.5:1,
+   fill >= 1.40:1 against the surface (text contrast caps it). Never lighten `--row-selected`; `washed-out.spec.js` checks every theme.
    **Glyph cells & no distracting cell boxes** (decided 2026-12-08, strengthened 2026-12-12, #272):
    never wrap plain numeric counts or doc-type labels in bordered `.badge` boxes inside tables. Use plain
    `tabular-nums` numbers (`Cell.number`), prefer coloured doc-type icons with a plain-language hover-card

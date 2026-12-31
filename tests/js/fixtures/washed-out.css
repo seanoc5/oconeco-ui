@@ -28,3 +28,18 @@ table { width: 100%; border-collapse: collapse; }
 th { text-align: left; }
 tbody tr + tr td { border-top: 1px solid var(--hairline); }
 section { margin-bottom: 16px; overflow: hidden; }
+/* Selected row (oconeco/table.html dataRow, command-palette.js ROW_ACTIVE_CLASS; issue #413). Mirrors what Tailwind 4 emits (checked
+   against a real build of the lib): a label sets its own font-medium, and the selected variant is a nested rule that outranks it.
+   Nothing here bolds a td or a whole row: only the label elements, exactly like the templates. */
+.font-medium { font-weight: 500; }
+tr[data-selected=true] .\[tr\[data-selected\=true\]_\&\]\:font-semibold { font-weight: 600; }
+.\[\&_\.oc-pal-label\]\:font-semibold .oc-pal-label { font-weight: 600; }
+.bg-row-selected { background: var(--row-selected); }
+.shadow-\[inset_4px_0_0_var\(--accent\)\] { box-shadow: inset 4px 0 0 0 var(--accent); }
+tr[data-selected=true] { background: var(--row-selected); box-shadow: inset 4px 0 0 0 var(--accent); }
+.row-hover-sample { background: var(--row-hover); }
+.px-4 { padding-left: 16px; padding-right: 16px; } .py-2\.5 { padding-top: 10px; padding-bottom: 10px; }
+.flex { display: flex; } .flex-col { flex-direction: column; } .items-center { align-items: center; } .justify-between { justify-content: space-between; }
+.gap-3 { gap: 12px; } .min-w-0 { min-width: 0; } .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.text-\[11px\] { font-size: 11px; } .uppercase { text-transform: uppercase; } .flex-shrink-0 { flex-shrink: 0; }
+.rounded-full { border-radius: 9999px; }

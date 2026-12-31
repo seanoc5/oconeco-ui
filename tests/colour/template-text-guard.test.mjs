@@ -71,3 +71,39 @@ test("tabs fragment keeps UI-GEN-13 active fill and full-ink clickable inactive 
   assert.doesNotMatch(tabs, /opacity-/, "tabs must never dim inactive or active items with opacity-*");
   assert.doesNotMatch(tabs, /\btitle=/, "tabs must use oconeco/hover-card popovers, never title=");
 });
+
+// ---- Selected label weight (oconeco-ui#413, UI-GEN-15) ----
+// The selected row's bold must sit on the LABEL element: the label sets its own font-medium, which beats a weight inherited from the
+// td or the palette <li>. The washed-out fixture carries the label markup below; these tests pin it to the real sources, so the
+// rendered check (washed-out.spec.js) cannot pass on a fixture that has drifted from what the lib ships.
+const src = (rel) => readFileSync(new URL(`../../oconeco-ui-lib/src/main/resources/${rel}`, import.meta.url), "utf8");
+const fixture = () => readFileSync(new URL("../js/fixtures/washed-out.html", import.meta.url), "utf8");
+const PALETTE = "static/oconeco/js/command-palette.js";
+
+test("table row label turns bold itself when its row is selected; the td does not carry the weight", () => {
+  const table = t("table");
+  const label = table.match(/<span class="([^"]*)" data-row-label/);
+  assert.ok(label, "table.html data-row-label span not found");
+  assert.match(label[1], /\bfont-medium\b/, "the label keeps its own font-medium (that is why the weight must be set on it)");
+  assert.match(label[1], /\[tr\[data-selected=true\]_&\]:font-semibold/, `label must be bold when its row is selected: ${label[1]}`);
+  assert.ok(fixture().includes(`class="${label[1]}" data-row-label`), `washed-out.html must carry the label's real class string: ${label[1]}`);
+  const td = table.split("\n").find((l) => l.includes("<td class=\"") && l.includes("--cell-py") && l.includes("table-fs") && !l.includes("th:class"));
+  assert.ok(td, "table.html primary <td> line not found");
+  assert.doesNotMatch(td, /font-semibold|font-bold/, `the td must not carry the selected weight (secondary text would turn bold): ${td}`);
+});
+
+test("palette: only the result title turns bold when selected, never the whole <li>", () => {
+  const js = src(PALETTE);
+  const active = js.match(/var ROW_ACTIVE_CLASS = '([^']*)'/);
+  assert.ok(active, "ROW_ACTIVE_CLASS not found");
+  assert.doesNotMatch(active[1].replace("[&_.oc-pal-label]:font-semibold", ""), /font-(semi)?bold/, `the <li> must not set a weight (snippets and badges would inherit it): ${active[1]}`);
+  assert.match(active[1], /\[&_\.oc-pal-label\]:font-semibold/, active[1]);
+  assert.ok(fixture().includes(active[1].trim()), "washed-out.html must carry ROW_ACTIVE_CLASS verbatim");
+  assert.match(js, /var PAL_LABEL_CLASS = 'oc-pal-label'/);
+  // the four result renderers: two nameSpan rows, the record row title and the result row title (both branches of its ternary)
+  const title = js.match(/title\.className = 'min-w-0 text-ink font-medium truncate ' \+ PAL_LABEL_CLASS;/);
+  assert.ok(title, "createRecordRow title class not found");
+  assert.ok(fixture().includes('class="min-w-0 text-ink font-medium truncate oc-pal-label"'), "washed-out.html must carry the record title's real class string");
+  assert.ok(js.includes("'text-accent font-medium truncate ' + PAL_LABEL_CLASS : 'text-ink font-medium truncate ' + PAL_LABEL_CLASS"), "result row title labels both branches");
+  assert.equal((js.match(/nameSpan\.className = PAL_LABEL_CLASS;/g) || []).length, 2, "both nameSpan renderers label their text span (not the nameRow that holds badges)");
+});

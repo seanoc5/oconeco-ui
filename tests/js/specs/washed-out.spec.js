@@ -22,14 +22,38 @@ const { test, expect } = require('@playwright/test');
 //          Dark themes (color-scheme: dark): a contrast ratio is not comparable at the dark end, so the gap is measured in CIE lightness
 //          L* instead: page vs card >= 4, band vs card >= 8 (night measures 4.3 and 8.0 today: pinned, not tightened).
 //          high-contrast is exempt from the level rules on purpose: its page is white and its levels come from strong borders.
+//  selected (oconeco-ui#413, UI-GEN-15) a selected row (table row, tree node, palette result) must be obvious at a glance:
+//          edge   >= 3:1 against the unselected surface (WCAG 1.4.11) and >= 4px wide: the cue that carries the 3:1.
+//          fill   >= 1.40:1 against the surface. The fill CANNOT reach 3:1: every text colour (ink, link, warn, ok, ...) must keep
+//                 4.5:1 on it and the weakest measures only 4.9-5.1:1 on the old fills, so the room to darken is ~8%. The strongest
+//                 fills that still pass measure 1.43 (ledger-green) to 1.59 (high-contrast); the old ones 1.31-1.45. 1.40 sits just
+//                 under the weakest new one and above 8 of the 9 old ones.
+//          hover  the fill is >= 1.25:1 away from the hover tint, so a hovered row and the selected row never look alike.
+//          text   the LABEL element's own computed weight is >= 600 (not the td's or the row's: the label sets its own font-medium, which beats
+//                 an inherited weight). Secondary text (snippet, badge, date) keeps its normal weight (< 600) and 4.5:1 on the fill.
+const SELECTED = { edge: 3, edgeWidth: 4, fill: 1.40, fillVsHover: 1.25, weight: 600 };
 const LEVELS = { light: { pageCard: 1.18, bandCard: 1.40, bandPage: 1.15 }, dark: { pageCard: 4, bandCard: 8 } };
 const EXEMPT_FROM_LEVELS = new Set(['high-contrast']);
-const MIN = { body: 7, muted: 4.5, heading: 4.5, edge: 3, status: 4.5, link: 4.5, label: 4.5, headingScale: 1.1, headingWeight: 700 };
+const MIN = { body: 7, muted: 4.5, heading: 4.5, edge: 3, status: 4.5, link: 4.5, label: 4.5, 'selected-muted': 4.5, headingScale: 1.1, headingWeight: 700 };
 
 const themesCss = process.env.THEMES_CSS
   || path.join(__dirname, '../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css');
 const THEMES = [...new Set([...fs.readFileSync(themesCss, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
   .matchAll(/data-theme="([a-z0-9-]+)"/g)].map((m) => m[1]))];
+
+// The selected-label markup comes from the REAL sources, not from the fixture: the class strings of the table label, the palette's
+// active <li> and its result title are read from table.html and command-palette.js and written onto the fixture's data-src elements,
+// so this check fails when the weight sits anywhere but on the label (as it did on a9e95cb: td and <li> bold, label font-medium).
+const LIB = path.join(__dirname, '../../../oconeco-ui-lib/src/main/resources');
+const tableSrc = fs.readFileSync(path.join(LIB, 'templates/oconeco/table.html'), 'utf8');
+const paletteSrc = fs.readFileSync(path.join(LIB, 'static/oconeco/js/command-palette.js'), 'utf8');
+const palLabel = (paletteSrc.match(/var PAL_LABEL_CLASS = '([^']*)'/) || [])[1] || '';
+const jsString = (expr) => new Function('PAL_LABEL_CLASS', `return ${expr};`)(palLabel); // 'a ' + PAL_LABEL_CLASS, as written in the source
+const SRC_CLASSES = {
+  'table-label': (tableSrc.match(/<span class="([^"]*)" data-row-label/) || [])[1],
+  'pal-active': jsString(paletteSrc.match(/var ROW_ACTIVE_CLASS = ('[^']*');/)[1]).trim(),
+  'pal-title': jsString(paletteSrc.match(/title\.className = ('min-w-0 text-ink font-medium truncate ?'(?: \+ PAL_LABEL_CLASS)?);/)[1]),
+};
 
 const lin = (c) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
 const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
@@ -48,6 +72,12 @@ for (const theme of THEMES) {
     const url = pathToFileURL(path.join(__dirname, '..', 'fixtures', 'washed-out.html')).href
       + `?theme=${theme}` + (process.env.THEMES_CSS ? `&css=${encodeURIComponent(pathToFileURL(process.env.THEMES_CSS).href)}` : '');
     await page.goto(url);
+    await page.evaluate((classes) => {
+      document.querySelectorAll('[data-src]').forEach((el) => {
+        const extra = el.dataset.srcKeep || '';
+        el.className = `${classes[el.dataset.src]} ${extra}`.trim();
+      });
+    }, SRC_CLASSES);
     const found = await page.evaluate(() => {
       const rgb = (s) => (s.match(/[\d.]+/g) || []).map(Number);
       const bgOf = (el) => { // first ancestor-or-self fill that is not transparent
@@ -61,7 +91,18 @@ for (const theme of THEMES) {
       document.querySelectorAll('[data-check]').forEach((el) => {
         const cs = getComputedStyle(el);
         const row = { kind: el.dataset.check, text: el.textContent.trim().slice(0, 24), size: parseFloat(cs.fontSize), weight: parseInt(cs.fontWeight, 10) };
-        if (row.kind === 'edge') {
+        if (row.kind === 'selected') {
+          const sh = cs.boxShadow; // "rgb(r, g, b) 4px 0px 0px 0px inset"
+          row.fill = rgb(cs.backgroundColor).slice(0, 3);
+          row.surface = bgOf(el.parentElement);
+          row.edgeColor = rgb((sh.match(/rgba?\([^)]*\)/) || [''])[0]).slice(0, 3);
+          row.edgeWidth = parseFloat((sh.replace(/rgba?\([^)]*\)/, '').match(/[\d.]+px/) || ['0'])[0]);
+          const label = el.querySelector('[data-selected-label]');
+          row.weight = label ? parseInt(getComputedStyle(label).fontWeight, 10) : 0; // the label's own weight, never the td's or the row's
+          row.secondary = [...el.querySelectorAll('[data-selected-secondary]')].map((n) => ({ text: n.textContent.trim().slice(0, 16), weight: parseInt(getComputedStyle(n).fontWeight, 10) }));
+          const hov = document.querySelector('[data-hover-sample]');
+          row.hover = hov ? rgb(getComputedStyle(hov).backgroundColor).slice(0, 3) : null;
+        } else if (row.kind === 'edge') {
           row.edge = rgb(cs.borderTopColor).slice(0, 3);
           row.surface = rgb(cs.backgroundColor).slice(0, 3);
           row.page = rgb(getComputedStyle(document.body).backgroundColor).slice(0, 3);
@@ -96,6 +137,19 @@ for (const theme of THEMES) {
           if (gap.bandPage < L.bandPage) problems.push(`card header band vs page: ${gap.bandPage.toFixed(2)}:1 (< ${L.bandPage}:1)`);
           if (lum(r.band) >= lum(r.page)) problems.push('card header band is not darker than the page');
         }
+        continue;
+      }
+      if (r.kind === 'selected') {
+        const edge = r.edgeColor.length === 3 ? ratio(r.edgeColor, r.surface) : 0;
+        const fill = ratio(r.fill, r.surface);
+        const sel = `selected "${r.text}"`;
+        if (r.edgeWidth < SELECTED.edgeWidth) problems.push(`${sel}: edge is ${r.edgeWidth}px (< ${SELECTED.edgeWidth}px)`);
+        if (edge < SELECTED.edge) problems.push(`${sel}: edge vs surface ${edge.toFixed(2)}:1 (< ${SELECTED.edge}:1)`);
+        if (fill < SELECTED.fill) problems.push(`${sel}: fill vs surface ${fill.toFixed(2)}:1 (< ${SELECTED.fill}:1)`);
+        if (r.hover && ratio(r.fill, r.hover) < SELECTED.fillVsHover) problems.push(`${sel}: fill vs hover tint ${ratio(r.fill, r.hover).toFixed(2)}:1 (< ${SELECTED.fillVsHover}:1)`);
+        if (r.weight < SELECTED.weight) problems.push(`${sel}: label weight ${r.weight} (< ${SELECTED.weight})`);
+        if (!r.secondary.length) problems.push(`${sel}: fixture has no secondary text to check`);
+        for (const sec of r.secondary) if (sec.weight >= SELECTED.weight) problems.push(`${sel}: secondary "${sec.text}" is bold (${sec.weight}); only the label may be`);
         continue;
       }
       if (r.kind === 'edge') {
