@@ -17,6 +17,13 @@
  *     done        {status, answeredAtCap?, stepCount?}
  * Attaching to a running session must REPLAY the current answer from its first token: the page starts the live
  * answer empty and appends whatever arrives, so a stream that only sent new tokens would drop the start.
+ * A dropped connection is reconnected by the page itself (close, short backoff, new EventSource, at most 5 tries in a
+ * row), never by the browser's automatic retry. The reconnect keeps what is shown and decides on the first frame after
+ * the server's id-less `status: connected`: a frame with an id (event.lastEventId) continues the run (frames whose id is
+ * <= the last rendered are skipped; a jump past last + 1 adds a note that part of the answer may be missing, because the
+ * server's replay buffer holds only the newest events); a frame without an id is the full database replay of a finished
+ * run, so the answer and step log are cleared once and rendered again. The retry count resets only on a frame that is
+ * new progress, not on a bare error or `connected` (issue #376).
  *
  * Waiting is shown with the shared working indicator (oconeco/working, js/working.js, oconeco-ui#204), the same line the
  * side panel uses: same step wording, n of N when the server sends it, seconds, the stall notice, and Stop. Without
@@ -36,6 +43,9 @@
     if (window.__ocAskPageLoaded) return;
     window.__ocAskPageLoaded = true;
 
+    var RECONNECT_MAX = 5;
+    var RECONNECT_BASE_MS = 1000;
+    var RECONNECT_CAP_MS = 8000;
     var DEFAULT_ENDPOINT = '/api/agent/sessions';
     var ARG_MAX_CHARS = 60;
 
@@ -168,6 +178,8 @@
         var run = 0;        // bumped by every follow-up; a late POST response for an older one opens no stream
         var stoppedRun = 0; // the run Stop was pressed on
         var activeRunLog = null;
+        var reconnectTimer = null; // a pending re-open after a dropped connection (issue #376)
+        var reconnectTries = 0;    // consecutive drops without a frame in between
         var runStartedAt = 0;
         var mdBtn = root.querySelector('[data-ask-markdown]');
         var workEl = root.querySelector('[data-working]');
@@ -291,7 +303,9 @@
                 activeWaitRow: null,
                 lastWorkingStep: null,
                 folded: false,
-                finishedAt: null
+                finishedAt: null,
+                lastSeq: -1,
+                answered: false
             };
         }
 
@@ -447,13 +461,19 @@
         }
 
         function closeStream() {
+            if (reconnectTimer !== null) {
+                clearTimeout(reconnectTimer);
+                reconnectTimer = null;
+            }
+            reconnectTries = 0;
             if (source) {
                 source.close();
                 source = null;
             }
         }
 
-        function stream() {
+        // `resumeLog` is the run log of a stream that dropped: the new stream keeps its clock and replays into it.
+        function stream(resumeLog) {
             closeStream();
             if (typeof EventSource === 'undefined') {
                 addNote('This browser cannot stream answers.');
@@ -462,24 +482,62 @@
             }
             var es = new EventSource(endpoint + '/' + encodeURIComponent(sessionId) + '/events', { withCredentials: true });
             source = es;
-            var answered = false;
-            var runLog = createRunLog(runStartedAt);
+            var reconnecting = !!resumeLog;
+            var runLog = resumeLog || createRunLog(runStartedAt);
+            var answered = reconnecting ? !!runLog.answered : false;
+            var decided = !reconnecting; // a reconnect decides on its first frame other than `connected`
             activeRunLog = runLog;
-            function onJson(handler) {
-                return function (event) {
-                    if (!root.isConnected) { cleanup(); return; }
-                    try { handler(JSON.parse(event.data)); } catch (e) { /* a malformed frame is skipped */ }
-                };
+            function parseSeq(id) {
+                if (typeof id !== 'string' || id === '' || !/^\d+$/.test(id)) { return null; }
+                return parseInt(id, 10);
             }
-            // Every (re)connect replays the current answer from its first token, so start the live answer over:
-            // an automatic reconnect after a network blip would otherwise append the replay to the text already shown.
-            es.addEventListener('open', function () {
-                if (!root.isConnected) { cleanup(); return; }
+            function clearAnswer() {
                 answered = false;
+                runLog.answered = false;
                 if (live) { live.textContent = ''; live.oconecoRaw = ''; }
                 resetStepLog(runLog);
+            }
+            // One gate for every frame. A bare `error` (a dropped connection, no data) is never progress. The `connected`
+            // status the server sends first on every connection is neutral. On a reconnect the first other frame decides:
+            // with an id the stream continues the run (keep what is shown, skip ids already rendered; a jump past
+            // last + 1 means events fell out of the server's replay buffer); without an id it is the full replay of a
+            // finished run, so clear once and render it all.
+            function onJson(name, handler) {
+                return function (event) {
+                    if (!root.isConnected) { cleanup(); return; }
+                    if (!event || typeof event.data !== 'string') { return; }
+                    var d;
+                    try { d = JSON.parse(event.data); } catch (e) { return; } // a malformed frame is skipped
+                    var neutral = name === 'status' && d && d.message === 'connected'
+                        && !(typeof d.step === 'number' && d.step > 0) && !d.phase;
+                    var seq = parseSeq(event.lastEventId);
+                    if (!decided) {
+                        if (neutral) { return; }
+                        decided = true;
+                        if (seq === null || runLog.lastSeq < 0) {
+                            clearAnswer();
+                            runLog.lastSeq = -1;
+                        } else if (seq > runLog.lastSeq + 1) {
+                            addNote('Part of the answer may be missing: the connection dropped and some of it could not be recovered.');
+                        }
+                    }
+                    if (seq !== null) {
+                        if (seq <= runLog.lastSeq) { return; } // already rendered before the drop
+                        runLog.lastSeq = seq;
+                    }
+                    if (!neutral) { reconnectTries = 0; } // real progress only
+                    try { handler(d); } catch (e) { /* a handler failure skips the frame */ }
+                };
+            }
+            // A first stream replays the current answer from its first event, so it starts the live answer and step log
+            // over. A reconnect keeps them and decides on its first frame (see onJson). A dropped connection is never left
+            // to the browser's own reconnect: that one sends Last-Event-ID, which the server can only honour for ids.
+            es.addEventListener('open', function () {
+                if (!root.isConnected) { cleanup(); return; }
+                if (reconnecting) { return; }
+                clearAnswer();
             });
-            es.addEventListener('status', onJson(function (d) {
+            es.addEventListener('status', onJson('status', function (d) {
                 if (!d) { return; }
                 updateStepContext(runLog, d);
                 if (typeof d.waitingSeconds === 'number' && isFinite(d.waitingSeconds)) {
@@ -530,7 +588,7 @@
                     updateSummary(runLog, false);
                 }
             }));
-            es.addEventListener('tool_call', onJson(function (d) {
+            es.addEventListener('tool_call', onJson('tool_call', function (d) {
                 if (!d) { return; }
                 updateStepContext(runLog, d);
                 var name = typeof d.toolName === 'string' && d.toolName ? d.toolName : 'tool';
@@ -547,7 +605,7 @@
                 runLog.pendingTools.push({ toolName: d.toolName || '', prefix: prefix, label: label, li: li });
                 updateSummary(runLog, false);
             }));
-            es.addEventListener('tool_result', onJson(function (d) {
+            es.addEventListener('tool_result', onJson('tool_result', function (d) {
                 if (!d) { return; }
                 updateStepContext(runLog, d);
                 if (work && work.state === 'running') { work.beat(); }
@@ -573,7 +631,7 @@
                 }
                 updateSummary(runLog, false);
             }));
-            es.addEventListener('token', onJson(function (d) {
+            es.addEventListener('token', onJson('token', function (d) {
                 if (!answered) {
                     workStep('Writing the answer', null);
                     foldStepLog(runLog);
@@ -581,11 +639,12 @@
                     work.beat();
                 }
                 answered = true;
+                runLog.answered = true;
                 if (live && d && typeof d.content === 'string') {
                     if (window.OconecoMarkdown) { window.OconecoMarkdown.stream(live, d.content); } else { live.textContent += d.content; }
                 }
             }));
-            es.addEventListener('error', onJson(function (d) {
+            es.addEventListener('error', onJson('error', function (d) {
                 if (d && d.message) {
                     updateStepContext(runLog, d);
                     runLog.activeWaitRow = null;
@@ -596,7 +655,7 @@
                     addNote('The answer failed: ' + d.message);
                 }
             }));
-            es.addEventListener('done', onJson(function (d) {
+            es.addEventListener('done', onJson('done', function (d) {
                 closeStream();
                 workEnd();
                 setBusy(false);
@@ -610,10 +669,14 @@
                 finishAnswer();
                 if (field) { field.focus(); }
             }));
-            // A bare 'error' (no data) is a dropped connection; EventSource would reconnect forever.
-            es.onerror = function () {
+            // A bare 'error' (no data) is a dropped connection. Close it and open a fresh stream after a short delay
+            // (a full replay, see above), up to RECONNECT_MAX tries in a row; then give up with the friendly note.
+            es.onerror = function (event) {
                 if (!root.isConnected) { cleanup(); return; }
-                if (source === es && es.readyState === 2) {
+                // A server `event: error` frame (it carries data) also reaches this handler: not a dropped connection.
+                if (event && typeof event.data === 'string') { return; }
+                if (source !== es) { return; }
+                if (reconnectTries >= RECONNECT_MAX) {
                     closeStream();
                     workEnd();
                     setBusy(false);
@@ -621,7 +684,18 @@
                     if (live) { live.removeAttribute('data-ask-live'); }
                     finishAnswer();
                     addNote(NETWORK_ERROR_TEXT);
+                    return;
                 }
+                var tries = reconnectTries + 1;
+                closeStream(); // also resets the counter and clears any timer, so set the counter after
+                reconnectTries = tries;
+                reconnectTimer = setTimeout(function () {
+                    reconnectTimer = null;
+                    if (!root.isConnected) { cleanup(); return; }
+                    var keep = reconnectTries;
+                    stream(runLog);
+                    reconnectTries = keep; // stream() starts with closeStream(); a frame resets it
+                }, Math.min(RECONNECT_BASE_MS * Math.pow(2, tries - 1), RECONNECT_CAP_MS));
             };
         }
 

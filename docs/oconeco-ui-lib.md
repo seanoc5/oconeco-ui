@@ -279,9 +279,20 @@ button moves the same agent session to the page (no new question). The page cont
   - `done`: `status`, optional `answeredAtCap`, optional `stepCount` (used for the summary step count when higher than observed `step` frames).
 - **Markdown (#249):** finished answers render as formatted text in the side panel and on the page, through `static/oconeco/js/markdown-lite.js` (load it before `command-palette.js` / `ask-page.js`; without it answers stay plain text). The renderer builds DOM nodes and never puts model text in `innerHTML`: headings, bold/italic, inline and fenced code, bullet/numbered lists (one nested level), paragraphs, and links only for `http(s)` and site-relative URLs (anything else, and any raw HTML such as `<img onerror=...>`, shows as the characters). While an answer streams it is plain text; it is rendered when the stream ends (done, Stop or a dropped connection). A "Markdown: on/off" button (panel header, page header) flips it; off shows the raw text in a `whitespace-pre-wrap` block. The choice is `PanelState.askMarkdown` (null = on) on panel id `heuresis`, saved through the same prefs PUT as `askIn`; the app renders it back as `<meta name="oconeco-ask-markdown" content="on|off">` (absent = on), which the page reads and the panel uses when Heuresis is not on. Tests: `tests/js/specs/ask-markdown.spec.js`, `PanelStateAskMarkdownUpdateTest`; screenshots in `docs/evidence/249-markdown/`.
 - **Auto mode question words (#249):** two or more words starting with who what why how should can is does explain summarize summarise compare where when which whose are do did will would could was were has have list, or "tell me ..." (three or more words); a trailing `?` always counts. One word alone never flips. Unit test: `tests/js/question-shaped.test.js`. The server-side copy (corpusminder's `OmnibarModeRules.kt`) is filed separately.
-- **Replay requirement:** attaching to a running session must replay the current answer from its first token; the page starts the live answer
-  empty and appends what arrives.
-- **Tests:** `tests/js/specs/ask-page.spec.js`, `ask-page-working.spec.js` and `ask-page-step-log.spec.js` (fixture `tests/js/fixtures/ask-page.html`), `AskPageFragmentTest`, `PanelStateAskInUpdateTest`.
+- **Replay requirement (#376):** a stream the page opens for a running answer starts the live answer and step log empty and renders
+  the server's replay. On a dropped connection the page closes the source itself (the browser's automatic reconnect would send
+  Last-Event-ID and the server would skip what the page had already shown) and opens a new one: delays 1, 2, 4, 8, 8 s, at most 5 tries
+  in a row, then the "Connection interrupted" note. The count resets only on a frame that is new progress, never on a bare `error`
+  event (every `error` listener sees it) or on the `status: connected` frame the server sends on every connection. The reconnect
+  keeps the text and step log and decides on the first frame after `connected` (server: corpusminder `AgentApiController`; live events carry
+  `id:` = a per-session sequence number rising by 1, a finished session is replayed in full from the database with no ids):
+  - id present (`event.lastEventId`): keep everything, skip frames with id <= the last rendered one. If the first new id is greater
+    than last + 1, events fell out of the server's replay buffer (`AgentEventPublisher.REPLAY_BUFFER`, 200 events, one per streamed
+    token chunk), so a short note says part of the answer may be missing.
+  - no id: the full replay of a finished run. Clear the answer and step log once and render everything.
+  Stop, a finished answer and an htmx swap-out cancel a pending retry. Specs (fake server with a 200-event buffer): drop after 300 tokens,
+  session finished during the drop, more than 200 events missed, step log not doubled, and the retry limit under a bare `error` event.
+- **Tests:** `tests/js/specs/ask-page.spec.js`, `ask-page-working.spec.js` and `ask-page-step-log.spec.js`, `ask-page-reconnect.spec.js` (fixture `tests/js/fixtures/ask-page.html`), `AskPageFragmentTest`, `PanelStateAskInUpdateTest`.
 
 ## Text annotations (SAMlytics#807)
 
