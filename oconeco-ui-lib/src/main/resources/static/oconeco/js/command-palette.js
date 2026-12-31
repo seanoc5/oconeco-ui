@@ -1803,7 +1803,11 @@
         if (currentMode === 'command') {
             recomputeCommandResults(true);
         } else if (currentMode === 'search') {
-            scheduleSearch();
+            if (searchStatus === 'ok' && contentRecordsApply()) {
+                scheduleRecords(input.value.trim()); // only the record lookup: the keyword and meaning-based results on screen stay put
+            } else {
+                scheduleSearch();
+            }
         }
         if (input) {
             input.focus();
@@ -4023,7 +4027,12 @@
             }
         }
         if (statusEl) {
-            statusEl.textContent = searchStatus === 'ok' ? searchResultTotal + (searchResultTotal === 1 ? ' result' : ' results') : '';
+            var countText = searchResultTotal + (searchResultTotal === 1 ? ' result' : ' results');
+            if (searchStatus !== 'ok' || (lookupFailed && searchResultTotal === 0)) {
+                statusEl.textContent = ''; // a failed lookup with nothing found is not "0 results"; the failure line (role status) already speaks (oconeco-ui#434)
+            } else {
+                statusEl.textContent = lookupFailed ? countText + ' shown, some missing' : countText; // never a complete-sounding count over a failed or partial lookup
+            }
         }
         applyCollapsedGroups();
         syncActiveDescendant();
