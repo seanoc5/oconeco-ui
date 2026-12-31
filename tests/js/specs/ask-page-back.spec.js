@@ -23,6 +23,7 @@ test.afterEach(() => {
 const sse = (events) => events.map(([name, data]) => 'event: ' + name + '\ndata: ' + JSON.stringify(data) + '\n\n').join('');
 
 const ASK = (running, answer, extra) => '<section data-ask-page data-ask-session="s1" data-ask-running="' + running + '" aria-label="Ask">'
+  + '<div data-working></div>'
   + '<button type="button" data-ask-markdown></button>'
   + '<div data-ask-log role="log"><div data-ask-question>First</div><div data-ask-answer>' + answer + '</div></div>'
   + '<form data-ask-form><input type="text" aria-label="Follow-up question"><button type="submit">Send</button></form></section>' + (extra || '');
@@ -118,6 +119,7 @@ test('after a real Back to a page left during a follow-up, the form is usable an
   await leaveAndBack(page);
   await expect(page.locator('[data-ask-answer]').nth(1)).toHaveText('Full answer.');
   await expect(page.locator('[data-ask-page]')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('[data-working]')).toBeHidden();
   await expect(form(page)).toBeEnabled();
   await form(page).fill('Third?');
   await page.keyboard.press('Enter');
@@ -225,6 +227,7 @@ test('leaving while the POST is still pending, then Back: no stream, no old answ
   await expect(page.locator('[data-ask-question]').nth(1)).toHaveText('Pending?');
   await expect(page.locator('[data-ask-answer]').nth(1)).toHaveText('');
   await expect(page.locator('[data-ask-note]')).toContainText('left this page while your question was being sent');
+  await expect(page.locator('[data-working]')).toBeHidden(); // no frozen "Thinking" line with a dead Stop button (#440)
   await expect(form(page)).toBeEnabled();
   await form(page).fill('Works?');
   await page.keyboard.press('Enter');
