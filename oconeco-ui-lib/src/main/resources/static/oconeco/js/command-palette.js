@@ -1820,6 +1820,21 @@
      * no role of its own (the text is spoken through the always-present #command-palette-failure-live), naming the kinds that were not searched, with Try again.
      * Nothing when the lookup is off or fine; a signed-out failure keeps its own notice.
      */
+    var failureSpoken = false;
+
+    /**
+     * Called at the top of each render: the region is emptied after the render only if no failure line was built in it,
+     * so an unchanged failure keeps the same text across re-renders and is not announced again.
+     */
+    function beginFailureLive() {
+        failureSpoken = false;
+        Promise.resolve().then(function () {
+            if (!failureSpoken) {
+                setFailureLive('');
+            }
+        });
+    }
+
     /** Same text again is a no-op, so a re-render never makes the screen reader repeat the failure. */
     function setFailureLive(text) {
         if (failureLive && failureLive.textContent !== text) {
@@ -1859,6 +1874,7 @@
         retry.addEventListener('click', retryRecords);
         li.appendChild(retry);
         resultsList.appendChild(li);
+        failureSpoken = true;
         setFailureLive((recordsStatus === 'partial' ? 'Warning: ' : 'Error: ') + text);
     }
 
@@ -2944,7 +2960,7 @@
 
     function renderAsk() {
         resultsList.innerHTML = '';
-        setFailureLive('');
+        beginFailureLive();
         emptyState.classList.add('hidden');
         var query = input.value.trim();
         currentResults = [];
@@ -3304,7 +3320,7 @@
 
     function renderResults() {
         resultsList.innerHTML = '';
-        setFailureLive('');
+        beginFailureLive();
         syncSearchIn();
 
         if (currentMode === 'search') {
@@ -3968,7 +3984,7 @@
 
     function renderSearch() {
         resultsList.innerHTML = '';
-        setFailureLive('');
+        beginFailureLive();
         var hasQuery = input.value.trim().length >= SEARCH_MIN_CHARS;
         emptyState.classList.add('hidden');
         if (signedOut) {
