@@ -11,7 +11,8 @@
  * Dirty means "differs from the values when the form was first shown": typing something and then typing it back
  * is clean again. Controls marked `data-dirty-ignore` (search boxes, autosaved fields) never count.
  *
- * Cleared cleanly on submit: a native submit marks the form as submitting. An htmx submit (`hx-post` and friends)
+ * Cleared cleanly on submit: a native submit marks the form as submitting (the mark is dropped again on `pageshow`
+ * and on the next edit, so a stopped submit or a page restored by Back does not lose the leave warning). An htmx submit (`hx-post` and friends)
  * snapshots the form on `htmx:beforeRequest`, i.e. exactly what is being sent. While the request runs the form is
  * dirty only if it now differs from that snapshot (text typed during a slow save still warns). When the request
  * succeeds the snapshot becomes the baseline, so anything typed meanwhile stays dirty; when nothing was typed (or the
@@ -91,6 +92,7 @@
             var f = guardedAncestor(e.target);
             if (!f) return;
             if (inflight.has(f)) edited.add(f);
+            else submitting.delete(f); // native submit that never left (Stop pressed): the user is editing again
             sync(f);
         });
     });
@@ -102,6 +104,16 @@
         // Bubble phase: form-validate.js stops an invalid submit in the capture phase, so it never lands here.
         var f = guardedAncestor(e.target);
         if (f && !e.defaultPrevented) submitting.add(f);
+    });
+
+    // Back or Forward can restore this page from the browser's cache with the "submitting" mark still set (the
+    // submit was stopped, or the page was cached after it). Forms with a running htmx request keep their state.
+    global.addEventListener('pageshow', function () {
+        Array.prototype.forEach.call(document.querySelectorAll(SEL), function (f) {
+            if (inflight.has(f)) return;
+            submitting.delete(f);
+            sync(f);
+        });
     });
 
     document.addEventListener('htmx:beforeRequest', function (e) {
