@@ -161,11 +161,15 @@
         return err && err.message ? err.message : 'Ask is unavailable right now.';
     }
 
+    // Elements already set up. A WeakSet, not an attribute (UI-TPL-07): htmx's history cache stores the page as an HTML
+    // string, so an attribute would come back on a NEW element with no listeners and make it look set up (oconeco-ui#391).
+    var bound = typeof WeakSet === 'function' ? new WeakSet() : null;
+
     function init(root) {
-        if (root.hasAttribute('data-ask-bound')) {
-            return;
+        if (bound) {
+            if (bound.has(root)) { return; }
+            bound.add(root);
         }
-        root.setAttribute('data-ask-bound', '');
         var sessionId = root.getAttribute('data-ask-session');
         var endpoint = root.getAttribute('data-ask-endpoint') || DEFAULT_ENDPOINT;
         var log = root.querySelector('[data-ask-log]');
@@ -208,7 +212,10 @@
             return !(m && m.content === 'off');
         }
 
+        // The raw Markdown of a finished answer also lives in `data-ask-raw`: the element's property (`oconecoRaw`) is gone
+        // after a Back restore, and the rendered HTML alone would re-render as one run-on paragraph (oconeco-ui#391).
         function showAnswer(el, raw) {
+            el.setAttribute('data-ask-raw', String(raw == null ? '' : raw));
             if (window.OconecoMarkdown) {
                 window.OconecoMarkdown.show(el, raw, markdownOn());
             } else {
@@ -224,7 +231,9 @@
         function renderAnswers() {
             root.querySelectorAll('[data-ask-answer]').forEach(function (el) {
                 if (el.hasAttribute('data-ask-live')) { return; } // still streaming: rendered when it finishes
-                if (el.oconecoRaw === undefined) { el.oconecoRaw = el.textContent; }
+                if (el.oconecoRaw === undefined) {
+                    el.oconecoRaw = el.hasAttribute('data-ask-raw') ? el.getAttribute('data-ask-raw') : el.textContent;
+                }
                 showAnswer(el, el.oconecoRaw);
             });
         }
@@ -732,13 +741,20 @@
 
         syncMdBtn();
         renderAnswers();
-        if (root.getAttribute('data-ask-running') === 'true' && live) {
-            live.textContent = ''; // the stream replays this answer from its first token
+        // A live answer element means an answer was in flight when this markup was written: the server said so
+        // (`data-ask-running="true"`), or the page was left mid-follow-up and restored from htmx's history cache, which
+        // keeps `data-ask-running="false"`, disabled controls and a half-written answer. Either way the stream replays
+        // the answer from its first token, so start it empty and attach (a finished run is replayed in full).
+        if (live) {
+            live.textContent = '';
+            live.removeAttribute('data-ask-raw');
+            live.oconecoRaw = '';
             setBusy(true);
             workStart('Thinking');
             stream();
-        } else if (field) {
-            field.focus();
+        } else {
+            setBusy(false); // a restored page may carry the disabled controls of a follow-up that was in flight
+            if (field) { field.focus(); }
         }
     }
 

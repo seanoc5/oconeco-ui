@@ -162,7 +162,7 @@ test('page: a finished server-rendered answer renders; toggle off shows raw; rel
   const url = fixtureUrl('ask-page.html', testInfo) + '&s=s1&prefs=' + encodeURIComponent('/api/prefs/panel');
   await page.goto(url);
   // the fixture's answer node is static markup; put the finished answer in it, then flip the toggle off and on
-  await page.evaluate((text) => { const el = document.querySelector('[data-ask-answer]'); el.textContent = text; el.oconecoRaw = undefined; }, ANSWER);
+  await page.evaluate((text) => { const el = document.querySelector('[data-ask-answer]'); el.textContent = text; el.oconecoRaw = undefined; el.removeAttribute('data-ask-raw'); }, ANSWER);
   await page.locator('[data-ask-markdown]').click();
   await expect(page.locator('[data-ask-markdown]')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('[data-ask-answer]')).toHaveText(ANSWER);

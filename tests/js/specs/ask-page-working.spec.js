@@ -24,7 +24,7 @@ async function openPage(page, testInfo, { running = true, messageStatus = 202 } 
   });
   await page.route('**/api/agent/sessions/*/messages', (r) => r.fulfill({ status: messageStatus, body: '' }));
   await page.goto(fixtureUrl('ask-page.html', testInfo) + '&s=s1' + (running ? '&running=1' : ''));
-  await expect(page.locator('#ask')).toHaveAttribute('data-ask-bound', '');
+  await expect(page.locator('#ask')).toHaveAttribute('aria-busy', /^(true|false)$/);
 }
 const emit = (page, type, data) => page.evaluate(([t, d]) => window.__sources[window.__sources.length - 1].emit(t, d), [type, data]);
 const line = (page) => page.locator('#ask-page-working');

@@ -45,7 +45,7 @@ const swap = (page, html) => swapIn(page, '#main', html);
 test('a swapped-in Ask page with its script tag is set up: a follow-up posts once to its own session', async ({ page }, testInfo) => {
   const log = await open(page, testInfo);
   await swap(page, FRESH.replace('%RUNNING%', 'false').replace('%LIVE%', ''));
-  await expect(page.locator('[data-ask-page][data-ask-session="s2"]')).toHaveAttribute('data-ask-bound', '');
+  await expect(page.locator('[data-ask-page][data-ask-session="s2"]')).toHaveAttribute('aria-busy', /^(true|false)$/);
   await page.getByLabel('Follow-up question').fill('And then?');
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-ask-question]').nth(1)).toHaveText('And then?');
@@ -58,6 +58,11 @@ test('a swapped-in Ask page with its script tag is set up: a follow-up posts onc
 test('running the Ask script again with no new Ask page adds no document or window listener', async ({ page }, testInfo) => {
   await open(page, testInfo);
   await page.evaluate(() => {
+    window.__swappedScriptLoaded = false;
+    // `load` does not bubble, so listen in the capture phase; added before the patch below, so it is not counted.
+    document.addEventListener('load', (e) => {
+      if (e.target && e.target.tagName === 'SCRIPT' && /ask-page\.js/.test(e.target.src) && e.target.closest('#main')) window.__swappedScriptLoaded = true;
+    }, true);
     window.__listeners = [];
     ['document', 'window'].forEach((k) => {
       const t = k === 'document' ? document : window;
@@ -67,6 +72,8 @@ test('running the Ask script again with no new Ask page adds no document or wind
   });
   await swap(page, '<p>No Ask page here.</p>' + SCRIPT);
   await expect(page.locator('#main')).toContainText('No Ask page here.');
+  // The listener check only means something once the swapped script has run: wait for its `load` event.
+  await expect.poll(() => page.evaluate(() => window.__swappedScriptLoaded)).toBe(true);
   expect(await page.evaluate(() => window.__listeners)).toEqual([]);
 });
 
@@ -80,7 +87,7 @@ test('a swapped-in Ask page that is mid-answer re-attaches to its stream', async
 test('setting up the same Ask page twice is harmless', async ({ page }, testInfo) => {
   const log = await open(page, testInfo);
   await swap(page, FRESH.replace('%RUNNING%', 'false').replace('%LIVE%', ''));
-  await expect(page.locator('[data-ask-page][data-ask-session="s2"]')).toHaveAttribute('data-ask-bound', '');
+  await expect(page.locator('[data-ask-page][data-ask-session="s2"]')).toHaveAttribute('aria-busy', /^(true|false)$/);
   // a second load pass over the same element (an htmx re-process, or the script run again)
   await page.evaluate(() => { window.htmx.process(document.querySelector('[data-ask-page]')); document.querySelector('[data-ask-page]').dispatchEvent(new CustomEvent('htmx:load', { bubbles: true, detail: { elt: document.querySelector('[data-ask-page]') } })); });
   await page.getByLabel('Follow-up question').fill('Once');

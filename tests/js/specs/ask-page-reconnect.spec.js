@@ -66,7 +66,7 @@ async function openPage(page, testInfo) {
     };
   });
   await page.goto(fixtureUrl('ask-page.html', testInfo) + '&s=s1&running=1');
-  await expect(page.locator('#ask')).toHaveAttribute('data-ask-bound', '');
+  await expect(page.locator('#ask')).toHaveAttribute('aria-busy', /^(true|false)$/);
   await page.clock.pauseAt(1_000_000 + 60_000); // time now moves only with runFor
   await page.clock.runFor(10); // the first connection's open + connected frame
 }
