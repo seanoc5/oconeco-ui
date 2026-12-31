@@ -126,7 +126,6 @@
         document.querySelectorAll('[data-oc-split-toggle]').forEach(function (b) {
             if (b.getAttribute('data-oc-split-toggle') === id) {
                 b.setAttribute('aria-expanded', open ? 'true' : 'false');
-                b.setAttribute('aria-pressed', open ? 'false' : 'true');
             }
         });
         save(id, { open: open });
@@ -195,11 +194,17 @@
         handle.addEventListener('pointercancel', end);
     }
 
+    var reopenedByClick = 0; // Date.now() of the last click on a collapsed handle that reopened the rail
+    var REOPEN_DBLCLICK_MS = 1000; // longer than any OS double-click interval in common use
+
     function onDblclick(event) {
         var handle = event.currentTarget;
         var row = rowOf(handle);
         if (!row || !isLarge() || !isOpen(row)) return;
         if (event.target && event.target.closest && event.target.closest('[data-oc-split-chevron]')) return;
+        // The first click of a double-click that began on a collapsed handle already reopened the rail;
+        // the dblclick that follows must not also reset the width.
+        if (reopenedByClick && Date.now() - reopenedByClick < REOPEN_DBLCLICK_MS) { reopenedByClick = 0; return; }
         var before = current(row, handle);
         var set = apply(row, handle, num(row.dataset.ocSplitDefault, 70));
         if (set !== before) save(row.dataset.ocSplit, set);
@@ -229,7 +234,9 @@
             var row = rowOf(handle);
             if (!row || !isLarge()) return;
             var onChevron = event.target.closest('[data-oc-split-chevron]');
-            if (onChevron || !isOpen(row)) setOpen(row, !isOpen(row));
+            var wasOpen = isOpen(row);
+            if (onChevron || !wasOpen) setOpen(row, !wasOpen);
+            if (!wasOpen && !onChevron) reopenedByClick = Date.now();
             return;
         }
         var toggle = event.target && event.target.closest ? event.target.closest('[data-oc-split-toggle]') : null;
@@ -239,8 +246,11 @@
     });
 
     // Alt+Backslash (remappable in Settings -> Keyboard). Not while typing, not at stacked widths, not in focus mode.
+    var railRegistered = false;
     function railShortcut() {
-        if (!window.keymap || !window.keymap.register) return;
+        if (railRegistered) return true;
+        if (!window.keymap || !window.keymap.register) return false;
+        railRegistered = true;
         window.keymap.register({
             id: 'split.rail', scope: 'global', keys: ['Alt+Backslash'], label: 'Collapse or restore the right-hand panel column',
             typingGuard: true,
@@ -253,8 +263,27 @@
                 setOpen(row, !isOpen(row));
             }
         });
+        return true;
     }
-    railShortcut();
+    // keymap.js may load after this file: try now, then once the document (and every deferred script) is parsed.
+    if (!railShortcut()) document.addEventListener('DOMContentLoaded', railShortcut);
+
+    // An app that has not added data-oc-split-open to its row (the recommended way, since it avoids a
+    // flash of the open rail): take the state from the handle's server-rendered aria-expanded. Never saves.
+    function syncOpenFromHandles(root) {
+        var scope = root && root.querySelectorAll ? root : document;
+        var rows = Array.prototype.slice.call(scope.querySelectorAll('[data-oc-split]'));
+        if (scope.matches && scope.matches('[data-oc-split]')) rows.unshift(scope);
+        rows.forEach(function (row) {
+            if (row.hasAttribute('data-oc-split-open')) return;
+            var h = handleIn(row);
+            var expanded = h && h.getAttribute('aria-expanded');
+            if (expanded === 'true' || expanded === 'false') row.setAttribute('data-oc-split-open', expanded);
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { syncOpenFromHandles(document); });
+    else syncOpenFromHandles(document);
+    document.addEventListener('htmx:load', function (event) { syncOpenFromHandles(event.target); });
 
     document.addEventListener('pointerdown', delegate(onPointerdown));
     document.addEventListener('dblclick', delegate(onDblclick));

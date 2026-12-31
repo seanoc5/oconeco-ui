@@ -29,6 +29,10 @@
    <div data-oc-split="forum-cols" ... th:attr="data-oc-split-open=${splitPs != null and splitPs.open == false ? 'false' : 'true'}">
    <th:block th:replace="~{oconeco/split :: toggle('forum-cols', 'Details', null)}"></th:block>
 
+ Writing data-oc-split-open is recommended: it avoids a flash of the open rail. Without it split.js
+ reads the state from the handle's server-rendered aria-expanded on load and after an htmx swap
+ (saving nothing), so a page that has not been updated still comes back as it was left.
+
  The row's rail is every child that is not the start column or the handle. Collapsed, the start
  column takes the whole row and the handle stays docked at the right edge with a chevron. Open
  state saves as {panelId, open} beside widthPct, and every row with the same id stays in step.
@@ -63,12 +67,13 @@
     </span>
 </div>
 
-<!-- toggle(id, label, badge): the stationary toolbar button. Same place open or closed. badge is a
+<!-- toggle(id, label, badge): the stationary toolbar button. Same place open or closed. It carries
+     aria-expanded only (no aria-pressed, no aria-controls: nothing asks the app to give the rail an id). badge is a
      count of active rail items (null or 0 shows none). Hidden below lg, where the rail stacks. -->
 <button th:fragment="toggle(id, label, badge)" type="button"
         th:with="ps=${panelStates != null ? panelStates.get(id) : null},
                  collapsed=${ps != null and ps.open == false}"
-        th:attr="data-oc-split-toggle=${id},aria-controls=${id + '-rail'},aria-expanded=${collapsed ? 'false' : 'true'},aria-pressed=${collapsed ? 'true' : 'false'}"
+        th:attr="data-oc-split-toggle=${id},aria-expanded=${collapsed ? 'false' : 'true'}"
         data-frame-tip="Hide or show the side panel (Alt+\)"
         class="hidden lg:inline-flex items-center gap-1.5 px-2 py-1 text-sm rounded-md hover:bg-band focus-visible:outline-2 focus-visible:outline-accent">
     <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M12.5 4v12"/></svg>

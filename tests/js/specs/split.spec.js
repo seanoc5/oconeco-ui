@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { fixtureUrl } = require('./helpers');
+const { fixtureUrl, swapIn, stubFrag } = require('./helpers');
 
 let pageErrors;
 test.beforeEach(({ page }) => {
@@ -208,4 +208,87 @@ test('narrow (stacked) viewport: shortcut and handle do nothing and nothing is s
   await page.keyboard.press('Enter');
   expect(await isOpen(page)).toBe('true');
   expect(await s.saves()).toEqual([]);
+});
+
+// ---- fix round for PR #457 ------------------------------------------------------------------
+
+
+// A double-click as the browser reports it: click, click, dblclick, all on the handle element. (Playwright's
+// own dblclick() re-aims the second click at the old coordinates, which miss the handle once the rail reopens and it moves.)
+const dblclickHandle = (page) => page.evaluate(() => {
+  const h = document.getElementById('handle');
+  for (const [type, detail] of [['click', 1], ['click', 2], ['dblclick', 2]]) {
+    h.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, detail, button: 0 }));
+  }
+});
+
+test('a double-click that begins on a collapsed handle only reopens: width stays 60, no widthPct save', async ({ page }, testInfo) => {
+  const s = await setup(page, testInfo);
+  await page.click('#toggle'); // collapse
+  await dblclickHandle(page);
+  expect(await isOpen(page)).toBe('true');
+  await expect(page.locator('#handle')).toHaveAttribute('aria-valuenow', '60');
+  expect(await startWidth(page)).toBe(600);
+  const saves = await s.saves();
+  expect(saves.filter((x) => 'widthPct' in x.body)).toEqual([]);
+  expect(saves.map((x) => x.body.open)).toEqual([false, true]);
+});
+
+test('a later double-click on the open handle still resets the width', async ({ page }, testInfo) => {
+  const s = await setup(page, testInfo);
+  await page.click('#toggle');
+  await dblclickHandle(page);
+  await page.waitForTimeout(1100);
+  await dblclickHandle(page);
+  await expect(page.locator('#handle')).toHaveAttribute('aria-valuenow', '70');
+  expect((await s.saves()).filter((x) => 'widthPct' in x.body)).toEqual([
+    { url: '/me/panel-prefs', method: 'PUT', body: { panelId: 'cols', widthPct: 70 } },
+  ]);
+});
+
+test('no data-oc-split-open on the row: a reload takes the collapsed state from the handle, saving nothing', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(fixtureUrl('split-legacy.html', testInfo));
+  await expect(page.locator('#row')).toHaveAttribute('data-oc-split-open', 'false');
+  await expect(page.locator('#rest')).toBeHidden();
+  await page.evaluate(() => { window.__saves = []; window.fetch = (u, o) => { window.__saves.push(o.body); return Promise.resolve({}); }; });
+  await page.click('#handle'); // and it still toggles from there
+  await expect(page.locator('#row')).toHaveAttribute('data-oc-split-open', 'true');
+  expect(await page.evaluate(() => window.__saves)).toEqual([JSON.stringify({ panelId: 'cols', open: true })]);
+});
+
+test('no data-oc-split-open on the row: an htmx-swapped row takes the state from its handle, saving nothing', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await stubFrag(page);
+  await page.goto(fixtureUrl('split-legacy.html', testInfo));
+  await page.evaluate(() => { window.__saves = []; window.fetch = (u, o) => { window.__saves.push(o.body); return Promise.resolve({}); }; });
+  await swapIn(page, '#swap-target',
+    '<div id="row2" data-oc-split="cols2" data-oc-split-default="50" style="--oc-split-start:50%">'
+    + '<div data-oc-split-start>a</div>'
+    + '<div id="h2" data-oc-split-handle role="separator" tabindex="0" aria-valuenow="50" aria-expanded="false"></div><div id="rest2">b</div></div>');
+  await expect(page.locator('#row2')).toHaveAttribute('data-oc-split-open', 'false');
+  await expect(page.locator('#rest2')).toBeHidden();
+  expect(await page.evaluate(() => window.__saves)).toEqual([]);
+});
+
+test('split.js loading before keymap.js still registers Alt+Backslash, exactly once', async ({ page }, testInfo) => {
+  await page.addInitScript(() => {
+    window.__regs = [];
+    let km;
+    Object.defineProperty(window, 'keymap', {
+      configurable: true,
+      get() { return km; },
+      set(v) {
+        km = v;
+        if (v && v.register) { const r = v.register; v.register = function (b) { window.__regs.push(b && b.id); return r.apply(this, arguments); }; }
+      },
+    });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(fixtureUrl('split-reversed.html', testInfo));
+  await page.evaluate(() => { window.__saves = []; window.fetch = (u, o) => { window.__saves.push(o.body); return Promise.resolve({}); }; });
+  await page.keyboard.press('Alt+Backslash');
+  await expect(page.locator('#row')).toHaveAttribute('data-oc-split-open', 'false');
+  expect((await page.evaluate(() => window.__regs)).filter((id) => id === 'split.rail')).toHaveLength(1);
+  expect(await page.evaluate(() => window.__saves)).toEqual([JSON.stringify({ panelId: 'cols', open: false })]);
 });

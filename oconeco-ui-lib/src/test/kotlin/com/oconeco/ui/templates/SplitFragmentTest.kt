@@ -56,8 +56,8 @@ class SplitFragmentTest {
         assertContains(html, """aria-expanded="false"""")
         val toggle = engine.process("test/split-callers", setOf("toggle"), Context().apply { setVariables(ps) }).replace(Regex("\\s+"), " ")
         assertContains(toggle, """data-oc-split-toggle="cols"""")
-        assertContains(toggle, """aria-controls="cols-rail"""")
-        assertContains(toggle, """aria-pressed="true"""")
+        assertFalse(toggle.contains("aria-pressed"), "aria-expanded is the toggle's only state")
+        assertFalse(toggle.contains("aria-controls"), "nothing asks apps to provide a rail id")
     }
 
     @Test
