@@ -2202,7 +2202,7 @@
         li.dataset.index = String(index);
         li.setAttribute('data-load-more', result.item.bucket);
         var label = document.createElement('span');
-        label.className = 'mx-auto text-accent font-medium';
+        label.className = 'mx-auto text-accent font-medium ' + PAL_LABEL_CLASS;
         label.textContent = moreLoading[result.item.bucket] ? 'Loading…' : 'Load more';
         li.appendChild(label);
         return li;

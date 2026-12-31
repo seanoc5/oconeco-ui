@@ -62,6 +62,10 @@
     <span class="text-[11px] uppercase tracking-wide text-ink-muted flex-shrink-0" data-selected-secondary>Topic</span>
   </div>
   <div class="px-4 py-2.5 text-sm hover:bg-surface-2"><div class="min-w-0 text-ink font-medium truncate oc-pal-label">Settings guide</div></div>
+  <!-- the active "Load more" row (createMoreRow): its label must turn bold like every result title -->
+  <div data-check="selected" data-src="pal-active" data-src-keep="px-4 py-2.5 flex items-center justify-between gap-3 text-sm" class="px-4 py-2.5 flex items-center justify-between gap-3 text-sm bg-row-selected shadow-[inset_4px_0_0_var(--accent)] [&_.oc-pal-label]:font-semibold">
+    <span class="mx-auto text-accent font-medium oc-pal-label" data-src="pal-more" data-selected-label>Load more</span>
+  </div>
 </section>
 </body>
 </html>

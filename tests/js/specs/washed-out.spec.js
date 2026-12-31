@@ -52,6 +52,7 @@ const jsString = (expr) => new Function('PAL_LABEL_CLASS', `return ${expr};`)(pa
 const SRC_CLASSES = {
   'table-label': (tableSrc.match(/<span class="([^"]*)" data-row-label/) || [])[1],
   'pal-active': jsString(paletteSrc.match(/var ROW_ACTIVE_CLASS = ('[^']*');/)[1]).trim(),
+  'pal-more': jsString(paletteSrc.match(/label\.className = ('mx-auto text-accent font-medium ' \+ PAL_LABEL_CLASS);/)[1]),
   'pal-title': jsString(paletteSrc.match(/title\.className = ('min-w-0 text-ink font-medium truncate ?'(?: \+ PAL_LABEL_CLASS)?);/)[1]),
 };
 
