@@ -1148,3 +1148,168 @@ test('All tab a search answer arriving after the 5062 item rows does not remove 
   }
   expect(await activeText()).toContain('5062A');
 });
+
+// ---- A click that straddles a list rebuild (#439) ----
+// The record lookup lands between the press and the release of a click. Today the list is rebuilt, the pressed node is replaced,
+// and the browser never sends the click. The press has to survive the rebuild.
+
+async function pressHoldRebuildRelease(page, locator, rebuild) {
+  const box = await locator.boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await rebuild(); // the list is rebuilt while the button is still down
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+}
+
+test('All: a click on "More documents" survives a list rebuild between press and release (#439)', async ({ page }, testInfo) => {
+  const docs = Array.from({ length: 5 }, (_, i) => ({
+    id: 70 + i, title: 'Settings doc ' + i, snippet: 'Snippet ' + i, url: '/content/' + (70 + i), channel: 'solr',
+  }));
+  const { ctl } = await open(page, testInfo, {
+    features: 'search ask jump heuresis',
+    state: { layout: 'grouped' },
+    entities: [QUESTION],
+    searchGroups: [{ key: 'content', label: 'Content', count: 5, items: docs }],
+  });
+  await page.keyboard.press('Control+K');
+  let release;
+  ctl.hold = new Promise((r) => { release = r; }); // the record lookup is slow: it answers while the mouse is down
+  await page.locator('#heuresis-input').fill('settings');
+  const results = page.locator('#command-palette-results');
+  const moreDocs = results.getByRole('link', { name: 'More documents' });
+  await expect(moreDocs).toBeVisible();
+  await pressHoldRebuildRelease(page, moreDocs, async () => { // the answer lands (and the list is rebuilt, or held) while the mouse is down
+    release();
+  });
+  await expect(tab(page, 'content')).toHaveAttribute('aria-selected', 'true');
+  await expect(results).toContainText('Settings question'); // the held rebuild still ran after the click
+});
+
+test('Content: a click on "Try again" survives the keyword results landing between press and release (#439)', async ({ page }, testInfo) => {
+  const { ctl, calls } = await open(page, testInfo, { features: 'search ask jump heuresis', entities: [QUESTION], entityFail: { status: 504, body: '' }, searchDelayMs: 900 });
+  await page.keyboard.press('Control+K');
+  await tab(page, 'content').click();
+  await page.locator('#heuresis-input').fill('settings');
+  const retry = page.locator('#command-palette-records-retry');
+  await expect(retry).toBeVisible(); // the lookup failed at once; the keyword search is still out
+  ctl.entityFail = null;
+  const lookups = () => calls.filter((c) => c === '/api/nav/palette/entities').length;
+  const before = lookups();
+  const box = await retry.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(1500); // the keyword answer lands while the mouse is down
+  await page.mouse.up();
+  await expect(page.locator('#command-palette-results')).toContainText('Settings question'); // the click reached Try again and the lookup answered
+  expect(lookups() - before).toBe(1);
+});
+
+// Leftover of #443 (issue comment): the "Searching…" wait for a Try again lookup ends when the lookup is cancelled, not only when it answers.
+test('Content: editing the query while a Try again lookup is out ends its "Searching…" line (#439)', async ({ page }, testInfo) => {
+  const { ctl } = await open(page, testInfo, { features: 'search ask jump heuresis', entities: [QUESTION], entityFail: { status: 504, body: '' } });
+  await page.keyboard.press('Control+K');
+  await tab(page, 'content').click();
+  await page.locator('#heuresis-input').fill('settings');
+  await expect(page.locator('#command-palette-results')).toContainText('Settings guide');
+  ctl.hold = new Promise(() => {}); // never answers
+  ctl.entityFail = null;
+  await page.locator('#command-palette-records-retry').click();
+  await expect(page.locator('#command-palette-records-retrying')).toHaveText('Searching…');
+  await page.locator('#heuresis-input').fill('settings guide');
+  await expect(page.locator('#command-palette-results')).toContainText('Settings guide');
+  await expect(page.locator('#command-palette-records-retrying')).toHaveCount(0);
+});
+
+test('Content: closing and reopening the palette while a Try again lookup is out ends its "Searching…" line (#439)', async ({ page }, testInfo) => {
+  const { ctl } = await open(page, testInfo, { features: 'search ask jump heuresis', entities: [QUESTION], entityFail: { status: 504, body: '' } });
+  await page.keyboard.press('Control+K');
+  await tab(page, 'content').click();
+  await page.locator('#heuresis-input').fill('settings');
+  await expect(page.locator('#command-palette-results')).toContainText('Settings guide');
+  ctl.hold = new Promise(() => {});
+  ctl.entityFail = null;
+  await page.locator('#command-palette-records-retry').click();
+  await expect(page.locator('#command-palette-records-retrying')).toHaveText('Searching…');
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).not.toHaveAttribute('open', '');
+  await page.keyboard.press('Control+K');
+  await expect(dialog(page)).toHaveAttribute('open', '');
+  await expect(page.locator('#command-palette-records-retrying')).toHaveCount(0);
+});
+
+// ---- Touch taps: pointerup and click can be separate tasks (#439, review of PR #455) ----
+// A browser may send the click of a tap after pointerup in a later task. The rebuild must wait for that click.
+
+async function tapParts(page, locator) {
+  const handle = await locator.elementHandle();
+  const point = async (type, extra) => handle.evaluate((el, a) => {
+    const r = el.getBoundingClientRect();
+    const init = { bubbles: true, cancelable: true, composed: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: a.buttons };
+    el.dispatchEvent(new PointerEvent(a.type, init));
+  }, { type, buttons: extra });
+  return {
+    down: () => point('pointerdown', 1),
+    up: () => point('pointerup', 0),
+    // What a browser does: the click goes to the pressed node only if that node is still on the page.
+    click: () => handle.evaluate((el) => { if (el.isConnected) { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })); } }),
+  };
+}
+
+async function openWithMoreDocs(page, testInfo) {
+  const docs = Array.from({ length: 5 }, (_, i) => ({
+    id: 70 + i, title: 'Settings doc ' + i, snippet: 'Snippet ' + i, url: '/content/' + (70 + i), channel: 'solr',
+  }));
+  const o = await open(page, testInfo, {
+    features: 'search ask jump heuresis',
+    state: { layout: 'grouped' },
+    entities: [QUESTION],
+    searchGroups: [{ key: 'content', label: 'Content', count: 5, items: docs }],
+  });
+  await page.keyboard.press('Control+K');
+  let release;
+  o.ctl.hold = new Promise((r) => { release = r; });
+  await page.locator('#heuresis-input').fill('settings');
+  const moreDocs = page.locator('#command-palette-results').getByRole('link', { name: 'More documents' });
+  await expect(moreDocs).toBeVisible();
+  return { ...o, release, moreDocs };
+}
+
+test('All: a tap whose click arrives in a later task than pointerup still reaches "More documents" (#439)', async ({ page }, testInfo) => {
+  const { release, moreDocs } = await openWithMoreDocs(page, testInfo);
+  const tap = await tapParts(page, moreDocs);
+  await tap.down();
+  release(); // the record lookup answers while the finger is down
+  await page.waitForTimeout(300);
+  await tap.up();
+  await page.waitForTimeout(100); // the click comes in a later task, before the fallback wait runs out
+  await tap.click();
+  await expect(tab(page, 'content')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#command-palette-results')).toContainText('Settings question'); // the held rebuild ran after the click
+});
+
+test('All: a press released with no click still shows the held results (#439)', async ({ page }, testInfo) => {
+  const { release, moreDocs } = await openWithMoreDocs(page, testInfo);
+  const tap = await tapParts(page, moreDocs);
+  await tap.down();
+  release();
+  await page.waitForTimeout(300);
+  await expect(page.locator('#command-palette-results')).not.toContainText('Settings question'); // held while the pointer is down
+  await tap.up(); // dragged off the row or a long press: no click follows
+  await expect(page.locator('#command-palette-results')).toContainText('Settings question');
+});
+
+test('All: closing the palette mid-press and reopening it leaves the list free to update (#439)', async ({ page }, testInfo) => {
+  const { release, moreDocs } = await openWithMoreDocs(page, testInfo);
+  const tap = await tapParts(page, moreDocs);
+  await tap.down();
+  await page.keyboard.press('Escape'); // closed with the finger still down; no pointerup is ever seen
+  await expect(dialog(page)).not.toHaveAttribute('open', '');
+  await page.keyboard.press('Control+K');
+  await expect(dialog(page)).toHaveAttribute('open', '');
+  release();
+  await page.locator('#heuresis-input').fill('settings guide');
+  await expect(page.locator('#command-palette-results')).toContainText('Settings question');
+});
