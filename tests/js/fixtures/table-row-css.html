@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>table-rows.css fixture</title>
+<!-- Real themes.css + real table-rows.css, markup shaped like oconeco/table.html dataRow (oconeco-ui#411). No JS:
+     row state is set by data attributes, as table-expand.js does. -->
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/table-rows.css">
+<body data-theme="charcoal">
+  <div id="probe-hover" style="background-color:var(--row-hover)"></div>
+  <div id="probe-selected" style="background-color:var(--row-selected)"></div>
+  <div id="probe-accent" style="color:var(--accent)"></div>
+  <table id="t">
+    <tbody>
+      <tr id="r-plain" class="oc-row" tabindex="-1" data-expanded="false"><td class="oc-cell" id="c-plain"><span class="oc-row-chevron" id="chev-plain" aria-hidden="true">▸</span> plain</td><td class="oc-cell oc-cell-popout" id="c-popout">i</td></tr>
+      <tr id="r-sel" class="oc-row" tabindex="-1" data-expanded="false" data-selected="true"><td class="oc-cell"><span class="oc-row-chevron" id="chev-sel" aria-hidden="true">▸</span> selected</td></tr>
+      <tr id="r-exp" class="oc-row" tabindex="-1" data-expanded="true"><td class="oc-cell"><span class="oc-row-chevron" id="chev-exp" aria-hidden="true">▸</span> expanded</td></tr>
+    </tbody>
+  </table>
+  <table id="t2" style="--cell-py:10px">
+    <tbody><tr class="oc-row"><td class="oc-cell" id="c-py">custom</td></tr></tbody>
+  </table>
+</body>
