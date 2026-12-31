@@ -304,7 +304,10 @@
         card.style.inset = 'auto';
         card.style.margin = '0';
         card.style.left = left + 'px';
-        card.style.top = (r.bottom + 4) + 'px';
+        var top = r.bottom + 4;
+        // A button near the bottom edge: open above it instead of running off the window.
+        if (top + card.offsetHeight > window.innerHeight - 8) top = Math.max(8, r.top - card.offsetHeight - 4);
+        card.style.top = top + 'px';
     }, true);
 
     // ---- keyboard (issue #162) --------------------------------------------------------------
