@@ -359,6 +359,36 @@ Shared HTMX 2.x resilience helpers (`static/oconeco/css/htmx-resilience.css`, `s
 - **Accessibility & themes:** uses OconEco theme tokens only (`--bad`, `--bad-soft`, `--surface`, `--surface-2`, `--ink`, `--line`, `--line-strong`, `--accent`), pairs colour with an icon + screen-reader `"Error:"` prefix, and turns off transitions under `prefers-reduced-motion: reduce`.
 - **Tests:** `tests/js/htmx-resilience.test.js` (pure helpers) and `tests/js/specs/htmx-resilience.spec.js` (fixture `tests/js/fixtures/htmx-resilience.html`).
 
+## Request notice (oconeco-ui#417)
+
+One page-wide notice when a background request fails, so a page with no error handling of its own does not fail silently (`static/oconeco/js/request-notice.js`, `static/oconeco/css/request-notice.css`). It sits beside `htmx-resilience.js`: the resilience error card is local to a panel and has a Retry; this notice says the server is unreachable or the session ended, for the whole page. It does not need `htmx-resilience.js`, and neither needs the other.
+
+- **Setup (client):** load once in the layout, after htmx: `<link rel="stylesheet" href="/oconeco/css/request-notice.css">` and `<script src="/oconeco/js/request-notice.js" defer></script>`. Load it early (it wraps `window.fetch`, and only calls made after it loads are seen). Guarded against double loading (`window.__ocRequestNoticeLoaded`). `data-sign-in-href="/login"` on the script tag sets the Sign in link (default `/login`). No template changes.
+- **What it shows:** "Can't reach the server." when an htmx request gets no answer (`htmx:sendError`, `htmx:timeout`) or a `fetch` rejects. "You're signed out." with a **Sign in** link on a 401. One notice at a time: the newest failure replaces the one shown. It is a `role="status"` polite live region created at load (empty until needed), a slim bar at the top; never a dialog, never takes focus. The close button hides it; a closed notice stays closed until it clears, so a polling request does not bring it back every few seconds.
+- **When it clears:** the network notice clears on the next HTTP answer of any kind (even a 500 proves the server is reachable). The signed-out notice stays until closed or the page reloads, since a public endpoint answering 200 does not mean the session came back.
+- **What it ignores:** cross-origin requests; cancelled requests (`htmx:abort` / `hx-sync` replace, `AbortController`, and failures while the page is unloading); responses other than 401 (a 4xx/5xx is the component's own business).
+- **It only observes:** htmx events are read on `document`; `fetch` is wrapped so the caller gets the same promise, response and error. A component that shows its own error opts out: `data-no-request-notice` on the htmx trigger, its target or any ancestor, or `fetch(url, { oconecoNotice: false })`. The command palette opts its page-list request out (it has its own failure row, #416).
+- **Next to the resilience card:** a failed panel request can show both (the card in the panel, the notice for the page). That is intended for an outage; give a region `data-no-request-notice` when it should show only its own error.
+- **API:** `window.requestNotice.report('network' | 'auth')`, `.clear()`, `.current()`, for code that makes requests some other way (WebSocket, SSE, `XMLHttpRequest`).
+- **Server half (required for the 401 notice):** a background request (htmx or a plain `fetch`) from a signed-out user must get **401**, never a redirect to the login page. A redirect makes the browser follow it silently and hand the caller the login HTML with status 200, so no client can tell "signed out" from success (htmx would even swap the login page into a panel). Full-page navigations keep redirecting. A plain `fetch` sends no `HX-Request` or `X-Requested-With` header and an `Accept` of `*/*`, so match on `Sec-Fetch-Mode`, which is `navigate` for a page load and something else (`cors`, `same-origin`) for `fetch` and XHR. **Limit:** browsers send `Sec-Fetch-Mode` only on secure origins (https, or http on localhost). On a plain-http host, a signed-out plain `fetch()` carries no such header and still gets the login redirect. Callers on plain-http hosts must therefore send `X-Requested-With: XMLHttpRequest` themselves (htmx requests are already matched by `HX-Request`); the snippet below matches that header too. In Spring Security:
+
+  ```kotlin
+  http.exceptionHandling { ex ->
+      ex.defaultAuthenticationEntryPointFor(
+          HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
+          RequestMatcher { req ->
+              req.getHeader("HX-Request") == "true" ||
+              req.getHeader("X-Requested-With") == "XMLHttpRequest" ||
+              req.getHeader("Sec-Fetch-Mode")?.let { it != "navigate" } == true
+          },
+      )
+  }
+  ```
+
+  `defaultAuthenticationEntryPointFor` adds to the app's normal login entry point; an explicit `authenticationEntryPoint(...)` in the same block would override it, so use only one of the two forms. Check it with `curl -i -H 'Sec-Fetch-Mode: cors' https://app/some-page` (expect 401), with `-H 'X-Requested-With: XMLHttpRequest'` instead (expect 401), and with neither header but `-H 'Accept: text/html'` (expect a 302 to login). Send the `Accept: text/html` explicitly: curl's default `Accept: */*` can make Spring pick the first registered entry point, the 401, so a bare curl proves nothing. Session-timeout and CSRF failures for these requests should also answer 401/403, not a redirect. An app behind a proxy that redirects to a login host, such as Cloudflare Access, shows the network notice instead, since the browser blocks that cross-origin redirect.
+- **Per-app trial order:** CorpusMinder first, then fand-app, SAMlytics, civicstrata and spring-search-tempo, each as its own issue in that repo.
+- **Tests:** `tests/js/specs/request-notice.spec.js` (fixture `tests/js/fixtures/request-notice.html`, a real http server that goes away and comes back; all three htmx builds plus Firefox): server down, back up, signed out (htmx and fetch), a 500, one-at-a-time, cancelled requests, opt-out, cross-origin, close-and-return.
+
 ## Busy spinner dialog
 
 Immediate modal working feedback for remote calls (GitHub, LLM/AI, IMAP, Keycloak/Cloudflare, Brave, CorpusMinder, Hamilton, Solr) and blocking server actions where the subtle 3px top bar from `click-feedback` is not enough.

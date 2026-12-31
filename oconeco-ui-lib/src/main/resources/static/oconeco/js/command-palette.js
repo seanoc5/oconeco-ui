@@ -1821,7 +1821,8 @@
         if (cached && cached.etag) {
             headers['If-None-Match'] = cached.etag;
         }
-        return fetch(PALETTE_ENDPOINT, { headers: headers, credentials: 'same-origin' })
+        // oconecoNotice: false: the palette shows its own load-failure row (#416), so the page-wide notice (#417) stays out.
+        return fetch(PALETTE_ENDPOINT, { headers: headers, credentials: 'same-origin', oconecoNotice: false })
             .then(function (response) {
                 if (response.status === 304 && cached) {
                     return cached.payload;

@@ -1,0 +1,57 @@
+/* Page-wide request notice (oconeco-ui#417): styles for js/request-notice.js.
+ * A slim bar pinned to the top of the viewport; same --bad / --bad-soft look as the htmx-resilience
+ * error card (css/htmx-resilience.css). Theme tokens only, with plain fallbacks. It never takes focus
+ * and never blocks the page. */
+
+.oc-request-notice {
+  position: fixed;
+  top: .5rem;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  pointer-events: none; /* the empty live region never blocks a click */
+}
+
+.oc-request-notice__bar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  max-width: calc(100vw - 2rem);
+  padding: .4rem .5rem .4rem .75rem;
+  font-size: .8125rem;
+  line-height: 1.35;
+  color: var(--ink, #111);
+  background: var(--bad-soft, #fbe1e1);
+  border: 1px solid var(--bad, #a61b1b);
+  border-inline-start-width: 3px;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
+}
+
+.oc-request-notice__action {
+  color: var(--bad, #a61b1b);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.oc-request-notice__close {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: .1rem .4rem;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.oc-request-notice__close:hover,
+.oc-request-notice__close:focus-visible {
+  background: var(--bad, #a61b1b);
+  color: var(--bad-soft, #fbe1e1);
+}
