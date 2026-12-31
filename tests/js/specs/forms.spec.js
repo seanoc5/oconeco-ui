@@ -361,11 +361,35 @@ test.describe('dirty-leave guard', () => {
     expect(await beforeUnloadPrevented(page)).toBe(true);
   });
 
-  test('a dirty form with target=_top saves with no prompt (page is not framed)', async ({ page }) => {
+  test('a dirty form with target=_top saves with no prompt', async ({ page }) => {
     await page.evaluate(() => document.getElementById('f').setAttribute('target', '_top'));
     await fakeSubmit(page);
     expect(await beforeUnloadPrevented(page)).toBe(false);
   });
+
+  // Navigating the top or parent window unloads every frame inside it, so a framed form still leaves its page.
+  for (const t of ['_top', '_parent']) {
+    test(`a dirty form inside an iframe with target=${t} saves with no prompt`, async ({ page }, testInfo) => {
+      await page.goto(`${origin}/tests/js/fixtures/forms-away.html`);
+      await page.evaluate((src) => { document.body.innerHTML = `<iframe id="fr" src="${src}" width="900" height="700"></iframe>`; }, url('forms.html', testInfo));
+      const frame = await (await page.waitForSelector('#fr')).contentFrame();
+      await frame.waitForSelector('#f');
+      expect(await frame.evaluate(() => window.top !== window)).toBe(true);
+      await frame.evaluate((tt) => document.getElementById('f').setAttribute('target', tt), t);
+      await frame.fill('#name', 'Acme');
+      await frame.fill('#email', 'a@b.co');
+      await frame.fill('#notes', 'x');
+      await frame.evaluate(() => {
+        document.getElementById('f').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      });
+      const prevented = await frame.evaluate(() => {
+        const e = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(e);
+        return e.defaultPrevented;
+      });
+      expect(prevented).toBe(false);
+    });
+  }
 
   test('target is compared case-insensitively: _TOP saves with no prompt', async ({ page }) => {
     await page.evaluate(() => document.getElementById('f').setAttribute('target', '_TOP'));

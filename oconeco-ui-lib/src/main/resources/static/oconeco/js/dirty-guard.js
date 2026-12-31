@@ -113,11 +113,10 @@
         var f = guardedAncestor(e.target);
         if (f) setTimeout(function () { sync(f); }, 0);
     });
-    // Does a submit target navigate this very page? _top / _parent do when there is no frame above us.
+    // Does a submit target navigate this very page? _top / _parent always do: navigating the top or parent window
+    // unloads every frame inside it, this one included.
     function targetsThisPage(t) {
-        if (t === '_self') return true;
-        if (t === '_top') return global.top === global;
-        if (t === '_parent') return global.parent === global;
+        if (t === '_self' || t === '_top' || t === '_parent') return true;
         return !!global.name && t === String(global.name).toLowerCase(); // named browsing context that is this window
     }
     document.addEventListener('submit', function (e) {
