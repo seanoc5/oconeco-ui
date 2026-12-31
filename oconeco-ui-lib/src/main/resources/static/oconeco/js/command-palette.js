@@ -3959,6 +3959,12 @@
         if (signedOut) {
             appendSignedOutNotice();
         }
+        // The Content tab's record lookup failed or came back partial: say so first, so "No results" never reads as the answer (oconeco-ui#434).
+        var lookupFailed = hasQuery && contentRecordsApply() && !signedOut && input.value.trim().length >= ENTITY_MIN_CHARS
+            && (recordsStatus === 'unavailable' || recordsStatus === 'partial');
+        if (lookupFailed) {
+            appendRecordsFailure(true);
+        }
         if (!hasQuery) {
             appendSearchMessage('Type to search. Content, concepts, forums and terms appear here, grouped.');
         } else if (searchStatus === 'pending' || searchStatus === 'idle') {
@@ -4000,7 +4006,7 @@
             if (searchWebNotice) {
                 appendWebNotice(searchWebNotice);
             }
-            if (visibleSearchGroups.length === 0 && !searchWebNotice && !currentResults.some(function (r) { return r.kind === 'record'; })) {
+            if (visibleSearchGroups.length === 0 && !searchWebNotice && !lookupFailed && !currentResults.some(function (r) { return r.kind === 'record'; })) {
                 appendSearchMessage(searchNote ? 'No results. ' + searchNote : 'No results for this query.');
             } else if (searchNote) {
                 appendSearchMessage(searchNote);
