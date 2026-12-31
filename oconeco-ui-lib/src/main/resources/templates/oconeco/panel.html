@@ -98,6 +98,10 @@
  of the space below its top); content taller than the cap scrolls inside the body. A dragged or
  saved height always wins and the automatic height is never saved. panelhelp (and panel/panelx/...)
  passes fit=true; pass panelfit(..., false) to opt out of viewport-fit.
+ About this card (oconeco-ui#423, UI-PNL-15): a panel with help also draws an `i` button after its title
+ (aria-label "About <title>", popovertarget to <id>-about) that opens a popover with what the card shows,
+ how to read it, when to use it and a guide link (PanelHelp.shows/howToRead/whenToUse/guideHref; shows
+ falls back to text, the guide link to moreHref). The title's hover card stays as the short version.
  After each toggle panel.js fires a bubbling `oconeco:panel-toggle` CustomEvent on the section
  (detail {panelId, open}) so a panel's content can load on first open.
 -->
@@ -155,6 +159,14 @@
             <h6 th:case="'h6'" th:id="${id + '-title'}" class="text-base font-bold text-ink" th:classappend="${help != null} ? 'cursor-help'" th:attr="data-hover-card-trigger=${help != null} ? ${id + '-help'},tabindex=${help != null} ? '0'" th:text="${title}">Panel</h6>
             <h2 th:case="*" th:id="${id + '-title'}" class="text-base font-bold text-ink" th:classappend="${help != null} ? 'cursor-help'" th:attr="data-hover-card-trigger=${help != null} ? ${id + '-help'},tabindex=${help != null} ? '0'" th:text="${title}">Panel</h2>
         </th:block>
+        <!--/* About this card (oconeco-ui#423, UI-PNL-15): a real button after the title; the native popover
+             attribute gives click, Enter, Space, Esc and outside-click close with no script. It never folds
+             the panel (a button inside the band keeps its own click). */-->
+        <button th:if="${help != null}" type="button" data-panel-about-btn
+                th:attr="popovertarget=${id + '-about'},aria-label=${'About ' + title}"
+                class="inline-flex items-center justify-center min-w-6 min-h-6 rounded text-ink-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+        </button>
         <th:block th:if="${titleAside != null}"><th:block th:replace="${titleAside}"></th:block></th:block>
         <th:block th:if="${cues != null}"><th:block th:replace="${cues}"></th:block></th:block>
         <div th:if="${headerRight != null}" class="ml-auto flex items-center gap-2 text-xs">
@@ -174,6 +186,18 @@
             <span th:each="key : ${help.keys}"><kbd class="font-mono rounded border border-line-strong px-1" th:text="${key}">z</kbd></span>
         </p>
         <p th:if="${help.moreHref != null}" class="mt-1.5"><a th:href="${help.moreHref}" class="text-accent hover:underline">More</a></p>
+    </div>
+    <!-- About this card popover (oconeco-ui#423): what it shows, how to read it, when to use it, guide link.
+         help.shows falls back to help.text and help.guideHref to help.moreHref, so a text-only help still
+         has something to say. panel.js places it under the button. -->
+    <div th:if="${help != null}" th:id="${id + '-about'}" data-panel-about popover="auto" role="dialog"
+         th:attr="aria-label=${'About ' + title}"
+         class="fixed z-50 m-0 w-80 max-w-[calc(100vw-2rem)] rounded-md border border-line-strong bg-surface px-3 py-2 text-sm font-normal text-ink shadow-lg whitespace-normal break-words">
+        <p class="font-bold" th:text="${'About ' + title}">About this card</p>
+        <p class="mt-1.5"><span class="font-bold">What it shows: </span><span th:text="${help.shows != null ? help.shows : help.text}">What this card shows.</span></p>
+        <p th:if="${help.howToRead != null}" class="mt-1.5"><span class="font-bold">How to read it: </span><span th:text="${help.howToRead}">How to read it.</span></p>
+        <p th:if="${help.whenToUse != null}" class="mt-1.5"><span class="font-bold">When to use it: </span><span th:text="${help.whenToUse}">When to use it.</span></p>
+        <p th:if="${help.guideHref != null or help.moreHref != null}" class="mt-1.5"><a th:href="${help.guideHref != null ? help.guideHref : help.moreHref}" class="text-accent hover:underline">Open the guide</a></p>
     </div>
     <!-- The body is a flex column (oconeco-ui#181): a table or list inside marks itself data-fill and
          fills what the panel's height leaves (ui/table does). `flex` is a plain class, so a caller's own bodyClass can still

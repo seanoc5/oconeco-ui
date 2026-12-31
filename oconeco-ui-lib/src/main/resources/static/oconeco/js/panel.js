@@ -291,6 +291,22 @@
         if (own) toggle(own);
     });
 
+    // About this card (oconeco-ui#423): the popover opens natively from the button's popovertarget (click,
+    // Enter, Space; Esc and an outside click close it). All that is left is placing it under the button.
+    document.addEventListener('toggle', function (event) {
+        var card = event.target;
+        if (!card || !card.matches || !card.matches('[data-panel-about]') || event.newState !== 'open') return;
+        var btn = document.querySelector('[popovertarget="' + card.id + '"]');
+        if (!btn) return;
+        var r = btn.getBoundingClientRect();
+        var w = card.offsetWidth;
+        var left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+        card.style.inset = 'auto';
+        card.style.margin = '0';
+        card.style.left = left + 'px';
+        card.style.top = (r.bottom + 4) + 'px';
+    }, true);
+
     // ---- keyboard (issue #162) --------------------------------------------------------------
     // Panels in document order that are actually rendered (a panel inside a folded panel is not).
     function visiblePanels() {

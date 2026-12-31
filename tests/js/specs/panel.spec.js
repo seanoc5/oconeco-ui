@@ -257,3 +257,42 @@ test('resize moves the content: taller shows more rows with no gap, growth stops
   const sb2 = await scroll.boundingBox();
   expect(Math.abs(th.y - sb2.y)).toBeLessThanOrEqual(2);
 });
+
+// About this card (oconeco-ui#423, UI-PNL-15): native popover from the button after the title.
+test('About button: click opens the card under the button and the panel does not fold', async ({ page }, testInfo) => {
+  const s = await setup(page, testInfo);
+  await page.click('#about-btn5');
+  await expect(page.locator('#p5-about')).toBeVisible();
+  await expect(page.locator('#p5-body')).toBeVisible();
+  await expect(page.locator('#t5')).toHaveAttribute('aria-expanded', 'true');
+  const b = await page.locator('#about-btn5').boundingBox();
+  const c = await page.locator('#p5-about').boundingBox();
+  expect(c.y).toBeGreaterThanOrEqual(b.y + b.height);
+  expect(await s.saves()).toEqual([]);
+  expect((await page.locator('#about-btn5').boundingBox()).width).toBeGreaterThanOrEqual(24);
+  await expect(page.locator('#about-btn5')).toHaveAttribute('aria-label', 'About Five');
+});
+
+test('About button: Enter and Space open it, Esc closes it, focus stays on a real button', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.focus('#about-btn5');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#p5-about')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#p5-about')).toBeHidden();
+  await page.focus('#about-btn5');
+  await page.keyboard.press('Space');
+  await expect(page.locator('#p5-about')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#p5-about')).toBeHidden();
+  await expect(page.locator('#p5-body')).toBeVisible();
+});
+
+test('About button: an outside click closes it', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.click('#about-btn5');
+  await expect(page.locator('#p5-about')).toBeVisible();
+  await page.click('#outside5');
+  await expect(page.locator('#p5-about')).toBeHidden();
+  await expect(page.locator('#p5-body')).toBeVisible();
+});
