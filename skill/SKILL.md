@@ -31,8 +31,6 @@ OconEco UI — top rules most often broken in templates (do not copy legacy mark
 - UI-COL-01, UI-COL-07: Theme tokens only (`bg-surface`, `text-ink`, `border-line`) — never literal Tailwind colours (`bg-white`, `text-gray-*`) or gold/amber/`text-accent` text on light surfaces.
 - UI-GEN-12: Table cells, values and statuses use full `text-ink`; `text-ink-muted` is strictly for secondary metadata, never to dim content or "off" rows.
 - UI-PNL-01, UI-GEN-03: Every titled card is `oconeco/panel` (`panelfit` + `resize-y` on by default) — never hand-build `rounded border` cards or `p-6` slabs; index tables have no card wrapper.
-- UI-PNL-09, UI-PNL-15: Every titled panel passes `help` (`PanelHelp`) and so gets a visible `i` "About <title>" button after its title (real button, 24px+, click/Enter/Space opens, Esc/outside closes, never folds the panel): what the card shows, how to read it, when to use it, guide link, about 120 words at most (`PanelHelp(text, keys, moreHref, shows, howToRead, whenToUse, guideHref)`); the title hover card stays the short version.
-- UI-PNL-16: A card of many settings may offer Compact / Expanded (never Basic / Advanced; default Compact, remembered per viewer): Compact = one `name value` button per setting opening its control in a popover, changed ones marked, unset ones behind "More", no inline explanations (they live in the popover or About). Rule text only; no shared fragment until a second page needs it.
 - UI-PNL-04, UI-DET-08: Every page with a right-hand supporting-cards rail uses `oconeco/split :: handle(id, defaultPct)`, saved in `PanelState.widthPct`.
 - UI-TBL-09, UI-TBL-17: Dates use compact helpers (`Cell.agoCompact` / `dateCompact` / `dateStacked`: `3 h`, `10-03`) with full timestamp in hover — never `"3 hours ago"` in templates.
 - UI-TBL-27, UI-TBL-33, UI-TBL-45: Use `oconeco/table` (no raw `<table>`); one-line `truncate` rows; plain `tabular-nums` counts and `oconeco/entity-icons` (no bordered `.badge` boxes on counts/types).
@@ -58,6 +56,15 @@ Load the oconeco-web-ui skill before writing markup.
   `oconeco/button`, `oconeco/confirm-dialog`, `oconeco/composer`, `oconeco/hover-card`, `oconeco/view-prefs-toolbar`,
   `oconeco/entity-icons`, `oconeco/taxonomy`, `oconeco/display-mode`, plus `keymap.js`, the omnibar
   (`command-palette.js`) and the toasts. See `docs/oconeco-ui-lib.md`.
+- **Panel help and dense settings cards (UI-PNL-09, UI-PNL-15, UI-PNL-16; decided 2026-12-31, #423):** every titled
+  panel passes `help` (`PanelHelp`), which gives the title's short hover card and a visible `i` "About <title>" button
+  right after the title (real button, 24px or more; click, Enter or Space opens a popover, Esc or an outside click
+  closes it; it never folds the panel). The popover says what the card shows, how to read it, when to use it and links
+  the guide, about 120 words at most (`PanelHelp(text, keys, moreHref, shows, howToRead, whenToUse, guideHref)`). A card
+  of many settings may offer **Compact / Expanded** (never Basic / Advanced; default Compact, remembered per viewer):
+  Compact shows each setting as one `name value` button that opens its control in a popover, marks changed settings,
+  keeps unset ones behind "More" and prints no explanations inline (they live in the popover or About). Rule text only;
+  no shared fragment until a second page needs it.
 - **corpusminder** is still the prototype: a new shared piece is built and proven there,
   then moved into the lib. Still app-local in corpusminder today: `fragments/ui/field`
   (edit in place) and the chrome (left menu, header, Focused/Complete toggle). The shared themes
