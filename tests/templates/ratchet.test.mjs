@@ -12,7 +12,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lintSourceEntries, LITERAL_COLOUR_RE } from './check.mjs';
+import { lintSourceEntries, LITERAL_COLOUR_RE, parseUnifiedDiff } from './check.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const checkScript = join(here, 'check.mjs');
@@ -590,6 +590,50 @@ test('--base catches a tooltip container end tag moved below an untouched link',
   const run = ratchetCase(base, edited);
   assert.equal(run.status, 1, run.stdout + run.stderr);
   assert.match(run.stdout, /\[no-interactive-in-tooltip\]/);
+});
+
+test('--base catches a link pulled into a tooltip by deleting the tooltip\'s own end tag and the next wrapper start (#414)', () => {
+  const base = ['<div role="tooltip">', '<p>a</p>', '</div>', '<div>', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const edited = ['<div role="tooltip">', '<p>a</p>', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const run = ratchetCase(base, edited);
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.match(run.stdout, /\[no-interactive-in-tooltip\]/);
+});
+
+test('--base still ignores a balanced sibling element deleted above an untouched tooltip link (#375 guard)', () => {
+  const base = ['<div role="tooltip">', '<p>a</p>', '<div><span>b</span></div>', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const edited = ['<div role="tooltip">', '<p>a</p>', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const run = ratchetCase(base, edited);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+});
+
+test('--base ignores a closing tag that is only re-indented above an untouched tooltip link (#414 follow-up)', () => {
+  const base = ['<div role="tooltip">', '<div>', '<p>a</p>', '</div>', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const edited = ['<div role="tooltip">', '<div>', '<p>a</p>', '  </div>', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const run = ratchetCase(base, edited);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+});
+
+test('--base ignores edited text on a line ending in an end tag above an untouched tooltip link (#414 follow-up)', () => {
+  const base = ['<div role="tooltip">', 'old</p>', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const edited = ['<div role="tooltip">', 'new</p>', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const run = ratchetCase(base, edited);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+});
+
+test('--base ignores unwrapping a wrapper whose start and end tags are in separate hunks (#414 follow-up)', () => {
+  const base = ['<div role="tooltip">', '<div class="w">', '<p>a</p>', '</div>', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const edited = ['<div role="tooltip">', '<p>a</p>', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const run = ratchetCase(base, edited);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+});
+
+test('parseUnifiedDiff keeps a removed line that itself starts with "--" (shown as "---")', () => {
+  const diff = ['diff --git a/t.html b/t.html', '--- a/t.html', '+++ b/t.html', '@@ -3,2 +2,0 @@', '---note</p>', '-</div>', ''].join('\n');
+  const gaps = parseUnifiedDiff(diff).get('t.html').closingGaps;
+  assert.deepEqual([...gaps], [2]);
+  const onlyDashes = ['diff --git a/t.html b/t.html', '--- a/t.html', '+++ b/t.html', '@@ -3 +2,0 @@', '---</div>', ''].join('\n');
+  assert.deepEqual([...parseUnifiedDiff(onlyDashes).get('t.html').closingGaps], [2]);
 });
 
 test('--base catches role="tooltip" added on a multi-line container start tag over untouched links', () => {

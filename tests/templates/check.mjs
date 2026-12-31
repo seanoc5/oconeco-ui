@@ -889,6 +889,7 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
     spanEnd = line,
     elementStartLine = line,
     extraSpans = [],
+    closeGapSpan = null,
     message,
     extraIgnore = null,
   }) => {
@@ -903,6 +904,7 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
       spanStart,
       spanEnd,
       ...(extraSpans.length ? { extraSpans } : {}),
+      ...(closeGapSpan ? { closeGapSpan } : {}),
       rule,
       message: `${message}${suffix}`,
     });
@@ -1092,6 +1094,9 @@ export function lintSourceEntries(src, file = '<input>', options = {}) {
             ? [[insideTooltip.start, insideTooltip.end], insideTooltip.endTag]
             : [[insideTooltip.start, insideTooltip.end]],
           elementStartLine: elStartLine,
+          // A removed end tag between the container's start and this link can pull the link into
+          // the tooltip (#414); a removed balanced sibling cannot (#375).
+          closeGapSpan: [insideTooltip.start, elStartLine],
           message: `interactive <${tag}> inside role="tooltip" is inaccessible; change the popover container to role="group" with aria-label`,
         });
       }
@@ -1339,7 +1344,53 @@ function isAllowlisted(allowlist, candidatePaths, ruleId) {
 function newChangedSet() {
   const set = new Set();
   set.gaps = new Set();
+  // Subset of gap positions (same numbering) where the removed text closed an element it did not
+  // open (more end tags than start tags). Only these can pull a later element out of its parent's
+  // scope and into another container, so only these widen the tooltip check (#414).
+  set.closingGaps = new Set();
   return set;
+}
+
+const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+
+// Tags in `lines` that the text itself does not balance: `closers` are end tags with no earlier
+// start tag in the text, `openers` are start tags never closed in it. Both are name -> count.
+function unbalancedTags(lines) {
+  const re = /<(\/?)([A-Za-z][\w:-]*)\b[^>]*?(\/?)>/g;
+  const open = new Map();
+  const closers = new Map();
+  for (const m of lines.join('\n').matchAll(re)) {
+    const name = m[2].toLowerCase();
+    if (m[3] || VOID_TAGS.has(name)) continue;
+    if (!m[1]) open.set(name, (open.get(name) ?? 0) + 1);
+    else if (open.get(name) > 0) open.set(name, open.get(name) - 1);
+    else closers.set(name, (closers.get(name) ?? 0) + 1);
+  }
+  return { closers, openers: new Map([...open].filter(([, n]) => n > 0)) };
+}
+
+// Does one hunk net-remove an end tag it did not open? Added text that has the same unmatched end
+// tag (a re-indented or reworded line) restores it, so only the surplus counts. An unmatched start
+// tag removed by an EARLIER hunk of the same file (`pending`) cancels a later unmatched end tag of
+// the same name, which covers unwrapping a wrapper whose start and end tags sit in two hunks.
+// Limit: that pairing is by tag name and file order only. It cannot see nesting, so deleting an
+// unrelated start tag and, further down, the end tag of a tooltip with the same tag name is missed.
+function hunkClosesForeignElement(removed, added, pending) {
+  const r = unbalancedTags(removed);
+  const a = unbalancedTags(added);
+  let closes = false;
+  for (const [name, n] of r.closers) {
+    let net = n - (a.closers.get(name) ?? 0);
+    const cancelled = Math.min(net, pending.get(name) ?? 0);
+    if (cancelled > 0) pending.set(name, pending.get(name) - cancelled);
+    net -= cancelled;
+    if (net > 0) closes = true;
+  }
+  for (const [name, n] of r.openers) {
+    const net = n - (a.openers.get(name) ?? 0);
+    if (net > 0) pending.set(name, (pending.get(name) ?? 0) + net);
+  }
+  return closes;
 }
 
 /**
@@ -1348,23 +1399,51 @@ function newChangedSet() {
 export function parseUnifiedDiff(diffText) {
   const changed = new Map();
   let currentFile = null;
+  let hunk = null; // { set, gap, removed[], added[] } for the hunk being read
+  let pending = new Map(); // unmatched start tags removed so far in currentFile
+
+  const closeHunk = () => {
+    if (hunk && hunk.removed.length && hunkClosesForeignElement(hunk.removed, hunk.added, pending)) {
+      hunk.set.closingGaps.add(hunk.gap);
+    }
+    hunk = null;
+  };
 
   for (const line of diffText.split('\n')) {
+    // `diff --git` ends the previous file, so its `---`/`+++` header lines never reach the hunk
+    // branches below; inside a hunk every `-`/`+` line is content, even one that starts `---`/`+++`.
+    if (line.startsWith('diff --git')) {
+      closeHunk();
+      continue;
+    }
+    if (hunk && line.startsWith('-')) {
+      hunk.removed.push(line.slice(1));
+      continue;
+    }
+    if (hunk && line.startsWith('+')) {
+      hunk.added.push(line.slice(1));
+      continue;
+    }
     if (line.startsWith('+++ b/')) {
+      closeHunk();
       currentFile = line.slice(6).trim();
+      pending = new Map();
       if (!changed.has(currentFile)) changed.set(currentFile, newChangedSet());
       continue;
     }
     if (line.startsWith('+++ /dev/null')) {
+      closeHunk();
       currentFile = null;
       continue;
     }
     if (currentFile && line.startsWith('@@ ')) {
+      closeHunk();
       const m = line.match(/\+(\d+)(?:,(\d+))?/);
       if (!m) continue;
       const start = Number.parseInt(m[1], 10);
       const count = m[2] === undefined ? 1 : Number.parseInt(m[2], 10);
       const set = changed.get(currentFile);
+      hunk = { set, gap: count <= 0 ? start : start - 1, removed: [], added: [] };
       if (count <= 0) {
         // Deletion-only hunk: `start` is the new-file line BEFORE the deletion point. A deletion
         // is a point between two lines, not a changed line, so record it as a gap (see
@@ -1375,6 +1454,7 @@ export function parseUnifiedDiff(diffText) {
       for (let ln = start; ln < start + count; ln++) set.add(ln);
     }
   }
+  closeHunk();
 
   return changed;
 }
@@ -1467,6 +1547,11 @@ export function getChangedLinesByAbsPath(baseRef, cwd = process.cwd(), scopePath
 }
 
 function violationTouchesChangedLines(v, changedLines) {
+  if (v.closeGapSpan && changedLines.closingGaps) {
+    for (const n of changedLines.closingGaps) {
+      if (n >= v.closeGapSpan[0] && n < v.closeGapSpan[1]) return true;
+    }
+  }
   for (const [s, e] of v.extraSpans ?? []) {
     if (spanTouchesChangedLines(s, e, v.line, changedLines)) return true;
   }
