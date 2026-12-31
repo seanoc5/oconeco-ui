@@ -52,6 +52,7 @@ const jsString = (expr) => new Function('PAL_LABEL_CLASS', `return ${expr};`)(pa
 const SRC_CLASSES = {
   'table-label': (tableSrc.match(/<span class="([^"]*)" data-row-label/) || [])[1],
   'pal-active': jsString(paletteSrc.match(/var ROW_ACTIVE_CLASS = ('[^']*');/)[1]).trim(),
+  'pal-more': jsString(paletteSrc.match(/label\.className = ('mx-auto text-accent font-medium ' \+ PAL_LABEL_CLASS);/)[1]),
   'pal-title': jsString(paletteSrc.match(/title\.className = ('min-w-0 text-ink font-medium truncate ?'(?: \+ PAL_LABEL_CLASS)?);/)[1]),
 };
 
@@ -100,6 +101,7 @@ for (const theme of THEMES) {
           const label = el.querySelector('[data-selected-label]');
           row.weight = label ? parseInt(getComputedStyle(label).fontWeight, 10) : 0; // the label's own weight, never the td's or the row's
           row.secondary = [...el.querySelectorAll('[data-selected-secondary]')].map((n) => ({ text: n.textContent.trim().slice(0, 16), weight: parseInt(getComputedStyle(n).fontWeight, 10) }));
+          row.noSecondary = el.hasAttribute("data-no-secondary"); // label-only row: exempt from the "fixture has secondary text" guard only
           const hov = document.querySelector('[data-hover-sample]');
           row.hover = hov ? rgb(getComputedStyle(hov).backgroundColor).slice(0, 3) : null;
         } else if (row.kind === 'edge') {
@@ -148,7 +150,7 @@ for (const theme of THEMES) {
         if (fill < SELECTED.fill) problems.push(`${sel}: fill vs surface ${fill.toFixed(2)}:1 (< ${SELECTED.fill}:1)`);
         if (r.hover && ratio(r.fill, r.hover) < SELECTED.fillVsHover) problems.push(`${sel}: fill vs hover tint ${ratio(r.fill, r.hover).toFixed(2)}:1 (< ${SELECTED.fillVsHover}:1)`);
         if (r.weight < SELECTED.weight) problems.push(`${sel}: label weight ${r.weight} (< ${SELECTED.weight})`);
-        if (!r.secondary.length) problems.push(`${sel}: fixture has no secondary text to check`);
+        if (!r.secondary.length && !r.noSecondary) problems.push(`${sel}: fixture has no secondary text to check`);
         for (const sec of r.secondary) if (sec.weight >= SELECTED.weight) problems.push(`${sel}: secondary "${sec.text}" is bold (${sec.weight}); only the label may be`);
         continue;
       }

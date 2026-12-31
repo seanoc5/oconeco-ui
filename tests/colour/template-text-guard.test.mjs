@@ -106,4 +106,5 @@ test("palette: only the result title turns bold when selected, never the whole <
   assert.ok(fixture().includes('class="min-w-0 text-ink font-medium truncate oc-pal-label"'), "washed-out.html must carry the record title's real class string");
   assert.ok(js.includes("'text-accent font-medium truncate ' + PAL_LABEL_CLASS : 'text-ink font-medium truncate ' + PAL_LABEL_CLASS"), "result row title labels both branches");
   assert.equal((js.match(/nameSpan\.className = PAL_LABEL_CLASS;/g) || []).length, 2, "both nameSpan renderers label their text span (not the nameRow that holds badges)");
+  assert.ok(js.includes("label.className = 'mx-auto text-accent font-medium ' + PAL_LABEL_CLASS;"), "the Load more row label carries PAL_LABEL_CLASS so it turns bold when active (issue #425)");
 });
