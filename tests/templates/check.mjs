@@ -1351,17 +1351,46 @@ function newChangedSet() {
   return set;
 }
 
-// True when removed lines hold an end tag with no matching start tag among the removed lines.
-function removedTextClosesForeignElement(lines) {
-  let depth = 0;
+const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+
+// Tags in `lines` that the text itself does not balance: `closers` are end tags with no earlier
+// start tag in the text, `openers` are start tags never closed in it. Both are name -> count.
+function unbalancedTags(lines) {
   const re = /<(\/?)([A-Za-z][\w:-]*)\b[^>]*?(\/?)>/g;
-  const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+  const open = new Map();
+  const closers = new Map();
   for (const m of lines.join('\n').matchAll(re)) {
-    if (m[3] || VOID.has(m[2].toLowerCase())) continue;
-    depth += m[1] ? -1 : 1;
-    if (depth < 0) return true;
+    const name = m[2].toLowerCase();
+    if (m[3] || VOID_TAGS.has(name)) continue;
+    if (!m[1]) open.set(name, (open.get(name) ?? 0) + 1);
+    else if (open.get(name) > 0) open.set(name, open.get(name) - 1);
+    else closers.set(name, (closers.get(name) ?? 0) + 1);
   }
-  return false;
+  return { closers, openers: new Map([...open].filter(([, n]) => n > 0)) };
+}
+
+// Does one hunk net-remove an end tag it did not open? Added text that has the same unmatched end
+// tag (a re-indented or reworded line) restores it, so only the surplus counts. An unmatched start
+// tag removed by an EARLIER hunk of the same file (`pending`) cancels a later unmatched end tag of
+// the same name, which covers unwrapping a wrapper whose start and end tags sit in two hunks.
+// Limit: that pairing is by tag name and file order only. It cannot see nesting, so deleting an
+// unrelated start tag and, further down, the end tag of a tooltip with the same tag name is missed.
+function hunkClosesForeignElement(removed, added, pending) {
+  const r = unbalancedTags(removed);
+  const a = unbalancedTags(added);
+  let closes = false;
+  for (const [name, n] of r.closers) {
+    let net = n - (a.closers.get(name) ?? 0);
+    const cancelled = Math.min(net, pending.get(name) ?? 0);
+    if (cancelled > 0) pending.set(name, pending.get(name) - cancelled);
+    net -= cancelled;
+    if (net > 0) closes = true;
+  }
+  for (const [name, n] of r.openers) {
+    const net = n - (a.openers.get(name) ?? 0);
+    if (net > 0) pending.set(name, (pending.get(name) ?? 0) + net);
+  }
+  return closes;
 }
 
 /**
@@ -1370,23 +1399,35 @@ function removedTextClosesForeignElement(lines) {
 export function parseUnifiedDiff(diffText) {
   const changed = new Map();
   let currentFile = null;
-  let hunk = null; // { set, gap, removed[] } for the hunk being read
+  let hunk = null; // { set, gap, removed[], added[] } for the hunk being read
+  let pending = new Map(); // unmatched start tags removed so far in currentFile
 
   const closeHunk = () => {
-    if (hunk && hunk.removed.length && removedTextClosesForeignElement(hunk.removed)) {
+    if (hunk && hunk.removed.length && hunkClosesForeignElement(hunk.removed, hunk.added, pending)) {
       hunk.set.closingGaps.add(hunk.gap);
     }
     hunk = null;
   };
 
   for (const line of diffText.split('\n')) {
-    if (hunk && line.startsWith('-') && !line.startsWith('---')) {
+    // `diff --git` ends the previous file, so its `---`/`+++` header lines never reach the hunk
+    // branches below; inside a hunk every `-`/`+` line is content, even one that starts `---`/`+++`.
+    if (line.startsWith('diff --git')) {
+      closeHunk();
+      continue;
+    }
+    if (hunk && line.startsWith('-')) {
       hunk.removed.push(line.slice(1));
+      continue;
+    }
+    if (hunk && line.startsWith('+')) {
+      hunk.added.push(line.slice(1));
       continue;
     }
     if (line.startsWith('+++ b/')) {
       closeHunk();
       currentFile = line.slice(6).trim();
+      pending = new Map();
       if (!changed.has(currentFile)) changed.set(currentFile, newChangedSet());
       continue;
     }
@@ -1395,7 +1436,6 @@ export function parseUnifiedDiff(diffText) {
       currentFile = null;
       continue;
     }
-    if (line.startsWith('diff --git')) closeHunk();
     if (currentFile && line.startsWith('@@ ')) {
       closeHunk();
       const m = line.match(/\+(\d+)(?:,(\d+))?/);
@@ -1403,7 +1443,7 @@ export function parseUnifiedDiff(diffText) {
       const start = Number.parseInt(m[1], 10);
       const count = m[2] === undefined ? 1 : Number.parseInt(m[2], 10);
       const set = changed.get(currentFile);
-      hunk = { set, gap: count <= 0 ? start : start - 1, removed: [] };
+      hunk = { set, gap: count <= 0 ? start : start - 1, removed: [], added: [] };
       if (count <= 0) {
         // Deletion-only hunk: `start` is the new-file line BEFORE the deletion point. A deletion
         // is a point between two lines, not a changed line, so record it as a gap (see
