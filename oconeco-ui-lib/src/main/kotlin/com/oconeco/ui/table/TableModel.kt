@@ -144,6 +144,20 @@ enum class BadgeVariant(val cssClass: String?) {
 }
 
 /**
+ * Tone of a [Cell.status] cell (issue #337, policy section 5 "Status columns"): the theme token the
+ * glyph and word are coloured with, plus the default icon. Every token is in the contrast-tested
+ * set (4.5:1 on the surface in all themes), so the word never depends on colour alone and the
+ * colour never fails contrast.
+ */
+enum class StatusTone(val colorToken: String, val icon: String) {
+    OK("ok", "check"),
+    WARN("warn", "clock"),
+    BAD("bad", "alert"),
+    ACTIVE("accent-text", "dot"),
+    NEUTRAL("ink-muted", "dot"),
+}
+
+/**
  * One row/column intersection. Build with the factory functions, never the constructor directly:
  * - [Cell.text] for a plain, auto-escaped value.
  * - [Cell.html] for pre-rendered, already-escaped-or-trusted markup -- prefer [Cell.badge] over
@@ -288,6 +302,24 @@ data class Cell(
                 fragment = "oconeco/glyph :: rich('$k', '$l', '$token', '$ic', '$id', \${cell.hoverHtml})",
                 hoverHtml = hoverHtml,
             )
+        }
+
+        /**
+         * Status cell (issue #337, policy section 5 "Status columns"): a ~14px coloured glyph plus a
+         * short visible [word] (`Failed`, `Running`, `Pending`) on one line, so a failure scans without
+         * hovering and meaning never rests on colour alone. Use this for Status columns only;
+         * Visibility, Owner, Pipeline stage, Notes presence and Content type stay compact glyphs
+         * ([glyph], [visibility], [owner], [contentType]). [key] is the sort/filter value
+         * (`data-status`); [icon] overrides the [tone]'s default icon. Same sanitising as [glyph].
+         * A blank [word] and [key] gives an empty cell (UI-TBL-10).
+         */
+        @JvmOverloads
+        fun status(key: String?, word: String?, tone: StatusTone = StatusTone.NEUTRAL, icon: String? = null): Cell {
+            val k = literalSafe(key)
+            val w = literalSafe(word).ifEmpty { k }
+            if (w.isEmpty()) return empty()
+            val ic = (icon ?: tone.icon).lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it == '-' }.take(40)
+            return fragment("oconeco/glyph :: status('${k.ifEmpty { w }}', '$w', '${tone.colorToken}', '$ic')")
         }
 
         /**

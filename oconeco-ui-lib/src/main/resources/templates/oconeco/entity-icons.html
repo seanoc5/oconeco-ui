@@ -120,6 +120,14 @@
         <path d="m6 6 12 12"/>
     </g>
 
+    <!-- alert: circle with exclamation (issue #337 -- BAD status tone of Cell.status; not 'remove', which is
+         reserved for real deletions) -->
+    <g th:case="'alert'">
+        <circle cx="12" cy="12" r="10"/>
+        <path d="M12 8v4"/>
+        <path d="M12 16h.01"/>
+    </g>
+
     <!-- check: check (issue #1256 add-on -- "To be filed" row action) -->
     <g th:case="'check'">
         <path d="M20 6 9 17l-5-5"/>

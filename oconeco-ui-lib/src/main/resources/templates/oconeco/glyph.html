@@ -3,7 +3,7 @@
 <body>
 <!--
  oconeco/glyph (issue #179, policy section 5 "Glyph cells"): a compact coloured icon for a table cell
- whose column holds a small, fixed set of values (content type, status, kind). The label is in a hover
+ whose column holds a small, fixed set of metadata values (content type, kind; a Status column uses status() below). The label is in a hover
  card (never title=), in aria-label and in a sr-only span; sorting/filtering keep using the text
  value (data-glyph). Call from Kotlin: Cell.glyph(key, label, colorToken, icon) or
  Cell.contentType(type); the card id must be unique on the page, Cell.glyph generates it.
@@ -20,6 +20,18 @@
     </span>
     <div th:id="${cardId}" class="hidden fixed z-50 rounded-md border border-line-strong bg-surface px-2 py-1 text-xs shadow-lg"
          popover="auto" role="tooltip" th:text="${label}">Webpage</div>
+</span>
+
+<!-- Status cell (issue #337, policy section 5 "Status columns"): coloured glyph + short visible word on one
+     line (Failed, Running, Pending). The word is real text, so no hover card, no aria-label and no sr-only
+     span are needed; the glyph is decorative (aria-hidden). Colour is the theme token --[tone]. Single line
+     (whitespace-nowrap) so the row keeps its compact height. Call from Kotlin: Cell.status(key, word, tone). -->
+<span th:fragment="status(key, word, tone, icon)" class="inline-flex items-center gap-1 whitespace-nowrap align-middle"
+      th:style="'color:var(--' + ${tone} + ')'" th:attr="data-status=${key}">
+    <span class="inline-flex items-center [&>svg]:w-3.5 [&>svg]:h-3.5" aria-hidden="true">
+        <th:block th:insert="~{oconeco/entity-icons :: icon(${icon})}"></th:block>
+    </span>
+    <span th:text="${word}">Failed</span>
 </span>
 
 <!-- Formatted HTML variant (issue #305, UI-GEN-06): accepts trusted pre-rendered hoverHtml (e.g. HoverCardHtml.of(...)).

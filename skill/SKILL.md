@@ -165,7 +165,10 @@ Load the oconeco-web-ui skill before writing markup.
    heavy rectangular borders around numeric cells. **Owner glyph (decided 2026-12-18, `UI-TBL-64`):**
    render Owner as a compact colour-coded glyph distinguishing human user vs. bot/system/API client vs.
    shared/unowned, with the full display name/handle/id in the hover card (`aria-label` + sr-only text,
-   narrow column) instead of raw id strings (`user-28`, `api-client-9`). Dates default to the stacked `Cell.dateStacked(instant)` (compact date over a
+   narrow column) instead of raw id strings (`user-28`, `api-client-9`). **Status columns are the exception
+   (decided 2026-12-28, `UI-TBL-65`, #337):** use `Cell.status(key, word, StatusTone)` -- a coloured glyph plus a
+   short visible word (`Failed`, `Running`, `Pending`) on one line; Visibility/Owner/Pipeline stage/Notes presence
+   and Content type stay compact glyphs (Content type may add a collapsible Key/Legend, `UI-TBL-11`). Dates default to the stacked `Cell.dateStacked(instant)` (compact date over a
    muted `today` / `yesterday` / `4 wk` / `2 y`, full form in the hover) where row height
    allows; one-line rows use `Cell.dateCompact`.
 10. An empty state that says why it's empty (filters active?).
