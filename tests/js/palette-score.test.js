@@ -66,3 +66,18 @@ test('withVia puts the query before a #fragment, never inside it', () => {
   assert.equal(ctx.withVia('/forums', 'PALETTE_ENTITY'), '/forums?via=PALETTE_ENTITY');
   assert.equal(ctx.withVia('/forums?x=1', 'PALETTE'), '/forums?x=1&via=PALETTE');
 });
+
+// oconeco-ui#412: 1-3 character queries match the start of a word in the name or keywords only.
+const uiKit = { label: 'UI Kit', description: 'Component gallery', keywords: 'components' };
+const appInfo = { label: 'App Info', description: 'Version, build and button details', keywords: 'about version' };
+test('"ui" finds UI Kit but not App Info (build/button contain "ui" mid-word)', () => {
+  assert.ok(score(uiKit, 'ui') > 0);
+  assert.equal(score(appInfo, 'ui'), 0);
+});
+test('a short query does not read descriptions or paths', () => {
+  assert.equal(score({ label: 'Alpha', description: 'zeta tools', path: '/zeta' }, 'zet'), 0);
+});
+test('a short query still matches a keyword word start', () => assert.ok(score(appInfo, 'abo') > 0));
+test('a 4-character query keeps substring and description matching', () => {
+  assert.ok(score(appInfo, 'butt') > 0);
+});

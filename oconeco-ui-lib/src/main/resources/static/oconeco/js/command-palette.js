@@ -110,6 +110,8 @@
     var screenResults = []; // NavPaletteEntry[] matched client-side
     var recordResults = []; // EntityJumpResultRow[] from the server (already authorized)
     var recordsStatus = 'idle'; // idle | pending | ok | partial | unavailable
+    var recordsFailureStatus = 0; // HTTP status behind 'unavailable' (0 = no answer), for the failure line (oconeco-ui#412)
+    var recordsMissing = []; // kinds a 'partial' answer left out, when the server names them
     var shorthandActive = false; // true while the input matches the grammar AND entityJumpEnabled (issue #1367)
     var entityJumpEnabled = false; // payload.entityJump: off by default, so no request and no "unavailable" line
     var currentResults = []; // flat selectable list: {kind, item}[], screens+records or (shorthand) records+screens
@@ -1796,6 +1798,70 @@
         resultsList.appendChild(li);
     }
 
+    /** Re-runs the lookup for the text already typed (Try again on the failure line): no retyping, no reload. */
+    function retryRecords() {
+        if (currentMode === 'command') {
+            recomputeCommandResults(true);
+        } else if (currentMode === 'search') {
+            scheduleSearch();
+        }
+        if (input) {
+            input.focus();
+        }
+    }
+
+    /**
+     * The failed (or partial) record lookup, first in the list (oconeco-ui#412): icon + text so colour is never the only signal,
+     * role status so it is announced without blocking, naming the kinds that were not searched, with Try again.
+     * Nothing when the lookup is off or fine; a signed-out failure keeps its own notice.
+     */
+    function appendRecordsFailure(searchesRecords) {
+        if (!searchesRecords || signedOut || (recordsStatus !== 'unavailable' && recordsStatus !== 'partial')) {
+            return;
+        }
+        var text;
+        if (recordsStatus === 'partial') {
+            text = recordsMissing.length > 0
+                ? 'Some results are missing: couldn’t search ' + recordsMissing.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.'
+                : 'Some results are missing: part of the search didn’t finish.';
+        } else if (shorthandActive) {
+            text = 'Couldn’t look up that record: ' + lookupFailureReason(recordsFailureStatus);
+        } else {
+            text = 'Couldn’t search ' + searchedKindsText(searchInList) + ': ' + lookupFailureReason(recordsFailureStatus);
+        }
+        var li = document.createElement('li');
+        li.setAttribute('role', 'status');
+        li.id = 'command-palette-records-failed';
+        li.className = 'px-4 py-2 text-sm text-bad';
+        li.appendChild(document.createTextNode('✕ '));
+        var sr = document.createElement('span');
+        sr.className = 'sr-only';
+        sr.textContent = recordsStatus === 'partial' ? 'Warning: ' : 'Error: ';
+        li.appendChild(sr);
+        li.appendChild(document.createTextNode(text + ' '));
+        var retry = document.createElement('button');
+        retry.type = 'button';
+        retry.id = 'command-palette-records-retry';
+        retry.className = 'text-accent hover:underline';
+        retry.textContent = 'Try again';
+        retry.addEventListener('click', retryRecords);
+        li.appendChild(retry);
+        resultsList.appendChild(li);
+    }
+
+    /** With every Search in kind off, say so instead of showing a list that looks like "no matches" (oconeco-ui#412). */
+    function appendNothingSelected(hasQuery) {
+        if (!hasQuery || !searchInNothing(searchInList)) {
+            return;
+        }
+        var li = document.createElement('li');
+        li.setAttribute('role', 'presentation');
+        li.id = 'command-palette-nothing-selected';
+        li.className = 'px-4 py-3 text-sm text-ink-muted';
+        li.textContent = 'Nothing selected to search. Pick a kind in “Search in” above.';
+        resultsList.appendChild(li);
+    }
+
     /** The "signed out" line, shown first in the results list whatever the mode, so an expired session never looks like "no matches". */
     function appendSignedOutNotice() {
         var notice = failureNotice(401);
@@ -1893,10 +1959,24 @@
         var kw = String(entry.keywords || '').toLowerCase();
         var path = String(entry.path || entry.route || '').toLowerCase();
 
+        // A query of 1-3 characters is too short to trust substrings: "ui" is inside "build" and "button", so it
+        // matches the start of a word in the name or keywords and nothing else (oconeco-ui#412).
+        var shortQuery = q.length <= 3;
         var total = 0;
         for (var t = 0; t < terms.length; t++) {
             var term = terms[t];
             var best = 0;
+            if (shortQuery) {
+                if (label === term) { best = 140; }
+                else if (label.indexOf(term) === 0) { best = 120; }
+                else if (wordPrefix(label, term)) { best = 100; }
+                else if (wordPrefix(kw, term)) { best = 60; }
+                if (best === 0) {
+                    return 0;
+                }
+                total += best;
+                continue;
+            }
             if (label === term) { best = 140; }
             else if (label.indexOf(term) === 0) { best = 120; }
             else if (wordPrefix(label, term)) { best = 100; }
@@ -1936,6 +2016,9 @@
         var trimmed = query.trim().toLowerCase();
         if (trimmed === '') {
             return blankQueryEntries(resumeEntry, recentEntryIds, payloadEntries, features.browse, MAX_RESULTS);
+        }
+        if (!searchInPagesOn(searchInList)) {
+            return []; // Pages & commands is off: a typed query lists no screens or actions (oconeco-ui#412)
         }
         return (payloadEntries || [])
             .map(function (entry) { return { entry: entry, score: scoreEntry(entry, trimmed) }; })
@@ -2167,14 +2250,15 @@
         }
         var webQuery = input ? input.value.trim() : '';
         var onAll = isHeuresisAllTab();
+        var nothingSelected = searchInNothing(searchInList); // the Ask and Web shortcut rows stay; Documents and Glossary are searches too
         if (onAll && webQuery.length >= ENTITY_MIN_CHARS) {
-            if (features.search && allDocsStatus === 'ok') {
+            if (features.search && allDocsStatus === 'ok' && !nothingSelected) {
                 allDocRows.forEach(function (docRow) {
                     currentResults.push(docRow);
                     if (currentSections) { currentSections.push('DOCUMENTS'); }
                 });
             }
-            if (features.glossary && allGlossaryStatus === 'ok') {
+            if (features.glossary && allGlossaryStatus === 'ok' && !nothingSelected) {
                 allGlossaryRows.forEach(function (glRow) {
                     currentResults.push(glRow);
                     if (currentSections) { currentSections.push('GLOSSARY'); }
@@ -3246,7 +3330,9 @@
         var settled = (!searchesRecords || (recordsStatus !== 'pending' && recordsStatus !== 'idle'))
             && (!searchesAllDocs || (allDocsStatus !== 'pending' && allDocsStatus !== 'idle'))
             && (!searchesAllGlossary || (allGlossaryStatus !== 'pending' && allGlossaryStatus !== 'idle'));
-        emptyState.classList.toggle('hidden', currentResults.length > 0 || !hasQuery || !settled || signedOut || payloadFailure !== null);
+        var lookupFailed = searchesRecords && recordsStatus === 'unavailable'; // the failure line says so: "No matches." would read as the answer
+        emptyState.classList.toggle('hidden', currentResults.length > 0 || !hasQuery || !settled || signedOut || payloadFailure !== null
+            || lookupFailed || (hasQuery && searchInNothing(searchInList)));
         emptyState.textContent = recordsStatus === 'ok' || recordsStatus === 'partial'
             ? 'No matching screens or records.'
             : 'No matches.';
@@ -3261,19 +3347,9 @@
         var actionsGroup = null;
         var plannedGroups = {};
         var shortcutRuleDrawn = false;
-        var unavailableDrawn = false;
-        function maybeAppendRecordsUnavailable() {
-            if (unavailableDrawn || !searchesRecords || recordsStatus !== 'unavailable') {
-                return;
-            }
-            unavailableDrawn = true;
-            // Muted, never an alert: the screens above and groups below stay fully usable (design 4.5).
-            var muted = document.createElement('li');
-            muted.setAttribute('role', 'presentation');
-            muted.className = 'px-4 py-2 text-xs text-ink-muted';
-            muted.textContent = shorthandActive ? 'Record jump unavailable' : 'Record search unavailable';
-            resultsList.appendChild(muted);
-        }
+        // The failed or partial lookup sits at the top, before any row, in the shared error style (oconeco-ui#412).
+        appendRecordsFailure(searchesRecords);
+        appendNothingSelected(hasQuery);
         // Where a planned row goes: its group's list in the grouped layout (or All's Documents/Glossary bands),
         // else straight into the results (null = legacy list).
         function plannedBox(index) {
@@ -3282,7 +3358,6 @@
                 return null;
             }
             if (section === 'DOCUMENTS') {
-                maybeAppendRecordsUnavailable();
                 if (!plannedGroups.DOCUMENTS) {
                     plannedGroups.DOCUMENTS = appendGroup('Documents', undefined, {
                         label: 'More documents',
@@ -3300,7 +3375,6 @@
                 return plannedGroups.DOCUMENTS;
             }
             if (section === 'GLOSSARY') {
-                maybeAppendRecordsUnavailable();
                 if (!plannedGroups.GLOSSARY) {
                     plannedGroups.GLOSSARY = appendGroup('Glossary');
                     decorateKindHeader(plannedGroups.GLOSSARY, 'concept');
@@ -3334,7 +3408,6 @@
                 return;
             }
             if (result.kind === 'tab') {
-                maybeAppendRecordsUnavailable();
                 if (!shortcutRuleDrawn && index > 0) {
                     var rule = document.createElement('li');
                     rule.setAttribute('role', 'presentation');
@@ -3360,7 +3433,6 @@
                 return;
             }
             if (result.kind === 'web') {
-                maybeAppendRecordsUnavailable();
                 var webLi = createScreenRow(result.item, index);
                 webLi.dataset.webHandoff = '';
                 bindRow(webLi, result, index);
@@ -3400,7 +3472,6 @@
             recordsGroup.appendChild(recordLi);
         });
 
-        maybeAppendRecordsUnavailable();
 
         if (statusEl) {
             statusEl.textContent = recordResults.length > 0
@@ -3995,12 +4066,17 @@
     // The "Search in" row (oconeco-ui#172): GET/PUT /api/v1/me/palette-types speak {types:[{key,label,defaultOn,on}]}
     // out and {types:{key:boolean}} in. The PUT replaces every earlier choice, so it always carries every kind.
     var SEARCH_IN_ENDPOINT = '/api/v1/me/palette-types';
+    // `?pages=true` asks the server to list the Pages kind (corpusminder-spring#5584). Without it the list is unchanged, and a
+    // PUT without it replaces a saved Pages choice, so every call carries it (oconeco-ui#412).
+    var SEARCH_IN_URL = SEARCH_IN_ENDPOINT + '?pages=true';
     var WEB_KIND = 'Web'; // the one toggle with no server results: it only shows the hand-off row
+    var PAGES_KIND = 'Pages'; // screens and actions, matched in the browser; the server only stores the choice
 
-    /** The options the API sent, minus anything malformed. */
+    /** The options the API sent, minus anything malformed. Pages, when sent, comes first. */
     function searchInOptions(body) {
-        return ((body && body.types) || []).filter(function (o) { return o && typeof o.key === 'string' && o.key; })
+        var list = ((body && body.types) || []).filter(function (o) { return o && typeof o.key === 'string' && o.key; })
             .map(function (o) { return { key: o.key, label: String(o.label || o.key), defaultOn: !!o.defaultOn, on: !!o.on }; });
+        return list.filter(function (o) { return o.key === PAGES_KIND; }).concat(list.filter(function (o) { return o.key !== PAGES_KIND; }));
     }
 
     /** The PUT body for [options]: every kind's current state. */
@@ -4017,8 +4093,62 @@
         });
     }
 
+    /** [options] after a bulk action: all | none | invert. Web is a hand-off, not a filter, so All and Invert leave it alone. */
+    function searchInBulk(options, action) {
+        return options.map(function (o) {
+            var on = o.on;
+            if (action === 'none') {
+                on = false;
+            } else if (o.key !== WEB_KIND) {
+                on = action === 'all' ? true : !o.on;
+            }
+            return { key: o.key, label: o.label, defaultOn: o.defaultOn, on: on };
+        });
+    }
+
     function searchInWebOn(options) {
         return !!options && options.some(function (o) { return o.key === WEB_KIND && o.on; });
+    }
+
+    /** Screens and actions show unless the app lists a Pages kind and it is off (an app without the row never filters them). */
+    function searchInPagesOn(options) {
+        return !options || !options.some(function (o) { return o.key === PAGES_KIND && !o.on; });
+    }
+
+    /** True when a Search in row exists and every kind in it, Pages and Web included, is off. */
+    function searchInNothing(options) {
+        return !!options && options.length > 0 && !options.some(function (o) { return o.on; });
+    }
+
+    /** "forums", "forums and comments", "forums, comments and tasks": the record kinds a lookup was meant to cover. */
+    function searchedKindsText(options) {
+        var names = (options || []).filter(function (o) { return o.on && o.key !== PAGES_KIND && o.key !== WEB_KIND; })
+            .map(function (o) { return o.label.toLowerCase(); });
+        if (names.length === 0) {
+            return 'records';
+        }
+        return names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+    }
+
+    /** Why a record lookup failed, in plain words: 401 = signed out, a timeout or no answer, else the server's own trouble. */
+    function lookupFailureReason(status) {
+        if (status === 401) {
+            return 'you’re signed out.';
+        }
+        if (status === 0 || status === 408 || status === 502 || status === 503 || status === 504) {
+            return 'the search server didn’t answer in time.';
+        }
+        return 'the search server had a problem.';
+    }
+
+    /** Names of the kinds a "partial" answer left out (the server may send them as strings or {label|key}); [] when it does not say. */
+    function partialMissing(body) {
+        var raw = body && (body.missing || body.failed || body.failedKinds || body.unavailable);
+        if (!Array.isArray(raw)) {
+            return [];
+        }
+        return raw.map(function (k) { return typeof k === 'string' ? k : (k && (k.label || k.key)) || ''; })
+            .filter(function (k) { return k; }).map(function (k) { return k.toLowerCase(); });
     }
 
     /** Where the Web hand-off row goes: Discover with the typed text. A same-origin page, never a web engine. */
@@ -4059,6 +4189,8 @@
                 inFlight = null;
                 var status = body && body.status === 'partial' ? 'partial'
                     : body && body.status === 'ok' ? 'ok' : 'unavailable';
+                recordsFailureStatus = -1; // an answer that says neither ok nor partial: the server had a problem
+                recordsMissing = status === 'partial' ? partialMissing(body) : [];
                 recordMore = status === 'unavailable' ? { ALL: false, PLACE: false, CONTENT: false } : tabMore(parseHasMore(body));
                 applyRecords(status, status === 'unavailable' ? [] : ((body && body.results) || []));
             })
@@ -4071,6 +4203,7 @@
                     return; // superseded or closed: not an error
                 }
                 inFlight = null;
+                recordsFailureStatus = failureStatus(e);
                 applyRecords('unavailable', []);
             });
     }
@@ -4128,6 +4261,7 @@
                 }
                 inFlight = null;
                 var status = body && body.status === 'ok' ? 'ok' : 'unavailable';
+                recordsFailureStatus = -1;
                 applyRecords(status, status === 'ok' ? ((body && body.results) || []) : []);
             })
             .catch(function (e) {
@@ -4139,6 +4273,7 @@
                     return; // superseded or closed: not an error
                 }
                 inFlight = null;
+                recordsFailureStatus = failureStatus(e);
                 applyRecords('unavailable', []);
             });
     }
@@ -4369,6 +4504,17 @@
      * typing behaves exactly as it did before #1364 ever existed (full raw text runs the ordinary
      * screens search, no jump group, no "unavailable" line).
      */
+    /** Re-scores the screens and actions for the typed text with no request: a Pages & commands change needs no server round trip. */
+    function recomputeScreens() {
+        var shorthand = parseShorthand(input.value);
+        var shorthandNow = !!shorthand && entityJumpEnabled;
+        screenResults = shorthandNow
+            ? (ALL_DIGITS_PATTERN.test(shorthand.query) ? [] : computeResults(shorthand.query))
+            : computeResults(input.value);
+        rebuildResults();
+        renderResults();
+    }
+
     function recomputeCommandResults(keepSelection) {
         var shorthand = parseShorthand(input.value);
         shorthandActive = !!shorthand && entityJumpEnabled;
@@ -5180,6 +5326,7 @@
             // The Web hand-off row is listed on the All tab only, so the switch does nothing on Places (#175).
             b.hidden = option.key === WEB_KIND && heuresisOnly !== null;
         });
+        Array.prototype.forEach.call(searchInRow.querySelectorAll('[data-search-in-bulk]'), function (b) { b.disabled = searchInLocked; });
         searchInRow.querySelector('[data-search-in-note]').textContent = searchInLocked ? 'Sign in with an account to save this choice.' : '';
     }
 
@@ -5192,6 +5339,18 @@
         var lead = document.createElement('span');
         lead.className = 'heuresis-searchin-lead';
         lead.textContent = 'Search in';
+        var bulk = document.createElement('span');
+        bulk.className = 'heuresis-searchin-bulk';
+        [['all', 'All'], ['none', 'None'], ['invert', 'Invert']].forEach(function (pair) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'heuresis-searchin-bulk-btn';
+            b.setAttribute('data-search-in-bulk', pair[0]);
+            b.textContent = pair[1];
+            b.title = pair[0] === 'all' ? 'Search in every kind' : pair[0] === 'none' ? 'Search in no kind' : 'Swap which kinds are searched';
+            b.addEventListener('click', function () { bulkSearchIn(pair[0]); });
+            bulk.appendChild(b);
+        });
         var kinds = document.createElement('span');
         kinds.className = 'heuresis-searchin-kinds';
         kinds.setAttribute('data-search-in-kinds', '');
@@ -5200,6 +5359,7 @@
         note.setAttribute('data-search-in-note', '');
         note.setAttribute('role', 'status');
         searchInRow.appendChild(lead);
+        searchInRow.appendChild(bulk);
         searchInRow.appendChild(kinds);
         searchInRow.appendChild(note);
         return searchInRow;
@@ -5211,16 +5371,15 @@
             return;
         }
         searchInLoading = true;
-        fetch(SEARCH_IN_ENDPOINT, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        fetch(SEARCH_IN_URL, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
             .then(function (response) { return response.ok ? response.json() : null; })
             .then(function (body) {
                 var list = searchInOptions(body);
                 searchInList = list.length > 0 ? list : null;
                 searchInLoading = false;
                 syncSearchIn();
-                if (searchInWebOn(searchInList) && isOpen && currentMode === 'command') {
-                    rebuildResults();
-                    renderResults();
+                if (searchInList && (searchInWebOn(searchInList) || !searchInPagesOn(searchInList)) && isOpen && currentMode === 'command') {
+                    recomputeScreens();
                 }
             })
             .catch(function () { searchInLoading = false; /* a row that cannot load stays hidden: lookups use the shipped defaults */ });
@@ -5232,18 +5391,30 @@
      * one follow-up PUT of the latest full state, so the server's last write is always the newest choice.
      */
     function toggleSearchIn(key) {
+        if (searchInList) {
+            changeSearchIn(searchInFlip(searchInList, key));
+        }
+    }
+
+    /** All / None / Invert: one click is one change and so one save (oconeco-ui#412). */
+    function bulkSearchIn(action) {
+        if (searchInList) {
+            changeSearchIn(searchInBulk(searchInList, action));
+        }
+    }
+
+    function changeSearchIn(next) {
         if (!searchInList || searchInLocked) {
             return;
         }
         if (!searchInSaving) {
             searchInConfirmed = searchInList; // what the server holds right now: where a failed save puts the row back
         }
-        searchInList = searchInFlip(searchInList, key);
+        searchInList = next;
         searchInDirty = true;
         syncSearchIn();
-        if (key === WEB_KIND) {
-            rebuildResults(); // the hand-off row needs no server round trip
-            renderResults();
+        if (isOpen && currentMode === 'command') {
+            recomputeScreens(); // Pages and Web need no server round trip; the other kinds follow once the save lands
         }
         if (!searchInSaving) {
             flushSearchIn();
@@ -5257,7 +5428,7 @@
         var headers = csrfHeaders();
         headers['Content-Type'] = 'application/json';
         headers['Accept'] = 'application/json';
-        fetch(SEARCH_IN_ENDPOINT, { method: 'PUT', credentials: 'same-origin', headers: headers, body: JSON.stringify(searchInBody(searchInList)) })
+        fetch(SEARCH_IN_URL, { method: 'PUT', credentials: 'same-origin', headers: headers, body: JSON.stringify(searchInBody(searchInList)) })
             .then(function (response) {
                 if (response.status === 403) {
                     searchInLocked = true; // a GUEST: the choice cannot be saved, so put it back and say why
@@ -5315,7 +5486,7 @@
         if (!searchInVisible()) {
             return;
         }
-        var first = searchInRow.querySelector('button:not([disabled])');
+        var first = searchInRow.querySelector('[data-search-in-kinds] button:not([disabled]):not([hidden])') || searchInRow.querySelector('button:not([disabled])');
         if (first) {
             first.focus();
         }

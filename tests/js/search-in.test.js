@@ -10,7 +10,7 @@ const src = fs.readFileSync(path.join(__dirname, '../../oconeco-ui-lib/src/main/
 const m = src.match(/\/\/ BEGIN search-in[^\n]*\n([\s\S]*?)\/\/ END search-in/);
 assert.ok(m, 'BEGIN search-in / END search-in markers not found');
 const ctx = {};
-vm.runInNewContext(m[1] + '\nthis.o = searchInOptions; this.b = searchInBody; this.f = searchInFlip; this.w = searchInWebOn; this.u = webHandoffUrl; this.E = SEARCH_IN_ENDPOINT;', ctx);
+vm.runInNewContext(m[1] + '\nthis.o = searchInOptions; this.b = searchInBody; this.f = searchInFlip; this.w = searchInWebOn; this.u = webHandoffUrl; this.E = SEARCH_IN_ENDPOINT; this.U = SEARCH_IN_URL; this.bulk = searchInBulk; this.pagesOn = searchInPagesOn; this.nothing = searchInNothing; this.kinds = searchedKindsText; this.why = lookupFailureReason; this.missing = partialMissing;', ctx);
 
 const API = { types: [
   { key: 'Forum', label: 'Forum', defaultOn: true, on: true },
@@ -45,4 +45,50 @@ test('web is on only when the Web kind is on', () => {
 });
 test('the web hand-off is a same-origin Discover link carrying the text', () => {
   assert.equal(ctx.u('a b&c'), '/discover?q=a%20b%26c');
+});
+
+const WITH_PAGES = { types: [...API.types, { key: 'Pages', label: 'Pages & commands', defaultOn: true, on: true }] };
+const ons = (list) => list.map((o) => o.key + ':' + (o.on ? 1 : 0)).join(' ');
+
+test('every call asks for the Pages kind, since a PUT without it would wipe a saved Pages choice', () => {
+  assert.equal(ctx.U, '/api/v1/me/palette-types?pages=true');
+});
+test('Pages comes first when the API sends it', () => {
+  assert.equal(ctx.o(WITH_PAGES)[0].key, 'Pages');
+  assert.equal(ctx.o(API)[0].key, 'Forum');
+});
+test('pages are on unless the app lists a Pages kind and it is off', () => {
+  assert.equal(ctx.pagesOn(null), true);
+  assert.equal(ctx.pagesOn(ctx.o(API)), true);
+  assert.equal(ctx.pagesOn(ctx.o(WITH_PAGES)), true);
+  assert.equal(ctx.pagesOn(ctx.f(ctx.o(WITH_PAGES), 'Pages')), false);
+});
+test('All turns every kind on except Web, None turns everything off, Invert swaps all but Web', () => {
+  const list = ctx.o(WITH_PAGES); // Pages:1 Forum:1 Comment:0 Web:0
+  assert.equal(ons(ctx.bulk(list, 'all')), 'Pages:1 Forum:1 Comment:1 Web:0');
+  assert.equal(ons(ctx.bulk(list, 'none')), 'Pages:0 Forum:0 Comment:0 Web:0');
+  assert.equal(ons(ctx.bulk(list, 'invert')), 'Pages:0 Forum:0 Comment:1 Web:0');
+  const withWeb = ctx.f(list, 'Web');
+  assert.equal(ons(ctx.bulk(withWeb, 'all')), 'Pages:1 Forum:1 Comment:1 Web:1');
+  assert.equal(ons(ctx.bulk(withWeb, 'invert')), 'Pages:0 Forum:0 Comment:1 Web:1');
+  assert.equal(ons(ctx.bulk(withWeb, 'none')), 'Pages:0 Forum:0 Comment:0 Web:0');
+});
+test('nothing is selected only when a row exists and every kind is off', () => {
+  assert.equal(ctx.nothing(null), false);
+  assert.equal(ctx.nothing(ctx.bulk(ctx.o(WITH_PAGES), 'none')), true);
+  assert.equal(ctx.nothing(ctx.f(ctx.bulk(ctx.o(WITH_PAGES), 'none'), 'Forum')), false);
+});
+test('the failure line names the kinds that were not searched', () => {
+  assert.equal(ctx.kinds(ctx.o(WITH_PAGES)), 'forum');
+  assert.equal(ctx.kinds(ctx.bulk(ctx.o(WITH_PAGES), 'all')), 'forum and comments');
+  assert.equal(ctx.kinds(null), 'records');
+});
+test('failure reasons are plain words', () => {
+  assert.equal(ctx.why(0), 'the search server didn’t answer in time.');
+  assert.equal(ctx.why(504), 'the search server didn’t answer in time.');
+  assert.equal(ctx.why(500), 'the search server had a problem.');
+});
+test('a partial answer names its missing kinds when it can', () => {
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.missing({ status: 'partial', missing: ['Forums', { key: 'Comment' }] }))), ['forums', 'comment']);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.missing({ status: 'partial' }))), []);
 });
