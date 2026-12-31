@@ -774,6 +774,7 @@
             sending.oconecoRaw = '';
             live = null;
             setBusy(false);
+            workEnd(); // the snapshot keeps the working line visible; nothing is in flight (oconeco-ui#440)
             addNote('You left this page while your question was being sent. Reload to see whether it was answered.');
             if (field) { field.focus(); }
         } else if (live) {
@@ -788,6 +789,7 @@
             stream();
         } else {
             setBusy(false); // a restored page may carry the disabled controls of a follow-up that was in flight
+            workEnd();      // ...and a visible working line (oconeco-ui#440)
             if (field) { field.focus(); }
         }
     }
