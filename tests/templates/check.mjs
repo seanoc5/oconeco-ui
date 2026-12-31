@@ -922,10 +922,69 @@ function hasAnyAttr(a, names) {
   return names.some((n) => n in a);
 }
 
+// Split a th:attr-style value ("a=${x}, b='y'") on top-level commas (not inside quotes, parens, braces).
+function splitThAttrAssignments(text) {
+  const parts = [];
+  let depth = 0;
+  let quote = null;
+  let cur = '';
+  for (const ch of text) {
+    if (quote) {
+      if (ch === quote) quote = null;
+    } else if (ch === "'" || ch === '"' || ch === '|') {
+      quote = ch;
+    } else if (ch === '(' || ch === '{' || ch === '[') {
+      depth++;
+    } else if (ch === ')' || ch === '}' || ch === ']') {
+      depth--;
+    } else if (ch === ',' && depth === 0) {
+      parts.push(cur);
+      cur = '';
+      continue;
+    }
+    cur += ch;
+  }
+  if (cur.trim()) parts.push(cur);
+  return parts;
+}
+
+// Every spelling of attribute `name`: plain, data-, th:, th:data-, and as an assignment inside
+// th:attr / th:attrappend / th:attrprepend. Returns { present, value } where `value` is the literal string
+// when it can be read ('tab', |tab|, plain attribute text) and null when it is an expression we cannot read
+// (or the attribute is absent).
+function attrAnySpelling(a, name) {
+  const names = new Set([name, `data-${name}`, `th:${name}`, `th:data-${name}`]);
+  let present = false;
+  let value = null;
+  const literal = (v) => {
+    const m = /^\s*(?:'([^']*)'|"([^"]*)"|\|([^|$#*@~{}]*)\|)\s*$/.exec(v);
+    return m ? (m[1] ?? m[2] ?? m[3]) : null;
+  };
+  for (const n of names) {
+    if (!(n in a)) continue;
+    present = true;
+    if (!n.startsWith('th:')) value = a[n];
+    else value = literal(a[n] ?? '');
+  }
+  for (const k of TH_ATTR_NAMES) {
+    if (!(k in a) || a[k] == null) continue;
+    for (const part of splitThAttrAssignments(a[k])) {
+      const eq = part.indexOf('=');
+      if (eq < 0) continue;
+      const key = part.slice(0, eq).trim().toLowerCase();
+      if (!names.has(key)) continue;
+      present = true;
+      value = literal(part.slice(eq + 1));
+    }
+  }
+  return { present, value };
+}
+const hasAttrAnySpelling = (a, name) => attrAnySpelling(a, name).present;
+
 // A GET form (method="get", or htmx hx-get) that holds filter-like controls and is not the shared filters panel.
 function isHandBuiltFilterForm(node, a) {
   const method = formMethod(a);
-  const isGet = (method != null && METHOD_GET_RE.test(method)) || hasAnyAttr(a, ['hx-get', 'data-hx-get', 'th:hx-get']);
+  const isGet = (method != null && METHOD_GET_RE.test(method)) || hasAttrAnySpelling(a, 'hx-get');
   if (!isGet) return false;
   if (method != null && !METHOD_GET_RE.test(method)) return false;
   if (hasHxNonGet(a)) return false;
@@ -942,8 +1001,12 @@ function isHandBuiltFilterForm(node, a) {
 // A <button> that looks like a hand-built button: inline padding plus either a border or a solid fill,
 // and no btn-* class. Padding alone (icon toggles, menu rows, p-0.5 glyph buttons) is not flagged.
 function rawButtonStyle(a) {
-  if (a['aria-pressed'] != null || 'th:aria-pressed' in a) return null; // state pill (UI-FRS-12)
-  if (a.role && RAW_BUTTON_EXEMPT_ROLES.has(a.role.trim().toLowerCase())) return null;
+  if (hasAttrAnySpelling(a, 'aria-pressed')) return null; // state pill (UI-FRS-12), any spelling
+  const role = attrAnySpelling(a, 'role');
+  if (role.present) {
+    if (role.value == null) return null; // role set by an expression we cannot read: do not guess
+    if (RAW_BUTTON_EXEMPT_ROLES.has(role.value.trim().toLowerCase())) return null;
+  }
   if ('th:replace' in a || 'th:insert' in a) return null;
   const tokens = classTokens(a).map(stripVariants);
   if (tokens.some((t) => BUTTON_KIND_CLASS_RE.test(t))) return null;

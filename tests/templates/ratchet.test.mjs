@@ -832,3 +832,47 @@ test('no-hand-filter-form: a GET-looking form carrying any non-GET htmx verb (an
   }
   assert.equal(hits('<form method="get"><select name="t"></select></form>\n', 'no-hand-filter-form').length, 1);
 });
+
+// --- #365 follow-up: "attribute present in any spelling" is one shared helper for all three rules ---
+test('no-raw-button: aria-pressed in any spelling marks a state pill, including inside th:attr / th:attrappend / th:attrprepend', () => {
+  for (const attr of [
+    'aria-pressed="true"', 'th:aria-pressed="${row.isOn}"',
+    'th:attr="aria-pressed=${row.isOn}, data-id=${row.id}"', 'th:attr="data-id=${row.id}, aria-pressed=${row.isOn}"',
+    'th:attrappend="aria-pressed=${row.isOn}"', 'th:attrprepend="aria-pressed=${row.isOn}"',
+    'th:attr="title=${fn(a, b)}, aria-pressed=${row.isOn}"',
+  ]) {
+    const html = `<button type="button" ${attr} class="border px-2 rounded-full">On</button>\n`;
+    assert.equal(hits(html, 'no-raw-button').length, 0, attr);
+  }
+  // a look-alike attribute must not spare the button
+  const html = '<button type="button" th:attr="data-aria-pressed-x=${a}" class="border px-2">X</button>\n';
+  assert.equal(hits(html, 'no-raw-button').length, 1);
+});
+
+test('no-raw-button: exempt roles are read from role, th:role and th:attr*; an unreadable role expression is not flagged', () => {
+  const spared = [
+    'role="tab"', 'role=" Tab "', `th:role="'menuitem'"`, 'th:role="|switch|"',
+    `th:attr="role='tab', data-id=\${row.id}"`, `th:attrappend="role='option'"`,
+    'th:role="${row.role}"', 'th:attr="role=${row.role}"', `th:attr="role=\${sel ? 'tab' : 'none'}"`,
+  ];
+  for (const attr of spared) {
+    const html = `<button type="button" ${attr} class="border px-2">T</button>\n`;
+    assert.equal(hits(html, 'no-raw-button').length, 0, attr);
+  }
+  const flagged = ['role="button"', `th:role="'button'"`, `th:attr="role='button'"`];
+  for (const attr of flagged) {
+    const html = `<button type="button" ${attr} class="border px-2">T</button>\n`;
+    assert.equal(hits(html, 'no-raw-button').length, 1, attr);
+  }
+});
+
+test('no-hand-filter-form: hx-get in any spelling (plain, data-, th:, th:data-, th:attr family) makes a GET filter form', () => {
+  for (const attr of [
+    'hx-get="/x"', 'data-hx-get="/x"', 'th:hx-get="@{/x}"', 'th:data-hx-get="@{/x}"',
+    'th:attr="hx-get=@{/x}"', 'th:attr="data-hx-get=@{/x}, hx-target=\'#t\'"', 'th:attrappend="hx-get=@{/x}"', 'th:attrprepend="data-hx-get=@{/x}"',
+  ]) {
+    const html = `<form ${attr}><select name="t"></select></form>\n`;
+    assert.equal(hits(html, 'no-hand-filter-form').length, 1, attr);
+  }
+  assert.equal(hits('<form th:attr="hx-target=\'#t\'"><select name="t"></select></form>\n', 'no-hand-filter-form').length, 0);
+});
