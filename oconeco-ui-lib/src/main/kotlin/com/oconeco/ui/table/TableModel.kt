@@ -152,7 +152,7 @@ enum class BadgeVariant(val cssClass: String?) {
 enum class StatusTone(val colorToken: String, val icon: String) {
     OK("ok", "check"),
     WARN("warn", "clock"),
-    BAD("bad", "remove"),
+    BAD("bad", "alert"),
     ACTIVE("accent-text", "dot"),
     NEUTRAL("ink-muted", "dot"),
 }

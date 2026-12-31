@@ -132,7 +132,7 @@ class CellTest {
     fun `status cell is a fragment with word, tone token and default icon (issue 337)`() {
         val c = Cell.status("FAILED", "Failed", StatusTone.BAD)
         assertEquals(CellKind.FRAGMENT, c.kind)
-        assertEquals("oconeco/glyph :: status('FAILED', 'Failed', 'bad', 'remove')", c.fragment)
+        assertEquals("oconeco/glyph :: status('FAILED', 'Failed', 'bad', 'alert')", c.fragment)
         assertEquals("oconeco/glyph :: status('x', 'Running', 'accent-text', 'dot')", Cell.status("x", "Running", StatusTone.ACTIVE).fragment)
         assertEquals("oconeco/glyph :: status('p', 'Pending', 'warn', 'skip')", Cell.status("p", "Pending", StatusTone.WARN, "skip").fragment)
         assertEquals(CellKind.EMPTY, Cell.status(null, null).kind)
