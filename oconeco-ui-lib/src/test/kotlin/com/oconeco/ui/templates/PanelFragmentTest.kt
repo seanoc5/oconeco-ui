@@ -349,6 +349,36 @@ class PanelFragmentTest {
     }
 
     @Test
+    fun `a Map help with only text, keys and moreHref renders hover card and About popover (issue 458)`() {
+        val help = mapOf("text" to "Map text.", "keys" to listOf("z"), "moreHref" to "/docs/m")
+        val html = render("help-full", mapOf("help" to help))
+        assertContains(html, "Map text.")
+        assertContains(html, """<kbd class="font-mono rounded border border-line-strong px-1">z</kbd>""")
+        assertContains(html, """popovertarget="p15-about"""")
+        assertContains(html, """<a href="/docs/m" class="text-accent hover:underline">Open the guide</a>""")
+        assertFalse(html.contains("How to read it"), html)
+    }
+
+    @Test
+    fun `a Map help with only text renders without keys or links (issue 458)`() {
+        val html = render("help-full", mapOf("help" to mapOf("text" to "Bare map.")))
+        assertContains(html, """popover="auto" role="tooltip"""")
+        assertContains(html, "Bare map.")
+        assertFalse(html.contains("<kbd"), html)
+        assertFalse(html.contains("Open the guide"), html)
+    }
+
+    @Test
+    fun `a Map help with all About fields uses them (issue 458)`() {
+        val help = mapOf("text" to "Short.", "shows" to "Every job.", "howToRead" to "Red failed.",
+            "whenToUse" to "After a crawl.", "guideHref" to "/guide/j")
+        val html = render("help-full", mapOf("help" to help))
+        assertContains(html, "Every job.")
+        assertContains(html, "Red failed.")
+        assertContains(html, """<a href="/guide/j" class="text-accent hover:underline">Open the guide</a>""")
+    }
+
+    @Test
     fun `body is a flex column that a data-fill child fills, and a folded body stays hidden`() {
         val html = render("five")
         assertContains(html, "flex flex-col [&[hidden]]:hidden")

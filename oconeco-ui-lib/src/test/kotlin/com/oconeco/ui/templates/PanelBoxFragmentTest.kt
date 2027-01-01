@@ -79,6 +79,26 @@ class PanelBoxFragmentTest {
         assertContains(html, "Background jobs.")
     }
 
+    // Issue 458: PanelFragmentTest uses plain Thymeleaf (OGNL), where a missing Map key is null. Only the Spring
+    // engine (SpEL) throws EL1008E on `help.shows` for a Map, so the regression must be pinned here.
+    @Test
+    fun `a text-only Map help renders on the Spring engine (issue 458)`() {
+        val html = render("help-box", mapOf("help" to mapOf("text" to "Bare map.")))
+        assertContains(html, "data-panel-about-btn")
+        assertContains(html, "Bare map.")
+        assertFalse(html.contains("<kbd"), html)
+        assertFalse(html.contains("Open the guide"), html)
+    }
+
+    @Test
+    fun `a Map help with text, keys and moreHref renders on the Spring engine (issue 458)`() {
+        val help = mapOf("text" to "Map text.", "keys" to listOf("z"), "moreHref" to "/docs/m")
+        val html = render("help-box", mapOf("help" to help))
+        assertContains(html, "Map text.")
+        assertContains(html, """<kbd class="font-mono rounded border border-line-strong px-1">z</kbd>""")
+        assertContains(html, """<a href="/docs/m" class="text-accent hover:underline">Open the guide</a>""")
+    }
+
     @Test
     fun `boxslots carries headerRight and titleAside like the long chain`() {
         val html = assertSame("slots-box", "slots-old")

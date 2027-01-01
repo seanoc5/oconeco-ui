@@ -199,28 +199,28 @@
     <!-- Panel help (oconeco-ui#181): the title's hover card -- 1-2 sentences, optional keys, optional
          "More" link. Never a title= tooltip (policy). Sits outside the band so a click inside it
          never folds the panel. help is a com.oconeco.ui.panel.PanelHelp (or any object/Map with
-         text, keys, moreHref). -->
+         text, keys, moreHref); read as help['x'] so a Map missing a key gives null, not an error (#458). -->
     <div th:if="${help != null}" th:id="${id + '-help'}" data-panel-help
          class="hidden fixed z-50 max-w-xs rounded-md border border-line-strong bg-surface px-3 py-2 text-xs font-normal text-ink shadow-lg whitespace-normal break-words"
          popover="auto"
-         th:attr="role=${help.moreHref != null ? 'group' : 'tooltip'},aria-label=${help.moreHref != null ? (title + ' help') : null}">
-        <p th:text="${help.text}">What this panel is for.</p>
-        <p th:if="${help.keys != null and not #lists.isEmpty(help.keys)}" class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-muted">
-            <span th:each="key : ${help.keys}"><kbd class="font-mono rounded border border-line-strong px-1" th:text="${key}">z</kbd></span>
+         th:attr="role=${help['moreHref'] != null ? 'group' : 'tooltip'},aria-label=${help['moreHref'] != null ? (title + ' help') : null}">
+        <p th:text="${help['text']}">What this panel is for.</p>
+        <p th:if="${help['keys'] != null and not #lists.isEmpty(help['keys'])}" class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-muted">
+            <span th:each="key : ${help['keys']}"><kbd class="font-mono rounded border border-line-strong px-1" th:text="${key}">z</kbd></span>
         </p>
-        <p th:if="${help.moreHref != null}" class="mt-1.5"><a th:href="${help.moreHref}" class="text-accent hover:underline">More</a></p>
+        <p th:if="${help['moreHref'] != null}" class="mt-1.5"><a th:href="${help['moreHref']}" class="text-accent hover:underline">More</a></p>
     </div>
     <!-- About this card popover (oconeco-ui#423): what it shows, how to read it, when to use it, guide link.
-         help.shows falls back to help.text and help.guideHref to help.moreHref, so a text-only help still
+         help['shows'] falls back to help['text'] and help['guideHref'] to help['moreHref'], so a text-only help still
          has something to say. panel.js places it under the button. -->
     <div th:if="${help != null}" th:id="${id + '-about'}" data-panel-about popover="auto" role="dialog"
          th:attr="aria-label=${'About ' + title}"
          class="fixed z-50 m-0 w-80 max-w-[calc(100vw-2rem)] rounded-md border border-line-strong bg-surface px-3 py-2 text-sm font-normal text-ink shadow-lg whitespace-normal break-words">
         <p class="font-bold" th:text="${'About ' + title}">About this card</p>
-        <p class="mt-1.5"><span class="font-bold">What it shows: </span><span th:text="${help.shows != null ? help.shows : help.text}">What this card shows.</span></p>
-        <p th:if="${help.howToRead != null}" class="mt-1.5"><span class="font-bold">How to read it: </span><span th:text="${help.howToRead}">How to read it.</span></p>
-        <p th:if="${help.whenToUse != null}" class="mt-1.5"><span class="font-bold">When to use it: </span><span th:text="${help.whenToUse}">When to use it.</span></p>
-        <p th:if="${help.guideHref != null or help.moreHref != null}" class="mt-1.5"><a th:href="${help.guideHref != null ? help.guideHref : help.moreHref}" class="text-accent hover:underline">Open the guide</a></p>
+        <p class="mt-1.5"><span class="font-bold">What it shows: </span><span th:text="${help['shows'] != null ? help['shows'] : help['text']}">What this card shows.</span></p>
+        <p th:if="${help['howToRead'] != null}" class="mt-1.5"><span class="font-bold">How to read it: </span><span th:text="${help['howToRead']}">How to read it.</span></p>
+        <p th:if="${help['whenToUse'] != null}" class="mt-1.5"><span class="font-bold">When to use it: </span><span th:text="${help['whenToUse']}">When to use it.</span></p>
+        <p th:if="${help['guideHref'] != null or help['moreHref'] != null}" class="mt-1.5"><a th:href="${help['guideHref'] != null ? help['guideHref'] : help['moreHref']}" class="text-accent hover:underline">Open the guide</a></p>
     </div>
     <!-- The body is a flex column (oconeco-ui#181): a table or list inside marks itself data-fill and
          fills what the panel's height leaves (ui/table does). `flex` is a plain class, so a caller's own bodyClass can still
