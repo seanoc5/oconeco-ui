@@ -81,3 +81,30 @@ test('a failed follow-up hides the line and shows why', async ({ page }, testInf
   await expect(line(page)).toBeHidden();
   await expect(page.getByLabel('Follow-up question')).toBeEnabled();
 });
+
+// Issue #487: a failed request is counted once (status 0, no text); a code error after the response is not "session expired".
+test('a follow-up that fails at network level sends exactly one status 0 report, without the question', async ({ page }, testInfo) => {
+  const reports = [];
+  await page.route('**/api/v1/client-errors', (r) => { reports.push(JSON.parse(r.request().postData())); return r.fulfill({ status: 204, body: '' }); });
+  await openPage(page, testInfo, { running: false });
+  await page.unroute('**/api/agent/sessions/*/messages');
+  await page.route('**/api/agent/sessions/*/messages', (r) => r.abort('failed'));
+  await page.getByLabel('Follow-up question').fill('secret question');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-ask-log]')).toContainText('session expired');
+  await expect.poll(() => reports.length).toBe(1);
+  expect(reports[0].status).toBe(0);
+  expect(JSON.stringify(reports[0])).not.toContain('secret');
+});
+
+test('a TypeError while handling the answer does not claim the session expired', async ({ page }, testInfo) => {
+  const reports = [];
+  await page.route('**/api/v1/client-errors', (r) => { reports.push(1); return r.fulfill({ status: 204, body: '' }); });
+  await openPage(page, testInfo, { running: false });
+  await page.evaluate(() => { window.EventSource = class { constructor() { throw new TypeError('boom in rendering'); } }; });
+  await page.getByLabel('Follow-up question').fill('a question');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-ask-log]')).toContainText('boom in rendering');
+  await expect(page.locator('[data-ask-log]')).not.toContainText('session expired');
+  expect(reports).toEqual([]);
+});

@@ -154,11 +154,26 @@
 
     var NETWORK_ERROR_TEXT = 'Connection interrupted or your session expired — reload the page and try again.';
 
-    function networkErrorText(err) {
-        if (err && (err.name === 'TypeError' || /NetworkError|Failed to fetch|Load failed/i.test(String(err.message || '')))) {
+    // The session message is only true when the request itself failed (issue #487). A TypeError thrown later, while
+    // handling the answer, is a code bug and shows its own message. `requestFailed` is set by the fetch rejection handler.
+    function networkErrorText(err, requestFailed) {
+        if (requestFailed) {
             return NETWORK_ERROR_TEXT;
         }
         return err && err.message ? err.message : 'Ask is unavailable right now.';
+    }
+
+    /** Counts a network-level failure (status 0) with the same tiny payload command-palette.js sends: path only, never question or answer text. */
+    function reportNetworkFailure(endpoint) {
+        try {
+            fetch('/api/v1/client-errors', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({ source: 'omnibar', endpoint: String(endpoint || '').split('?')[0].split('#')[0], status: 0 }),
+                keepalive: true
+            }).catch(function () { /* a beacon failure must never raise another error */ });
+        } catch (e) { /* same */ }
     }
 
     // Elements already set up. A WeakSet, not an attribute (UI-TPL-07): htmx's history cache stores the page as an HTML
@@ -737,11 +752,16 @@
                 setBusy(true);
                 var thisRun = ++run;
                 workStart('Thinking');
+                var requestFailed = false; // true only when fetch() itself rejected (no response at all)
                 fetch(endpoint + '/' + encodeURIComponent(sessionId) + '/messages', {
                     method: 'POST',
                     headers: Object.assign({ 'Content-Type': 'application/json', 'Accept': 'application/json' }, csrfHeaders()),
                     credentials: 'same-origin',
                     body: JSON.stringify({ message: text })
+                }).catch(function (e) {
+                    requestFailed = true;
+                    reportNetworkFailure(endpoint);
+                    throw e;
                 }).then(function (response) {
                     if (!response.ok) { throw new Error(failureText(response.status)); }
                     if (!root.isConnected) { cleanup(); return; } // the page was left during the POST: this copy is detached, open no stream
@@ -759,7 +779,7 @@
                         workEnd();
                         setBusy(false);
                     }
-                    addNote(networkErrorText(e));
+                    addNote(networkErrorText(e, requestFailed));
                 });
             });
         }
