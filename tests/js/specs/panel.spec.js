@@ -296,3 +296,76 @@ test('About button: an outside click closes it', async ({ page }, testInfo) => {
   await expect(page.locator('#p5-about')).toBeHidden();
   await expect(page.locator('#p5-body')).toBeVisible();
 });
+
+test('About button: the card follows its button when the page scrolls', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.evaluate(() => { document.body.style.minHeight = '3000px'; });
+  await page.click('#about-btn5');
+  await expect(page.locator('#p5-about')).toBeVisible();
+  await page.evaluate(() => window.scrollBy(0, 5));
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
+  const b = await page.locator('#about-btn5').boundingBox();
+  const c = await page.locator('#p5-about').boundingBox();
+  expect(Math.abs(c.y - (b.y + b.height + 4))).toBeLessThanOrEqual(1);
+});
+
+test('About button: it is never visible at an unplaced spot (hidden until placed)', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  // Record the card's state at beforetoggle (our listener is added after panel.js's, so the hook has run)
+  // and at the start of the first toggle (window capture runs before panel.js's toggle handler places it).
+  await page.evaluate(() => {
+    const card = document.getElementById('p5-about');
+    const snap = () => {
+      const cs = getComputedStyle(card);
+      return { v: cs.visibility, left: card.style.left, top: card.style.top };
+    };
+    window.__aboutSeen = {};
+    document.addEventListener('beforetoggle', (e) => {
+      if (e.target === card && e.newState === 'open') window.__aboutSeen.before = snap();
+    }, true);
+    window.addEventListener('toggle', (e) => {
+      if (e.target === card && e.newState === 'open' && !window.__aboutSeen.toggle) window.__aboutSeen.toggle = snap();
+    }, true);
+  });
+  await page.click('#about-btn5');
+  await expect(page.locator('#p5-about')).toBeVisible();
+  const seen = await page.evaluate(() => window.__aboutSeen);
+  // hidden and unplaced while it opens
+  expect(seen.before.v).toBe('hidden');
+  expect(seen.before.left).toBe('');
+  expect(seen.toggle.v).toBe('hidden');
+  expect(seen.toggle.left).toBe('');
+  // visible only after it is placed
+  const after = await page.locator('#p5-about').evaluate((el) => ({ v: getComputedStyle(el).visibility, left: el.style.left, top: el.style.top }));
+  expect(after.v).toBe('visible');
+  expect(after.left).not.toBe('');
+  expect(after.top).not.toBe('');
+});
+
+test('About button: it opens above the button when there is no room below', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.evaluate(() => {
+    const h = window.innerHeight;
+    const band = document.getElementById('band5');
+    band.style.position = 'fixed';
+    band.style.top = (h - 40) + 'px';
+    band.style.left = '20px';
+  });
+  await page.click('#about-btn5');
+  await expect(page.locator('#p5-about')).toBeVisible();
+  const b = await page.locator('#about-btn5').boundingBox();
+  const c = await page.locator('#p5-about').boundingBox();
+  expect(c.y + c.height).toBeLessThanOrEqual(b.y);
+  expect(c.y).toBeGreaterThanOrEqual(0);
+});
+
+test('About button: a click inside the open card keeps it open and does not fold the panel', async ({ page }, testInfo) => {
+  const s = await setup(page, testInfo);
+  await page.click('#about-btn5');
+  await expect(page.locator('#p5-about')).toBeVisible();
+  await page.click('#p5-about p');
+  await expect(page.locator('#p5-about')).toBeVisible();
+  await expect(page.locator('#p5-body')).toBeVisible();
+  await expect(page.locator('#t5')).toHaveAttribute('aria-expanded', 'true');
+  expect(await s.saves()).toEqual([]);
+});
