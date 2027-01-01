@@ -311,13 +311,35 @@ test('About button: the card follows its button when the page scrolls', async ({
 
 test('About button: it is never visible at an unplaced spot (hidden until placed)', async ({ page }, testInfo) => {
   await setup(page, testInfo);
+  // Record the card's state at beforetoggle (our listener is added after panel.js's, so the hook has run)
+  // and at the start of the first toggle (window capture runs before panel.js's toggle handler places it).
+  await page.evaluate(() => {
+    const card = document.getElementById('p5-about');
+    const snap = () => {
+      const cs = getComputedStyle(card);
+      return { v: cs.visibility, left: card.style.left, top: card.style.top };
+    };
+    window.__aboutSeen = {};
+    document.addEventListener('beforetoggle', (e) => {
+      if (e.target === card && e.newState === 'open') window.__aboutSeen.before = snap();
+    }, true);
+    window.addEventListener('toggle', (e) => {
+      if (e.target === card && e.newState === 'open' && !window.__aboutSeen.toggle) window.__aboutSeen.toggle = snap();
+    }, true);
+  });
   await page.click('#about-btn5');
   await expect(page.locator('#p5-about')).toBeVisible();
-  // visibility is cleared only after the card is placed: a left/top are set and the style is visible now
-  const st = await page.locator('#p5-about').evaluate((el) => ({ v: el.style.visibility, left: el.style.left, top: el.style.top }));
-  expect(st.v).toBe('');
-  expect(st.left).not.toBe('');
-  expect(st.top).not.toBe('');
+  const seen = await page.evaluate(() => window.__aboutSeen);
+  // hidden and unplaced while it opens
+  expect(seen.before.v).toBe('hidden');
+  expect(seen.before.left).toBe('');
+  expect(seen.toggle.v).toBe('hidden');
+  expect(seen.toggle.left).toBe('');
+  // visible only after it is placed
+  const after = await page.locator('#p5-about').evaluate((el) => ({ v: getComputedStyle(el).visibility, left: el.style.left, top: el.style.top }));
+  expect(after.v).toBe('visible');
+  expect(after.left).not.toBe('');
+  expect(after.top).not.toBe('');
 });
 
 test('About button: it opens above the button when there is no room below', async ({ page }, testInfo) => {
