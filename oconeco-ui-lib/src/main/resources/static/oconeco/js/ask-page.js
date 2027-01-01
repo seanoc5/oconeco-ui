@@ -163,9 +163,30 @@
         return err && err.message ? err.message : 'Ask is unavailable right now.';
     }
 
-    /** Counts a network-level failure (status 0) with the same tiny payload command-palette.js sends: path only, never question or answer text. */
+    // BEGIN report-window (extracted and run by tests/js/ask-report-window.test.js; keep it free of DOM and page globals)
+    var REPORT_QUIET_MS = 30000; // same window as command-palette.js BEACON_QUIET_MS, so the two counts are comparable
+    var reportSeen = {};
+
+    /** True when this endpoint has not been reported inside the quiet window; records the report in `seen`. Status is always 0 here. */
+    function shouldReport(seen, endpoint, now) {
+        var key = String(endpoint || '').split('?')[0].split('#')[0];
+        if (seen[key] !== undefined && now - seen[key] < REPORT_QUIET_MS) {
+            return false;
+        }
+        seen[key] = now;
+        return true;
+    }
+    // END report-window
+
+    /**
+     * Counts a network-level failure (status 0) with the same tiny payload command-palette.js sends: path only, never
+     * question or answer text. At most one report per endpoint every 30 seconds, like the search window's noteFailure (issue #491).
+     * `source` stays 'omnibar' on purpose: corpusminder's ClientErrorRules.SOURCES accepts only that value and
+     * answers anything else with a 400.
+     */
     function reportNetworkFailure(endpoint) {
         try {
+            if (!shouldReport(reportSeen, endpoint, Date.now())) { return; }
             fetch('/api/v1/client-errors', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
