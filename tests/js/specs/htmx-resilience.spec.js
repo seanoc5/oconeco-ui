@@ -39,6 +39,8 @@ function resetServerState() {
     bodyReceived: [],
     pillStored: false,
     pillWrites: [],
+    pillHold: false, // true: pill answers wait in pillHeld until the test releases them
+    pillHeld: [],
   };
 }
 
@@ -143,11 +145,13 @@ test.beforeAll(async () => {
           state.pillStored = new URLSearchParams(Buffer.concat(chunks).toString()).get('on') === 'true';
         }
         state.pillWrites.push(state.pillStored);
-        setTimeout(() => {
+        const answer = () => {
           if (res.destroyed) return;
           res.writeHead(200, { 'Content-Type': 'text/plain' });
           res.end('ok');
-        }, 400).unref();
+        };
+        if (state.pillHold) state.pillHeld.push(answer);
+        else setTimeout(answer, 400).unref();
       });
       return;
     }
@@ -658,13 +662,29 @@ async function addServerPill(page, { path, sync = '', vals = '' }) {
 // already been rolled back by then, so the pill reads its last confirmed state.
 const EXPLICIT_VALS = "js:{on: document.getElementById('server-pill').getAttribute('aria-pressed') !== 'true'}";
 
-async function doubleClickAndSettle(page, pill) {
+// No fixed delays: answers are held by the server until the test releases them, so the two
+// requests overlap by construction (issue #496: 120 ms / 400 ms timers raced on slow runners).
+// The second click waits until the server has recorded the first write, so a browser cancelling
+// request 1 before the server read it cannot hide the hazard. `expectedWrites` is how many writes
+// the server must have recorded before the answers are released.
+async function doubleClickAndSettle(page, pill, expectedWrites = 2) {
+  state.pillHold = true;
   await pill.click();
-  await page.waitForTimeout(120);
+  await expect.poll(() => state.pillWrites.length, { timeout: 4000 }).toBe(1);
   await pill.click();
-  await expect(pill).not.toHaveAttribute('data-optimistic-pending', 'true', { timeout: 4000 });
-  await page.waitForTimeout(500); // let any still-running request finish
-  await expect(pill).not.toHaveAttribute('data-optimistic-pending', 'true');
+  // Release whatever is held until the pill settles (a queued second request only arrives after
+  // the first answer, so the writes cannot be waited for before releasing).
+  await expect
+    .poll(
+      async () => {
+        state.pillHeld.splice(0).forEach((answer) => answer());
+        const pending = await pill.getAttribute('data-optimistic-pending');
+        return pending !== 'true' && state.pillWrites.length === expectedWrites;
+      },
+      { timeout: 4000 }
+    )
+    .toBe(true);
+  expect(state.pillHeld).toEqual([]);
 }
 
 test('two quick clicks on a flip pill with the default sync end matching the server', async ({ page }) => {
@@ -707,6 +727,8 @@ test('a single click on an explicit-value pill posts the wanted value and the pi
 test('flip pill with hx-sync replace can end opposite to the server (documented hazard)', async ({ page }) => {
   const pill = await addServerPill(page, { path: '/flip-pill', sync: 'this:replace' });
   await doubleClickAndSettle(page, pill);
+  // Both flips reached the server (true then false), so the hazard is real and not a lost request.
+  expect(state.pillWrites).toEqual([true, false]);
   const shown = (await pill.getAttribute('aria-pressed')) === 'true';
   expect(shown).not.toBe(state.pillStored);
 });
