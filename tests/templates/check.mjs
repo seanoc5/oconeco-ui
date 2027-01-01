@@ -959,7 +959,12 @@ function splitThAttrAssignments(text) {
 // when it can be read ('tab', |tab|, plain attribute text) and null when it is an expression we cannot read
 // (or the attribute is absent).
 function attrAnySpelling(a, name) {
-  const names = new Set([name, `data-${name}`, `th:${name}`, `th:data-${name}`]);
+  // The `data-` alias is only valid for htmx (`data-hx-get` == `hx-get`); `data-role` is not `role`.
+  const names = new Set([name, `th:${name}`]);
+  if (name.startsWith('hx-')) {
+    names.add(`data-${name}`);
+    names.add(`th:data-${name}`);
+  }
   let present = false;
   let value = null;
   const literal = (v) => {
@@ -1702,16 +1707,20 @@ function unbalancedTags(lines) {
 // the same name, which covers unwrapping a wrapper whose start and end tags sit in two hunks.
 // Limit: that pairing is by tag name and file order only. It cannot see nesting, so deleting an
 // unrelated start tag and, further down, the end tag of a tooltip with the same tag name is missed.
+// The mirror case is handled in parseUnifiedDiff: an unmatched end tag ADDED by a later hunk of
+// the same file cancels an earlier closing gap of that name (moving a wrapper's end tag down past
+// a link, #448). The same name-only limit applies: an unrelated added end tag can cancel a real gap.
+// Returns Map name -> surplus unmatched end tags this hunk removed (empty when none).
 function hunkClosesForeignElement(removed, added, pending) {
   const r = unbalancedTags(removed);
   const a = unbalancedTags(added);
-  let closes = false;
+  const closes = new Map();
   for (const [name, n] of r.closers) {
     let net = n - (a.closers.get(name) ?? 0);
     const cancelled = Math.min(net, pending.get(name) ?? 0);
     if (cancelled > 0) pending.set(name, pending.get(name) - cancelled);
     net -= cancelled;
-    if (net > 0) closes = true;
+    if (net > 0) closes.set(name, net);
   }
   for (const [name, n] of r.openers) {
     const net = n - (a.openers.get(name) ?? 0);
@@ -1728,10 +1737,29 @@ export function parseUnifiedDiff(diffText) {
   let currentFile = null;
   let hunk = null; // { set, gap, removed[], added[] } for the hunk being read
   let pending = new Map(); // unmatched start tags removed so far in currentFile
+  let openGaps = []; // { gap, set, need: Map name -> surplus end tags } closing gaps so far in currentFile
 
   const closeHunk = () => {
-    if (hunk && hunk.removed.length && hunkClosesForeignElement(hunk.removed, hunk.added, pending)) {
-      hunk.set.closingGaps.add(hunk.gap);
+    if (hunk) {
+      // A later hunk that adds an unmatched end tag re-closes what an earlier gap removed (#448).
+      const r = unbalancedTags(hunk.removed);
+      for (const [name, n] of unbalancedTags(hunk.added).closers) {
+        let left = n - (r.closers.get(name) ?? 0);
+        for (const g of openGaps) {
+          const take = Math.min(left, g.need.get(name) ?? 0);
+          if (take <= 0) continue;
+          left -= take;
+          g.need.set(name, g.need.get(name) - take);
+          if ([...g.need.values()].every((v) => v <= 0)) g.set.closingGaps.delete(g.gap);
+        }
+      }
+      if (hunk.removed.length) {
+        const need = hunkClosesForeignElement(hunk.removed, hunk.added, pending);
+        if (need.size) {
+          hunk.set.closingGaps.add(hunk.gap);
+          openGaps.push({ gap: hunk.gap, set: hunk.set, need });
+        }
+      }
     }
     hunk = null;
   };
@@ -1755,6 +1783,7 @@ export function parseUnifiedDiff(diffText) {
       closeHunk();
       currentFile = line.slice(6).trim();
       pending = new Map();
+      openGaps = [];
       if (!changed.has(currentFile)) changed.set(currentFile, newChangedSet());
       continue;
     }
