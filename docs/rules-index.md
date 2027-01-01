@@ -14,7 +14,7 @@
 
 ## Counts
 
-270 rules in 16 areas (GEN 21, FRM 14, TBL 67, PGR 5, FLT 9, PNL 16, DET 15, FRS 20, JOB 13, KEY 24, OMN 14, NAV 8, COL 15, VIZ 4, MOB 10, TPL 15); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
+269 rules in 16 areas (GEN 21, FRM 14, TBL 67, PGR 5, FLT 9, PNL 16, DET 15, FRS 20, JOB 12, KEY 24, OMN 14, NAV 8, COL 15, VIZ 4, MOB 10, TPL 15); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
 
 ## General (GEN)
 
@@ -239,7 +239,6 @@
 | UI-JOB-10 | The working line honours `prefers-reduced-motion` (still glyph, seconds keep counting) and only its step text is the `role="status"` `aria-live="polite"` region (step changes announced, ticking seconds not); colours are theme tokens only. | SK Waiting on an agent or an LLM; POL §5 | 2026-12-09 | #204 |
 | UI-JOB-11 | The runs panel polls only while a run is running: each block polls itself and stops at its terminal state, a run's end sends one `HX-Trigger` that refreshes the recent table, and a run started on the page is returned by the Run button's own response; an idle panel carries no `hx-trigger`. | SK Attached-items pages; POL §5 Attached-items admin pages | 2026-12-10 | #230 |
 | UI-JOB-12 | A runs panel lists running runs first, each an `oconeco/job-progress` block built from a `JobProgress`, then the last 5 finished runs in a small table (when, item, took, outcome, status word); "Nothing running." when idle; not `oconeco/working`. ✎ reassigned from duplicate UI-JOB-10 on 2026-12-28 (#336) | SK Attached-items pages; POL §5 Attached-items admin pages | 2026-12-10 | #230, #336 |
-| UI-JOB-13 | Inside another page's row or panel, a polled job shows `oconeco/job-progress :: jobProgressCompact(id, job)` (about a quarter of the full card's height at 1280 px), never a hand-written one-liner: state, stage or waiting text, `n of N (pct%)`, rate, time left and optional Stop/Details on one line; a thin bar only when the total is known; extra lines only for a stall, a failure or a partial result; started, updated, started-by and full error in the detail card. Same polling, aria and stall rules as the full form. | SK Long-running job status; POL §5 | 2026-12-31 | #483 |
 
 ## Keyboard (KEY)
 
