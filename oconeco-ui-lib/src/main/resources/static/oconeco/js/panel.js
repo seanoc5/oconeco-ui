@@ -295,8 +295,9 @@
     }
 
     // Puts the viewer's own height on the body. The fit's cap and any trim of a saved height are dropped.
-    function setUserHeight(section, body, px, persist) {
-        var max = Math.max(HANDLE_MIN_PX, Math.floor(maxHeightFor(section, body)));
+    function setUserHeight(section, body, px, persist, knownMax) {
+        // A drag measures the content once at its start and passes it in: a big table is slow to re-measure per move.
+        var max = Math.max(HANDLE_MIN_PX, Math.floor(knownMax !== undefined ? knownMax : maxHeightFor(section, body)));
         px = Math.round(Math.min(max, Math.max(HANDLE_MIN_PX, px)));
         body.style.height = px + 'px';
         body.style.maxHeight = '';
@@ -359,7 +360,7 @@
             if (event.button > 0) return;
             event.preventDefault();
             h.focus({ preventScroll: true });
-            var startY = event.clientY, startH = body.offsetHeight, moved = false;
+            var startY = event.clientY, startH = body.offsetHeight, moved = false, dragMax = maxHeightFor(section, body);
             if (h.setPointerCapture && event.pointerId !== undefined) {
                 try { h.setPointerCapture(event.pointerId); } catch (e) { /* synthetic pointer */ }
             }
@@ -367,7 +368,7 @@
                 var dy = e.clientY - startY;
                 if (!moved && Math.abs(dy) < 4) return;
                 moved = true;
-                setUserHeight(section, body, startH + dy, false);
+                setUserHeight(section, body, startH + dy, false, dragMax);
             }
             function end() {
                 h.removeEventListener('pointermove', onMove);
