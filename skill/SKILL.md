@@ -32,7 +32,8 @@ OconEco UI — top rules most often broken in templates (do not copy legacy mark
 - UI-GEN-06, UI-TBL-11: Never use `title=`/`th:title=` (except `<abbr>`/`<title>`); tooltips and column headers (including primary) use formatted `oconeco/hover-card` that explain meaning (never echo the label).
 - UI-COL-01, UI-COL-07: Theme tokens only (`bg-surface`, `text-ink`, `border-line`) — never literal Tailwind colours (`bg-white`, `text-gray-*`) or gold/amber/`text-accent` text on light surfaces.
 - UI-GEN-12: Table cells, values and statuses use full `text-ink`; `text-ink-muted` is strictly for secondary metadata, never to dim content or "off" rows.
-- UI-PNL-01, UI-GEN-03: Every titled card is `oconeco/panel` (`panelfit` + `resize-y` on by default) — never hand-build `rounded border` cards or `p-6` slabs; index tables have no card wrapper.
+- UI-PNL-01, UI-GEN-03: Every titled card is `oconeco/panel :: box(id, title, body, ${ {…} })` (viewport-fit + `resize-y` on by default) — never hand-build `rounded border` cards or `p-6` slabs; index tables have no card wrapper.
+- UI-TPL-14: Call a panel as `oconeco/panel :: box(id, title, body, ${ {open: false, headingLevel: 'h3', help: jobsHelp} })` — an options map, never the 16-argument `panelfit(...)` chain (older calls still render). Write `${ {` with a space (`${{` is Thymeleaf conversion syntax). Header-right control, title aside or cue chips: `boxslots(id, title, body, opts, headerRight, titleAside, cues)`, since a fragment cannot sit inside the map. Keys: `open`, `resizable`, `fit`, `headingLevel`, `help`, `bodyClass`, `cueClass`, `advanced`, `advancedCount`, `itemSingular`, `itemPlural`; a typo fails the `panel-option-keys` lint. `help` is a `PanelHelp` or a plain Map (`text`, `keys`, `moreHref`), which renders.
 - UI-PNL-04, UI-DET-08: Every page with a right-hand supporting-cards rail uses `oconeco/split :: handle(id, defaultPct)`, saved in `PanelState.widthPct`.
 - UI-TBL-09, UI-TBL-17: Dates use compact helpers (`Cell.agoCompact` / `dateCompact` / `dateStacked`: `3 h`, `10-03`) with full timestamp in hover — never `"3 hours ago"` in templates.
 - UI-TBL-27, UI-TBL-33, UI-TBL-45: Use `oconeco/table` (no raw `<table>`); one-line `truncate` rows; plain `tabular-nums` counts and `oconeco/entity-icons` (no bordered `.badge` boxes on counts/types).
@@ -63,7 +64,7 @@ These sit in the Charter (`reference/ui-charter.md`); the list above is generate
   `oconeco/column-chooser`, `oconeco/panel` (`panel`/`panelx`/`panellevel` for a non-h2 title; **every card is a panel**,
   main column included, never hand-built; every panel collapses; viewport-fit `data-fit-viewport="true"` and vertical
   resize `resize-y overflow-auto` are **both on by default** in `panel.html` — opt out with `resize-none` in `bodyClass`
-  and a template comment only for fixed fact blocks / one-line forms whose content can't grow, or `panelfit(..., false)`
+  and a template comment only for fixed fact blocks / one-line forms whose content can't grow (`resizable: false`), or `fit: false`
   to disable viewport-fit; never resize panel width directly: **every page across every app with a right-hand
   "supporting cards" rail layout must use `oconeco/split :: handle(id, defaultPct)`** between columns at `lg`+, saved in
   `PanelState.widthPct`; load `oconeco/js/panel.js` and `oconeco/js/split.js`), `oconeco/empty`,
@@ -411,7 +412,7 @@ reference pages):
   panel stops at ~90% of the space below its top (so a 20-row table card opens tall enough without cramped
   internal scrolling when the viewport allows). A dragged or saved height (`PanelState.heightPx`) always wins;
   the automatic height is never saved. Opt out with `resize-none` in `bodyClass` for fixed fact blocks /
-  one-line forms (and `panelfit(..., false)` if viewport-fit must be off). Do not set small `boundedHeight(N)`
+  one-line forms (`resizable: false`; add `fit: false` if viewport-fit must be off). Do not set small `boundedHeight(N)`
   caps (such as `28rem`) on main tables.
 - **Supported browsers** (2026-12-09, #194): recent Firefox and Chrome only; test both.
 - **Tooltips** are always explanatory, formatted HTML `oconeco/hover-card` popovers (hover ~400ms,
@@ -664,7 +665,7 @@ Also load `oconeco/css/request-notice.css` and `oconeco/js/request-notice.js` on
 - [ ] `page`/`size`/`sort=field,dir` via `Pageable` (default **20** main tables, **10** side-card/rail tables); pager at the bottom, also at the top on wide tables where space allows; URL keeps state
 - [ ] Filtered item count at the bottom always ("0 items" when empty); at the top too on `xl`+ with 6+ content columns
 - [ ] Sortable headers; filter panel with count; debounced search; useful empty state
-- [ ] Every titled card is an `oconeco/panel` (`panelfit` + `resize-y` on by default; opt out with `resize-none` only when content cannot grow; no small `boundedHeight(28)` on main tables)
+- [ ] Every titled card is an `oconeco/panel` (`box` with viewport-fit + `resize-y` on by default; opt out with `resizable: false` only when content cannot grow; no small `boundedHeight(28)` on main tables)
 - [ ] Every page with a right-hand supporting-cards rail uses `oconeco/split :: handle(id, defaultPct)` (saved in `PanelState.widthPct`)
 - [ ] Dragging a panel taller/shorter shows more/fewer rows; header band click folds it; title has a hover card
 - [ ] No `title=` tooltips; every non-trivial / domain / pipeline column header has a `col.title` hover card; no `.badge` boxes around numeric counts or doc-types (use coloured `oconeco/entity-icons` + hover card); no "Show all" button; every column sorts
