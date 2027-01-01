@@ -5,8 +5,9 @@
  * --oc-split-start (a percentage); this file only changes that variable, the handle's
  * aria-valuenow, and saves the result.
  *
- * Large screens only: below 64rem (Tailwind's lg) the handle is hidden by CSS and every input here
- * is ignored.
+ * Inputs here act only while the row's handle is displayed (a page may hide or wrap it at its own
+ * breakpoint, e.g. a 2xl-only handle); otherwise they are ignored and a saved collapse is not applied
+ * (data-oc-split-stacked, see refreshRow).
  *
  * Collapse (oconeco-ui#338): the rail (everything in the row that is not the start column or the
  * handle) hides when the row has data-oc-split-open="false" (frame.css, lg and up only). Open state
@@ -40,7 +41,6 @@
     if (window.oconecoSplitLoaded) return; // fand-app re-runs scripts inside a swapped <main>
     window.oconecoSplitLoaded = true;
 
-    var LG = '(min-width: 64rem)';
     var STEP = 2;
 
     function csrfHeaders() {
@@ -60,8 +60,6 @@
             body: JSON.stringify(Object.assign({ panelId: splitId }, field))
         }).catch(function () { /* a lost save only costs the remembered width */ });
     }
-
-    function isLarge() { return window.matchMedia(LG).matches; }
 
     function num(v, fallback) {
         var n = parseFloat(v);
@@ -83,12 +81,55 @@
         return out;
     }
 
+    /** The row's own handle at any depth (a page may wrap it, e.g. in a breakpoint div); a nested split's handle is not ours. */
     function handleIn(row) {
-        for (var i = 0; i < row.children.length; i++) {
-            if (row.children[i].hasAttribute('data-oc-split-handle')) return row.children[i];
+        var all = row.querySelectorAll('[data-oc-split-handle]');
+        for (var i = 0; i < all.length; i++) {
+            if (all[i].closest('[data-oc-split]') === row) return all[i];
         }
         return null;
     }
+
+    /** True when the row's handle is actually on screen: a page that hides it (stacked layout) cannot collapse. */
+    function handleShown(row) {
+        var h = handleIn(row);
+        return !!h && h.getClientRects().length > 0;
+    }
+
+    /**
+     * Keeps frame.css honest about two things it cannot see: which direct child of the row holds the
+     * handle (data-oc-split-keep: never hidden when collapsed), and whether the handle is displayed at
+     * all (data-oc-split-stacked: the page's own breakpoint has stacked the columns, so a saved
+     * collapse must not hide the rail). Run on load, after a swap and on every resize.
+     */
+    function refreshRow(row) {
+        var h = handleIn(row);
+        if (!h) return;
+        var top = h;
+        while (top.parentElement && top.parentElement !== row) top = top.parentElement;
+        if (top !== h && top.parentElement === row) top.setAttribute('data-oc-split-keep', '');
+        // A handle swapped in on its own comes with the server's aria-expanded; the row's state wins.
+        if (row.hasAttribute('data-oc-split-open')) h.setAttribute('aria-expanded', isOpen(row) ? 'true' : 'false');
+        if (document.documentElement.classList.contains('oc-frame-focus')) return; // frame.css hides the handle (and its wrapper) in focus mode; keep the last answer and recompute on leaving
+        var shown = h.getClientRects().length > 0;
+        if (shown) row.removeAttribute('data-oc-split-stacked');
+        else row.setAttribute('data-oc-split-stacked', '');
+    }
+
+    function refreshAll(root) {
+        var scope = root && root.querySelectorAll ? root : document;
+        var rows = Array.prototype.slice.call(scope.querySelectorAll('[data-oc-split]'));
+        if (scope.matches && scope.matches('[data-oc-split]')) rows.unshift(scope);
+        rows.forEach(refreshRow);
+    }
+
+    window.addEventListener('load', function () { refreshAll(document); });
+    var refreshQueued = false;
+    window.addEventListener('resize', function () {
+        if (refreshQueued) return;
+        refreshQueued = true;
+        requestAnimationFrame(function () { refreshQueued = false; refreshAll(document); });
+    });
 
     function layoutChanged(row) {
         document.dispatchEvent(new CustomEvent('oconeco:layout-change', { detail: {
@@ -146,7 +187,7 @@
         var handle = event.currentTarget;
         if (!handle) return;
         var row = rowOf(handle);
-        if (!row || !isLarge()) return;
+        if (!row || !handleShown(row)) return;
         var b = bounds(row);
         var now = current(row, handle);
         var next;
@@ -170,7 +211,7 @@
     function onPointerdown(event) {
         var handle = event.currentTarget;
         var row = rowOf(handle);
-        if (!row || !isLarge() || event.button !== 0) return;
+        if (!row || !handleShown(row) || event.button !== 0) return;
         if (!isOpen(row) || (event.target && event.target.closest && event.target.closest('[data-oc-split-chevron]'))) return; // a click, handled below
         event.preventDefault();
         var before = current(row, handle);
@@ -201,7 +242,7 @@
     function onDblclick(event) {
         var handle = event.currentTarget;
         var row = rowOf(handle);
-        if (!row || !isLarge() || !isOpen(row)) return;
+        if (!row || !handleShown(row) || !isOpen(row)) return;
         if (event.target && event.target.closest && event.target.closest('[data-oc-split-chevron]')) return;
         // The first click of a double-click that began on a collapsed handle already reopened the rail;
         // the dblclick that follows must not also reset the width.
@@ -233,7 +274,7 @@
         var handle = handleFrom(event);
         if (handle) {
             var row = rowOf(handle);
-            if (!row || !isLarge()) return;
+            if (!row || !handleShown(row)) return;
             var onChevron = event.target.closest('[data-oc-split-chevron]');
             var wasOpen = isOpen(row);
             if (onChevron || !wasOpen) setOpen(row, !wasOpen);
@@ -243,7 +284,7 @@
         var toggle = event.target && event.target.closest ? event.target.closest('[data-oc-split-toggle]') : null;
         if (!toggle) return;
         var target = rowsOf(toggle.getAttribute('data-oc-split-toggle'))[0];
-        if (target) setOpen(target, !isOpen(target));
+        if (target && handleShown(target)) setOpen(target, !isOpen(target));
     });
 
     // Alt+Backslash (remappable in Settings -> Keyboard). Not while typing, not at stacked widths, not in focus mode.
@@ -256,10 +297,10 @@
             id: 'split.rail', scope: 'global', keys: ['Alt+Backslash'], label: 'Collapse or restore the right-hand panel column',
             typingGuard: true,
             handler: function (event) {
-                if (!isLarge() || document.documentElement.classList.contains('oc-frame-focus')) return;
+                if (document.documentElement.classList.contains('oc-frame-focus')) return;
                 var t = document.querySelector('[data-oc-split-toggle]');
                 var row = t ? rowsOf(t.getAttribute('data-oc-split-toggle'))[0] : document.querySelector('[data-oc-split]');
-                if (!row) return;
+                if (!row || !handleShown(row)) return; // stacked: nothing to collapse, and no handle to bring it back
                 event.preventDefault();
                 setOpen(row, !isOpen(row));
             }
@@ -282,9 +323,26 @@
             if (expanded === 'true' || expanded === 'false') row.setAttribute('data-oc-split-open', expanded);
         });
     }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { syncOpenFromHandles(document); });
-    else syncOpenFromHandles(document);
-    document.addEventListener('htmx:load', function (event) { syncOpenFromHandles(event.target); });
+    function init(root) {
+        syncOpenFromHandles(root);
+        refreshAll(root);
+        // A swap may bring in only the handle's wrapper (or anything inside a row): the enclosing row
+        // must still be refreshed, or the new wrapper never gets data-oc-split-keep.
+        var enclosing = root && root.closest ? root.closest('[data-oc-split]') : null;
+        if (enclosing && enclosing !== root) { syncOpenFromHandles(enclosing); refreshRow(enclosing); }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { init(document); });
+    else init(document);
+    // Resizes during focus mode are not measured (the handle is hidden); measure again on leaving it.
+    if (window.MutationObserver) {
+        var wasFocus = document.documentElement.classList.contains('oc-frame-focus');
+        new MutationObserver(function () {
+            var now = document.documentElement.classList.contains('oc-frame-focus');
+            if (wasFocus && !now) refreshAll(document);
+            wasFocus = now;
+        }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    }
+    document.addEventListener('htmx:load', function (event) { init(event.target); });
 
     document.addEventListener('pointerdown', delegate(onPointerdown));
     document.addEventListener('dblclick', delegate(onDblclick));

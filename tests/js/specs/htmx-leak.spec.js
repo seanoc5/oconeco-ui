@@ -345,11 +345,12 @@ test('50 HTMX swaps keep observers, intervals, and document/window listeners con
   expect(after.liveTables).toBe(4);
   expect(after.snap.resizeObserver.activeTargets).toBe(after.liveTables + 1);
 
-  // 2. MutationObserver: zero detached targets, constant active count (1 settings root + 1 <html>
-  // header-pin observer), and proved disconnect on every swap.
+  // 2. MutationObserver: zero detached targets, constant active count (1 settings root + 2 <html>
+  // observers: header-pin and split focus-mode re-measure, both page-lifetime), and proved
+  // disconnect on every swap.
   expect(after.snap.mutationObserver.detachedTargets).toBe(0);
   expect(after.snap.mutationObserver.activeTargets).toBe(baseline.mutationObserver.activeTargets);
-  expect(after.snap.mutationObserver.activeTargets).toBe(after.liveSettingsRoots + 1);
+  expect(after.snap.mutationObserver.activeTargets).toBe(after.liveSettingsRoots + 2);
   expect(after.snap.mutationObserver.disconnectCount - baseline.mutationObserver.disconnectCount).toBeGreaterThanOrEqual(
     N
   );
