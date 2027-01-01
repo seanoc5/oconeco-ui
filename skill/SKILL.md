@@ -640,7 +640,7 @@ Adding or moving a page? Its menu entry and its Ctrl-K entry are the same regist
     - run: npm --prefix oconeco-ui/tests/templates ci
     - run: node oconeco-ui/tests/templates/check.mjs --base "origin/${{ github.base_ref || 'main' }}" src/main/resources/templates src/main/resources/static/js
     ```
-  - **Shared metric baseline ratchet (`scripts/ui-lint-metrics.sh`, oconeco-ui#282):** tracks six count-based metrics (`filter_button`, `title_attr`, palette-aware `gold_text`, `hand_filter_form`, `page_size_select`, `long_ago_date`) alongside app-local grep ratchets (`<table>`, inline `<script>`, `p-6`, stray `keydown`, CDN script tags, hand-built cards). Kept untouched until `check.mjs` reaches full metric parity.
+  - **Shared metric baseline ratchet (`scripts/ui-lint-metrics.sh`, oconeco-ui#282):** tracks eight count-based metrics (`filter_button`, `title_attr`, palette-aware `gold_text`, `hand_filter_form`, `page_size_select`, `long_ago_date`, `muted_td`, `small_title`) alongside app-local grep ratchets (`<table>`, inline `<script>`, `p-6`, stray `keydown`, CDN script tags, hand-built cards). Kept untouched until `check.mjs` reaches full metric parity.
   - **Edit-time reminder hook (`skill/hooks/template-edit-reminder.sh`):** prints the top-rules card whenever `templates/**/*.html` is edited; see `docs/oconeco-ui-lib.md` "Template & UI policy AST linter" and "Template guardrails".
 
 ## HTMX resilience (policy §9, oconeco-ui#264)
