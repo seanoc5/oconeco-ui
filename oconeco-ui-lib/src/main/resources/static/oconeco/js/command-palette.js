@@ -214,7 +214,7 @@
     }
 
     // Heuresis (working title, docs/proposals/2026-11-30-omnibar-tabs.md, build step 1; issue #321): the omnibar as a
-    // floating dialog with tabs. All shows every group the app opted into on queries of 2+ characters (Places & Content
+    // centred modal dialog with tabs. All shows every group the app opted into on queries of 2+ characters (Places & Content
     // records, top 3 Documents from omnibar search with a 1.5 s cap, top 1-2 Glossary concept entries, and explicit
     // Ask / Web tab-switch rows -- never either/or and never auto-running Ask or Web). Places =
     // Command frozen (`only: 'places'`: screens, actions and the container records, issue #232), Content =
@@ -2709,7 +2709,7 @@
         button.addEventListener('mousedown', function (event) { event.preventDefault(); });
         button.addEventListener('click', function () { toggleGroup(header, null); });
         button.addEventListener('keydown', function (event) {
-            if (!event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) { // Alt+Left/Right stay the Heuresis tab switch
+            if (!event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) { // Alt+arrows are left to the browser (Back / Forward)
                 event.preventDefault();
                 event.stopPropagation();
                 toggleGroup(header, event.key === 'ArrowLeft');
@@ -4899,7 +4899,7 @@
             event.preventDefault();
             closeOmnibar();
         } else if (event.key === 'Tab' && heuresisOn) {
-            // In the dialog Tab is an ordinary Tab between its controls (Q4); Alt+Left/Right switch tabs.
+            // In the dialog Tab is an ordinary Tab between its controls (Q4); Left/Right/Home/End on a focused tab switch tabs (Alt+arrows stay the browser's).
             return;
         } else if (event.key === 'Tab' && !event.shiftKey && MODE_ORDER.length > 1) {
             // Tab cycles the mode and freezes it (section 7); it never leaves the omnibar.

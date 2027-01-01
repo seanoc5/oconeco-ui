@@ -238,17 +238,17 @@ count keep theirs). A group with no rows (for example the "no web results" notic
 stops: each header, then the rows of that group; rows of a collapsed group are skipped, so Up from the first row of
 a group lands on its header, and Down from a collapsed header lands on the next group's header. The active header is
 outlined and exposed through `aria-activedescendant`. While a header is the active stop: Left collapses, Right
-expands, Enter flips it (Enter on a row still opens it). Alt+Left/Right stay the Heuresis tab switch. In Heuresis,
+expands, Enter flips it (Enter on a row still opens it). Alt+arrows stay the browser's. In Heuresis,
 Tab also reaches the header buttons, where Enter, Space, Left and Right work as well. Mouse: click the header.
 
-- **Remembered** per tab + group label in `localStorage` (`oconeco.palette.collapsedGroups.v1`), so it survives new
-  searches and reloads. The tab is the Heuresis tab id (`all`, `pages`, `content`, `records`, `web` ...) or, without
-  Heuresis, the mode (`command`, `search` ...).
-- **App options** are read from `window.ocPaletteOptions` (set it before or after the script loads):
-  - `onGroupToggle(detail)`: called once per toggle.
-  - `collapsedGroups: [{tab, group}]`: the initial state. When the array is present (even empty) it wins and
-    `localStorage` is not read, so a server-saved preference beats the browser's. Later toggles still write
-    `localStorage`; keep the app's list current from `onGroupToggle`.
+- **Remembered for the page only.** The collapsed state is kept per tab + group label in memory and is gone on reload or
+  a new page; nothing is written to `localStorage` (#345). The tab is the Heuresis tab id (`all`, `pages`, `content`,
+  `records`, `web` ...) or, without Heuresis, the mode (`command`, `search` ...).
+- **App options** are read from `window.ocPaletteOptions` (set it before or after the script loads). To keep a choice
+  across pages the app saves it itself:
+  - `onGroupToggle(detail)`: called once per toggle; save the app's list from here.
+  - `collapsedGroups: [{tab, group}]`: the initial state, read once when the first group is drawn (an empty array
+    means "nothing collapsed").
 - **DOM event** `oconeco:palette-group-toggle` (bubbles, fired on the header) carries the same `detail`:
   `{tab, group, collapsed, query, rowCount, groupOrder}`; `group` is the plain label without a count and
   `groupOrder` is the group's 0-based position in the list. The lib only reports; it sends nothing to a server.
