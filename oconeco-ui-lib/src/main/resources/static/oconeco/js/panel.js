@@ -292,10 +292,13 @@
     });
 
     // About this card (oconeco-ui#423): the popover opens natively from the button's popovertarget (click,
-    // Enter, Space; Esc and an outside click close it). All that is left is placing it under the button.
-    document.addEventListener('toggle', function (event) {
-        var card = event.target;
-        if (!card || !card.matches || !card.matches('[data-panel-about]') || event.newState !== 'open') return;
+    // Enter, Space; Esc and an outside click close it). What is left is placing it under its button, keeping
+    // it there while the page scrolls or the window resizes (#456), and not showing it before it is placed.
+    function isAbout(card) {
+        return card && card.matches && card.matches('[data-panel-about]');
+    }
+
+    function placeAbout(card) {
         var btn = document.querySelector('[popovertarget="' + card.id + '"]');
         if (!btn) return;
         var r = btn.getBoundingClientRect();
@@ -308,7 +311,35 @@
         // A button near the bottom edge: open above it instead of running off the window.
         if (top + card.offsetHeight > window.innerHeight - 8) top = Math.max(8, r.top - card.offsetHeight - 4);
         card.style.top = top + 'px';
+    }
+
+    function openAboutCards() {
+        return Array.prototype.filter.call(document.querySelectorAll('[data-panel-about]'), function (c) {
+            try { return c.matches(':popover-open'); } catch (e) { return false; }
+        });
+    }
+
+    function replaceOpenAbout() {
+        openAboutCards().forEach(placeAbout);
+    }
+
+    // Hidden until placed: the popover is measurable only once shown, so keep it invisible for that frame.
+    document.addEventListener('beforetoggle', function (event) {
+        if (isAbout(event.target) && event.newState === 'open') event.target.style.visibility = 'hidden';
     }, true);
+
+    document.addEventListener('toggle', function (event) {
+        var card = event.target;
+        if (!isAbout(card)) return;
+        if (event.newState === 'open') {
+            placeAbout(card);
+            card.style.visibility = '';
+        }
+    }, true);
+
+    // Follow the button: scroll events do not bubble, so listen in the capture phase to catch any scroller.
+    window.addEventListener('scroll', replaceOpenAbout, true);
+    window.addEventListener('resize', replaceOpenAbout);
 
     // ---- keyboard (issue #162) --------------------------------------------------------------
     // Panels in document order that are actually rendered (a panel inside a folded panel is not).

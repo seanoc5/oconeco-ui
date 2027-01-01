@@ -296,3 +296,54 @@ test('About button: an outside click closes it', async ({ page }, testInfo) => {
   await expect(page.locator('#p5-about')).toBeHidden();
   await expect(page.locator('#p5-body')).toBeVisible();
 });
+
+test('About button: the card follows its button when the page scrolls', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.evaluate(() => { document.body.style.minHeight = '3000px'; });
+  await page.click('#about-btn5');
+  await expect(page.locator('#p5-about')).toBeVisible();
+  await page.evaluate(() => window.scrollBy(0, 5));
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
+  const b = await page.locator('#about-btn5').boundingBox();
+  const c = await page.locator('#p5-about').boundingBox();
+  expect(Math.abs(c.y - (b.y + b.height + 4))).toBeLessThanOrEqual(1);
+});
+
+test('About button: it is never visible at an unplaced spot (hidden until placed)', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.click('#about-btn5');
+  await expect(page.locator('#p5-about')).toBeVisible();
+  // visibility is cleared only after the card is placed: a left/top are set and the style is visible now
+  const st = await page.locator('#p5-about').evaluate((el) => ({ v: el.style.visibility, left: el.style.left, top: el.style.top }));
+  expect(st.v).toBe('');
+  expect(st.left).not.toBe('');
+  expect(st.top).not.toBe('');
+});
+
+test('About button: it opens above the button when there is no room below', async ({ page }, testInfo) => {
+  await setup(page, testInfo);
+  await page.evaluate(() => {
+    const h = window.innerHeight;
+    const band = document.getElementById('band5');
+    band.style.position = 'fixed';
+    band.style.top = (h - 40) + 'px';
+    band.style.left = '20px';
+  });
+  await page.click('#about-btn5');
+  await expect(page.locator('#p5-about')).toBeVisible();
+  const b = await page.locator('#about-btn5').boundingBox();
+  const c = await page.locator('#p5-about').boundingBox();
+  expect(c.y + c.height).toBeLessThanOrEqual(b.y);
+  expect(c.y).toBeGreaterThanOrEqual(0);
+});
+
+test('About button: a click inside the open card keeps it open and does not fold the panel', async ({ page }, testInfo) => {
+  const s = await setup(page, testInfo);
+  await page.click('#about-btn5');
+  await expect(page.locator('#p5-about')).toBeVisible();
+  await page.click('#p5-about p');
+  await expect(page.locator('#p5-about')).toBeVisible();
+  await expect(page.locator('#p5-body')).toBeVisible();
+  await expect(page.locator('#t5')).toHaveAttribute('aria-expanded', 'true');
+  expect(await s.saves()).toEqual([]);
+});
