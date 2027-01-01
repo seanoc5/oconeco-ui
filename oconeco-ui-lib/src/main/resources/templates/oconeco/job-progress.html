@@ -76,9 +76,11 @@
  and Details (needs job.detailsHref) sit at the right. Line 2: thin bar, only when a total is known.
  Extra lines only for a stall, a failure or a partial result. Started, updated, started-by, the
  breakdown and the full error are in the detail card, never dropped.
- Polling pauses while this job's own detail card is open (the poll's hx-trigger filter, see
- JobProgress.compactPollTrigger): a swap would close the card (hover-card.js closes an open card
- when htmx removes it). Polling carries on by itself when the card closes, so a job that finished
+ No new poll starts while this job's own detail card is open or the pointer is on its state word
+ (the poll's hx-trigger filter, see JobProgress.compactPollTrigger): a swap would close the card
+ (hover-card.js closes an open card when htmx removes it), and a request sent during the 400 ms
+ hover delay would answer after the card opened. A poll already in flight when the card opens can
+ still swap and close it. Polling carries on by itself when the card closes, so a job that finished
  meanwhile shows its final state on the next tick. The full form's polling is unchanged.
 -->
 <div th:fragment="jobProgressCompact(id, job)" th:id="${id}"

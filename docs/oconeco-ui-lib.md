@@ -429,7 +429,7 @@ Immediate modal working feedback for remote calls (GitHub, LLM/AI, IMAP, Keycloa
 <th:block th:replace="~{oconeco/job-progress :: jobProgressCompact('sync-' + ${acct.id}, ${acct.syncJob})}" />
 ```
 
-Line 1 (wraps when narrow): state word, stage or waiting text, `n of N (pct%)`, rate, time left (`took ...` once finished), results link when finished, and Stop and Details at the right. Line 2: a thin bar, only when a total is known (no total: count and rate, no bar). Extra lines appear only for a stall, a failure (error summary, one truncated line) or a partial result (succeeded / failed / skipped). Hover the state word, or press `i` while it has keyboard focus, for the detail card: started, started by, updated, elapsed, breakdown, full error, last checked (focus alone does not open it; `hover-card.js`). While that card is open the job does not poll-swap, because the swap would close the card; polling carries on when it closes, so a job that finished meanwhile shows its final state on the next tick (up to `pollSeconds` later). The full form is unchanged.
+Line 1 (wraps when narrow): state word, stage or waiting text, `n of N (pct%)`, rate, time left (`took ...` once finished), results link when finished, and Stop and Details at the right. Line 2: a thin bar, only when a total is known (no total: count and rate, no bar). Extra lines appear only for a stall, a failure (error summary, one truncated line) or a partial result (succeeded / failed / skipped). Hover the state word, or press `i` while it has keyboard focus, for the detail card: started, started by, updated, elapsed, breakdown, full error, last checked (focus alone does not open it; `hover-card.js`). While that card is open, or the pointer is on the state word, no new poll starts, because the swap would close the card (or land just before it opens and close it). A poll already in flight when the card opens can still swap and close it; the card then reopens on the next hover. Polling carries on when the card closes, so a job that finished meanwhile shows its final state on the next tick (up to `pollSeconds` later). The full form is unchanged.
 
 New optional `JobProgress` inputs (all default to null, the full form ignores them):
 
@@ -1086,7 +1086,7 @@ Replaces a column of per-row "Activate" buttons. One search box in its own panel
 ### Gaps (not built; each is a follow-up, see the PR)
 
 - **A. Pick mode for `table-search`.** A candidate that POSTs (`data-post` + `data-pick-target`, Enter and click both pick, box clears) so the picker is one fragment (`oconeco/add-picker :: picker(...)`) instead of the interim list above.
-- **B. Compact job row.** Built: `jobProgressCompact` (oconeco-ui#483), see "Compact job progress" below.
+- **B. Compact job row.** Built: `jobProgressCompact` (oconeco-ui#483), see "Compact job progress" above.
 
 - **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add an "Attached items" section there: the table panel with one on row, one off row and one stalled-run row, the picker with three candidates, the Runs panel with one running and two finished runs. Corpusminder's `/admin/corpus-lenses/{corpusId}` is the first live copy.
 
