@@ -53,17 +53,22 @@ data class JobProgress(
     val stopUrl: String? = null,
     /** Link target for the compact form's Details control; null = no Details. */
     val detailsHref: String? = null,
+    /** Compact form only: puts role="status" on the state word (the `oconeco/progress` contract, oconeco-ui#347). Default off, so existing callers render as before. */
+    val statusRole: Boolean = false,
 ) {
+    /** The same job with the `oconeco/progress` status role on; used by `oconeco/progress :: polled`. */
+    fun withStatusRole(): JobProgress = copy(statusRole = true)
+
     val terminal: Boolean get() = state.terminal
     val stateLabel: String get() = state.label
     val pollTrigger: String get() = "every ${pollSeconds}s"
 
     /**
      * Compact form's poll trigger: same interval, but a tick is skipped while this fragment's own detail card
-     * is open or the pointer is on its state word (hover delay), because the swap would close it (oconeco-ui#483). `this` is the polled element (as in table.html).
+     * is open or its state word is waiting to open it (hover-card.js sets `data-hover-card-opening` for the ~400 ms delay only), because the swap would close it (oconeco-ui#483). Not `:hover`: touch browsers keep it after a tap and it outlives Escape under a still mouse (#486). `this` is the polled element (as in table.html).
      * The next tick after the card closes polls again, so no state is lost, only delayed.
      */
-    val compactPollTrigger: String get() = "every ${pollSeconds}s [!this.querySelector('[popover]:not(.hidden), [data-hover-card-trigger]:hover')]"
+    val compactPollTrigger: String get() = "every ${pollSeconds}s [!this.querySelector('[popover]:not(.hidden), [data-hover-card-opening]')]"
 
     /** Percent complete, 0..100, or null when the total is unknown or zero. */
     val pct: Int? get() {

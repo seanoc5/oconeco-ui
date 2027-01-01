@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/progress (oconeco-ui#347): THE inline progress line for a wait inside a page. One look, two
+ feeds; pick by where the progress comes from, never both for the same wait:
+
+   polled(id, job)  a server-side job the page polls (counts, rate, time left, stall warning, Stop).
+                    Renders oconeco/job-progress :: jobProgressCompact for a JobProgress, so there is
+                    one compact look. The poll endpoint returns jobProgressCompact (or this fragment)
+                    for the same id.
+   streamed(id)     one in-flight call fed by browser-side events (current step, "n of N" when known,
+                    elapsed seconds, stall warning, Stop). Renders oconeco/working :: indicator; drive
+                    it with OconecoWorking.mount / start / step / done (js/working.js, css/working.css).
+
+ Shared contract (pinned by ProgressFragmentTest and tests/js/specs/progress.spec.js):
+   - exactly one role="status" element per line: the step text (streamed) or the state word (polled);
+     counts, seconds and the glyph are not live regions, so nothing is read every second;
+   - a stall is shown in words ("No progress for ...", "still waiting on the model"), not by colour alone;
+   - prefers-reduced-motion: nothing animates (the streamed glyph stops pulsing; the polled line has
+     no animation at all);
+   - colours come from theme tokens only.
+ Existing callers of jobProgress, jobProgressCompact and working are unchanged; this is additive.
+-->
+<th:block th:fragment="polled(id, job)"><th:block th:replace="~{oconeco/job-progress :: jobProgressCompact(${id}, ${job.withStatusRole()})}" /></th:block>
+
+<th:block th:fragment="streamed(id)"><th:block th:replace="~{oconeco/working :: indicator(${id})}" /></th:block>
+</body>
+</html>

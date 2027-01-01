@@ -204,12 +204,16 @@
         }
     }
 
+    // `data-hover-card-opening` is on the trigger for exactly the open delay (oconeco-ui#486): the compact
+    // job status's poll filter reads it instead of `:hover`, which touch browsers keep after a tap and which
+    // survives Escape under a still mouse. Once the card is open the filter reads the card itself.
     function clearOpenTimer(trigger) {
         var timer = openTimers.get(trigger);
         if (timer) {
             window.clearTimeout(timer);
             openTimers.delete(trigger);
         }
+        trigger.removeAttribute('data-hover-card-opening');
     }
 
     function clearCloseTimer(trigger) {
@@ -222,9 +226,11 @@
 
     function scheduleOpen(trigger) {
         clearOpenTimer(trigger);
+        trigger.setAttribute('data-hover-card-opening', '');
         openTimers.set(trigger, window.setTimeout(function () {
             openTimers.delete(trigger);
-            openCard(trigger);
+            openCard(trigger); // the card is now open (or refused): the filter reads the card, not the attribute
+            trigger.removeAttribute('data-hover-card-opening');
         }, OPEN_DELAY_MS));
     }
 

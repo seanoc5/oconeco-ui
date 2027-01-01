@@ -76,10 +76,11 @@
  and Details (needs job.detailsHref) sit at the right. Line 2: thin bar, only when a total is known.
  Extra lines only for a stall, a failure or a partial result. Started, updated, started-by, the
  breakdown and the full error are in the detail card, never dropped.
- No new poll starts while this job's own detail card is open or the pointer is on its state word
- (the poll's hx-trigger filter, see JobProgress.compactPollTrigger): a swap would close the card
- (hover-card.js closes an open card when htmx removes it), and a request sent during the 400 ms
- hover delay would answer after the card opened. A poll already in flight when the card opens can
+ No new poll starts while this job's own detail card is open or its state word is in the 400 ms open
+ delay (the poll's hx-trigger filter, see JobProgress.compactPollTrigger; hover-card.js sets
+ data-hover-card-opening for the delay only, never :hover, #486): a swap would close the card
+ (hover-card.js closes an open card when htmx removes it), and a request sent during the delay
+ would answer after the card opened. A poll already in flight when the card opens can
  still swap and close it. Polling carries on by itself when the card closes, so a job that finished
  meanwhile shows its final state on the next tick. The full form's polling is unchanged.
 -->
@@ -93,7 +94,7 @@
      aria-live="polite">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-6">
         <span class="font-semibold cursor-help" tabindex="0" th:id="${id + '-state'}"
-              th:attr="data-hover-card-trigger=${id + '-detail'}, aria-describedby=${id + '-detail'}"
+              th:attr="data-hover-card-trigger=${id + '-detail'}, aria-describedby=${id + '-detail'}, role=${job.statusRole ? 'status' : null}"
               th:classappend="${job.state.name() == 'FAILED' ? 'text-bad' : (job.partial ? 'text-warn' : '')}"
               th:text="${job.compactLabel}">Running</span>
         <span th:if="${job.waiting}" class="text-ink-muted" th:text="${job.waitingText}">Waiting for ...</span>
