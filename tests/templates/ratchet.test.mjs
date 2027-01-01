@@ -628,6 +628,29 @@ test('--base ignores unwrapping a wrapper whose start and end tags are in separa
   assert.equal(run.status, 0, run.stdout + run.stderr);
 });
 
+test('--base ignores moving an inner wrapper end tag below a link already inside the tooltip (#448)', () => {
+  const base = ['<div role="tooltip">', '<div class="w">', '<p>a</p>', '</div>', '<a href="/x">l</a>', '<p>b</p>', '</div>', ''].join('\n');
+  const edited = ['<div role="tooltip">', '<div class="w">', '<p>a</p>', '<a href="/x">l</a>', '</div>', '<p>b</p>', '</div>', ''].join('\n');
+  const run = ratchetCase(base, edited);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+});
+
+test('--base still flags a link pulled into a tooltip when a later hunk adds an end tag of another name (#448)', () => {
+  const base = ['<div role="tooltip">', '<p>a</p>', '</div>', '<div>', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const edited = ['<div role="tooltip">', '<p>a</p>', '<a href="/x">l</a>', '</div>', '<span></span>', ''].join('\n');
+  const run = ratchetCase(base, edited);
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+});
+
+test('data- is an alias only for hx-* attributes: data-role is not role (#448)', () => {
+  const raw = (attrs) => `<button type="button" class="border px-2" ${attrs}>Go</button>\n`;
+  const flagged = (html) => lintSourceEntries(html, 'sample.html').some((v) => v.rule === 'no-raw-button');
+  assert.equal(flagged(raw('role="tab" data-role="x"')), false, 'real role="tab" exempts the button');
+  assert.equal(flagged(raw('th:data-role="\'tab\'"')), true, 'th:data-role is not a role');
+  assert.equal(flagged(raw('data-aria-pressed="true"')), true, 'data-aria-pressed is not aria-pressed');
+  assert.equal(flagged(raw('aria-pressed="true"')), false);
+});
+
 test('parseUnifiedDiff keeps a removed line that itself starts with "--" (shown as "---")', () => {
   const diff = ['diff --git a/t.html b/t.html', '--- a/t.html', '+++ b/t.html', '@@ -3,2 +2,0 @@', '---note</p>', '-</div>', ''].join('\n');
   const gaps = parseUnifiedDiff(diff).get('t.html').closingGaps;
