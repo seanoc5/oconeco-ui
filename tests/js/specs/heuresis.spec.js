@@ -1,4 +1,4 @@
-// Heuresis (working title): the omnibar as a floating, tabbed search dialog.
+// Heuresis (working title): the omnibar as a centred, modal, tabbed search dialog (#345).
 // Proposal docs/proposals/2026-11-30-omnibar-tabs.md, build step 1. Opt-in: data-omnibar-features="... heuresis".
 const { test, expect } = require('@playwright/test');
 const { fixtureUrl } = require('./helpers');
@@ -104,9 +104,17 @@ async function open(page, testInfo, opts = {}) {
 }
 
 const dialog = (page) => page.locator('#heuresis-dialog');
+// Keyboard route onto the tab strip (#345): Shift+Tab from the input until a tab holds focus (only the selected tab is a Tab stop).
+async function focusTabs(page) {
+  for (let i = 0; i < 8; i++) {
+    if (await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('role') === 'tab')) { return; }
+    await page.keyboard.press('Shift+Tab');
+  }
+  throw new Error('never reached the tab strip');
+}
 const tab = (page, id) => page.locator('#heuresis-dialog [role="tab"][data-heuresis-tab="' + id + '"]');
 
-test('Ctrl+K opens a floating dialog on All the first time, with the results inside it', async ({ page }, testInfo) => {
+test('Ctrl+K opens a centred modal dialog on All the first time, with the results inside it', async ({ page }, testInfo) => {
   await open(page, testInfo);
   await expect(dialog(page)).not.toHaveAttribute('open', '');
   await page.keyboard.press('Control+K');
@@ -118,8 +126,8 @@ test('Ctrl+K opens a floating dialog on All the first time, with the results ins
   await expect(page.locator('#command-palette-results li[role="option"]').first()).toContainText('Settings');
   await expect(page.locator('#command-palette-results li[role="option"]').filter({ hasText: "Ask about 'sett'" })).toHaveCount(1);
   await expect(page.locator('.heuresis-foot')).toContainText('Your settings');
-  // non-modal: the page behind stays usable
-  await expect(page.locator('#after')).toBeEnabled();
+  // modal: the page behind is inert until it closes
+  expect(await dialog(page).evaluate((d) => d.matches(':modal'))).toBe(true);
 });
 
 test('tabs follow the endpoints: three with Ask only; two with none', async ({ page }, testInfo) => {
@@ -130,19 +138,31 @@ test('tabs follow the endpoints: three with Ask only; two with none', async ({ p
   await expect(page.locator('#heuresis-dialog [role="tab"]')).toHaveText(['All', 'Places']);
 });
 
-test('Alt+Right/Left switch tabs; Tab moves focus instead of cycling the mode', async ({ page }, testInfo) => {
+test('Left/Right/Home/End on the tab strip switch tabs; Alt+arrows stay the browser\'s; Tab moves focus instead of cycling the mode', async ({ page }, testInfo) => {
   await open(page, testInfo);
   await page.keyboard.press('Control+K');
-  await page.keyboard.press('Alt+ArrowRight');
-  await expect(tab(page, 'places')).toHaveAttribute('aria-selected', 'true');
-  await page.keyboard.press('Alt+ArrowRight');
-  await expect(tab(page, 'ask')).toHaveAttribute('aria-selected', 'true');
-  await page.keyboard.press('Alt+ArrowRight');
+  await page.keyboard.press('Alt+ArrowRight'); // the browser's Forward: the dialog must not treat it as a tab switch
   await expect(tab(page, 'all')).toHaveAttribute('aria-selected', 'true');
-  await page.keyboard.press('Alt+ArrowLeft');
+  await focusTabs(page);
+  await expect(tab(page, 'all')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(tab(page, 'places')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab(page, 'places')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
   await expect(tab(page, 'ask')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowRight'); // wraps
+  await expect(tab(page, 'all')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowLeft'); // wraps back
+  await expect(tab(page, 'ask')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Home');
+  await expect(tab(page, 'all')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('End');
+  await expect(tab(page, 'ask')).toHaveAttribute('aria-selected', 'true');
+  // roving tabindex: only the selected tab is a Tab stop
+  await expect(tab(page, 'ask')).toHaveAttribute('tabindex', '0');
+  await expect(tab(page, 'all')).toHaveAttribute('tabindex', '-1');
   await page.keyboard.press('Tab');
-  await expect(page.locator('#heuresis-input')).not.toBeFocused();
+  await expect(tab(page, 'ask')).not.toBeFocused();
   await expect(tab(page, 'ask')).toHaveAttribute('aria-selected', 'true'); // Tab did not change the tab
   await expect(dialog(page)).toHaveAttribute('open', '');
 });
@@ -160,7 +180,7 @@ test('Esc closes it and returns focus; Ctrl+K then reopens the last tab used (Q3
   const { saves } = await open(page, testInfo);
   await page.locator('#after').focus();
   await page.keyboard.press('Control+K');
-  await page.keyboard.press('Alt+ArrowRight'); // Places
+  await tab(page, 'places').click();
   await page.keyboard.press('Escape');
   await expect(dialog(page)).not.toHaveAttribute('open', '');
   await expect(page.locator('#after')).toBeFocused();
@@ -173,19 +193,31 @@ test('Esc closes it and returns focus; Ctrl+K then reopens the last tab used (Q3
   }
 });
 
-test('a saved tab and box are used on open, clamped onto the screen', async ({ page }, testInfo) => {
+test('a saved tab is used on open; saved box, size and layout from older versions are ignored and the dialog stays centred', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1200, height: 800 });
-  await open(page, testInfo, { state: { tab: 'ask', leftPx: 5000, topPx: 40, widthPx: 600, heightPx: 400 } });
+  await open(page, testInfo, { state: { tab: 'ask', leftPx: 5000, topPx: 40, widthPx: 600, heightPx: 400, layout: 'flat' } });
   await page.keyboard.press('Control+K');
   await expect(tab(page, 'ask')).toHaveAttribute('aria-selected', 'true');
   const box = await dialog(page).boundingBox();
-  expect(Math.round(box.width)).toBe(600);
-  expect(Math.round(box.height)).toBe(400);
-  expect(Math.round(box.x)).toBe(1200 - 600 - 16);
-  expect(Math.round(box.y)).toBe(40);
+  expect(Math.round(box.width)).toBe(768);
+  expect(Math.round(box.height)).toBe(512);
+  expect(Math.round(box.x + box.width / 2)).toBe(600); // centred horizontally
+  expect(Math.round(box.y + box.height / 2)).toBe(400); // and vertically
 });
 
-test('dragging the tab strip moves the dialog and saves the position', async ({ page }, testInfo) => {
+test('on a phone-sized screen the dialog fills the width less a gutter and stays centred', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 640 });
+  await open(page, testInfo);
+  await page.keyboard.press('Control+K');
+  const box = await dialog(page).boundingBox();
+  expect(box.width).toBeGreaterThan(320); // the viewport less a gutter each side
+  expect(box.width).toBeLessThanOrEqual(375 - 2 * 14);
+  expect(Math.round(box.x + box.width / 2)).toBe(Math.round(375 / 2)); // centred
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(640);
+});
+
+test('the dialog cannot be dragged or resized, and nothing about its box is saved', async ({ page }, testInfo) => {
   const { saves } = await open(page, testInfo);
   await page.keyboard.press('Control+K');
   const before = await dialog(page).boundingBox();
@@ -194,11 +226,17 @@ test('dragging the tab strip moves the dialog and saves the position', async ({ 
   await page.mouse.down();
   await page.mouse.move(grip.x + grip.width / 2 - 100, grip.y + grip.height / 2 + 50, { steps: 5 });
   await page.mouse.up();
-  const after = await dialog(page).boundingBox();
-  expect(Math.round(after.x)).toBe(Math.round(before.x) - 100);
-  expect(Math.round(after.y)).toBe(Math.round(before.y) + 50);
-  await expect.poll(() => saves.some((s) => s.leftPx === Math.round(after.x))).toBe(true);
-  await expect.poll(() => saves.some((s) => s.topPx === Math.round(after.y))).toBe(true);
+  expect(await dialog(page).boundingBox()).toEqual(before);
+  expect(await dialog(page).evaluate((d) => getComputedStyle(d).resize)).toBe('none');
+  expect(saves.filter((s) => 'leftPx' in s || 'topPx' in s || 'widthPx' in s || 'heightPx' in s)).toEqual([]);
+});
+
+test('a click on the backdrop closes it, like Esc', async ({ page }, testInfo) => {
+  await open(page, testInfo);
+  await page.keyboard.press('Control+K');
+  await expect(dialog(page)).toHaveAttribute('open', '');
+  await page.mouse.click(5, 5);
+  await expect(dialog(page)).not.toHaveAttribute('open', '');
 });
 
 test('typing into the header box moves the text into the dialog (launcher only, Q6); outside click closes', async ({ page }, testInfo) => {
@@ -378,8 +416,8 @@ test('Content: a re-render with an unchanged failure leaves the live region alon
     new MutationObserver((m) => { window.__liveMutations += m.length; }).observe(el, { childList: true, characterData: true, subtree: true });
     new MutationObserver((m) => { window.__listRenders += m.length; }).observe(document.getElementById('command-palette-results'), { childList: true });
   });
-  await page.getByRole('button', { name: 'Grouped' }).click(); // re-renders the Content list without asking again; the failure is unchanged
-  await expect(page.getByRole('button', { name: 'Grouped' })).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#heuresis-semantic').check();
+  await page.keyboard.press('Enter'); // runs the search by meaning and re-draws the list; the records lookup is not asked again, so its failure is unchanged
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => window.__listRenders)).toBeGreaterThan(0); // the list really was rebuilt
   await expect(live).toContainText('Error:');
@@ -414,11 +452,12 @@ test('"#" moves to Content; Ctrl+Shift+F opens Content; "g t" opens Places prefi
   await expect.poll(() => saves.map((s) => s.tab).filter(Boolean)).toContain('places'); // Ctrl+K reopens Places next time
 });
 
-test('Alt+arrows step through all five tabs', async ({ page }, testInfo) => {
+test('Left/Right on the tab strip step through all five tabs', async ({ page }, testInfo) => {
   await open(page, testInfo, { features: 'search ask jump heuresis' });
   await page.keyboard.press('Control+K');
+  await focusTabs(page);
   for (const id of ['places', 'content', 'web', 'ask', 'all']) {
-    await page.keyboard.press('Alt+ArrowRight');
+    await page.keyboard.press('ArrowRight');
     await expect(tab(page, id)).toHaveAttribute('aria-selected', 'true');
   }
 });
@@ -451,9 +490,7 @@ test('Web tab is absent without the search word, so SAMlytics-style apps keep th
 test('Web tab: Ctrl+K restores it as the last tab used, and the toggle and tab agree', async ({ page }, testInfo) => {
   const { saves, bodies } = await open(page, testInfo, { features: 'search ask jump heuresis' });
   await page.keyboard.press('Control+K');
-  await page.keyboard.press('Alt+ArrowRight');
-  await page.keyboard.press('Alt+ArrowRight');
-  await page.keyboard.press('Alt+ArrowRight');
+  await tab(page, 'web').click();
   await expect(tab(page, 'web')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#command-palette-web-toggle')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => saves.map((s) => s.tab).filter(Boolean)).toContain('web');

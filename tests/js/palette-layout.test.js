@@ -10,15 +10,15 @@ const src = fs.readFileSync(path.join(__dirname, '../../oconeco-ui-lib/src/main/
 const m = src.match(/\/\/ BEGIN layout[^\n]*\n([\s\S]*?)\/\/ END layout/);
 assert.ok(m, 'BEGIN layout / END layout markers not found');
 const ctx = {};
-vm.runInNewContext(m[1] + '\nthis.recordGroup = recordGroup; this.parseHasMore = parseHasMore; this.planResults = planResults; this.moreParams = moreParams; this.tabMoreFlags = tabMoreFlags; this.layoutKind = layoutKind; this.recordIdentity = recordIdentity; this.dedupeContentSearch = dedupeContentSearch; this.C = { FLAT_PAGE, GROUPED_FIRST, GROUPED_REQUEST, MORE_PAGE, PLACE_KINDS };', ctx);
+vm.runInNewContext(m[1] + '\nthis.recordGroup = recordGroup; this.parseHasMore = parseHasMore; this.planResults = planResults; this.moreParams = moreParams; this.tabMoreFlags = tabMoreFlags; this.layoutKind = layoutKind; this.recordIdentity = recordIdentity; this.dedupeContentSearch = dedupeContentSearch; this.C = { GROUPED_FIRST, GROUPED_REQUEST, MORE_PAGE, PLACE_KINDS };', ctx);
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 const rec = (type, id, extra) => Object.assign({ kind: 'record', item: { type, id, title: type + ' ' + id } }, extra || {});
 const groupOf = (r) => ctx.recordGroup(r.item);
-const SHOWN = () => ({ flat: 20, PLACE: 5, CONTENT: 5 });
+const SHOWN = () => ({ PLACE: 5, CONTENT: 5 });
 
-test('sizes: 20 per flat page, 5 per group to start, 50 asked for in the first grouped request', () => {
-    assert.deepEqual(plain({ a: ctx.C.FLAT_PAGE, b: ctx.C.GROUPED_FIRST, c: ctx.C.GROUPED_REQUEST, d: ctx.C.MORE_PAGE }), { a: 20, b: 5, c: 50, d: 20 });
+test('sizes: 5 per group to start, 50 asked for in the first grouped request', () => {
+    assert.deepEqual(plain({ b: ctx.C.GROUPED_FIRST, c: ctx.C.GROUPED_REQUEST, d: ctx.C.MORE_PAGE }), { b: 5, c: 50, d: 20 });
 });
 
 test('group: the server field wins, in any case', () => {
@@ -56,25 +56,17 @@ test('hasMore: a boolean, an object per group, a groups array; absent means no p
     assert.deepEqual(plain(ctx.parseHasMore({ hasMore: 'yes' })), none); // malformed is not "more"
 });
 
-test('flat: exact first, then screens and actions, then records in server order; 20 shown, the rest behind Load more', () => {
-    const exact = [rec('Item', 'x')];
-    const local = [{ kind: 'screen', item: { id: 's1' } }, { kind: 'screen', item: { id: 's2' } }];
-    const records = []; for (let i = 0; i < 30; i++) records.push(rec('Question', i));
-    const [flat] = ctx.planResults('flat', { pinned: exact, local, records, more: { ALL: false } }, SHOWN(), groupOf);
-    assert.equal(flat.id, 'ALL');
-    assert.equal(flat.rows.length, 20);
-    assert.equal(flat.rows[0], exact[0]);
-    assert.equal(flat.rows[1].item.id, 's1');
-    assert.equal(flat.rows[3].item.id, 0);
-    assert.equal(flat.hidden, 13);
-    assert.equal(flat.more, true); // loaded rows still hidden, even though the server has no more
-});
-
-test('flat: Load more shows only when rows are hidden or the server says there are more', () => {
-    const few = { pinned: [], local: [], records: [rec('Forum', 1)], more: { ALL: false } };
-    assert.equal(ctx.planResults('flat', few, SHOWN(), groupOf)[0].more, false);
-    assert.equal(ctx.planResults('flat', Object.assign({}, few, { more: { ALL: true } }), SHOWN(), groupOf)[0].more, true);
-    assert.equal(ctx.planResults('flat', Object.assign({}, few, { more: undefined }), SHOWN(), groupOf)[0].more, false);
+test('Load more shows only when rows are hidden or the server says there are more', () => {
+    const few = { pinned: [], local: [], records: [rec('Forum', 1)], more: { PLACE: false, CONTENT: false } };
+    const place = (parts) => ctx.planResults(parts, SHOWN(), groupOf).find((sec) => sec.id === 'PLACE');
+    assert.equal(place(few).more, false);
+    assert.equal(place(Object.assign({}, few, { more: { PLACE: true } })).more, true);
+    assert.equal(place(Object.assign({}, few, { more: undefined })).more, false);
+    const many = []; for (let i = 0; i < 8; i++) many.push(rec('Forum', i));
+    const full = place(Object.assign({}, few, { records: many }));
+    assert.equal(full.rows.length, 5);
+    assert.equal(full.hidden, 3);
+    assert.equal(full.more, true); // loaded rows still hidden, even though the server has no more
 });
 
 test('grouped: Places then Content, 5 each to start, exact matches above both without a header', () => {
@@ -83,7 +75,7 @@ test('grouped: Places then Content, 5 each to start, exact matches above both wi
     const records = content.slice(0, 3).concat(places, content.slice(3)); // server order interleaves them
     const exact = [rec('Item', '850A')];
     const local = [{ kind: 'screen', item: { id: 's1' } }];
-    const sections = ctx.planResults('grouped', { pinned: exact, local, records, more: { PLACE: false, CONTENT: true } }, SHOWN(), groupOf);
+    const sections = ctx.planResults({ pinned: exact, local, records, more: { PLACE: false, CONTENT: true } }, SHOWN(), groupOf);
     assert.deepEqual(plain(sections.map((s) => s.id)), ['PIN', 'PLACE', 'CONTENT']);
     assert.equal(sections[0].rows[0], exact[0]);
     assert.equal(sections[1].rows.length, 5);
@@ -96,7 +88,7 @@ test('grouped: Places then Content, 5 each to start, exact matches above both wi
 
 test('grouped: a group with nothing hidden and no server more has no Load more; the other group is unaffected', () => {
     const records = [rec('Forum', 1), rec('Question', 2)];
-    const sections = ctx.planResults('grouped', { pinned: [], local: [], records, more: { PLACE: false, CONTENT: true } }, SHOWN(), groupOf);
+    const sections = ctx.planResults({ pinned: [], local: [], records, more: { PLACE: false, CONTENT: true } }, SHOWN(), groupOf);
     assert.deepEqual(plain(sections.map((s) => s.id)), ['PLACE', 'CONTENT']); // no PIN section without exact rows
     assert.equal(sections[0].more, false);
     assert.equal(sections[1].more, true);
@@ -105,7 +97,7 @@ test('grouped: a group with nothing hidden and no server more has no Load more; 
 test('grouped: raising one group\'s budget shows more of that group only', () => {
     const records = []; for (let i = 0; i < 30; i++) records.push(rec('Term', i), rec('Forum', 'p' + i));
     const shown = SHOWN(); shown.CONTENT += ctx.C.MORE_PAGE;
-    const sections = ctx.planResults('grouped', { pinned: [], local: [], records, more: {} }, shown, groupOf);
+    const sections = ctx.planResults({ pinned: [], local: [], records, more: {} }, shown, groupOf);
     assert.equal(sections.find((s) => s.id === 'CONTENT').rows.length, 25);
     assert.equal(sections.find((s) => s.id === 'PLACE').rows.length, 5);
 });
