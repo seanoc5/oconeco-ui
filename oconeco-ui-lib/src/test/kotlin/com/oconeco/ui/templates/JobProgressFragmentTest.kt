@@ -129,7 +129,7 @@ class JobProgressFragmentTest {
     }
 
     @Test fun `compact polling skips a tick while its own detail card is open, the full form does not`() {
-        val filter = "[!this.querySelector('[popover]:not(.hidden), [data-hover-card-trigger]:hover')]"
+        val filter = "[!this.querySelector('[popover]:not(.hidden), [data-hover-card-opening]')]"
         val compact = renderCompact(running())
         assertContains(compact.replace("&#39;", "'"), "hx-trigger=\"every 5s $filter\"")
         assertContains(compact, """popover="auto"""") // the card the filter looks for

@@ -9,7 +9,7 @@ const ROOT = path.join(__dirname, '..', '..', '..');
 const FIXTURE = '/tests/js/fixtures/job-progress-compact.html';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 // Same filter string as JobProgress.compactPollTrigger (asserted in JobProgressFragmentTest), 1 s instead of 5 s.
-const POLL = `hx-get="/job-poll" hx-trigger="every 1s [!this.querySelector('[popover]:not(.hidden), [data-hover-card-trigger]:hover')]" hx-target="#job-1" hx-swap="outerHTML"`;
+const POLL = `hx-get="/job-poll" hx-trigger="every 1s [!this.querySelector('[popover]:not(.hidden), [data-hover-card-opening]')]" hx-target="#job-1" hx-swap="outerHTML"`;
 const INTERVAL_MS = 1000;
 
 let server;
@@ -143,4 +143,74 @@ test('[fake clock] a poll tick during the 400 ms hover delay is skipped, so its 
   await page.clock.runFor(100);                 // htmx swap and settle timers
   expect(hits).toBe(0);                         // the tick was skipped: the pointer is on the state word
   await expect(page.locator('#job-1-detail')).toBeVisible();
+});
+
+// oconeco-ui#486: the pause is the ~400 ms open delay plus the time the card is open, nothing longer.
+// It used to read `:hover`, which outlives Escape under a still mouse and stays after a tap on a phone.
+test('Escape closes the card under a still mouse and polling resumes without moving the mouse', async ({ page }) => {
+  await openCard(page);
+  const hitsAtOpen = hits;
+  const versionAtOpen = await page.getAttribute('#job-1', 'data-version');
+  await page.keyboard.press('Escape');            // the pointer stays on the state word
+  await expect(page.locator('#job-1-detail')).toBeHidden();
+  expect(await page.evaluate(() => document.querySelector('#job-1-state').matches(':hover'))).toBe(true); // still hovered
+  await expect.poll(() => hits, { timeout: 5000 }).toBeGreaterThan(hitsAtOpen);
+  await expect.poll(() => page.getAttribute('#job-1', 'data-version'), { timeout: 5000 }).not.toBe(versionAtOpen);
+});
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true });
+
+  test('after a tap opened the card and it closed, a sticky :hover does not keep polling paused', async ({ page }) => {
+    const v = await page.getAttribute('#job-1', 'data-version');
+    await page.waitForFunction((old) => document.getElementById('job-1').dataset.version !== old, v, { timeout: 5000 });
+    await page.waitForSelector('#job-1-state[data-hover-card-bound]');
+    await page.tap('#job-1-state');
+    await expect(page.locator('#job-1-detail')).toBeVisible();
+    await page.keyboard.press('Escape');          // card closed; the browser keeps :hover on the word after a tap
+    await expect(page.locator('#job-1-detail')).toBeHidden();
+    expect(await page.evaluate(() => document.querySelector('#job-1-state').matches(':hover'))).toBe(true);
+    const hitsNow = hits;
+    await expect.poll(() => hits, { timeout: 5000 }).toBeGreaterThan(hitsNow);
+  });
+});
+
+test('[fake clock] the opening flag lasts the 400 ms delay only, and leaving cancels it', async ({ page }) => {
+  await page.hover('#job-1-state');
+  await expect(page.locator('#job-1-state')).toHaveAttribute('data-hover-card-opening', '');
+  await page.clock.runFor(450);
+  await expect(page.locator('#job-1-detail')).toBeVisible();
+  await expect(page.locator('#job-1-state')).not.toHaveAttribute('data-hover-card-opening', '');
+  await page.keyboard.press('Escape');
+  await page.mouse.move(600, 400);
+  await page.mouse.move(5, 5);
+  await page.hover('#job-1-state');
+  await page.mouse.move(600, 400);                // leave before the delay ends: the flag is cleared at once
+  await expect(page.locator('#job-1-state')).not.toHaveAttribute('data-hover-card-opening', '');
+});
+
+// oconeco-ui#486 review: htmx snapshots the page during the open delay, so the history copy carries the flag
+// with no timer behind it. After Back the flag must not keep the job's polling paused.
+test('Back restore clears a stale opening flag copied into the history snapshot, so polling is not paused', async ({ page }) => {
+  await page.waitForSelector('#job-1-state[data-hover-card-bound]');
+  await page.evaluate(() => {
+    const t = document.getElementById('job-1-state');
+    t.setAttribute('data-hover-card-opening', ''); // what a snapshot taken mid-delay holds
+    document.dispatchEvent(new CustomEvent('htmx:historyRestore', { bubbles: true, detail: {} }));
+  });
+  await expect(page.locator('#job-1-state')).not.toHaveAttribute('data-hover-card-opening', '');
+  const hitsNow = hits;
+  await expect.poll(() => hits, { timeout: 5000 }).toBeGreaterThan(hitsNow);
+});
+
+test('bindAll drops an opening flag that has no pending timer (a trigger swapped in carrying it)', async ({ page }) => {
+  await page.waitForSelector('#job-1-state[data-hover-card-bound]');
+  await page.evaluate(() => {
+    const t = document.getElementById('job-1-state');
+    delete t.dataset.hoverCardBound;               // as after a restore that re-runs the binding
+    t.setAttribute('data-hover-card-opening', '');
+    window.htmx.process(document.getElementById('job-1'));
+    document.body.dispatchEvent(new CustomEvent('htmx:load', { bubbles: true, detail: { elt: document.getElementById('job-1') } }));
+  });
+  await expect(page.locator('#job-1-state')).not.toHaveAttribute('data-hover-card-opening', '');
 });

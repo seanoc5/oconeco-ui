@@ -29,7 +29,8 @@ seanoc5/corpusminder-spring#1339 phase 5, with its git history.
 | Working indicator (#204) | fragment `templates/oconeco/working.html` (`indicator(id)`), JS `static/oconeco/js/working.js`, CSS `static/oconeco/css/working.css`; see "Working indicator" below | which calls are cancellable (`onStop`), the step wording, the one tag pair in the layout |
 | Header pinning (#197, experiment) | CSS `static/oconeco/css/header-pin.css`, JS `static/oconeco/js/header-pin.js`, fragment `templates/oconeco/header-pin.html` (`picker(id, options, current, persistUrl)`), `com.oconeco.ui.header.HeaderPin`; see "Header pinning" below | `data-site-header` on the header, `data-header` on `<html>`, the stored choice and its POST endpoint |
 | Click feedback (#189) | JS `static/oconeco/js/click-feedback.js`, CSS `static/oconeco/css/click-feedback.css`; see "Click feedback" below | the two tags in the layout, once; nothing per template |
-| Busy spinner dialog | JS `static/oconeco/js/busy-dialog.js`, CSS `static/oconeco/css/busy-dialog.css`; see "Busy spinner dialog" below | load once in the layout; add `data-busy-dialog="..."` on remote/blocking forms, buttons or `hx-*` triggers (or `OconecoBusyDialog.track(...)` for `fetch`) |
+| Inline progress (#347) | fragment `templates/oconeco/progress.html` (`polled(id, job)`, `streamed(id)`); see "Inline progress" below | which mode, the job record or the call's step events, the Stop wiring |
+| Busy spinner dialog (deprecated, #347) | JS `static/oconeco/js/busy-dialog.js`, CSS `static/oconeco/css/busy-dialog.css`; see "Busy spinner dialog" below | load once in the layout; add `data-busy-dialog="..."` on remote/blocking forms, buttons or `hx-*` triggers (or `OconecoBusyDialog.track(...)` for `fetch`) |
 | Confirm dialog (#263) | fragment `templates/oconeco/confirm-dialog.html` (`dialog`, `custom(id)`), JS `static/oconeco/js/confirm-dialog.js`, CSS `static/oconeco/css/confirm-dialog.css`; see "Confirm dialog" below | load once in the layout; add `data-oconeco-confirm="<object + consequence>"` on irreversible or outward-facing triggers (or call `OconecoConfirmDialog.confirm(...)` in JS) |
 | Text annotations (Boost / Bury / Note) | fragment `templates/oconeco/text-annotate.html` (`popover`), JS `static/oconeco/js/text-annotate.js`, CSS `static/oconeco/css/text-annotate.css`, pure Kotlin `com.oconeco.ui.annotate.{AnnotatableText,TextAnchor,Reanchorer}`; see "Text annotations" below | the `text_annotation` table and service, the endpoints and roles, per-document caps, what search does with the signals |
 | Word / concept cloud (#85) | fragment `templates/oconeco/cloud-panel.html` (`cloudPanel`, built on `panel :: panelopen`), JS `static/oconeco/js/cloud.js`, vendored d3-cloud 1.2.7 under `static/oconeco/vendor/d3-cloud/` (BSD-3, lazy-loaded); see "Word cloud" below | fetching, caching and the JSON-to-rows mapping (`toRows`), what a click does |
@@ -413,6 +414,13 @@ One page-wide notice when a background request fails, so a page with no error ha
 
 ## Busy spinner dialog
 
+> **Deprecated (oconeco-ui#347).** Do not use it in new code; nothing is removed, so existing pages keep working. Migrate by what the wait is:
+> - a server job the page polls (sync, import, embed): `oconeco/progress :: polled(id, job)` ("Inline progress" below), which shows counts, rate, time left and a stall warning where the action started, instead of a modal;
+> - one in-flight browser-side call (LLM, GitHub, IMAP, Brave, Solr): `oconeco/progress :: streamed(id)` driven by `OconecoWorking`, with Stop if the call can be cancelled;
+> - a short blocking form post: drop the attribute; `click-feedback` (top bar and busy state after 150 ms) already covers it.
+> - `data-busy-download` (file downloads) has no replacement yet; leave it in place until one exists.
+> Remaining consumers (rough count of files mentioning it, verify per app): corpusminder-spring 47, fand-app 39, civicstrata 7; SAMlytics 0.
+
 Immediate modal working feedback for remote calls (GitHub, LLM/AI, IMAP, Keycloak/Cloudflare, Brave, CorpusMinder, Hamilton, Solr) and blocking server actions where the subtle 3px top bar from `click-feedback` is not enough.
 
 - **Load once in the layout:** `<link rel="stylesheet" href="/oconeco/css/busy-dialog.css">` and `<script src="/oconeco/js/busy-dialog.js" defer></script>`.
@@ -420,6 +428,25 @@ Immediate modal working feedback for remote calls (GitHub, LLM/AI, IMAP, Keycloa
 - **Downloads:** use `data-busy-download="Building workbook…"` on file-download forms/links so a non-modal corner notice appears instead of a blocking dialog.
 - **Programmatic `fetch()` API:** `OconecoBusyDialog.open(message, { detail, slowMs })` and `OconecoBusyDialog.track(promise, message, options)`.
 - **Test:** `tests/js/specs/busy-dialog.spec.js` (fixture `tests/js/fixtures/busy-dialog.html`).
+
+## Inline progress (oconeco-ui#347)
+
+`oconeco/progress` is the one inline progress line for a wait inside a page. Two feeds, one look and one contract; pick by where the progress comes from, never both for the same wait:
+
+| Mode | Use when | Fragment | Shows |
+|---|---|---|---|
+| polled | a server-side job the page polls | `oconeco/progress :: polled(id, job)` (a `JobProgress`) | state, stage, `n of N (pct%)`, rate, time left, stall warning, Stop and Details |
+| streamed | one in-flight call fed by browser-side events | `oconeco/progress :: streamed(id)`, then `OconecoWorking.mount` and `start` / `step` / `done` | current step, `n of N` when known, elapsed seconds, stall warning, Stop |
+
+```html
+<th:block th:replace="~{oconeco/progress :: polled('sync-' + ${acct.id}, ${acct.syncJob})}" />
+<th:block th:replace="~{oconeco/progress :: streamed('ask-progress')}" />
+```
+
+- **No second look.** `polled` renders `oconeco/job-progress :: jobProgressCompact` and `streamed` renders `oconeco/working :: indicator`; the poll endpoint must return `polled` (same id) for a line rendered with `polled`: plain `jobProgressCompact` from the endpoint would drop the status role and bring the outer live region back after the first swap. Load `css/working.css` and `js/working.js` for `streamed` as in "Working indicator".
+- **Shared contract.** Exactly one `role="status"` per line: the step text (streamed) or the state word (polled, through `JobProgress.statusRole`, which `polled` switches on, and which also drops the compact root's outer `aria-live` so the state word is the only live region; a direct `jobProgressCompact` or `jobProgress` call renders as before, without it). Counts, seconds and glyph are not live regions. A stall is said in words ("No progress for ...", "still waiting on the model"), not by colour alone. `prefers-reduced-motion`: nothing animates (the streamed glyph stops pulsing; the polled line never animates), and the seconds still count. Colours are theme tokens only.
+- **Polling and the detail card (#486).** The compact poll skips a tick while its detail card is open or during the ~400 ms open delay, and never because of `:hover` (touch browsers keep it after a tap, and it outlives Escape under a still mouse). `hover-card.js` marks the state word `data-hover-card-opening` for the delay only.
+- **Tests:** `ProgressFragmentTest` (both modes, the one status region, compact output unchanged), `tests/js/specs/progress.spec.js` (fixture `tests/js/fixtures/progress.html`: streamed step, `n of N`, stall, Stop; both modes under reduced motion), `tests/js/specs/job-progress-compact.spec.js` (polling and the card, Escape and touch cases).
 
 ## Compact job progress (oconeco-ui#483, policy §5 "Long-running job status")
 
@@ -429,7 +456,7 @@ Immediate modal working feedback for remote calls (GitHub, LLM/AI, IMAP, Keycloa
 <th:block th:replace="~{oconeco/job-progress :: jobProgressCompact('sync-' + ${acct.id}, ${acct.syncJob})}" />
 ```
 
-Line 1 (wraps when narrow): state word, stage or waiting text, `n of N (pct%)`, rate, time left (`took ...` once finished), results link when finished, and Stop and Details at the right. Line 2: a thin bar, only when a total is known (no total: count and rate, no bar). Extra lines appear only for a stall, a failure (error summary, one truncated line) or a partial result (succeeded / failed / skipped). Hover the state word, or press `i` while it has keyboard focus, for the detail card: started, started by, updated, elapsed, breakdown, full error, last checked (focus alone does not open it; `hover-card.js`). While that card is open, or the pointer is on the state word, no new poll starts, because the swap would close the card (or land just before it opens and close it). A poll already in flight when the card opens can still swap and close it; the card then reopens on the next hover. Polling carries on when the card closes, so a job that finished meanwhile shows its final state on the next tick (up to `pollSeconds` later). The full form is unchanged.
+Line 1 (wraps when narrow): state word, stage or waiting text, `n of N (pct%)`, rate, time left (`took ...` once finished), results link when finished, and Stop and Details at the right. Line 2: a thin bar, only when a total is known (no total: count and rate, no bar). Extra lines appear only for a stall, a failure (error summary, one truncated line) or a partial result (succeeded / failed / skipped). Hover the state word, or press `i` while it has keyboard focus, for the detail card: started, started by, updated, elapsed, breakdown, full error, last checked (focus alone does not open it; `hover-card.js`). While that card is open, or during its ~400 ms opening delay (`hover-card.js` sets `data-hover-card-opening` on the state word for that delay only; never `:hover`, #486), no new poll starts, because the swap would close the card (or land just before it opens and close it). A poll already in flight when the card opens can still swap and close it; the card then reopens on the next hover. Polling carries on when the card closes, so a job that finished meanwhile shows its final state on the next tick (up to `pollSeconds` later). The full form is unchanged.
 
 New optional `JobProgress` inputs (all default to null, the full form ignores them):
 

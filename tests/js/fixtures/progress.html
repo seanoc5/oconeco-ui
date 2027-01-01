@@ -1,0 +1,30 @@
+<!doctype html>
+<html data-theme="charcoal"><head><meta charset="utf-8"><title>progress fixture</title>
+<!-- oconeco/progress (oconeco-ui#347), both modes on one page. #p-polled mirrors the markup that
+     `oconeco/progress :: polled(...)` renders (jobProgressCompact with the state word as role=status;
+     ProgressFragmentTest pins the real one); #p-streamed is the `streamed` shell, driven by working.js. -->
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css">
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/working.css">
+<script src="load.js" data-widgets="working"></script>
+<style>
+  body { font-family: system-ui, sans-serif; background: var(--surface, #fff); color: var(--ink, #111); margin: 1rem; max-width: 40rem; }
+  .row { border: 1px solid var(--line-strong, #888); border-radius: 4px; margin: .5rem 0; padding: .25rem .5rem; }
+  .bad { color: var(--bad, #a61b1b); }
+</style>
+</head><body>
+<div id="p-polled" class="row oc-job-progress oc-job-progress--compact" data-job-state="running">
+  <div class="line">
+    <span id="p-polled-state" role="status" tabindex="0">Running</span>
+    <span>Embedding</span> <span>3,000 of 12,000 (25%)</span> <span>300/min</span> <span>30 min 00 s left</span>
+    <button type="button" id="p-polled-stop">Stop</button>
+  </div>
+  <div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="25" aria-label="Progress 25%"></div>
+  <p class="bad">⚠ No progress for 5 min 00 s: this job may be stuck.</p>
+</div>
+<div id="p-streamed" class="row oc-working" data-working data-state="idle" hidden>
+    <span class="oc-working__glyph" data-working-glyph aria-hidden="true">✻</span>
+    <span class="oc-working__line"><span class="oc-working__step" data-working-step role="status" aria-live="polite" aria-atomic="true"><span data-working-text></span><span class="oc-working__n" data-working-n></span></span><span class="oc-working__quiet" data-working-quiet aria-hidden="true"></span></span>
+    <span class="oc-working__elapsed" data-working-elapsed aria-hidden="true"></span>
+    <button type="button" class="oc-working__stop" data-working-stop hidden>Stop</button>
+</div>
+</body></html>
