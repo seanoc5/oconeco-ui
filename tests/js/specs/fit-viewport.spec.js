@@ -82,9 +82,16 @@ for (const size of SIZES) {
       expect(b.section).toBeLessThanOrEqual(Math.floor(size.height * 0.95) + 1);
     });
 
-    test('a saved height beats the automatic one, even past the cap', async ({ page }, testInfo) => {
+    // oconeco-ui#339: a saved height is still the viewer's own (no automatic fit replaces it), but what is
+    // drawn never outgrows this window; the stored 1500px stays on the element and a taller window shows it.
+    test('a saved height taller than the window is trimmed to it on load, and kept', async ({ page }, testInfo) => {
       await open(page, testInfo, size);
-      expect((await box(page, 'saved')).body).toBeGreaterThan(1400);
+      const b = await box(page, 'saved');
+      expect(b.section).toBeLessThanOrEqual(Math.floor(size.height * 0.95) + 1);
+      expect(b.body).toBeGreaterThan(size.height * 0.5);
+      expect(await page.evaluate(() => document.querySelector('#saved-body').style.height)).toBe('1500px');
+      await page.setViewportSize({ width: size.width, height: 2400 });
+      await expect.poll(async () => (await box(page, 'saved')).body).toBeGreaterThan(1400);
     });
 
     test('data-fit-viewport="true" (panel.html default) fits, while data-fit-viewport="false" opts out', async ({ page }, testInfo) => {
@@ -475,11 +482,13 @@ for (const size of SIZES) {
         { panelId: 'inner-grip', heightPx: 321 },
       ]);
 
-      expect(result.afterOuterDrag.outerFitUser).toBe('1');
+      // oconeco-ui#339: the outer panel's content fits under the cap, so it is natural height with no grip:
+      // a press on its corner starts nothing. (A scrolling panel's own grip is covered by 'a dragged height
+      // beats the cap' above.)
+      expect(result.afterOuterDrag.outerFitUser).toBeUndefined();
       expect(result.afterOuterDrag.saves).toEqual([
         { panelId: 'inner-grip', heightPx: 181 },
         { panelId: 'inner-grip', heightPx: 321 },
-        { panelId: 'outer-grip', heightPx: 261 },
       ]);
     });
   });

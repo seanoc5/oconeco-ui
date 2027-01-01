@@ -92,6 +92,14 @@ class PanelFragmentTest {
     }
 
     @Test
+    fun `resetlayout renders a button panel_js listens for`() {
+        val html = engine.process("oconeco/panel", setOf("resetlayout"), Context()).replace(Regex("\\s+"), " ")
+        assertContains(html, "<button type=\"button\" data-panel-reset-layout")
+        assertContains(html, ">Reset layout</button>")
+        assertFalse(html.contains("th:"), html)
+    }
+
+    @Test
     fun `panellevel falls back to h2 for an unknown level`() {
         assertContains(render("lvl-bad"), """<h2 id="p9-title"""")
     }
