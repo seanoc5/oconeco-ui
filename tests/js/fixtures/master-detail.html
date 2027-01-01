@@ -13,21 +13,25 @@
   [data-frame="main"]{flex:1;min-width:0;padding:8px}
   [data-frame="details"]{width:20rem;flex:0 0 20rem;border-left:1px solid #999;padding:8px}
   [data-oc-split-start],[data-oc-md-details]{border:1px solid #ccc;padding:6px}
-  [data-oc-split-handle]{width:10px;flex:0 0 10px;background:#ddd;align-self:stretch}
+  [data-oc-split-start]{min-height:200px} /* tall enough that the handle has room below its chevron */
+  /* Tailwind stand-ins for the handle's utility classes (the fixture loads no Tailwind). */
+  [data-oc-split-handle]{position:relative;width:10px;flex:0 0 10px;background:#ddd;align-self:stretch;align-items:center;justify-content:center}
+  [data-oc-split-chevron]{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:10;display:flex;width:24px;height:24px;align-items:center;justify-content:center;border-radius:50%;background:#fff;cursor:pointer}
   *{box-sizing:border-box}
   [hidden]{display:none!important}
 </style>
 <script>
-  // Stands in for the server rendering oconeco/master-detail's row from PanelState (?saved=[{panelId,placement|widthPct}]).
+  // Stands in for the server rendering oconeco/master-detail's row from PanelState (?saved=[{panelId,placement|widthPct|open}]).
   document.addEventListener('DOMContentLoaded', function () {
     var saved = JSON.parse(new URLSearchParams(location.search).get('saved') || '[]');
     var row = document.getElementById('md');
     saved.forEach(function (b) {
       if (b.panelId !== 'lens-md') return;
       if (b.placement) row.setAttribute('data-oc-md-placement', b.placement);
+      if (b.open === false) { row.setAttribute('data-oc-split-open', 'false'); document.getElementById('handle').setAttribute('aria-expanded', 'false'); }
       if (b.widthPct) { row.style.setProperty('--oc-split-start', b.widthPct + '%'); document.getElementById('handle').setAttribute('aria-valuenow', b.widthPct); }
     });
-    document.getElementById('toggle').setAttribute('aria-pressed', row.getAttribute('data-oc-md-placement') === 'below' ? 'true' : 'false');
+    document.querySelector('#toggle [data-oc-md-label]').textContent = row.getAttribute('data-oc-md-placement') === 'below' ? 'Details next to list' : 'Details below list';
   });
 </script>
 </head><body>
@@ -41,9 +45,17 @@
         <!-- The markup oconeco/master-detail documents, default list width 55%. -->
         <div id="md" data-oc-split="lens-md" data-oc-md data-oc-md-placement="next-to" data-oc-split-default="55" data-oc-split-min="25" data-oc-split-max="75" style="--oc-split-start: 55%">
           <div id="list" data-oc-split-start>list card</div>
-          <div id="handle" data-oc-split-handle role="separator" aria-orientation="vertical" tabindex="0" aria-valuemin="25" aria-valuemax="75" aria-valuenow="55"></div>
+          <!-- The real oconeco/split :: handleRange('lens-md', 55, 25, 75) output (chevron included), ids added. -->
+          <div id="handle" data-oc-split-handle role="separator" aria-orientation="vertical" tabindex="0" aria-controls="lens-md-start" aria-valuemin="25" aria-valuemax="75" aria-expanded="true" aria-valuenow="55"
+               aria-label="Resize columns (drag, or arrow keys; double-click resets; Enter hides or shows the side panel)"
+               class="group relative hidden lg:flex self-stretch w-2 shrink-0 cursor-col-resize touch-none select-none items-center justify-center rounded-sm hover:bg-band focus-visible:outline-2 focus-visible:outline-accent after:absolute after:inset-y-0 after:-inset-x-2 after:content-['']">
+            <span aria-hidden="true" class="h-12 w-1 rounded-full bg-line-strong group-hover:bg-accent group-focus-visible:bg-accent group-[.is-dragging]:bg-accent"></span>
+            <span id="chevron" aria-hidden="true" data-oc-split-chevron class="absolute top-2 left-1/2 -translate-x-1/2 z-10 flex size-6 items-center justify-center rounded-full bg-surface text-ink-muted shadow-sm hover:text-accent cursor-pointer">
+              <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>
+            </span>
+          </div>
           <div id="details-card" data-oc-md-details>
-            <button id="toggle" type="button" data-oc-md-toggle="lens-md" aria-pressed="false"><span data-oc-md-label>Details below list</span></button>
+            <button id="toggle" type="button" data-oc-md-toggle="lens-md"><span data-oc-md-label>Details below list</span></button>
             <div id="details">nothing selected</div>
           </div>
         </div>

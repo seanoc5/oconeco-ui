@@ -5,8 +5,9 @@
  *
  * Placement is the row attribute data-oc-md-placement ("next-to" or "below"). A click on a
  * [data-oc-md-toggle="<id>"] button, or Alt+Shift+Backslash (keymap id md.placement, focus mode at
- * xl and up only), flips it on every row of that id, updates every toggle of that id (aria-pressed
- * is "true" while below, and the label names the next action), saves {panelId: <id>, placement} to <meta name="oconeco-panel-prefs-url">
+ * xl and up only), flips it on every row of that id, updates the label of every toggle of that id (it
+ * names the next action; there is deliberately no aria-pressed, a screen reader would hear two opposite
+ * states), saves {panelId: <id>, placement} to <meta name="oconeco-panel-prefs-url">
  * (PanelState.placement, never localStorage, policy G2) and fires the bubbling
  * `oconeco:layout-change` ({splitId, placement}) so panel.js and table-expand.js refit.
  * Nothing is moved in the DOM, so content HTMX loaded into the details card survives.
@@ -49,7 +50,6 @@
         rows.forEach(function (r) { r.setAttribute('data-oc-md-placement', placement); });
         document.querySelectorAll('[data-oc-md-toggle]').forEach(function (b) {
             if (b.getAttribute('data-oc-md-toggle') !== id) return;
-            b.setAttribute('aria-pressed', placement === 'below' ? 'true' : 'false');
             var label = b.querySelector('[data-oc-md-label]'); // names the action the next click takes
             if (label) label.textContent = placement === 'below' ? 'Details next to list' : 'Details below list';
         });
