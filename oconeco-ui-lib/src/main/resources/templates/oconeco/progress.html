@@ -7,8 +7,8 @@
 
    polled(id, job)  a server-side job the page polls (counts, rate, time left, stall warning, Stop).
                     Renders oconeco/job-progress :: jobProgressCompact for a JobProgress, so there is
-                    one compact look. The poll endpoint returns jobProgressCompact (or this fragment)
-                    for the same id.
+                    one compact look. The poll endpoint must return this fragment (same id), not plain
+                    jobProgressCompact, or the first swap drops the status role.
    streamed(id)     one in-flight call fed by browser-side events (current step, "n of N" when known,
                     elapsed seconds, stall warning, Stop). Renders oconeco/working :: indicator; drive
                     it with OconecoWorking.mount / start / step / done (js/working.js, css/working.css).
