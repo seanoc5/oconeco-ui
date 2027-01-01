@@ -370,13 +370,23 @@
         }
     }
 
+    // A trigger carrying `data-hover-card-opening` with no open timer behind it is stale: htmx's history
+    // snapshot copied the flag during the open delay, and nothing will ever clear it, so the compact job
+    // status's polling would stay paused (oconeco-ui#486). Only this script sets the flag, and always with a timer.
+    function bindOne(trigger) {
+        if (trigger.hasAttribute('data-hover-card-opening') && !openTimers.has(trigger)) {
+            trigger.removeAttribute('data-hover-card-opening');
+        }
+        bindTrigger(trigger);
+    }
+
     function bindAll(root) {
         var scope = root || document;
         if (scope.matches && scope.matches('[data-hover-card-trigger]')) {
-            bindTrigger(scope);
+            bindOne(scope);
         }
         if (scope.querySelectorAll) {
-            scope.querySelectorAll('[data-hover-card-trigger]').forEach(bindTrigger);
+            scope.querySelectorAll('[data-hover-card-trigger]').forEach(bindOne);
         }
     }
 
@@ -407,6 +417,7 @@
         if (event.detail && event.detail.cacheMiss) return;
         document.querySelectorAll('[data-hover-card-bound]').forEach(function (el) {
             delete el.dataset.hoverCardBound;
+            el.removeAttribute('data-hover-card-opening'); // snapshot taken during the open delay: no timer behind it (#486)
         });
         bindAll(document);
     });
