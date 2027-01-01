@@ -50,7 +50,7 @@ These sit in the Charter (`reference/ui-charter.md`); the list above is generate
 
 - UI-GEN-17: Every page is **Workspace Mode** (dense 28px rows, keyboard-first desktop, body 15px, tables at least 14px) or **Public / Viewer Mode** (15–16px type, clearer empty and first-visit cues, forgiving mouse and phone flows, no nav link to a 403 page); never mixed.
 - UI-COL-13, UI-TBL-66, UI-COL-14: Two border tiers (outer panels and regions `--line` ≥ 3:1; inner table rows and sub-groups `--hairline` ≥ 1.5:1); at most two coloured signals per table row; per view one accent, at most three status colours, one categorical colour family.
-- UI-COL-15, UI-TBL-67: Paint four surface tiers (`--page` › `--surface` + `--line` › `--band` / `--surface-2` › `--control-bg`), never white on white; never stretch a narrow-column table across ~1,900px (pair tables in a 2-column grid).
+- UI-COL-15, UI-TBL-67: Paint four surface tiers (`--page` › `--surface` + `--line` › `--band` / `--surface-2` › `--control-bg`, tier four: not defined in the library yet, waits for issue #295, so do not paint it until then), never white on white; never stretch a narrow-column table across ~1,900px (pair tables in a 2-column grid).
 - UI-GEN-18: On desktop list pages the first table row starts within ~160px of the top; no stat-card walls above the data.
 - UI-GEN-19: Empty lists, 403, 404 and 500 stay inside the app chrome, say why in one plain sentence and offer one valid next click; never raw JSON or `999 - None`.
 - UI-GEN-21: Cap long prose at `65ch`–`75ch` (`max-w-[68ch]`); pair prose with replies in two columns via an `@container` query at `48rem`, stacking when the panel narrows.
