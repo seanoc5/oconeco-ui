@@ -41,6 +41,11 @@ test.beforeAll(async () => {
       res.end(fill(block(fixture), ++swaps));
       return;
     }
+    if (url.pathname === '/next') { // the page a push-url navigation goes to (Back test)
+      res.setHeader('Content-Type', 'text/html');
+      res.end('<p id="next-page">next page</p>');
+      return;
+    }
     if (url.pathname === FIXTURE) {
       res.setHeader('Content-Type', 'text/html');
       res.end(fixture.replace(block(fixture), fill(block(fixture), 0)));
@@ -213,4 +218,48 @@ test('bindAll drops an opening flag that has no pending timer (a trigger swapped
     document.body.dispatchEvent(new CustomEvent('htmx:load', { bubbles: true, detail: { elt: document.getElementById('job-1') } }));
   });
   await expect(page.locator('#job-1-state')).not.toHaveAttribute('data-hover-card-opening', '');
+});
+
+// oconeco-ui#493: htmx saves the page for Back while a card is open. The saved copy keeps the card without
+// its hidden class, although after the restore it is not showing, and polling would stay paused on it.
+async function leaveAndGoBack(page) {
+  await page.evaluate(() => {
+    const b = document.createElement('button');
+    b.id = 'go-next';
+    b.setAttribute('hx-get', '/next');
+    b.setAttribute('hx-target', 'main');
+    b.setAttribute('hx-push-url', 'true');
+    document.body.appendChild(b);
+    window.htmx.process(b);
+  });
+  await page.evaluate(() => document.getElementById('go-next').click()); // not page.click: the open card may cover it
+  await expect(page.locator('#next-page')).toBeAttached();
+  await page.mouse.move(600, 400); // the pointer goes to the Back button, not left over the state word (hover would reopen the card)
+  await page.evaluate(() => new Promise((resolve) => {
+    document.body.addEventListener('htmx:historyRestore', () => resolve(), { once: true });
+    history.back();
+  }));
+  await expect(page.locator('#job-1')).toBeAttached();
+}
+
+test('Back after leaving with the card open restores it closed, so polling is not paused', async ({ page }) => {
+  await openCard(page);
+  await leaveAndGoBack(page);
+  await page.waitForSelector('#job-1-state[data-hover-card-bound]');
+  await expect(page.locator('#job-1-detail')).toHaveClass(/hidden/);
+  expect(await page.evaluate(() => document.querySelectorAll('[popover]:not(.hidden)').length)).toBe(0);
+  const hitsNow = hits;
+  await expect.poll(() => hits, { timeout: 5000 }).toBeGreaterThan(hitsNow);
+});
+
+test('a card restored by Back opens again on hover and closes on Escape', async ({ page }) => {
+  await openCard(page);
+  await leaveAndGoBack(page);
+  await page.waitForSelector('#job-1-state[data-hover-card-bound]');
+  await page.hover('#job-1-state');
+  await expect(page.locator('#job-1-detail')).toBeVisible();
+  await expect(page.locator('#job-1-detail')).not.toHaveClass(/hidden/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#job-1-detail')).toBeHidden();
+  await expect(page.locator('#job-1-detail')).toHaveClass(/hidden/);
 });

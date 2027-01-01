@@ -415,6 +415,24 @@
     // htmx.onLoad, so rebinding would double-bind (see table-expand.js).
     document.addEventListener('htmx:historyRestore', function (event) {
         if (event.detail && event.detail.cacheMiss) return;
+        // A snapshot taken while a card was open keeps it without `hidden`, though a restored page shows
+        // nothing (no top layer): the poll filter would stay paused and openCard() would refuse it (#493).
+        // The state we tracked belonged to the page that was left, so drop it with its keymap layer.
+        if (openCardEl && window.keymap) {
+            window.keymap.popLayer(layerId(openCardEl));
+        }
+        openTrigger = null;
+        openCardEl = null;
+        document.querySelectorAll('[data-hover-card-trigger]').forEach(function (trigger) {
+            var card = cardFor(trigger);
+            if (card) {
+                card.classList.add('hidden');
+                card.style.removeProperty('inset');
+                card.style.removeProperty('margin');
+                card.style.removeProperty('top');
+                card.style.removeProperty('left');
+            }
+        });
         document.querySelectorAll('[data-hover-card-bound]').forEach(function (el) {
             delete el.dataset.hoverCardBound;
             el.removeAttribute('data-hover-card-opening'); // snapshot taken during the open delay: no timer behind it (#486)
