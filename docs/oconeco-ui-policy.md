@@ -93,7 +93,7 @@ Check: no `p-6`/`py-4` inside data regions; the page title isn't repeated as an 
 You should be able to tell regions, labels, values and controls apart at a glance, without hunting.
 
 - **Regions** have visible 1px borders (contrast ≥ 3:1 against the background) and a tinted header band.
-- **Region borders use the region token (`--line`, ≥ 3:1 on `--page` and `--surface`, so a bare `border` is already right); never lighten borders, labels or fills below the token values to look cleaner.** The only quiet line is the row divider inside a table: `divide-hairline` / `border-hairline` (`--hairline`, ≥ 1.5:1). The header band (`--band`) steps ≥ 1.15:1 from the page and the panel. Checked for every theme by `tests/colour/theme-borders.test.mjs` (oconeco-ui#207).
+- **Region borders use the region token (`--line`, ≥ 3:1 on `--page` and `--surface`, so a bare `border` is already right); never lighten borders, labels or fills below the token values to look cleaner.** The only quiet line is the divider between table rows and between sub-groups inside a box: `divide-hairline` / `border-hairline` (`--hairline`, ≥ 1.5:1; `UI-COL-13`). The header band (`--band`) steps ≥ 1.15:1 from the page and the panel. Checked for every theme by `tests/colour/theme-borders.test.mjs` (oconeco-ui#207).
 - **Labels** are small, uppercase or semibold, and muted.
 - **Values** are regular weight in full-contrast ink.
 - **Content is full ink; muted ink is for secondary metadata only (decided 2026-12-10, oconeco-ui#242).** Table cells (`oconeco/table`, `oconeco/mini-table`), detail values, names, counts and anything that states a status or outcome use `text-ink`. `text-ink-muted` is only for secondary facts a reader can skip: a created date, an id, a "3 items" footnote, a hint under a field, a zero. Never `opacity-*`, a literal grey or muted ink to say "off" or "less important" on content.
@@ -377,6 +377,7 @@ A hierarchy (forums, concepts, a folder of folders) is the same `oconeco/table` 
 - **Keyboard (ARIA treegrid):** ← collapses an open row, else moves to its parent; → expands a closed row, else moves to its first child. j/k skip rows hidden under a collapsed parent.
 - **Sorting and paging are off**, with a note saying so: a sort or page boundary would cut a subtree apart. Search and filters still apply, and a matching descendant keeps its ancestors: the controller passes the whole tree through `TreeRows.keepMatchesWithAncestors`, which keeps matches plus ancestors and opens them.
 - **Polling rows are rejected:** a tree table can't have a row with `pollHref`; `build()` fails fast. A polled row is swapped in with the server's first-render open/closed state, which would undo the viewer's collapse or expand. Poll a non-tree table instead.
+- **Exception: very large ontology trees.** An ontology tree with 1,000 or more nodes (the `/concepts` page) may use Wunderbaum instead of the shared tree table, because the shared table renders every row up front and the client-side collapse does not scale that far. Below 1,000 nodes the shared tree table stays the rule. Approved in the 2026-12-28 addendum to issue #261 (Guardrail E7); issue #471.
 - **Not yet:** lazy subtrees (`childrenHref`); a parent with a non-zero `childCount` but no child rows renders as a parent with nothing under it.
 
 ### Long-running job status (decided 2026-11-28, oconeco-ui#72)
