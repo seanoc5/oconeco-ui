@@ -23,7 +23,7 @@ test('a saved collapse inside a hidden tab applies when the tab is shown', async
   expect(errors).toEqual([]);
 });
 
-test('a row removed while hidden is unobserved and a later show elsewhere raises no error', async ({ page }, testInfo) => {
+test('a row removed while hidden leaves no error when the container is shown later (smoke only: unobserve is not asserted)', async ({ page }, testInfo) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1600, height: 800 });
