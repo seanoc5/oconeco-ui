@@ -30,7 +30,7 @@
      hx-swap="outerHTML"
      aria-live="polite" data-job-state="running">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-6">
-        <span class="font-semibold cursor-help" tabindex="0"
+        <span class="font-semibold cursor-help" tabindex="0" id="jp-0-state"
               data-hover-card-trigger="jp-0-detail" aria-describedby="jp-0-detail">Running</span>
         
         <span class="text-ink-muted">Syncing INBOX</span>
@@ -43,7 +43,7 @@
         
         <span class="ml-auto flex items-center gap-1">
             <!-- ui-lint-ignore: no-raw-button Stop posts to job.stopUrl and re-renders this fragment; oconeco/button has no hx-post slot, and a btn-quiet at 1.5rem keeps the line compact (#483) -->
-            <button type="button"
+            <button type="button" id="jp-0-stop"
                     class="btn-quiet text-xs !min-h-6 !py-0 !px-2"
                     hx-post="/jobs/1/stop" hx-target="#jp-0" hx-swap="outerHTML"
                     aria-label="Stop Syncing INBOX">Stop</button>
@@ -89,7 +89,7 @@
      hx-swap="outerHTML"
      aria-live="polite" data-job-state="running">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-6">
-        <span class="font-semibold cursor-help" tabindex="0"
+        <span class="font-semibold cursor-help" tabindex="0" id="jp-1-state"
               data-hover-card-trigger="jp-1-detail" aria-describedby="jp-1-detail">Running</span>
         
         <span class="text-ink-muted">Syncing INBOX</span>
@@ -102,7 +102,7 @@
         
         <span class="ml-auto flex items-center gap-1">
             <!-- ui-lint-ignore: no-raw-button Stop posts to job.stopUrl and re-renders this fragment; oconeco/button has no hx-post slot, and a btn-quiet at 1.5rem keeps the line compact (#483) -->
-            <button type="button"
+            <button type="button" id="jp-1-stop"
                     class="btn-quiet text-xs !min-h-6 !py-0 !px-2"
                     hx-post="/jobs/1/stop" hx-target="#jp-1" hx-swap="outerHTML"
                     aria-label="Stop Syncing INBOX">Stop</button>
@@ -145,7 +145,7 @@
      hx-swap="outerHTML"
      aria-live="polite" data-job-state="queued">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-6">
-        <span class="font-semibold cursor-help" tabindex="0"
+        <span class="font-semibold cursor-help" tabindex="0" id="jp-2-state"
               data-hover-card-trigger="jp-2-detail" aria-describedby="jp-2-detail">Queued</span>
         <span class="text-ink-muted">Waiting for the other sync on this account</span>
         
@@ -196,7 +196,7 @@
      hx-swap="outerHTML"
      aria-live="polite" data-job-state="running">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-6">
-        <span class="font-semibold cursor-help" tabindex="0"
+        <span class="font-semibold cursor-help" tabindex="0" id="jp-3-state"
               data-hover-card-trigger="jp-3-detail" aria-describedby="jp-3-detail">Running</span>
         
         <span class="text-ink-muted">Syncing INBOX</span>
@@ -209,7 +209,7 @@
         
         <span class="ml-auto flex items-center gap-1">
             <!-- ui-lint-ignore: no-raw-button Stop posts to job.stopUrl and re-renders this fragment; oconeco/button has no hx-post slot, and a btn-quiet at 1.5rem keeps the line compact (#483) -->
-            <button type="button"
+            <button type="button" id="jp-3-stop"
                     class="btn-quiet text-xs !min-h-6 !py-0 !px-2"
                     hx-post="/jobs/1/stop" hx-target="#jp-3" hx-swap="outerHTML"
                     aria-label="Stop Syncing INBOX">Stop</button>
@@ -253,7 +253,7 @@
      class="oc-job-progress oc-job-progress--compact text-sm text-ink space-y-0.5"
      aria-live="polite" data-job-state="failed">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-6">
-        <span class="font-semibold cursor-help text-bad" tabindex="0"
+        <span class="font-semibold cursor-help text-bad" tabindex="0" id="jp-4-state"
               data-hover-card-trigger="jp-4-detail" aria-describedby="jp-4-detail">Failed</span>
         
         <span class="text-ink-muted">Syncing INBOX</span>
@@ -305,7 +305,7 @@
      class="oc-job-progress oc-job-progress--compact text-sm text-ink space-y-0.5"
      aria-live="polite" data-job-state="succeeded" data-job-partial="true">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-6">
-        <span class="font-semibold cursor-help text-warn" tabindex="0"
+        <span class="font-semibold cursor-help text-warn" tabindex="0" id="jp-5-state"
               data-hover-card-trigger="jp-5-detail" aria-describedby="jp-5-detail">Partial</span>
         
         <span class="text-ink-muted">Syncing INBOX</span>
@@ -359,7 +359,7 @@
      class="oc-job-progress oc-job-progress--compact text-sm text-ink space-y-0.5"
      aria-live="polite" data-job-state="succeeded">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-6">
-        <span class="font-semibold cursor-help" tabindex="0"
+        <span class="font-semibold cursor-help" tabindex="0" id="jp-6-state"
               data-hover-card-trigger="jp-6-detail" aria-describedby="jp-6-detail">Succeeded</span>
         
         <span class="text-ink-muted">Syncing INBOX</span>

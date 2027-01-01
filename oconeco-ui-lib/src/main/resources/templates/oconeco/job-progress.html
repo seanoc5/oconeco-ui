@@ -66,8 +66,8 @@
 </div>
 
 <!--
- oconeco/job-progress :: jobProgressCompact (oconeco-ui#483): the same job in about half the
- height, for a row or panel inside another page (a mail-account row). Same `job` model, same id,
+ oconeco/job-progress :: jobProgressCompact (oconeco-ui#483): the same job in a fraction of the
+ height (about a quarter, oconeco-ui-lib.md), for a row or panel inside another page (a mail-account row). Stop and the state word have stable ids so htmx keeps keyboard focus across each poll swap. Same `job` model, same id,
  same polling, aria and stall rules as jobProgress; the poll endpoint returns whichever form the
  page rendered. Additive: jobProgress above is unchanged.
  Line 1 (wraps when narrow): state word (focus or hover opens the detail card), stage or waiting
@@ -85,7 +85,7 @@
      th:hx-swap="${job.terminal ? null : 'outerHTML'}"
      aria-live="polite">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-6">
-        <span class="font-semibold cursor-help" tabindex="0"
+        <span class="font-semibold cursor-help" tabindex="0" th:id="${id + '-state'}"
               th:attr="data-hover-card-trigger=${id + '-detail'}, aria-describedby=${id + '-detail'}"
               th:classappend="${job.state.name() == 'FAILED' ? 'text-bad' : (job.partial ? 'text-warn' : '')}"
               th:text="${job.compactLabel}">Running</span>
@@ -101,7 +101,7 @@
            class="text-accent hover:underline" th:text="${job.resultsLabel}">View results</a>
         <span th:if="${(!job.terminal and job.stopUrl != null) or job.detailsHref != null}" class="ml-auto flex items-center gap-1">
             <!-- ui-lint-ignore: no-raw-button Stop posts to job.stopUrl and re-renders this fragment; oconeco/button has no hx-post slot, and a btn-quiet at 1.5rem keeps the line compact (#483) -->
-            <button th:if="${!job.terminal and job.stopUrl != null}" type="button"
+            <button th:if="${!job.terminal and job.stopUrl != null}" type="button" th:id="${id + '-stop'}"
                     class="btn-quiet text-xs !min-h-6 !py-0 !px-2"
                     th:hx-post="${job.stopUrl}" th:hx-target="${'#' + id}" hx-swap="outerHTML"
                     th:aria-label="${'Stop ' + (job.stage != null ? job.stage : 'job')}">Stop</button>
