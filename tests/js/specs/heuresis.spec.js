@@ -425,6 +425,22 @@ test('Content: Try again shows "Searching…" in place of the error, sends one r
   expect(lookups() - before).toBe(1);
 });
 
+// #345 follow-up: showModal() makes everything outside the dialog inert, and an inert live region is not spoken.
+// The fixture keeps mode-live beside the input (outside the overlay), the way an app may; corpusminder puts it inside.
+test('Every live region the script writes to is inside the open dialog, and a failed lookup is written there (#345, #432)', async ({ page }, testInfo) => {
+  await open(page, testInfo, { features: 'search ask jump heuresis', searchGroups: [], entities: [QUESTION], entityFail: { status: 504, body: '' } });
+  await page.keyboard.press('Control+K');
+  await expect(page.locator('#heuresis-dialog')).toHaveJSProperty('open', true);
+  for (const id of ['command-palette-failure-live', 'command-palette-mode-live', 'command-palette-status', 'command-palette-empty']) {
+    await expect(page.locator(`#heuresis-dialog #${id}`), `${id} must sit inside the open dialog`).toHaveCount(1);
+  }
+  await tab(page, 'content').click();
+  await page.locator('#heuresis-input').fill('settings');
+  await expect(page.locator('#heuresis-dialog #command-palette-failure-live')).toContainText('Couldn’t search');
+  await expect(page.locator('#heuresis-dialog #command-palette-records-failed')).toContainText('Couldn’t search');
+  await expect(page.locator('#heuresis-dialog #command-palette-mode-live')).toHaveText(/mode$/); // the mode announcement is spoken from inside too
+});
+
 // Issue #443 (leftover of #447): a re-render with the same failure must not touch the live region, or a screen reader says it twice.
 test('Content: a re-render with an unchanged failure leaves the live region alone (#443)', async ({ page }, testInfo) => {
   await open(page, testInfo, { features: 'search ask jump heuresis', entities: [QUESTION], entityFail: { status: 504, body: '' } });

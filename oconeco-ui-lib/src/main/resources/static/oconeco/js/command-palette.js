@@ -1371,7 +1371,8 @@
         });
         el.appendChild(applyBtn);
 
-        document.body.appendChild(el);
+        // Inside the modal dialog when Heuresis is on: everything outside an open modal is inert (oconeco-ui#345).
+        (heuresisOn && heuresisDialog ? heuresisDialog : document.body).appendChild(el);
         return { el: el, list: list, applyBtn: applyBtn, syncApply: syncApply };
     }
 
@@ -5330,6 +5331,21 @@
         overlay.className = 'heuresis-results';
         resultsList.classList.remove('max-h-80');
         heuresisDialog.appendChild(overlay);
+
+        // showModal() makes everything outside the dialog inert, and an inert live region is not spoken. So every
+        // region the script writes to while the dialog is open must live inside it, wherever the app's markup put it
+        // (corpusminder has mode-live inside the overlay; other apps may keep it beside the input).
+        // The failure region is the one this script creates itself, and it sits before the results (oconeco-ui#432, #345).
+        [modeLive, failureLive].forEach(function (region) {
+            if (region && !heuresisDialog.contains(region)) {
+                heuresisDialog.insertBefore(region, overlay);
+            }
+        });
+        [statusEl, emptyState].forEach(function (region) { // normally inside the overlay already
+            if (region && !heuresisDialog.contains(region)) {
+                overlay.appendChild(region);
+            }
+        });
 
         heuresisFoot = document.createElement('div');
         heuresisFoot.className = 'heuresis-foot';
