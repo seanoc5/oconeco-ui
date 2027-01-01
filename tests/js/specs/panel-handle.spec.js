@@ -305,3 +305,81 @@ test('ArrowDown on the handle of a trimmed primary table does nothing; ArrowUp s
   await expect.poll(async () => (await saves(page)).length).toBe(1);
   expect((await saves(page))[0].heightPx).toBeLessThan(drawn);
 });
+
+// Dragging the table's own bar while the saved height is trimmed (oconeco-ui#339): a downward move has
+// nowhere to go and must not turn the trimmed drawn height into a saved one.
+const trimmedPrimary = async (page, testInfo) => {
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => { document.getElementById('primary-body').style.height = '900px'; });
+  });
+  await open(page, testInfo, { width: 1280, height: 700 });
+  const drawn = await bodyH(page, 'primary');
+  expect(drawn).toBeLessThan(900);
+  const box = await handle(page, 'primary').boundingBox();
+  return { drawn, x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+const primaryState = (page) => page.evaluate(() => {
+  const b = document.getElementById('primary-body');
+  return { height: b.style.height, clamped: b.dataset.fitClamped, saved: b.dataset.fitSaved, user: b.dataset.fitUser };
+});
+
+test('dragging the bar of a trimmed table down does nothing and saves nothing', async ({ page }, testInfo) => {
+  const t = await trimmedPrimary(page, testInfo);
+  await page.mouse.move(t.x, t.y);
+  await page.mouse.down();
+  await page.mouse.move(t.x, t.y + 60, { steps: 5 });
+  expect(await bodyH(page, 'primary')).toBe(t.drawn);
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  expect(await saves(page)).toEqual([]);
+  expect(await bodyH(page, 'primary')).toBe(t.drawn);
+  expect(await primaryState(page)).toEqual({ height: '900px', clamped: '1', saved: '900px', user: '1' });
+});
+
+test('dragging a trimmed bar up and back to the start restores the saved height and saves nothing', async ({ page }, testInfo) => {
+  const t = await trimmedPrimary(page, testInfo);
+  await page.mouse.move(t.x, t.y);
+  await page.mouse.down();
+  await page.mouse.move(t.x, t.y - 80, { steps: 5 });
+  expect(await bodyH(page, 'primary')).toBeLessThan(t.drawn);
+  await page.mouse.move(t.x, t.y + 20, { steps: 8 });
+  expect(await bodyH(page, 'primary')).toBe(t.drawn);
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  expect(await saves(page)).toEqual([]);
+  expect(await primaryState(page)).toEqual({ height: '900px', clamped: '1', saved: '900px', user: '1' });
+});
+
+test('cancelling a drag of a trimmed bar gives back the saved height and trim; a later round trip sends the untrimmed number', async ({ page }, testInfo) => {
+  const t = await trimmedPrimary(page, testInfo);
+  await page.mouse.move(t.x, t.y);
+  await page.mouse.down();
+  await page.mouse.move(t.x, t.y - 80, { steps: 5 });
+  expect(await bodyH(page, 'primary')).toBeLessThan(t.drawn);
+  await page.evaluate(() => document.querySelector('#primary > [data-panel-handle]')
+    .dispatchEvent(new PointerEvent('pointercancel', { bubbles: true })));
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  expect(await saves(page)).toEqual([]);
+  expect(await bodyH(page, 'primary')).toBe(t.drawn);
+  expect(await primaryState(page)).toEqual({ height: '900px', clamped: '1', saved: '900px', user: '1' });
+  const h = handle(page, 'primary');
+  await h.click();                                            // to the fitted height
+  await expect.poll(() => saves(page)).toEqual([{ panelId: 'primary', clearHeight: true }]);
+  await h.click();                                            // and back: the untrimmed number
+  await expect.poll(async () => (await saves(page)).length).toBe(2);
+  expect((await saves(page))[1]).toEqual({ panelId: 'primary', heightPx: 900 });
+});
+
+test('a real upward drag of a trimmed bar saves the height the viewer chose', async ({ page }, testInfo) => {
+  const t = await trimmedPrimary(page, testInfo);
+  await page.mouse.move(t.x, t.y);
+  await page.mouse.down();
+  await page.mouse.move(t.x, t.y - 80, { steps: 5 });
+  await page.mouse.up();
+  const after = await bodyH(page, 'primary');
+  expect(after).toBeLessThan(t.drawn);
+  await expect.poll(async () => (await saves(page)).length).toBe(1);
+  expect(await saves(page)).toEqual([{ panelId: 'primary', heightPx: after }]);
+  expect((await primaryState(page)).clamped).toBeUndefined();
+});

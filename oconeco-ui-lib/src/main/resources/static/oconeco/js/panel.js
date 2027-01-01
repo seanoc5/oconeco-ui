@@ -384,6 +384,26 @@
         save({ panelId: panelId(section), heightPx: Math.round(px) });
     }
 
+    // What a saved height looks like on the body: the inline height, its trim and the marks that go with it.
+    function snapshotSaved(body) {
+        return {
+            height: body.style.height, maxHeight: body.style.maxHeight,
+            saved: body.dataset.fitSaved, clamped: body.dataset.fitClamped, user: body.dataset.fitUser
+        };
+    }
+
+    // Puts a snapshotSaved() back exactly, trim and marks included, and saves nothing. The handle drag and the
+    // corner grip both use it to give a trimmed saved height back when they did not end up changing it.
+    function restoreSaved(section, body, snap) {
+        body.style.height = snap.height;
+        body.style.maxHeight = snap.maxHeight;
+        ['fitSaved', 'fitClamped', 'fitUser'].forEach(function (key, i) {
+            var v = [snap.saved, snap.clamped, snap.user][i];
+            if (v === undefined) delete body.dataset[key]; else body.dataset[key] = v;
+        });
+        if (section) syncHandle(section, body);
+    }
+
     function bindHandle(section, body, h) {
         var clickTimer = null;
         h.addEventListener('keydown', function (event) {
@@ -407,6 +427,10 @@
             event.preventDefault();
             h.focus({ preventScroll: true });
             var startY = event.clientY, startH = body.offsetHeight, moved = false, dragMax = maxHeightFor(section, body);
+            // A trimmed saved height is already as tall as the window allows. Until the pointer goes above the
+            // start, nothing is changed or saved; coming back to it gives the saved height and its trim back.
+            var snap = body.dataset.fitClamped ? snapshotSaved(body) : null;
+            var dirty = false;
             if (h.setPointerCapture && event.pointerId !== undefined) {
                 try { h.setPointerCapture(event.pointerId); } catch (e) { /* synthetic pointer */ }
             }
@@ -414,7 +438,12 @@
                 var dy = e.clientY - startY;
                 if (!moved && Math.abs(dy) < 4) return;
                 moved = true;
+                if (snap && dy >= 0) {
+                    if (dirty) { restoreSaved(section, body, snap); dirty = false; }
+                    return;
+                }
                 setUserHeight(section, body, startH + dy, false, dragMax);
+                dirty = true;
             }
             function end() {
                 h.removeEventListener('pointermove', onMove);
@@ -423,7 +452,11 @@
             }
             function onUp() {
                 end();
-                if (moved) { save({ panelId: panelId(section), heightPx: Math.round(body.offsetHeight) }); return; }
+                if (moved) {
+                    if (snap && !dirty) return;   // never left the trimmed saved height: nothing to save
+                    save({ panelId: panelId(section), heightPx: Math.round(body.offsetHeight) });
+                    return;
+                }
                 // A second click inside the gap is a double-click: reset. A lone click waits out the gap, then toggles.
                 if (clickTimer) {
                     window.clearTimeout(clickTimer);
@@ -435,7 +468,9 @@
             }
             function onCancel() {
                 end();
-                if (moved) { if (startH) setUserHeight(section, body, startH, false); }
+                if (!moved) return;
+                if (snap) restoreSaved(section, body, snap);
+                else if (startH) setUserHeight(section, body, startH, false);
             }
             h.addEventListener('pointermove', onMove);
             h.addEventListener('pointerup', onUp);
@@ -517,6 +552,8 @@
             var before = body.offsetHeight;
             var natural = naturalHeight(body);
             var priorMax = body.style.maxHeight;
+            // Taken before the drag's own max-height goes on: what a trimmed saved height is put back to.
+            var snap = body.dataset.fitClamped ? snapshotSaved(body) : null;
             // The browser's own handle honours max-height, so growth stops where the content does.
             if (natural > 0) body.style.maxHeight = natural + 'px';
             // A fitted body has no inline height (it is auto, held by the cap). Raising the cap alone
@@ -543,8 +580,7 @@
                 release();
                 if (clamped && Math.abs(body.offsetHeight - before) <= 2) {
                     // Pressed and released the grip without moving: put back the saved height and its trim, save nothing.
-                    body.style.height = priorHeight;
-                    body.style.maxHeight = priorMax;
+                    restoreSaved(section, body, snap);
                     return;
                 }
                 // A dragged height beats the automatic fit (oconeco-ui#194): measure it while the drag's
@@ -571,9 +607,10 @@
             // drag's transient max-height and pinned height and save nothing (oconeco-ui#335).
             function onCancel() {
                 release();
-                body.style.maxHeight = priorMax;
                 // The browser's own resize already wrote the dragged height; give back the start value
                 // whether or not the fit had pinned it (empty or an explicit one).
+                if (snap) { restoreSaved(section, body, snap); return; }
+                body.style.maxHeight = priorMax;
                 body.style.height = priorHeight;
             }
             document.addEventListener('pointerup', onUp);
