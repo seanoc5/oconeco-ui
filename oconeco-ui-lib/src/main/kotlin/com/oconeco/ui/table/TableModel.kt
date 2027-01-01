@@ -181,6 +181,8 @@ data class Cell(
     val fragment: String? = null,
     /** Optional pre-rendered, trusted formatted HTML for a fragment cell's `oconeco/hover-card` popover (issue #305). */
     val hoverHtml: String? = null,
+    /** Plain visible word for a [Cell.status] cell, passed to the fragment as a value (`${'$'}{cell.word}`), never spliced into the expression (issue #451). */
+    val word: String? = null,
 ) {
     companion object {
         fun text(value: String?) = if (value.isNullOrEmpty()) empty() else Cell(CellKind.TEXT, text = value)
@@ -310,16 +312,25 @@ data class Cell(
          * hovering and meaning never rests on colour alone. Use this for Status columns only;
          * Visibility, Owner, Pipeline stage, Notes presence and Content type stay compact glyphs
          * ([glyph], [visibility], [owner], [contentType]). [key] is the sort/filter value
-         * (`data-status`); [icon] overrides the [tone]'s default icon. Same sanitising as [glyph].
+         * (`data-status`, restricted to letters, digits, space, `_`, `-`); [icon] overrides the [tone]'s default icon.
+         * The visible [word] keeps ordinary punctuation (`N/A`, `Failed (3)`): it travels as a value and is
+         * HTML-escaped on output, not built into the fragment expression (issue #451). Control characters are
+         * dropped and it is cut at 40 characters.
          * A blank [word] and [key] gives an empty cell (UI-TBL-10).
          */
         @JvmOverloads
         fun status(key: String?, word: String?, tone: StatusTone = StatusTone.NEUTRAL, icon: String? = null): Cell {
             val k = literalSafe(key)
-            val w = literalSafe(word).ifEmpty { k }
+            // The word is passed as a value (th:text escapes it), not spliced into the fragment
+            // expression, so punctuation such as "N/A" or "Failed (3)" survives safely (issue #451).
+            val w = word.orEmpty().filterNot { it.isISOControl() }.trim().take(40).ifEmpty { k }
             if (w.isEmpty()) return empty()
             val ic = (icon ?: tone.icon).lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it == '-' }.take(40)
-            return fragment("oconeco/glyph :: status('${k.ifEmpty { w }}', '$w', '${tone.colorToken}', '$ic')")
+            return Cell(
+                kind = CellKind.FRAGMENT,
+                fragment = "oconeco/glyph :: status('${k.ifEmpty { literalSafe(w).ifEmpty { "status" } }}', ${'$'}{cell.word}, '${tone.colorToken}', '$ic')",
+                word = w,
+            )
         }
 
         /**

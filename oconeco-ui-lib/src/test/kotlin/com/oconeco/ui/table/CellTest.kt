@@ -132,12 +132,38 @@ class CellTest {
     fun `status cell is a fragment with word, tone token and default icon (issue 337)`() {
         val c = Cell.status("FAILED", "Failed", StatusTone.BAD)
         assertEquals(CellKind.FRAGMENT, c.kind)
-        assertEquals("oconeco/glyph :: status('FAILED', 'Failed', 'bad', 'alert')", c.fragment)
-        assertEquals("oconeco/glyph :: status('x', 'Running', 'accent-text', 'dot')", Cell.status("x", "Running", StatusTone.ACTIVE).fragment)
-        assertEquals("oconeco/glyph :: status('p', 'Pending', 'warn', 'skip')", Cell.status("p", "Pending", StatusTone.WARN, "skip").fragment)
+        assertEquals("oconeco/glyph :: status('FAILED', ${'$'}{cell.word}, 'bad', 'alert')", c.fragment)
+        assertEquals("Failed", c.word)
+        assertEquals("oconeco/glyph :: status('x', ${'$'}{cell.word}, 'accent-text', 'dot')", Cell.status("x", "Running", StatusTone.ACTIVE).fragment)
+        assertEquals("oconeco/glyph :: status('p', ${'$'}{cell.word}, 'warn', 'skip')", Cell.status("p", "Pending", StatusTone.WARN, "skip").fragment)
         assertEquals(CellKind.EMPTY, Cell.status(null, null).kind)
         assertEquals(CellKind.EMPTY, Cell.status("", " ").kind)
-        assertTrue("'x" !in Cell.status("k", "a') + evil('", StatusTone.OK).fragment!!.substringAfter("'k', '").substringBefore("', 'ok'"))
+        val evil = Cell.status("k", "a') + evil('", StatusTone.OK)
+        assertFalse("evil" in evil.fragment!!, evil.fragment)
+    }
+
+    private fun renderStatus(cell: Cell): String {
+        val resolver = ClassLoaderTemplateResolver().apply {
+            prefix = "templates/"; suffix = ".html"; templateMode = TemplateMode.HTML
+        }
+        val engine = TemplateEngine().apply { setTemplateResolver(resolver) }
+        val ctx = Context().apply { setVariable("cell", cell) }
+        return engine.process("test/glyph-callers", setOf("cellOne"), ctx)
+    }
+
+    @Test
+    fun `status word keeps ordinary punctuation in rendered html (issue 451)`() {
+        assertTrue(renderStatus(Cell.status("NA", "N/A", StatusTone.NEUTRAL)).contains(">N/A<"))
+        assertTrue(renderStatus(Cell.status("F", "Failed (3)", StatusTone.BAD)).contains(">Failed (3)<"))
+    }
+
+    @Test
+    fun `status word with quote and angle bracket stays harmless (issue 451)`() {
+        val html = renderStatus(Cell.status("x", "a'\"<b>#{x}${'$'}{1+1}", StatusTone.WARN))
+        assertFalse(html.contains("<b>"), html)
+        assertTrue(html.contains("&lt;b&gt;"), html)
+        assertFalse(html.contains(">a'\"<"), html)
+        assertTrue(html.contains("${'$'}{1+1}"), html)
     }
 
     @Test
