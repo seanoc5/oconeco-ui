@@ -15,7 +15,8 @@
   --surface: #FFFFFF;       /* tier 2: the bordered card */
   --band: #CAD6E1;          /* tier 3: full-bleed card header */
   --surface-2: #F4F7FB;     /* tier 3: table header row */
-  --control-bg: #EEF2F6;    /* tier 4: filled secondary controls */
+  --control-bg: #EEF2F6;    /* tier 4: filled secondary controls (pending #295 in the lib) */
+  --row-hover: #F0F5F9;
   --line: #708298;          /* outer edge: >= 3:1 */
   --hairline: #AEB8C4;      /* inner row and sub-group edge: >= 1.5:1 */
   --ink: #1B1E22; --ink-muted: #52585F; --accent: #0057A3;
@@ -36,7 +37,7 @@ th { text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-muted
   background: var(--surface-2); padding: 6px 12px; border-bottom: 1px solid var(--line); }
 td { padding: 6px 12px; height: 28px; border-top: 1px solid var(--hairline); }  /* hairline rows */
 tbody tr:first-child td { border-top: 0; }
-tbody tr:hover { background: #F0F5F9; }
+tbody tr:hover { background: var(--row-hover); }
 td.num { text-align: right; font-variant-numeric: tabular-nums; }
 /* Status: one coloured glyph plus one short word. At most two coloured signals per row. */
 .st { font-weight: 600; } .st::before { margin-right: 4px; }
