@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="row" data-oc-split="lens-md" data-oc-md data-oc-split-default="55"
+     th:with="mdPs=${panelStates != null ? panelStates.get('lens-md') : null}"
+     th:attr="data-oc-md-placement=${mdPs != null and mdPs.placement == 'below' ? 'below' : 'next-to'}"
+     th:style="|--oc-split-start: ${mdPs != null and mdPs.widthPct != null ? mdPs.widthPct : 55}%|">
+    <div id="lens-md-start" data-oc-split-start>list</div>
+    <th:block th:replace="~{oconeco/split :: handleRange('lens-md', 55, 25, 75)}"></th:block>
+    <div data-oc-md-details><th:block th:replace="~{oconeco/master-detail :: toggle('lens-md')}"></th:block></div>
+</div>
+</body>
+</html>

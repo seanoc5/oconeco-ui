@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+ oconeco/master-detail (oconeco-ui#273, UI policy section 8 "Focus mode"): a list card and a details
+ card that sit side by side in focus mode on wide screens, or stacked, at the viewer's choice. First
+ consumer: a table with detailsPanel(...) (expandMode "panel") next to its details card.
+
+ LOAD (after split.js and frame.js; the page already has the oconeco-panel-prefs-url meta):
+   <link rel="stylesheet" href="/oconeco/css/master-detail.css">
+   <script src="/oconeco/js/master-detail.js" defer></script>
+
+ The app writes the row; it is an oconeco/split row whose "rail" is the details card. Copy this shape
+ (id 'lens-md', default list width 55%):
+
+   <div data-oc-split="lens-md" data-oc-md data-oc-split-default="55" data-oc-split-min="25" data-oc-split-max="75"
+        th:with="mdPs=${panelStates != null ? panelStates.get('lens-md') : null}"
+        th:attr="data-oc-md-placement=${mdPs != null and mdPs.placement == 'below' ? 'below' : 'next-to'}"
+        th:style="|--oc-split-start: ${mdPs != null and mdPs.widthPct != null ? mdPs.widthPct : 55}%|">
+       <div id="lens-md-start" data-oc-split-start>  ...the list card (table with detailsPanel('#details'))... </div>
+       <th:block th:replace="~{oconeco/split :: handleRange('lens-md', 55, 25, 75)}"></th:block>
+       <div data-oc-md-details>
+           ...the details card: its panel band holds <th:block th:replace="~{oconeco/master-detail :: toggle('lens-md')}"></th:block>
+           and the element the table loads into (id="details")...
+       </div>
+   </div>
+
+ Do not put data-frame="details" on the details card: that marks the page's right rail, which focus
+ mode hides. Pair the row with data-frame-focus-on="select" on the list (frame.js) if a row click
+ should enter focus mode for users who turned Auto focus on.
+
+ Behaviour (master-detail.css / .js):
+   - Side by side needs focus mode AND xl (80rem) and up: the menu and right rail are hidden, the list and
+     details share the row, and split.js's handle (drag, arrows, double-click resets) sets the width.
+   - Everywhere else (normal view, or below xl) the details card stacks under the list, the handle and
+     the toggle are hidden, and the page cannot overflow sideways.
+   - The toggle (or Alt+Shift+Backslash in focus mode at xl+) moves the details card between `next-to` and
+     `below` with no DOM change, so HTMX-loaded details stay. The choice is saved as PanelState.placement
+     under the row's id (the same id as the width), so it survives reloads; never localStorage (G2).
+-->
+<!-- toggle(id): the placement button for the details card's band. aria-pressed is true while the details
+     are below the list. Shown only in focus mode at xl and up. -->
+<button th:fragment="toggle(id)" type="button"
+        th:with="ps=${panelStates != null ? panelStates.get(id) : null},
+                 below=${ps != null and ps.placement == 'below'}"
+        th:attr="data-oc-md-toggle=${id},aria-pressed=${below ? 'true' : 'false'}"
+        data-frame-tip="Put the details below the list, or next to it (Alt+Shift+\)"
+        class="items-center gap-1.5 px-2 py-1 text-sm rounded-md hover:bg-band focus-visible:outline-2 focus-visible:outline-accent">
+    <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M3 10h14"/></svg>
+    <span>Details below</span>
+</button>
+</body>
+</html>
