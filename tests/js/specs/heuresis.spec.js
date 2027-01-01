@@ -95,6 +95,9 @@ async function open(page, testInfo, opts = {}) {
   if (opts.recentUrl) {
     q += '&recentUrl=' + encodeURIComponent(opts.recentUrl);
   }
+  if (opts.sidebarBtn) {
+    q += '&sidebarBtn=1';
+  }
   if (opts.launcherTab) {
     q += '&launcherTab=' + encodeURIComponent(opts.launcherTab);
   }
@@ -174,6 +177,27 @@ test('All only lists: a question-shaped query does not switch to Ask (Q5)', asyn
   await page.waitForTimeout(300);
   await expect(tab(page, 'all')).toHaveAttribute('aria-selected', 'true');
   expect(calls.filter((c) => c.includes('/api/agent'))).toEqual([]);
+});
+
+test('the sidebar Command button opens the Places tab; Ctrl+K still reopens the last tab and / opens All (#345)', async ({ page }, testInfo) => {
+  await open(page, testInfo, { sidebarBtn: true, features: 'search ask jump heuresis' });
+  await page.locator('#sidebar-command').click();
+  await expect(dialog(page)).toHaveAttribute('open', '');
+  await expect(tab(page, 'places')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#heuresis-input')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.locator('#after').focus();
+  await page.keyboard.press('Control+K');
+  await expect(tab(page, 'places')).toHaveAttribute('aria-selected', 'true'); // the last tab, not a frozen Command
+  await tab(page, 'content').click();
+  await page.keyboard.press('Escape');
+  await page.locator('#after').focus();
+  await page.keyboard.press('Control+K');
+  await expect(tab(page, 'content')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
+  await page.locator('#after').focus();
+  await page.keyboard.press('/');
+  await expect(tab(page, 'all')).toHaveAttribute('aria-selected', 'true');
 });
 
 test('Esc closes it and returns focus; Ctrl+K then reopens the last tab used (Q3), saved through the prefs endpoint', async ({ page }, testInfo) => {
