@@ -39,7 +39,7 @@
      under the row's id (the same id as the width), so it survives reloads; never localStorage (G2).
 -->
 <!-- toggle(id): the placement button for the details card's band. aria-pressed is true while the details
-     are below the list. Shown only in focus mode at xl and up. -->
+     are below the list, and the label names the action the next click takes. Shown only in focus mode at xl and up. -->
 <button th:fragment="toggle(id)" type="button"
         th:with="ps=${panelStates != null ? panelStates.get(id) : null},
                  below=${ps != null and ps.placement == 'below'}"
@@ -47,7 +47,7 @@
         data-frame-tip="Put the details below the list, or next to it (Alt+Shift+\)"
         class="items-center gap-1.5 px-2 py-1 text-sm rounded-md hover:bg-band focus-visible:outline-2 focus-visible:outline-accent">
     <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M3 10h14"/></svg>
-    <span>Details below</span>
+    <span data-oc-md-label th:text="${below ? 'Details next to list' : 'Details below list'}">Details below list</span>
 </button>
 </body>
 </html>

@@ -80,6 +80,7 @@ test('the toggle stacks the details under the list without reloading them, and s
   await page.click('#toggle');
   await expect(page.locator('#md')).toHaveAttribute('data-oc-md-placement', 'below');
   await expect(page.locator('#toggle')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#toggle')).toHaveText('Details next to list');
   await expect(page.locator('#handle')).toBeHidden();
   const list = await box(page, '#list');
   const det = await box(page, '#details-card');

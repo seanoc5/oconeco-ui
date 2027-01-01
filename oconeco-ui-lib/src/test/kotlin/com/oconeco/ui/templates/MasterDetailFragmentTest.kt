@@ -31,6 +31,7 @@ class MasterDetailFragmentTest {
         assertContains(html, """style="--oc-split-start: 55%"""")
         assertContains(html, """data-oc-md-toggle="lens-md"""")
         assertContains(html, """aria-pressed="false"""")
+        assertContains(html, ">Details below list<")
         assertContains(html, """aria-valuemin="25"""")
         assertFalse(html.contains("th:"), html)
     }
@@ -40,6 +41,7 @@ class MasterDetailFragmentTest {
         val html = render(mapOf("lens-md" to PanelState(placement = "below", widthPct = 40)))
         assertContains(html, """data-oc-md-placement="below"""")
         assertContains(html, """aria-pressed="true"""")
+        assertContains(html, ">Details next to list<")
         assertContains(html, """style="--oc-split-start: 40%"""")
         assertContains(html, """aria-valuenow="40"""")
     }
