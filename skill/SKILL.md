@@ -347,6 +347,7 @@ fragment. Don't hand-write the markup or the percent/rate/ETA arithmetic.
 - **Stall warning** when the count hasn't moved for 2 min (`stallAfter`). Keep `lastProgressAt`
   on the job record (when `done` last changed), not on the poll.
 - **Unknown total:** pass `total = null`; you get the count but no percent or ETA.
+- **Inside another page's row or panel:** render `oconeco/job-progress :: jobProgressCompact(id, job)` (one line + thin bar, about a quarter of the height); optional `stopUrl`, `detailsHref`, `waitingText`, `startedBy` on the `JobProgress`.
 - **Finished:** duration, outcome counts, error summary if failed (`errorSummary`), a link to the
   results (`resultsHref`). The terminal render has no `hx-trigger`, so polling stops by itself.
 - **Poll every 5 s** (`pollSeconds`); don't write your own `hx-trigger`.

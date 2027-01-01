@@ -421,6 +421,27 @@ Immediate modal working feedback for remote calls (GitHub, LLM/AI, IMAP, Keycloa
 - **Programmatic `fetch()` API:** `OconecoBusyDialog.open(message, { detail, slowMs })` and `OconecoBusyDialog.track(promise, message, options)`.
 - **Test:** `tests/js/specs/busy-dialog.spec.js` (fixture `tests/js/fixtures/busy-dialog.html`).
 
+## Compact job progress (oconeco-ui#483, policy §5 "Long-running job status")
+
+`oconeco/job-progress :: jobProgressCompact(id, job)` is the same polled job in about a quarter of the full card's height (50 px against 210 px for corpusminder's card at 1280 px, 68 px when a stall, failure or partial line is added; gallery: `tests/screens/fixtures/job-progress-gallery.html`, screenshot `docs/screenshots/job-progress-compact-gallery.png`). Use it inside another page's row or panel. The full `jobProgress(id, job)` is unchanged. The same `JobProgress` feeds both and the poll endpoint returns whichever form the page rendered (id and target are the same).
+
+```html
+<th:block th:replace="~{oconeco/job-progress :: jobProgressCompact('sync-' + ${acct.id}, ${acct.syncJob})}" />
+```
+
+Line 1 (wraps when narrow): state word, stage or waiting text, `n of N (pct%)`, rate, time left (`took ...` once finished), results link when finished, and Stop and Details at the right. Line 2: a thin bar, only when a total is known (no total: count and rate, no bar). Extra lines appear only for a stall, a failure (error summary, one truncated line) or a partial result (succeeded / failed / skipped). Hover the state word, or press `i` while it has keyboard focus, for the detail card: started, started by, updated, elapsed, breakdown, full error, last checked (focus alone does not open it; `hover-card.js`). While that card is open, or the pointer is on the state word, no new poll starts, because the swap would close the card (or land just before it opens and close it). A poll already in flight when the card opens can still swap and close it; the card then reopens on the next hover. Polling carries on when the card closes, so a job that finished meanwhile shows its final state on the next tick (up to `pollSeconds` later). The full form is unchanged.
+
+New optional `JobProgress` inputs (all default to null, the full form ignores them):
+
+| Input | Meaning |
+|---|---|
+| `waitingText` | Caller text for a queued job, e.g. "Waiting for the other sync on this account"; replaces stage and counts. |
+| `startedBy` | Who started it (detail card). |
+| `stopUrl` | POST endpoint for Stop; the button shows only while the job is not finished, and the response is this fragment again. No URL, no button. The button is a plain htmx `hx-post`: the library adds no CSRF token to it, so the app layout must send one on every htmx request (for example `hx-headers` on `<body>` or an `htmx:configRequest` listener that reads the `_csrf` and `_csrf_header` meta tags the library's own scripts already use), or Stop gets a 403. Not verified against each app's layout from this repo. |
+| `detailsHref` | Link for Details. No link, no button. |
+
+Derived: `partial` (finished, succeeded, with at least one failure; the word reads "Partial"), `waiting`. Polling, `aria-live="polite"`, no `role="alert"` on the stall line, and "finished jobs drop `hx-trigger`" are exactly the full form's rules.
+
 ## Working indicator (oconeco-ui#204, policy §5 "Waiting on an agent or an LLM")
 
 One animated line for anything that waits on an agent or an LLM: Ask first, Discover RAG/Chat and agent sessions next. It replaces the small muted status line that used to sit at the bottom of the Ask panel.
@@ -1065,7 +1086,7 @@ Replaces a column of per-row "Activate" buttons. One search box in its own panel
 ### Gaps (not built; each is a follow-up, see the PR)
 
 - **A. Pick mode for `table-search`.** A candidate that POSTs (`data-post` + `data-pick-target`, Enter and click both pick, box clears) so the picker is one fragment (`oconeco/add-picker :: picker(...)`) instead of the interim list above.
-- **B. Compact job row.** `jobProgress` is a 4-5 line block; three concurrent runs are tall. A `jobProgress :: row` variant (one line: stage, bar, `n of N`, elapsed, stall mark) for panels.
+- **B. Compact job row.** Built: `jobProgressCompact` (oconeco-ui#483), see "Compact job progress" above.
 
 - **ui-kit:** the lib has no ui-kit page (each app hosts `/admin/ui-kit`). Add an "Attached items" section there: the table panel with one on row, one off row and one stalled-run row, the picker with three candidates, the Runs panel with one running and two finished runs. Corpusminder's `/admin/corpus-lenses/{corpusId}` is the first live copy.
 

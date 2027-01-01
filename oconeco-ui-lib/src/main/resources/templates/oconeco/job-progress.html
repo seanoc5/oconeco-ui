@@ -64,5 +64,89 @@
         <a th:href="${job.resultsHref}" class="text-accent hover:underline" th:text="${job.resultsLabel}">View results</a>
     </p>
 </div>
+
+<!--
+ oconeco/job-progress :: jobProgressCompact (oconeco-ui#483): the same job in a fraction of the
+ height (about a quarter, oconeco-ui-lib.md), for a row or panel inside another page (a mail-account row). Stop and the state word have stable ids so htmx keeps keyboard focus across each poll swap. Same `job` model, same id,
+ same polling, aria and stall rules as jobProgress; the poll endpoint returns whichever form the
+ page rendered. Additive: jobProgress above is unchanged.
+ Line 1 (wraps when narrow): state word (hover opens the detail card, or the `i` key while the
+ state word has keyboard focus; focus alone does not open it, see hover-card.js), stage or waiting
+ text, "n of N (pct%)", rate, time left (or "took" when finished); Stop (running, needs job.stopUrl)
+ and Details (needs job.detailsHref) sit at the right. Line 2: thin bar, only when a total is known.
+ Extra lines only for a stall, a failure or a partial result. Started, updated, started-by, the
+ breakdown and the full error are in the detail card, never dropped.
+ No new poll starts while this job's own detail card is open or the pointer is on its state word
+ (the poll's hx-trigger filter, see JobProgress.compactPollTrigger): a swap would close the card
+ (hover-card.js closes an open card when htmx removes it), and a request sent during the 400 ms
+ hover delay would answer after the card opened. A poll already in flight when the card opens can
+ still swap and close it. Polling carries on by itself when the card closes, so a job that finished
+ meanwhile shows its final state on the next tick. The full form's polling is unchanged.
+-->
+<div th:fragment="jobProgressCompact(id, job)" th:id="${id}"
+     class="oc-job-progress oc-job-progress--compact text-sm text-ink space-y-0.5"
+     th:attr="data-job-state=${#strings.toLowerCase(job.state.name())}, data-job-partial=${job.partial ? 'true' : null}"
+     th:hx-get="${job.terminal ? null : job.pollUrl}"
+     th:hx-trigger="${job.terminal ? null : job.compactPollTrigger}"
+     th:hx-target="${job.terminal ? null : '#' + id}"
+     th:hx-swap="${job.terminal ? null : 'outerHTML'}"
+     aria-live="polite">
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-6">
+        <span class="font-semibold cursor-help" tabindex="0" th:id="${id + '-state'}"
+              th:attr="data-hover-card-trigger=${id + '-detail'}, aria-describedby=${id + '-detail'}"
+              th:classappend="${job.state.name() == 'FAILED' ? 'text-bad' : (job.partial ? 'text-warn' : '')}"
+              th:text="${job.compactLabel}">Running</span>
+        <span th:if="${job.waiting}" class="text-ink-muted" th:text="${job.waitingText}">Waiting for ...</span>
+        <span th:if="${!job.waiting and job.stage != null}" class="text-ink-muted" th:text="${job.stage}">Embedding</span>
+        <span th:if="${!job.waiting and job.hasCounts}" class="tabular-nums">
+            <span th:text="${job.doneText}">0</span><th:block th:if="${job.totalText != null}"> of <span th:text="${job.totalText}">0</span></th:block><th:block th:if="${job.pctText != null}"> (<span th:text="${job.pctText}">0%</span>)</th:block>
+        </span>
+        <span th:if="${!job.terminal and job.rateText != null}" class="text-ink-muted tabular-nums" th:text="${job.rateText}">0/min</span>
+        <span th:if="${!job.terminal and job.etaText != null}" class="text-ink-muted tabular-nums"><span th:text="${job.etaText}">0 s</span> left</span>
+        <span th:if="${job.terminal and job.elapsedText != null}" class="text-ink-muted tabular-nums">took <span th:text="${job.elapsedText}">0 s</span></span>
+        <a th:if="${job.terminal and job.resultsHref != null}" th:href="${job.resultsHref}"
+           class="text-accent hover:underline" th:text="${job.resultsLabel}">View results</a>
+        <span th:if="${(!job.terminal and job.stopUrl != null) or job.detailsHref != null}" class="ml-auto flex items-center gap-1">
+            <!-- ui-lint-ignore: no-raw-button Stop posts to job.stopUrl and re-renders this fragment; oconeco/button has no hx-post slot, and a btn-quiet at 1.5rem keeps the line compact (#483) -->
+            <button th:if="${!job.terminal and job.stopUrl != null}" type="button" th:id="${id + '-stop'}"
+                    class="btn-quiet text-xs !min-h-6 !py-0 !px-2"
+                    th:hx-post="${job.stopUrl}" th:hx-target="${'#' + id}" hx-swap="outerHTML"
+                    th:aria-label="${'Stop ' + (job.stage != null ? job.stage : 'job')}">Stop</button>
+            <a th:if="${job.detailsHref != null}" th:href="${job.detailsHref}"
+               class="btn-quiet text-xs !min-h-6 !py-0 !px-2">Details</a>
+        </span>
+    </div>
+
+    <div th:if="${job.pct != null and !job.waiting}" class="h-1 w-full rounded bg-band overflow-hidden"
+         role="progressbar" aria-valuemin="0" aria-valuemax="100"
+         th:attr="aria-valuenow=${job.pct}, aria-label=${'Progress ' + job.pctText}">
+        <div class="h-full bg-accent" th:style="${'width:' + job.pct + '%'}"></div>
+    </div>
+
+    <p th:if="${job.stalled}" class="text-bad font-semibold text-xs">
+        ⚠ No progress for <span th:text="${job.sinceProgressText != null ? job.sinceProgressText : 'a while'}">2 min 00 s</span>: this job may be stuck.
+    </p>
+    <p th:if="${job.state.name() == 'FAILED' and job.errorSummary != null}" class="text-bad text-xs truncate"
+       th:text="${job.errorSummary}">Error summary</p>
+    <p th:if="${job.partial}" class="text-xs tabular-nums">
+        <span th:if="${job.succeededText != null}"><span th:text="${job.succeededText}">0</span> succeeded · </span><span class="text-bad"><span th:text="${job.failedText}">0</span> failed</span><span th:if="${job.skippedText != null}"> · <span th:text="${job.skippedText}">0</span> skipped</span>
+    </p>
+
+    <!--/* Detail card: what the one-line form leaves out. Native popover, opened by hover-card.js. */-->
+    <div th:id="${id + '-detail'}" class="hidden fixed z-50 w-72 rounded-md border border-line-strong bg-surface p-3 text-xs shadow-lg"
+         popover="auto" role="group" th:attr="aria-label=${'Details for ' + job.compactLabel + ' job'}">
+        <dl class="space-y-1.5">
+            <div th:if="${job.startedAtText != null}" class="flex justify-between gap-2"><dt class="text-ink-muted">Started</dt><dd class="text-ink text-right tabular-nums" th:text="${job.startedAtText}">2026-01-01 00:00:00</dd></div>
+            <div th:if="${job.startedBy != null}" class="flex justify-between gap-2"><dt class="text-ink-muted">Started by</dt><dd class="text-ink text-right" th:text="${job.startedBy}">user</dd></div>
+            <div th:if="${job.lastProgressAtText != null}" class="flex justify-between gap-2"><dt class="text-ink-muted">Updated</dt><dd class="text-ink text-right tabular-nums" th:text="${job.lastProgressAtText}">2026-01-01 00:00:00</dd></div>
+            <div th:if="${job.elapsedText != null}" class="flex justify-between gap-2"><dt class="text-ink-muted" th:text="${job.terminal ? 'Took' : 'Elapsed'}">Elapsed</dt><dd class="text-ink text-right tabular-nums" th:text="${job.elapsedText}">0 s</dd></div>
+            <div th:if="${job.succeededText != null}" class="flex justify-between gap-2"><dt class="text-ink-muted">Succeeded</dt><dd class="text-ink text-right tabular-nums" th:text="${job.succeededText}">0</dd></div>
+            <div th:if="${job.failedText != null}" class="flex justify-between gap-2"><dt class="text-ink-muted">Failed</dt><dd class="text-ink text-right tabular-nums" th:text="${job.failedText}">0</dd></div>
+            <div th:if="${job.skippedText != null}" class="flex justify-between gap-2"><dt class="text-ink-muted">Skipped</dt><dd class="text-ink text-right tabular-nums" th:text="${job.skippedText}">0</dd></div>
+            <div th:if="${job.errorSummary != null}" class="space-y-0.5"><dt class="text-ink-muted">Error</dt><dd class="text-bad break-words" th:text="${job.errorSummary}">Error text</dd></div>
+            <div class="flex justify-between gap-2"><dt class="text-ink-muted">Last checked</dt><dd class="text-ink text-right tabular-nums" th:text="${job.checkedAtText}">00:00:00</dd></div>
+        </dl>
+    </div>
+</div>
 </body>
 </html>

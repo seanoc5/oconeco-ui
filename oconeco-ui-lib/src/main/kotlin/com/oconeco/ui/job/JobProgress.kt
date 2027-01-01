@@ -44,10 +44,26 @@ data class JobProgress(
     val pollSeconds: Int = DEFAULT_POLL_SECONDS,
     val stallAfter: Duration = DEFAULT_STALL_AFTER,
     val zone: ZoneId = ZoneId.systemDefault(),
+    // Compact form only (`jobProgressCompact`, oconeco-ui#483); the full form ignores these.
+    /** Caller text for a queued job, e.g. "Waiting for the mailbox lock". Shown instead of the stage. */
+    val waitingText: String? = null,
+    /** Who started it; shown in the compact form's detail card. */
+    val startedBy: String? = null,
+    /** POST endpoint for the compact form's Stop control; null = no Stop. Shown only while running. */
+    val stopUrl: String? = null,
+    /** Link target for the compact form's Details control; null = no Details. */
+    val detailsHref: String? = null,
 ) {
     val terminal: Boolean get() = state.terminal
     val stateLabel: String get() = state.label
     val pollTrigger: String get() = "every ${pollSeconds}s"
+
+    /**
+     * Compact form's poll trigger: same interval, but a tick is skipped while this fragment's own detail card
+     * is open or the pointer is on its state word (hover delay), because the swap would close it (oconeco-ui#483). `this` is the polled element (as in table.html).
+     * The next tick after the card closes polls again, so no state is lost, only delayed.
+     */
+    val compactPollTrigger: String get() = "every ${pollSeconds}s [!this.querySelector('[popover]:not(.hidden), [data-hover-card-trigger]:hover')]"
 
     /** Percent complete, 0..100, or null when the total is unknown or zero. */
     val pct: Int? get() {
@@ -94,6 +110,18 @@ data class JobProgress(
     val sinceProgressText: String? get() =
         progressRef?.let { humanDuration(Duration.between(it, now)) }
 
+    /** A finished job that did most of its work but had failures: the "partial result" of the compact form. */
+    val partial: Boolean get() = state == JobProgressState.SUCCEEDED && (failed ?: 0) > 0
+
+    /** Queued with caller-supplied waiting text. */
+    val waiting: Boolean get() = state == JobProgressState.QUEUED && waitingText != null
+
+    /** Compact-form state word: "Partial" for [partial], else [stateLabel]. */
+    val compactLabel: String get() = if (partial) "Partial" else stateLabel
+
+    val startedAtText: String? get() = startedAt?.let { STAMP.withZone(zone).format(it) }
+    val lastProgressAtText: String? get() = lastProgressAt?.let { STAMP.withZone(zone).format(it) }
+
     val checkedAtText: String get() = CLOCK.withZone(zone).format(now)
     val pctText: String? get() = pct?.let { "$it%" }
     val doneText: String? get() = done?.let { count(it) }
@@ -111,6 +139,7 @@ data class JobProgress(
         const val DEFAULT_POLL_SECONDS = 5
         val DEFAULT_STALL_AFTER: Duration = Duration.ofMinutes(2)
         private val CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss")
+        private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
         fun count(n: Long): String = String.format(Locale.ROOT, "%,d", n)
 
