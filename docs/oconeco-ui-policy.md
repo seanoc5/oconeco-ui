@@ -2,6 +2,8 @@
 
 > **Status: decided 2026-10-07; being implemented.** Phase 1 (the shared table kit `TableModel` + `ui/table`, keymap, hover card and `/admin/ui-kit`) has shipped, phase 2 has moved every list page onto the kit (epic #1091 stays open for the remaining kit features #1282–#1284 and #1329), and phase 3 (edit in place, epic #1324) is filed; per-page status lives in `docs/design/ui-table-inventory.md`. Drafted 2026-10-07 by the corpusminder coordinator from a survey of five repos. Decisions are recorded in the log at the end as they are made; a rendered reading copy of this draft lives at https://claude.ai/artifact/FdqE3Yr6RaJ8RTHMxDaQ8d (private). This file in git is the source of truth. It moved from corpusminder-spring (`docs/design/oconeco-ui-policy.md`, at e2ac8f39) to this oconeco-ui repo on 2026-10-15; earlier history is there. Per-page status files mentioned here (`ui-table-inventory.md`) stay in corpusminder-spring.
 
+> **Precedence (decided 2026-12-31, issue #261): [`ui-charter.md`](ui-charter.md) is the human-owned top layer.** It is one page, always loaded, and wins over everything below it. This policy is the detailed source of truth beneath it and is being frozen as pattern specs replace its sections (layer 5 of the five-layer architecture, `UI-GEN-20`); mechanical enforcement lives in the diff-scoped ratchet CI linter and the colour, mobile and browser checks, not in prose.
+
 Desktop-first, dense, keyboard-first UI for corpusminder, fand-app and the other Spring Boot + Thymeleaf + HTMX apps · drafted 2026-10-07 from a survey of 5 repos · status: decisions recorded 2026-10-07; the skill and the shared library are built and being adopted (guidance review: oconeco-ui#198)
 
 **You already have most of the parts, but each is used in only one or two places.** corpusminder has a reusable table kit used by 2 of ~45 list pages, autosave on 2 pages, a Ctrl‑K palette, and server-side user settings. fand-app has a `/` omnibar and its own palette. The apps share no code, and they split into two CSS families: Tailwind (corpusminder, fand-app) and Bootstrap (SAMlytics, civicstrata, spring-search-tempo).
@@ -46,7 +48,20 @@ Design for 1440–1920px wide; the minimum supported width is 1280px (below that
 
 Mobile is a *separate, small* set of views (status, nudges, approvals, read-only detail). Other pages only need to not break on a phone.
 
-Check: no `max-w-3xl`/`container` centring on data pages; a list page shows ≥ 25 rows at 1080p.
+**Two audience modes (decided 2026-12-31, issue #261, A5=a; `UI-GEN-17`).** Every page is in exactly one mode and does not mix them.
+
+| | Workspace Mode | Public / Viewer Mode |
+|---|---|---|
+| Who | Staff working all day on a desktop | Readers who visit now and then, often on a phone |
+| Density | Dense: 28px rows (`UI-GEN-03`) | Roomier: comfortable rows, more padding |
+| Type | Body 15px, tables at least 14px (`UI-COL-09`) | 15–16px readable type (`UI-COL-10` reading mode) |
+| Input | Keyboard-first | Forgiving mouse and phone flows (44px touch targets, `mobile-baseline.md`) |
+| Cues | Terse | Clearer empty and first-visit onboarding cues |
+| Navigation | Full menu | No nav link to a page that returns 403 (`UI-NAV-03`) |
+
+The conflict order and audience line in the Charter apply to both: don't lose user work › accessible and keyboard-operable › predictable › recognisable › dense › attractive; "Expert by default, learnable by a newcomer without training."
+
+Check: no `max-w-3xl`/`container` centring on data pages. (The old "≥ 25 rows at 1080p" check was removed 2026-12-31: it contradicted the default page size of 20, `UI-PGR-02`; the above-the-fold budget in P2 replaces it.)
 
 #### Mobile-safe baseline (decided 2026-11-28, oconeco-ui#74)
 
@@ -67,7 +82,11 @@ Check: the `tests/mobile` Playwright check (rules 1, 2, 3, 5, 6 automated, with 
 
 Font sizes come from the type scale in section 3 (body 15px, tables at least 14px), not from this rule. Table rows are 28px (compact) or 34px (comfortable), compact by default. Padding steps are 4/6/8/12/16px only (6px is the table-cell step, `py-1.5`; decided 2026-12-09, guidance review C6). No hero headers on working pages, and the title appears once. The search home page is exempt from this principle: it is meant to have white space (decided 2026-12-29, oconeco-ui#381).
 
-Check: no `p-6`/`py-4` inside data regions; the page title isn't repeated as an h1.
+**Above-the-fold list budget (decided 2026-12-31, issue #261; `UI-GEN-18`).** On a desktop list page the first table row begins within the top ~160px of the viewport. Stat-card walls, hero strips and stacked filter cards do not push data off-screen: collapse them, move them below the table, or put them in the right rail.
+
+**Tables are not stretched (decided 2026-12-28 review, `UI-TBL-67`).** A narrow-column table is never spread across a ~1,900px page. Pair compact tables side by side in a 2-column desktop grid, cap the width, or group related columns.
+
+Check: no `p-6`/`py-4` inside data regions; the page title isn't repeated as an h1; the first data row is within ~160px on a 1080p desktop page.
 
 ### P3 · Hierarchy beats prettiness
 
@@ -84,6 +103,14 @@ You should be able to tell regions, labels, values and controls apart at a glanc
   2. A tinted fill carries text in `--ink` (or the paired status colour on its own `--*-soft`), never muted ink and never white. Allowed fills: `--band` (panel header band), `--surface-2` (column-header row, footers, hover), `--accent-soft` (selected / bulk bar), `--ok-soft` `--warn-soft` `--bad-soft` (status pill only), `--row-hover` / `--row-selected` (table rows).
   3. No tint on tint: a pill or chip on `--band` or `--surface-2` carries its own border (`border-line-strong`) or a status fill, not another pale fill of nearly the same lightness; no `--accent-soft` panel body.
   4. Only theme tokens: a hard-coded Tailwind palette colour (`bg-indigo-600`, `bg-yellow-100`) is not allowed: apps drop Tailwind's default palette (2026-11-05) so it renders as no fill at all, and a light literal fill breaks the dark theme.
+
+#### Two border tiers, a signal budget and four surface tiers (decided 2026-12-31, issue #261)
+
+- **Two border tiers (A1=a; `UI-COL-13`).** Outer panels and regions keep the `--line` border (≥ 3:1). Inner table rows and sub-groups inside a box use `--hairline` (≥ 1.5:1). There is no third strength.
+- **Row signal budget (A1=a; `UI-TBL-66`).** A table row shows at most two simultaneous coloured signals (for example status plus type, or status plus visibility). A third signal becomes a neutral glyph, plain ink, or a line in the hover card.
+- **Page colour budget (`UI-COL-14`).** Per view: one accent, at most three status colours, and one categorical colour family; the rest is neutral ink.
+- **Four visible surface tiers, never white on white (`UI-COL-15`).** Shaded canvas (`--page`) › bordered card (`--surface` + `--line`) › full-bleed tinted card header (`--band`) and tinted table header (`--surface-2`) › filled secondary controls (`--control-bg`, issue #295). Copying palette tokens without painting these layers is a hierarchy defect. A standalone starter page is [`ui-charter-reference.html`](ui-charter-reference.html).
+- **Readable prose width (`UI-GEN-21`).** Long-form prose in a wide panel or expanded row is capped at `65ch`–`75ch` (`max-w-[68ch]`). Where prose pairs with replies or actions (description plus Answers), use a CSS container query (`@container`, pivot at `48rem` container width): two columns with prose left and replies right behind a subtle vertical divider, stacking when the rail is dragged or collapsed and the main column narrows. First adoption: corpusminder-spring#5326.
 
 Check: WCAG AA contrast for all text (AAA for body text where possible); no borderless inputs; one accent colour for actions; status colours (ok/warn/bad) never used for decoration.
 
@@ -403,6 +430,10 @@ Word size must visibly follow occurrence count, in compact cards too. Corpusmind
 
 A page that asks a returning person to answer swarm items uses one shared **decision card**, so each can be answered in under a minute. The card shows, in this order: state, risk, age and source; the question in plain words, wrapped in full (never truncated); two lines of background; the reasons and the AI verdict (always shown, never behind a "decide first" step); the answer options as buttons with the one recommended option marked by the word "Recommended" and the solid accent fill; what happens if nobody answers; one evidence link. Five states: open, answered (waiting for the swarm, Undo for about 10 s), acted on (links to the result), probably finished (one-click confirm), snoozed. The desk lists **decisions first, then PRs ready to merge, then what changed since the last visit**; in-flight work, health and raw events are collapsed below. A section's header count is the number of rows it lists (the Decisions header also says how many are still open). After an answer, focus moves to the next open card without returning to the list. Answering and merge gates are unchanged. Markup, keys and the templates it replaces: `docs/decision-card.md`; styles: `css/decision-card.css`; example page: `ui-kit/decision-card.html`.
 
+### Empty and error states (decided 2026-12-31, issue #261; `UI-GEN-19`)
+
+Every empty list, 403, 404 and 500 renders inside the app chrome (header, menu, breadcrumb), states why in one plain sentence ("No concepts match 'foo' with 2 filters."), and offers one valid next click (clear filters, go home, retry). Never raw JSON, a stack trace, a Whitelabel page or text like `999 - None`. `UI-TBL-19` (empty tables) and `UI-DET-13` (HTMX errors) are the component-level cases of this rule.
+
 ### Also standard
 
 Sticky header · checkbox column + bulk-action bar, only where the table has a bulk action (changed 2026-12-29, oconeco-ui#381) · column chooser (pick, and reorder with move up/down buttons or Alt+↑/↓; `cols=` order is the column order; Reset to default) · empty state that says why it's empty ("No concepts match 'foo' with 2 filters, *clear filters*") · loading indicator on the table only · an error row instead of a blank table.
@@ -640,6 +671,16 @@ Slow `kdeyoga` responses and partial backend failures stay calm, informative, an
 
 ## 10 · How this becomes guidance, and the rollout
 
+### Five layers and rules for rules (decided 2026-12-31, issue #261; `UI-GEN-20`)
+
+1. **The Charter**, [`ui-charter.md`](ui-charter.md): one page, human-owned, always loaded, wins on conflict.
+2. **Pattern specs**: one page each for table, tree, panel and rail, filters, form and autosave, tabs, omnibar, frame, progress, detail page, about 55 human-judgement rules in total.
+3. **Component contracts** beside the code, and `/admin/ui-kit`.
+4. **Automated checks**: the diff-scoped ratchet CI linter, contrast, and Playwright. Mechanical enforcement lives here.
+5. **Archived decision history**: this policy is frozen as pattern specs replace its sections.
+
+Every rule names its enforcement: **component default**, **automated check** or **human judgement**. Only human judgement earns prose (about 150 of the existing rules belong in components or CI). One complaint on one page is a fix; it becomes a rule on a second page or app. Moving app-specific specs out of this cross-app policy (`UI-TBL-06`, `UI-TBL-40`/`41`, `UI-TBL-57`–`63`, `UI-DET-09`) and documenting Wunderbaum as the exception for 1,000+ node ontology trees are approved but not yet done; they are tracked as follow-ups to issue #261.
+
 ### Where the guidance lives
 
 - **A user-level skill, `oconeco-web-ui`**, loaded by every worker in every OconEco app. Its source is this repo's `skill/SKILL.md`; `~/.claude/skills/oconeco-web-ui` is a copy refreshed by git hooks, since swarm containers can't follow a symlink out of `~/.claude` (2026-10-15). It replaces `index-list-pages`, which currently says "write Bootstrap markup" and is wrong for the Tailwind apps. It holds the principles, the component contracts and the keymap, but not the markup.
@@ -765,3 +806,4 @@ Slow `kdeyoga` responses and partial backend failures stay calm, informative, an
 | 2026-12-29 | Destructive actions always show a word; table density tokens (#343) | Amends `UI-DET-06` and `UI-TBL-32`: Delete, Purge and Remove show a word (glyph plus word, or inside the ⋯/☰ menu), never an icon alone, until soft delete with Undo covers every entity. Table density: `<html data-density="compact|comfortable">` sets `--table-fs`, `--row-h`, `--cell-py`; compact is 14px text and 28px rows, comfortable 15px and 34px; compact is never shrunk to 13px or 12.5px (desktop review found 14px already small). `UI-TBL-07` and `UI-COL-09` already carried the 14px floor from #381. `table.html` now reads the tokens. | Sean |
 | 2026-12-28 | Status columns: glyph plus word (B1, issue #337; amends 2026-12-08 glyph rule) | From the #330 deep dive, tension T3. Options were glyph-only everywhere, glyph plus word for Status only (B1), or text badges. Chosen B1: Status columns show a coloured glyph and a short word (`Cell.status`), so failures scan without hovering. Visibility, Owner, Pipeline stage and Notes presence stay compact glyphs with hover cards; Content type stays a compact glyph with an optional collapsible Key/Legend (UI-TBL-11). | Sean |
 | 2026-12-31 | Panels are called as `box(id, title, body, opts)`; `UI-TPL-14` no longer requires a Kotlin `PanelModel` (oconeco-ui#344, deep-dive item C9) | The 16-argument `panelfit` chain made callers write runs of `null` / `false`. Options were a required Kotlin `PanelModel` (the earlier wording, matching `TableModel`), an inline map or optional `PanelOptions` object, or more overloads. Chosen the middle one: a template-only page needs no controller boilerplate, and the `panel-option-keys` lint rule fails the build on a mistyped key. The old overloads stay as deprecated, behaviour-identical callers. |
+| 2026-12-31 | UI Charter and policy alignment (issue #261; operator answers 2026-12-12 A1=a, A5=a, plus the 2026-12-28 deep-dive, live-review and visual-hierarchy addenda) | One-page `docs/ui-charter.md` added as the human-owned top layer; it wins on conflict and mechanical enforcement lives in the ratchet CI linter (`UI-GEN-16`, `UI-GEN-20`). Decided: (1) two border tiers, `--line` outside and `--hairline` inside, and at most two coloured signals per table row (`UI-COL-13`, `UI-TBL-66`); (2) Workspace Mode vs Public / Viewer Mode (`UI-GEN-17`); (3) above-the-fold budget, first row within ~160px (`UI-GEN-18`); (4) dignified empty and error states (`UI-GEN-19`); (5) precedence note. Also folded in: conflict order and audience line, page colour budget (`UI-COL-14`), five-layer architecture and rules-for-rules, prose measure with container query (`UI-GEN-21`), four surface tiers (`UI-COL-15`), no stretched narrow tables (`UI-TBL-67`), the standalone reference page, and removal of "≥25 rows at 1080p" from `UI-GEN-02` (default page size stays 20). Type sizes follow the current `UI-COL-09` (body 15px, tables at least 14px), not the 14px / 12.5px in the issue text, which predates #381. Not done here: moving app-specific specs to app docs and the Wunderbaum exception (follow-ups). | Sean |

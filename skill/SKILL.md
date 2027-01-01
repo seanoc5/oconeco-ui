@@ -12,6 +12,8 @@ corpusminder-spring 2026-10-15). Each app's colours, theme status and the shared
 `reference/app-palettes.md`. This skill is the working summary. If they disagree, the
 doc wins. Repo CLAUDE.md files override both on repo-specific syntax gotchas.
 
+**Read the Charter first:** `reference/ui-charter.md` (source `docs/ui-charter.md`) is the one-page, human-owned top layer of all UI guidance and wins over this skill and the policy when they disagree. Mechanical enforcement lives in the diff-scoped ratchet CI linter. Conflict order: don't lose user work › accessible and keyboard-operable › predictable › recognisable › dense › attractive. Audience: expert by default, learnable by a newcomer without training.
+
 Edit this file in that repo's `skill/` directory, never in `~/.claude/skills/oconeco-web-ui`:
 that is a copy the repo's git hooks overwrite on every commit and pull (a symlink would
 dangle inside swarm containers). Record a decided rule here and in the policy's decision
@@ -41,6 +43,18 @@ OconEco UI — top rules most often broken in templates (do not copy legacy mark
 - UI-TBL-10, UI-TBL-64: Leave absent/unanalyzed table cells genuinely blank (no `—`, `--`, or `not analyzed` filler); render Owner as a human/bot/shared glyph with details in hover.
 - UI-GEN-13: Active tabs/segmented toggles use solid fill (`bg-accent text-accent-ink font-semibold`, ≥3:1 vs strip) and full `text-ink` on inactive tabs — never `bg-surface` vs `bg-surface-2` + hairline; `?tab=` overrides saved tab.
 Load the oconeco-web-ui skill before writing markup.
+
+## Charter rules (decided 2026-12-31, issue #261)
+
+These sit in the Charter (`reference/ui-charter.md`); the list above is generated from the rules index.
+
+- UI-GEN-17: Every page is **Workspace Mode** (dense 28px rows, keyboard-first desktop, body 15px, tables at least 14px) or **Public / Viewer Mode** (15–16px type, clearer empty and first-visit cues, forgiving mouse and phone flows, no nav link to a 403 page); never mixed.
+- UI-COL-13, UI-TBL-66, UI-COL-14: Two border tiers (outer panels and regions `--line` ≥ 3:1; inner table rows and sub-groups `--hairline` ≥ 1.5:1); at most two coloured signals per table row; per view one accent, at most three status colours, one categorical colour family.
+- UI-COL-15, UI-TBL-67: Paint four surface tiers (`--page` › `--surface` + `--line` › `--band` / `--surface-2` › `--control-bg`), never white on white; never stretch a narrow-column table across ~1,900px (pair tables in a 2-column grid).
+- UI-GEN-18: On desktop list pages the first table row starts within ~160px of the top; no stat-card walls above the data.
+- UI-GEN-19: Empty lists, 403, 404 and 500 stay inside the app chrome, say why in one plain sentence and offer one valid next click; never raw JSON or `999 - None`.
+- UI-GEN-21: Cap long prose at `65ch`–`75ch` (`max-w-[68ch]`); pair prose with replies in two columns via an `@container` query at `48rem`, stacking when the panel narrows.
+- UI-GEN-20: Every rule names its enforcement (component default, automated check, human judgement); one complaint on one page is a fix, a rule only on a second page or app.
 
 ## Where each app stands (check before writing markup)
 

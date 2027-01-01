@@ -5,7 +5,8 @@ civicstrata and spring-search-tempo.
 
 | File | What it is |
 |---|---|
-| [docs/oconeco-ui-policy.md](docs/oconeco-ui-policy.md) | The decided policy and its decision log. **Source of truth.** |
+| [docs/ui-charter.md](docs/ui-charter.md) | **Start here.** The one-page, plain-English, human-owned top layer of all UI guidance; it wins on conflict. A standalone starter page for apps without the library: [docs/ui-charter-reference.html](docs/ui-charter-reference.html). |
+| [docs/oconeco-ui-policy.md](docs/oconeco-ui-policy.md) | The decided policy and its decision log. The detailed source of truth beneath the Charter. |
 | [docs/tailwind-4.md](docs/tailwind-4.md) | Tailwind 4, the CSS standard for every app: entry stylesheet shape, renames, build, migration checklist. |
 | [docs/app-palettes.md](docs/app-palettes.md) | Each app's colours and theme support, plus the layout every app shares. |
 | [docs/display-taxonomy.md](docs/display-taxonomy.md) | Origin / standing / audience cues and the Clean / Detailed display mode: the look, the CSS and the fragments (adopted 2026-11-08 as an opt-in convention). |
