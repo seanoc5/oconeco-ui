@@ -423,13 +423,13 @@ Immediate modal working feedback for remote calls (GitHub, LLM/AI, IMAP, Keycloa
 
 ## Compact job progress (oconeco-ui#483, policy §5 "Long-running job status")
 
-`oconeco/job-progress :: jobProgressCompact(id, job)` is the same polled job in about a quarter of the full card's height (50 px against 210 px for corpusminder's card at 1280 px; gallery: `tests/screens/fixtures/job-progress-gallery.html`, screenshot `docs/screenshots/job-progress-compact-gallery.png`). Use it inside another page's row or panel. The full `jobProgress(id, job)` is unchanged. The same `JobProgress` feeds both and the poll endpoint returns whichever form the page rendered (id and target are the same).
+`oconeco/job-progress :: jobProgressCompact(id, job)` is the same polled job in about a quarter of the full card's height (50 px against 210 px for corpusminder's card at 1280 px, 68 px when a stall, failure or partial line is added; gallery: `tests/screens/fixtures/job-progress-gallery.html`, screenshot `docs/screenshots/job-progress-compact-gallery.png`). Use it inside another page's row or panel. The full `jobProgress(id, job)` is unchanged. The same `JobProgress` feeds both and the poll endpoint returns whichever form the page rendered (id and target are the same).
 
 ```html
 <th:block th:replace="~{oconeco/job-progress :: jobProgressCompact('sync-' + ${acct.id}, ${acct.syncJob})}" />
 ```
 
-Line 1 (wraps when narrow): state word, stage or waiting text, `n of N (pct%)`, rate, time left (`took ...` once finished), results link when finished, and Stop and Details at the right. Line 2: a thin bar, only when a total is known (no total: count and rate, no bar). Extra lines appear only for a stall, a failure (error summary, one truncated line) or a partial result (succeeded / failed / skipped). Hover or focus the state word for the detail card: started, started by, updated, elapsed, breakdown, full error, last checked.
+Line 1 (wraps when narrow): state word, stage or waiting text, `n of N (pct%)`, rate, time left (`took ...` once finished), results link when finished, and Stop and Details at the right. Line 2: a thin bar, only when a total is known (no total: count and rate, no bar). Extra lines appear only for a stall, a failure (error summary, one truncated line) or a partial result (succeeded / failed / skipped). Hover the state word, or press `i` while it has keyboard focus, for the detail card: started, started by, updated, elapsed, breakdown, full error, last checked (focus alone does not open it; `hover-card.js`). While that card is open the job does not poll-swap, because the swap would close the card; polling carries on when it closes, so a job that finished meanwhile shows its final state on the next tick (up to `pollSeconds` later). The full form is unchanged.
 
 New optional `JobProgress` inputs (all default to null, the full form ignores them):
 
@@ -437,7 +437,7 @@ New optional `JobProgress` inputs (all default to null, the full form ignores th
 |---|---|
 | `waitingText` | Caller text for a queued job, e.g. "Waiting for the other sync on this account"; replaces stage and counts. |
 | `startedBy` | Who started it (detail card). |
-| `stopUrl` | POST endpoint for Stop; the button shows only while the job is not finished, and the response is this fragment again. No URL, no button. |
+| `stopUrl` | POST endpoint for Stop; the button shows only while the job is not finished, and the response is this fragment again. No URL, no button. The button is a plain htmx `hx-post`: the library adds no CSRF token to it, so the app layout must send one on every htmx request (for example `hx-headers` on `<body>` or an `htmx:configRequest` listener that reads the `_csrf` and `_csrf_header` meta tags the library's own scripts already use), or Stop gets a 403. Not verified against each app's layout from this repo. |
 | `detailsHref` | Link for Details. No link, no button. |
 
 Derived: `partial` (finished, succeeded, with at least one failure; the word reads "Partial"), `waiting`. Polling, `aria-live="polite"`, no `role="alert"` on the stall line, and "finished jobs drop `hx-trigger`" are exactly the full form's rules.

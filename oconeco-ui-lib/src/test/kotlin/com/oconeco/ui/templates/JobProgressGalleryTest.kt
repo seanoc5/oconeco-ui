@@ -65,6 +65,7 @@ class JobProgressGalleryTest {
  .gap-1{gap:.25rem}.gap-x-2{column-gap:.5rem}.gap-y-0\.5{row-gap:.125rem}.ml-auto{margin-left:auto}.leading-6{line-height:1.5rem}
  .h-1{height:.25rem}.h-1\.5{height:.375rem}.h-full{height:100%}.w-full{width:100%}.rounded{border-radius:.25rem}.bg-band{background:var(--band)}.bg-accent{background:var(--accent)}
  .overflow-hidden{overflow:hidden}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tabular-nums{font-variant-numeric:tabular-nums}.cursor-help{cursor:help}
+ p{margin:0} /* Tailwind preflight does this in the apps; without it the stalled/failed/partial lines get a 1em default margin */
  .hidden{display:none}.hover\:underline:hover{text-decoration:underline}
  .\!min-h-6{min-height:1.5rem!important}.\!py-0{padding-top:0!important;padding-bottom:0!important}.\!px-2{padding-left:.5rem!important;padding-right:.5rem!important}
  /* Reference: corpusminder's current card as described in oconeco-ui#483 (title row, step, bar, counts, rate/ETA, started/updated, buttons; p-3 space-y-2). */

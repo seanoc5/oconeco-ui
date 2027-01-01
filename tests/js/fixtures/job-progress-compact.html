@@ -1,0 +1,35 @@
+<!doctype html>
+<html data-theme="charcoal">
+<head>
+<meta charset="utf-8">
+<title>job-progress compact fixture</title>
+<!-- Served over http by specs/job-progress-compact.spec.js (oconeco-ui#483). The block between the
+     frag markers mirrors templates/oconeco/job-progress.html :: jobProgressCompact (ids, popover card,
+     poll trigger with the open-card filter; the spec uses a 1 s interval instead of 5 s). The spec's
+     server returns the same block for each poll, with {{v}} (swap counter), {{label}} and {{poll}}
+     (the hx-* attributes, omitted once the job has finished) filled in. -->
+<link rel="stylesheet" href="../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/themes.css">
+<script src="load.js" data-widgets="hover-card"></script>
+<style>
+  body { margin: 16px; font: 14px/1.4 sans-serif; background: var(--page); color: var(--ink); }
+  .hidden { display: none; }
+  [popover] { margin: 0; }
+</style>
+</head>
+<body>
+<main>
+<!--frag-->
+<div id="job-1" class="oc-job-progress oc-job-progress--compact" data-job-state="{{state}}" data-version="{{v}}"
+     {{poll}} aria-live="polite">
+  <div class="line">
+    <span id="job-1-state" class="state" tabindex="0" data-hover-card-trigger="job-1-detail" aria-describedby="job-1-detail">{{label}}</span>
+    <button type="button" id="job-1-stop">Stop</button>
+  </div>
+  <div id="job-1-detail" class="hidden" popover="auto" role="group" aria-label="Details for {{label}} job">
+    <dl><dt>Started</dt><dd>2026-12-31 10:00:00</dd><dt>Started by</dt><dd>sean</dd></dl>
+  </div>
+</div>
+<!--/frag-->
+</main>
+</body>
+</html>

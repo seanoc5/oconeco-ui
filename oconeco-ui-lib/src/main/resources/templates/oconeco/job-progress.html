@@ -70,17 +70,22 @@
  height (about a quarter, oconeco-ui-lib.md), for a row or panel inside another page (a mail-account row). Stop and the state word have stable ids so htmx keeps keyboard focus across each poll swap. Same `job` model, same id,
  same polling, aria and stall rules as jobProgress; the poll endpoint returns whichever form the
  page rendered. Additive: jobProgress above is unchanged.
- Line 1 (wraps when narrow): state word (focus or hover opens the detail card), stage or waiting
+ Line 1 (wraps when narrow): state word (hover opens the detail card, or the `i` key while the
+ state word has keyboard focus; focus alone does not open it, see hover-card.js), stage or waiting
  text, "n of N (pct%)", rate, time left (or "took" when finished); Stop (running, needs job.stopUrl)
  and Details (needs job.detailsHref) sit at the right. Line 2: thin bar, only when a total is known.
  Extra lines only for a stall, a failure or a partial result. Started, updated, started-by, the
  breakdown and the full error are in the detail card, never dropped.
+ Polling pauses while this job's own detail card is open (the poll's hx-trigger filter, see
+ JobProgress.compactPollTrigger): a swap would close the card (hover-card.js closes an open card
+ when htmx removes it). Polling carries on by itself when the card closes, so a job that finished
+ meanwhile shows its final state on the next tick. The full form's polling is unchanged.
 -->
 <div th:fragment="jobProgressCompact(id, job)" th:id="${id}"
      class="oc-job-progress oc-job-progress--compact text-sm text-ink space-y-0.5"
      th:attr="data-job-state=${#strings.toLowerCase(job.state.name())}, data-job-partial=${job.partial ? 'true' : null}"
      th:hx-get="${job.terminal ? null : job.pollUrl}"
-     th:hx-trigger="${job.terminal ? null : job.pollTrigger}"
+     th:hx-trigger="${job.terminal ? null : job.compactPollTrigger}"
      th:hx-target="${job.terminal ? null : '#' + id}"
      th:hx-swap="${job.terminal ? null : 'outerHTML'}"
      aria-live="polite">

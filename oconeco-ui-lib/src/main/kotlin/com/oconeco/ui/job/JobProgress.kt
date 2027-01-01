@@ -58,6 +58,13 @@ data class JobProgress(
     val stateLabel: String get() = state.label
     val pollTrigger: String get() = "every ${pollSeconds}s"
 
+    /**
+     * Compact form's poll trigger: same interval, but a tick is skipped while this fragment's own detail card
+     * is open, because the swap would close it (oconeco-ui#483). `this` is the polled element (as in table.html).
+     * The next tick after the card closes polls again, so no state is lost, only delayed.
+     */
+    val compactPollTrigger: String get() = "every ${pollSeconds}s [!this.querySelector('[popover]:not(.hidden)')]"
+
     /** Percent complete, 0..100, or null when the total is unknown or zero. */
     val pct: Int? get() {
         val d = done ?: return null

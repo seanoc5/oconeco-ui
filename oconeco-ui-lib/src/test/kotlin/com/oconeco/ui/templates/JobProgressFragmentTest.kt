@@ -99,7 +99,7 @@ class JobProgressFragmentTest {
     @Test fun `compact running job is one line of facts plus a thin bar and polls like the full form`() {
         val html = renderCompact(running().copy(stopUrl = "/jobs/4962/stop", detailsHref = "/jobs/4962"))
         assertContains(html, """hx-get="/jobs/4962"""")
-        assertContains(html, """hx-trigger="every 5s"""")
+        assertContains(html, "hx-trigger=\"every 5s [")
         assertContains(html, """hx-target="#job-4962"""")
         assertContains(html, "Running")
         assertContains(html, "Embedding")
@@ -116,6 +116,30 @@ class JobProgressFragmentTest {
         assertFalse(html.contains("Elapsed <span>"), html)
         assertFalse(html.contains("may be stuck"), html)
         assertFalse(Regex("\\sth:").containsMatchIn(html), html)
+    }
+
+    @Test fun `compact state word and Stop keep stable ids so keyboard focus survives a poll swap`() {
+        val html = renderCompact(running().copy(stopUrl = "/jobs/4962/stop"))
+        assertContains(html, """id="job-4962-state"""")
+        assertContains(html, """id="job-4962-stop"""")
+        // Same ids on every poll render (the id comes from the caller, not from the job's values).
+        val later = renderCompact(running().copy(stopUrl = "/jobs/4962/stop", done = 4000))
+        assertContains(later, """id="job-4962-state"""")
+        assertContains(later, """id="job-4962-stop"""")
+    }
+
+    @Test fun `compact polling skips a tick while its own detail card is open, the full form does not`() {
+        val filter = "[!this.querySelector('[popover]:not(.hidden)')]"
+        val compact = renderCompact(running())
+        assertContains(compact.replace("&#39;", "'"), "hx-trigger=\"every 5s $filter\"")
+        assertContains(compact, """popover="auto"""") // the card the filter looks for
+        assertEquals("every 5s $filter", running().compactPollTrigger)
+        assertEquals("every 10s $filter", running().copy(pollSeconds = 10).compactPollTrigger)
+        // Full form: untouched.
+        assertContains(render(running()), """hx-trigger="every 5s"""")
+        // A finished job has no trigger at all, filtered or not.
+        val done = renderCompact(running().copy(state = JobProgressState.SUCCEEDED, finishedAt = t0.plusSeconds(600)))
+        assertFalse(done.contains("hx-trigger"), done)
     }
 
     @Test fun `compact detail card keeps started updated started-by and the breakdown`() {
