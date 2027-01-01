@@ -642,6 +642,23 @@ test('--base still flags a link pulled into a tooltip when a later hunk adds an 
   assert.equal(run.status, 1, run.stdout + run.stderr);
 });
 
+test('--base MISSES a link pulled into a nested tooltip when both end tags look identical (known limit, #478)', () => {
+  const base = ['<div class="o">', '<div role="tooltip">', '<p>a</p>', '</div>', '<a href="/x">l</a>', '</div>', ''].join('\n');
+  const edited = ['<div class="o">', '<div role="tooltip">', '<p>a</p>', '<a href="/x">l</a>', '</div>', '</div>', ''].join('\n');
+  // Git reports "removed </div> at 4, added </div> at 6", so the added end tag cancels the gap (#448).
+  // If this starts failing with status 1, the miss is fixed: flip the assertion and drop the Limit note.
+  const run = ratchetCase(base, edited);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  // The same edit is caught when the whole tree is linted.
+  withTempDir((dir) => {
+    mkdirSync(join(dir, 'templates'), { recursive: true });
+    writeFileSync(join(dir, 'templates', 'page.html'), edited);
+    const full = runCheck(['templates'], dir);
+    assert.equal(full.status, 1, full.stdout + full.stderr);
+    assert.match(full.stdout, /\[no-interactive-in-tooltip\]/);
+  });
+});
+
 test('data- is an alias only for hx-* attributes: data-role is not role (#448)', () => {
   const raw = (attrs) => `<button type="button" class="border px-2" ${attrs}>Go</button>\n`;
   const flagged = (html) => lintSourceEntries(html, 'sample.html').some((v) => v.rule === 'no-raw-button');

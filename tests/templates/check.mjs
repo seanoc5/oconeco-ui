@@ -1710,6 +1710,11 @@ function unbalancedTags(lines) {
 // The mirror case is handled in parseUnifiedDiff: an unmatched end tag ADDED by a later hunk of
 // the same file cancels an earlier closing gap of that name (moving a wrapper's end tag down past
 // a link, #448). The same name-only limit applies: an unrelated added end tag can cancel a real gap.
+// Known miss (#478): a tooltip div nested in another div, both `</div>` lines indented the same.
+// Moving the tooltip's `</div>` below a link makes git report the OUTER `</div>` as the removed
+// and added line, so the tooltip's own end tag looks untouched and the pulled-in link is not
+// flagged in --base mode (a full-tree run still flags it). Not fixed on purpose: no further tag
+// pairing heuristics. If it matters, compare the parsed page before and after instead.
 // Returns Map name -> surplus unmatched end tags this hunk removed (empty when none).
 function hunkClosesForeignElement(removed, added, pending) {
   const r = unbalancedTags(removed);
