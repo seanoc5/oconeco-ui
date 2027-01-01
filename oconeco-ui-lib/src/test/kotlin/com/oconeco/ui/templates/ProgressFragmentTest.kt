@@ -60,9 +60,14 @@ class ProgressFragmentTest {
         assertContains(stateTag, """role="status"""")
     }
 
-    @Test fun `polled keeps the compact fragment's own output otherwise, so there is one compact look`() {
-        // The only difference from a direct jobProgressCompact call is the role attribute on the state word.
-        assertEquals(compact(job()).length + """ role="status"""".length, polled().length)
+    @Test fun `polled has no outer live region , so the status word is the only one, and is otherwise the compact fragment`() {
+        assertFalse(polled().contains("aria-live"), polled())
+        assertContains(compact(job()), """aria-live="polite"""") // a direct compact caller keeps it
+        // Only the role attribute and the outer aria-live differ from a direct jobProgressCompact call.
+        assertEquals(
+            compact(job()).replace(""" aria-live="polite"""", "").length + """ role="status"""".length,
+            polled().length,
+        )
     }
 
     @Test fun `a direct jobProgressCompact caller still renders without a role (unchanged)`() {

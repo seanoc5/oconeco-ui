@@ -86,7 +86,7 @@
 -->
 <div th:fragment="jobProgressCompact(id, job)" th:id="${id}"
      class="oc-job-progress oc-job-progress--compact text-sm text-ink space-y-0.5"
-     th:attr="data-job-state=${#strings.toLowerCase(job.state.name())}, data-job-partial=${job.partial ? 'true' : null}"
+     th:attr="data-job-state=${#strings.toLowerCase(job.state.name())}, data-job-partial=${job.partial ? 'true' : null}, aria-live=${job.statusRole ? null : 'polite'}"
      th:hx-get="${job.terminal ? null : job.pollUrl}"
      th:hx-trigger="${job.terminal ? null : job.compactPollTrigger}"
      th:hx-target="${job.terminal ? null : '#' + id}"
