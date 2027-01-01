@@ -33,7 +33,6 @@ OconEco UI — top rules most often broken in templates (do not copy legacy mark
 - UI-COL-01, UI-COL-07: Theme tokens only (`bg-surface`, `text-ink`, `border-line`) — never literal Tailwind colours (`bg-white`, `text-gray-*`) or gold/amber/`text-accent` text on light surfaces.
 - UI-GEN-12: Table cells, values and statuses use full `text-ink`; `text-ink-muted` is strictly for secondary metadata, never to dim content or "off" rows.
 - UI-PNL-01, UI-GEN-03: Every titled card is `oconeco/panel :: box(id, title, body, ${ {…} })` (viewport-fit + `resize-y` on by default) — never hand-build `rounded border` cards or `p-6` slabs; index tables have no card wrapper.
-- UI-TPL-14: Call a panel as `oconeco/panel :: box(id, title, body, ${ {open: false, headingLevel: 'h3', help: jobsHelp} })` — an options map, never the 16-argument `panelfit(...)` chain (older calls still render). Write `${ {` with a space (`${{` is Thymeleaf conversion syntax). Header-right control, title aside or cue chips: `boxslots(id, title, body, opts, headerRight, titleAside, cues)`, since a fragment cannot sit inside the map. Keys: `open`, `resizable`, `fit`, `headingLevel`, `help`, `bodyClass`, `cueClass`, `advanced`, `advancedCount`, `itemSingular`, `itemPlural`; a typo fails the `panel-option-keys` lint. `help` is a `PanelHelp` or a plain Map (`text`, `keys`, `moreHref`), which renders.
 - UI-PNL-04, UI-DET-08: Every page with a right-hand supporting-cards rail uses `oconeco/split :: handle(id, defaultPct)`, saved in `PanelState.widthPct`.
 - UI-TBL-09, UI-TBL-17: Dates use compact helpers (`Cell.agoCompact` / `dateCompact` / `dateStacked`: `3 h`, `10-03`) with full timestamp in hover — never `"3 hours ago"` in templates.
 - UI-TBL-27, UI-TBL-33, UI-TBL-45: Use `oconeco/table` (no raw `<table>`); one-line `truncate` rows; plain `tabular-nums` counts and `oconeco/entity-icons` (no bordered `.badge` boxes on counts/types).
@@ -43,7 +42,9 @@ OconEco UI — top rules most often broken in templates (do not copy legacy mark
 - UI-DET-15: Put `whitespace-pre*` on the text leaf, never on a container element with child tags.
 - UI-TBL-10, UI-TBL-64: Leave absent/unanalyzed table cells genuinely blank (no `—`, `--`, or `not analyzed` filler); render Owner as a human/bot/shared glyph with details in hover.
 - UI-GEN-13: Active tabs/segmented toggles use solid fill (`bg-accent text-accent-ink font-semibold`, ≥3:1 vs strip) and full `text-ink` on inactive tabs — never `bg-surface` vs `bg-surface-2` + hairline; `?tab=` overrides saved tab.
+- UI-TPL-14: Panel options are a map: `box(id, title, body, ${ {open: false, help: h} })` (space in `${ {`), never the 16-argument `panelfit(...)`; slots: `boxslots(...)`; unknown keys fail `panel-option-keys`.
 Load the oconeco-web-ui skill before writing markup.
+
 
 ## Charter rules (decided 2026-12-31, issue #261)
 
@@ -67,7 +68,10 @@ These sit in the Charter (`reference/ui-charter.md`); the list above is generate
   and a template comment only for fixed fact blocks / one-line forms whose content can't grow (`resizable: false`), or `fit: false`
   to disable viewport-fit; never resize panel width directly: **every page across every app with a right-hand
   "supporting cards" rail layout must use `oconeco/split :: handle(id, defaultPct)`** between columns at `lg`+, saved in
-  `PanelState.widthPct`; load `oconeco/js/panel.js` and `oconeco/js/split.js`), `oconeco/empty`,
+  `PanelState.widthPct`; load `oconeco/js/panel.js` and `oconeco/js/split.js`; panel option keys for `box`:
+  `open`, `resizable`, `fit`, `headingLevel`, `help` (a `PanelHelp` or a plain Map with `text`, `keys`, `moreHref`),
+  `bodyClass`, `cueClass`, `advanced`, `advancedCount`, `itemSingular`, `itemPlural`; a header-right control, title
+  aside or cue chips use `boxslots(id, title, body, opts, headerRight, titleAside, cues)`), `oconeco/empty`,
   `oconeco/button`, `oconeco/confirm-dialog`, `oconeco/composer`, `oconeco/hover-card`, `oconeco/view-prefs-toolbar`,
   `oconeco/entity-icons`, `oconeco/taxonomy`, `oconeco/display-mode`, plus `keymap.js`, the omnibar
   (`command-palette.js`) and the toasts. See `docs/oconeco-ui-lib.md`.
