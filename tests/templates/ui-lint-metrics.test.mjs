@@ -1,6 +1,6 @@
 // Self-tests for scripts/ui-lint-metrics.sh (oconeco-ui#282):
 //   - one passing and one failing sample per metric (filter_button, title_attr, gold_text across
-//     every app palette, hand_filter_form, page_size_select, long_ago_date);
+//     every app palette, hand_filter_form, page_size_select, long_ago_date, muted_td, small_title);
 //   - ratchet baseline behaviour (existing counts pass, lower counts pass, rising counts fail,
 //     --update-baseline preserves existing app-local keys).
 import { test } from 'node:test';
@@ -235,6 +235,68 @@ test('long_ago_date: passing sample (compact Cell.agoCompact / dateCompact) vs f
   });
 });
 
+test('muted_td: passing sample (text-ink cells, muted span inside a cell, allow marker) vs failing sample (class, multi-line tag, th:classappend)', () => {
+  const passing = `
+    <table>
+      <tr>
+        <td class="text-ink">Name</td>
+        <td><span class="text-ink-muted">inner hint</span></td>
+        <td class="text-ink-muted" data-allow-muted-td="date is secondary metadata">2025-11-19</td>
+        <td class="text-ink-muted-strong">other token</td>
+      </tr>
+    </table>
+  `;
+  withTempHtml(passing, (file) => {
+    const r = run('--count', 'muted_td', file);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), '0');
+  });
+
+  const failing = `
+    <table>
+      <tr>
+        <td class="px-2 text-ink-muted">a</td>
+        <td
+          class="px-2"
+          th:classappend="\${x} ? 'text-ink-muted' : ''">b</td>
+        <td class="md:text-ink-muted">c</td>
+      </tr>
+    </table>
+  `;
+  withTempHtml(failing, (file) => {
+    const r = run('--count', 'muted_td', file);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), '3');
+    assert.match(run('--list', 'muted_td', file).stdout, /:5: \[muted_td\]/);
+  });
+});
+
+test('small_title: passing sample (text-base font-bold, allow marker, non-heading) vs failing sample (h2/h3 with text-sm font-semibold)', () => {
+  const passing = `
+    <h2 class="text-base font-bold">Panel</h2>
+    <h3 class="text-sm font-medium">Sub</h3>
+    <h3 class="text-sm font-semibold" data-allow-small-title="dense sidebar group label">Group</h3>
+    <span class="text-sm font-semibold">not a heading</span>
+  `;
+  withTempHtml(passing, (file) => {
+    const r = run('--count', 'small_title', file);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), '0');
+  });
+
+  const failing = `
+    <h2 class="text-sm font-semibold">One</h2>
+    <h3 class="font-semibold text-sm text-ink"
+        th:text="\${t}">Two</h3>
+    <h2 class="text-base font-semibold">Other size, not a match</h2>
+  `;
+  withTempHtml(failing, (file) => {
+    const r = run('--count', 'small_title', file);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), '2');
+  });
+});
+
 test('ratchet baseline: existing counts pass, lower counts pass, rising counts fail, --update-baseline preserves other keys', () => {
   const sample = `
     <form method="get" action="/items">
@@ -275,7 +337,7 @@ test('ratchet baseline: existing counts pass, lower counts pass, rising counts f
   });
 });
 
-test('oconeco-ui-lib shared templates stay at zero across all six lint metrics (including title_attr, #284)', () => {
+test('oconeco-ui-lib shared templates stay at zero across all eight lint metrics (including title_attr, #284)', () => {
   const libTemplates = join(here, '..', '..', 'oconeco-ui-lib', 'src', 'main', 'resources', 'templates');
   const titleCount = run('--count', 'title_attr', libTemplates);
   assert.equal(titleCount.status, 0, titleCount.stderr);

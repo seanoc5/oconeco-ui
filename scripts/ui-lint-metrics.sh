@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Shared UI template lint metrics & ratchet helper (oconeco-ui#282).
 #
-# Tracks the six most-broken template rules across OconEco apps as per-metric ratchets
+# Tracks the eight most-broken template rules across OconEco apps as per-metric ratchets
 # (counts may hold or fall, never rise; existing debt never hard-fails CI unless a metric rises):
 #   filter_button     -- `>Filter</button>` / submit input "Filter", or any submit button outside
 #                        <noscript> inside a filter GET <form> (UI-FLT-04, oconeco-ui#191).
@@ -22,17 +22,22 @@
 #                        shared pager's `<select data-pager-size>` (UI-PGR-05, oconeco-ui#193).
 #   long_ago_date     -- relative "... ago" date formatting in templates instead of Cell.agoCompact /
 #                        Cell.dateCompact / Cell.dateStacked (UI-TBL-09, UI-TBL-17, #176/#179).
+#   muted_td          -- a `<td>` tag carrying `text-ink-muted` (P3: table cells are text-ink; muted ink is
+#                        for secondary metadata only, oconeco-ui#498). Opt-out for a cell that really is
+#                        secondary metadata (date, id, hint): `data-allow-muted-td="<reason>"` on the <td>.
+#   small_title       -- an `<h2>`/`<h3>` tag carrying `text-sm font-semibold` (P3: panel titles are
+#                        `text-base font-bold`, #242/#498). Opt-out: `data-allow-small-title="<reason>"`.
 #
 # Usage:
 #   ui-lint-metrics.sh [--app <name>] <templates-dir-or-file>...
-#       Print `metric=count` for all six metrics.
+#       Print `metric=count` for all eight metrics.
 #   ui-lint-metrics.sh [--app <name>] --count <metric> <templates-dir-or-file>...
 #       Print the integer count for a single metric (plugs into an app's scripts/ci/ui-lint.sh).
 #   ui-lint-metrics.sh [--app <name>] --list [<metric>] <templates-dir-or-file>...
 #       Print `file:line: [metric] detail` for each match (all metrics, or one metric).
 #   ui-lint-metrics.sh [--app <name>] --baseline <file> [--update-baseline] <templates-dir-or-file>...
 #       Compare counts against <file> (exit 1 only if any metric rose; exit 0 if all held or fell).
-#       With --update-baseline, write/update the six metric entries in <file> (preserving other keys).
+#       With --update-baseline, write/update the eight metric entries in <file> (preserving other keys).
 
 set -euo pipefail
 
@@ -43,10 +48,10 @@ BASELINE_FILE=""
 UPDATE_BASELINE=0
 PATHS=()
 
-METRICS=(filter_button title_attr gold_text hand_filter_form page_size_select long_ago_date)
+METRICS=(filter_button title_attr gold_text hand_filter_form page_size_select long_ago_date muted_td small_title)
 
 usage() {
-  sed -n '2,37s/^# \{0,1\}//p' "$0" >&2
+  sed -n '2,42s/^# \{0,1\}//p' "$0" >&2
   exit 2
 }
 
@@ -150,7 +155,7 @@ run_scanner() {
     use File::Find;
 
     my ($app, $emit, $only, @roots) = @ARGV;
-    my @metrics = qw(filter_button title_attr gold_text hand_filter_form page_size_select long_ago_date);
+    my @metrics = qw(filter_button title_attr gold_text hand_filter_form page_size_select long_ago_date muted_td small_title);
     my %counts = map { $_ => 0 } @metrics;
 
     my @files;
@@ -341,6 +346,27 @@ run_scanner() {
           if ($ln =~ /(?:\b\d+\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days|w|wk|wks|week|weeks|mo|month|months|y|yr|yrs|year|years)\s+ago\b|\$\{[^}]+\}\s*(?:[smhdwy]|min|hr|wk|mo|yr)?\s*ago\b|\+\s*['\''"]\s*ago\b|<\/[a-zA-Z][\w:-]*>\s*ago\b)/i) {
             push @hits, [$i + 1, "long_ago_date", one_line($ln)];
           }
+        }
+      }
+
+      # 7. muted_td (P3, #498): <td> carrying text-ink-muted. Tag-aware, so multi-line tags and
+      #    th:class / th:classappend values count; `>` inside quotes does not end the tag.
+      if (!$only || $only eq "muted_td") {
+        while ($no_comments =~ /<td\b((?:[^>"'\'']|"[^"]*"|'\''[^'\'']*'\'')*)>/gis) {
+          my ($attrs, $pos, $full) = ($1, $-[0], $&);
+          next if $attrs =~ /\bdata-allow-muted-td\b/i;
+          next unless $attrs =~ /(?<![-\w])(?:[a-z0-9-]+:)*text-ink-muted(?:\/[0-9]+)?(?![-\w])/;
+          push @hits, [line_at(\$no_comments, $pos), "muted_td", one_line($full)];
+        }
+      }
+
+      # 8. small_title (P3, #242/#498): <h2>/<h3> carrying text-sm font-semibold.
+      if (!$only || $only eq "small_title") {
+        while ($no_comments =~ /<h[23]\b((?:[^>"'\'']|"[^"]*"|'\''[^'\'']*'\'')*)>/gis) {
+          my ($attrs, $pos, $full) = ($1, $-[0], $&);
+          next if $attrs =~ /\bdata-allow-small-title\b/i;
+          next unless $attrs =~ /(?<![-\w])text-sm(?![-\w])/ && $attrs =~ /(?<![-\w])font-semibold(?![-\w])/;
+          push @hits, [line_at(\$no_comments, $pos), "small_title", one_line($full)];
         }
       }
 

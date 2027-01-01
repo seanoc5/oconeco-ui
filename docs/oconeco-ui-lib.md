@@ -976,7 +976,7 @@ Legacy pages still carry old markup beside migrated fragments, so workers editin
 
 ### 2. Shared UI lint ratchet metrics (`scripts/ui-lint-metrics.sh`)
 
-`scripts/ui-lint-metrics.sh` counts six high-drift template metrics with zero npm dependencies (`bash` + `perl`), designed either to plug straight into an app's `scripts/ci/ui-lint.sh` (`--count <metric>`) or to run standalone against a baseline file (`--baseline scripts/ci/ui-lint-baseline.txt [--update-baseline]`). Counts are **ratchets only**: existing non-zero debt passes CI (`current <= baseline`), and CI fails only when a metric rises (`current > baseline`).
+`scripts/ui-lint-metrics.sh` counts eight high-drift template metrics with zero npm dependencies (`bash` + `perl`), designed either to plug straight into an app's `scripts/ci/ui-lint.sh` (`--count <metric>`) or to run standalone against a baseline file (`--baseline scripts/ci/ui-lint-baseline.txt [--update-baseline]`). Counts are **ratchets only**: existing non-zero debt passes CI (`current <= baseline`), and CI fails only when a metric rises (`current > baseline`).
 
 | Metric | Rule | What it counts | Opt-out / exemptions |
 |---|---|---|---|
@@ -986,6 +986,8 @@ Legacy pages still carry old markup beside migrated fragments, so workers editin
 | `hand_filter_form` | `UI-FLT-01`, `UI-FLT-06` (#191, #192) | Explicit GET `<form>` (`method="get"` / `hx-get`) holding `<select>` or filter `<input>` controls outside `oconeco/filters` and `oconeco/table-search` (missing `data-filters-form`) | `data-filters-form`, `oconeco/mini-table.html` (`UI-TBL-51`), `<textarea>`/file/password forms, `th:replace` stubs, `data-not-filter-form="<reason>"` |
 | `page_size_select` | `UI-PGR-05` (#193) | Hand-written `<select name="size">` or prefixed `<select name="*_size">` | `oconeco/table`'s `<select data-pager-size>`, `data-not-page-size` |
 | `long_ago_date` | `UI-TBL-09`, `UI-TBL-17` (#176, #179) | Template lines formatting relative `"… ago"` dates (`3 hours ago`, `5m ago`, `${x} ago`, `+ ' ago'`, `</span> ago`) instead of `Cell.agoCompact` / `dateCompact` / `dateStacked` | `data-allow-long-ago` or `<!-- ui-lint:allow-long-ago -->` |
+| `muted_td` | `P3` (#242, #498) | A `<td>` tag carrying `text-ink-muted` (tag-aware: multi-line tags and `th:classappend` values count) | `data-allow-muted-td="<reason>"` on a cell that really is secondary metadata (date, id, hint) |
+| `small_title` | `P3` (#242, #498) | An `<h2>` or `<h3>` tag carrying `text-sm font-semibold` (panel titles are `text-base font-bold`) | `data-allow-small-title="<reason>"` |
 
 **`gold_text` pattern per app palette (`--app <palette>`):**
 
@@ -998,7 +1000,7 @@ Legacy pages still carry old markup beside migrated fragments, so workers editin
 
 - **Adopting in an app's `scripts/ci/ui-lint.sh`:**
   - Per-metric call: `"$REPO_ROOT/oconeco-ui/scripts/ui-lint-metrics.sh" --app corpusminder --count "$metric" "${TEMPLATES_DIRS[@]}"`
-  - Standalone ratchet: `"$REPO_ROOT/oconeco-ui/scripts/ui-lint-metrics.sh" --app corpusminder --baseline "$BASELINE_FILE" "${TEMPLATES_DIRS[@]}"` (add `--update-baseline` to refresh/merge the six keys).
+  - Standalone ratchet: `"$REPO_ROOT/oconeco-ui/scripts/ui-lint-metrics.sh" --app corpusminder --baseline "$BASELINE_FILE" "${TEMPLATES_DIRS[@]}"` (add `--update-baseline` to refresh/merge the eight keys).
   - Inspect offending lines: `"$REPO_ROOT/oconeco-ui/scripts/ui-lint-metrics.sh" --app corpusminder --list <metric> "${TEMPLATES_DIRS[@]}"`
 - **Self-tests** (CI job `templates`): `cd tests/templates && npm test` runs `ui-lint-metrics.test.mjs` and `template-edit-reminder.test.mjs` alongside `selftest.test.mjs`.
 
