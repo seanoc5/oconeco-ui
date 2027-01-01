@@ -97,6 +97,42 @@
     }
 
     /**
+     * A row that loaded inside a hidden container (inactive tab, closed <details>) is measured while its
+     * handle has no box, so it is marked stacked and a saved collapse is ignored. Nothing else fires when the
+     * container is shown, so watch the row and measure again on the hidden -> shown transition only. Acting
+     * on that one transition (not on every size change) keeps the callback from feeding itself: refreshRow
+     * toggles attributes that can change the row's size, and the next notification then sees no transition.
+     */
+    var rowWasVisible = window.WeakMap ? new WeakMap() : null;
+    var rowObserver = window.ResizeObserver && rowWasVisible ? new ResizeObserver(function (entries) {
+        entries.forEach(function (entry) {
+            var row = entry.target;
+            if (!row.isConnected) { unwatchRow(row); return; }
+            var now = row.getClientRects().length > 0;
+            var was = rowWasVisible.get(row);
+            rowWasVisible.set(row, now);
+            if (now && !was) refreshRow(row);
+        });
+    }) : null;
+    function watchVisibility(row) {
+        if (!rowObserver || rowWasVisible.has(row)) return;
+        rowWasVisible.set(row, row.getClientRects().length > 0);
+        rowObserver.observe(row);
+    }
+    function unwatchRow(row) {
+        if (!rowObserver) return;
+        rowObserver.unobserve(row);
+        rowWasVisible.delete(row);
+    }
+    // htmx removes a row (swap, history restore) through this event: stop watching it.
+    document.addEventListener('htmx:beforeCleanupElement', function (event) {
+        var el = event.target;
+        if (!el || !el.querySelectorAll) return;
+        if (el.matches && el.matches('[data-oc-split]')) unwatchRow(el);
+        el.querySelectorAll('[data-oc-split]').forEach(unwatchRow);
+    });
+
+    /**
      * Keeps frame.css honest about two things it cannot see: which direct child of the row holds the
      * handle (data-oc-split-keep: never hidden when collapsed), and whether the handle is displayed at
      * all (data-oc-split-stacked: the page's own breakpoint has stacked the columns, so a saved
@@ -105,6 +141,7 @@
     function refreshRow(row) {
         var h = handleIn(row);
         if (!h) return;
+        watchVisibility(row);
         var top = h;
         while (top.parentElement && top.parentElement !== row) top = top.parentElement;
         if (top !== h && top.parentElement === row) top.setAttribute('data-oc-split-keep', '');
