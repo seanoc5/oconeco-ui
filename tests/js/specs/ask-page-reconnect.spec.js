@@ -267,6 +267,26 @@ test('an id-less server error frame after id-carrying frames is not skipped', as
   await expect(page.locator('[data-ask-note]')).toHaveText(['The answer failed: boom']);
 });
 
+// --- issue #444 ---
+
+test('an id-less done frame on a resumed stream still ends the run', async ({ page }, testInfo) => {
+  await openPage(page, testInfo);
+  await produce(page, 'token', { content: 'Answer.' });
+  await drop(page);
+  await page.clock.runFor(1_010); // reconnect: the buffered token replays with its id
+  await page.evaluate(() => window.__produce('done', { status: 'DONE' }, true)); // stale id, same as the token's
+  await expect(page.locator('#ask')).toHaveAttribute('aria-busy', 'false');
+});
+
+test('an id-less error frame on a resumed stream is not skipped', async ({ page }, testInfo) => {
+  await openPage(page, testInfo);
+  await produce(page, 'token', { content: 'Answer.' });
+  await drop(page);
+  await page.clock.runFor(1_010);
+  await page.evaluate(() => window.__produce('error', { message: 'boom' }, true));
+  await expect(page.locator('[data-ask-note]')).toHaveText(['The answer failed: boom']);
+});
+
 test('a finished-run replay that repeats an error frame shows "The answer failed" once', async ({ page }, testInfo) => {
   await openPage(page, testInfo);
   await produce(page, 'error', { message: 'boom' });

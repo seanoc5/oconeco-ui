@@ -500,6 +500,7 @@
             var runLog = resumeLog || createRunLog(runStartedAt);
             var answered = reconnecting ? !!runLog.answered : false;
             var decided = !reconnecting; // a reconnect decides on its first frame other than `connected`
+            var connSeq = null; // the last id seen on THIS connection; a repeat of it is an id-less frame (issue #444)
             activeRunLog = runLog;
             function parseSeq(id) {
                 if (typeof id !== 'string' || id === '' || !/^\d+$/.test(id)) { return null; }
@@ -541,8 +542,12 @@
                     if (seq !== null) {
                         // A browser keeps the previous lastEventId for an id-less frame, so on a first connection a
                         // `done` or server `error` frame can look like a duplicate: never skip those (issue #435).
+                        // On a resumed stream the same holds once this connection has delivered an id: a repeat of that
+                        // id is the browser's stale value, not a replayed frame (issue #444).
                         var terminal = name === 'done' || name === 'error';
-                        if (seq <= runLog.lastSeq && !(terminal && !reconnecting)) { return; } // already rendered before the drop
+                        var idLess = seq === connSeq;
+                        connSeq = seq;
+                        if (seq <= runLog.lastSeq && !(terminal && (!reconnecting || idLess))) { return; } // already rendered before the drop
                         runLog.lastSeq = seq;
                     }
                     if (!neutral) { reconnectTries = 0; } // real progress only
