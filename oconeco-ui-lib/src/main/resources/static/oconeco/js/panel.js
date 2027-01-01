@@ -391,6 +391,8 @@
             var step = event.shiftKey ? KEY_STEP_BIG_PX : KEY_STEP_PX;
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();
+                // A trimmed saved height is already as tall as the window allows: taller is a no-op, not a save of the drawn height.
+                if (event.key === 'ArrowDown' && body.dataset.fitClamped) return;
                 setUserHeight(section, body, body.offsetHeight + (event.key === 'ArrowDown' ? step : -step), true);
             } else if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
@@ -453,6 +455,7 @@
         if (!section || !body || body.hidden || body.getClientRects().length === 0) return;
         if (body.dataset.fitNatural || (window.getComputedStyle(body).resize === 'none' && !hasHandle(section))) return;
         event.preventDefault();
+        if (event.key === 'ArrowDown' && body.dataset.fitClamped) return;   // trimmed to the window already
         setUserHeight(section, body, body.offsetHeight + (event.key === 'ArrowDown' ? SHIFT_STEP_PX : -SHIFT_STEP_PX), true);
     });
 
@@ -522,14 +525,28 @@
             var section = body.closest('[data-panel]');
             var fitSection = isFitSection(section);
             var priorHeight = body.style.height;
-            var pinned = priorHeight === '' && fitSection;
-            if (pinned) body.style.height = before + 'px';
+            // A trimmed saved height (fitClamped) has an inline height taller than what is drawn: lifting the trim
+            // would jump the panel to it, so pin the drawn height too, and give the saved one back if nothing moved.
+            var clamped = !!body.dataset.fitClamped;
+            var pinned = (priorHeight === '' && fitSection) || clamped;
+            if (pinned) {
+                body.style.height = before + 'px';
+                // A content-box body draws taller than its height by its border and padding: pin what is drawn.
+                var extra = body.offsetHeight - before;
+                if (extra > 0) body.style.height = (before - extra) + 'px';
+            }
             function release() {
                 document.removeEventListener('pointerup', onUp);
                 document.removeEventListener('pointercancel', onCancel);
             }
             function onUp() {
                 release();
+                if (clamped && Math.abs(body.offsetHeight - before) <= 2) {
+                    // Pressed and released the grip without moving: put back the saved height and its trim, save nothing.
+                    body.style.height = priorHeight;
+                    body.style.maxHeight = priorMax;
+                    return;
+                }
                 // A dragged height beats the automatic fit (oconeco-ui#194): measure it while the drag's
                 // own max-height is still on, and if the person moved it, drop the fit's cap for good.
                 if (fitSection && Math.abs(body.offsetHeight - before) > 2) {

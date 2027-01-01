@@ -223,3 +223,85 @@ test('only one handle: folding the first table moves it to the next, unfolding m
   await expect(handle(page, 'primary')).toHaveCount(0);
   expect(await grip('primary')).toBe('vertical');
 });
+
+// A trimmed saved height (oconeco-ui#339): the fixture's "saved" panel is a non-table panel with a 1500px
+// inline height that a 700px window draws trimmed. The browser grip is emulated as in panel.spec.js
+// (headless Chrome will not drive the native one): pointerdown on the corner, height follows, pointerup.
+const trimmed = async (page, testInfo) => {
+  await open(page, testInfo, { width: 1280, height: 700 });
+  const st = await page.evaluate(() => { const b = document.getElementById('saved-body'); return { h: b.style.height, clamped: b.dataset.fitClamped, drawn: b.offsetHeight }; });
+  expect(st.h).toBe('1500px');
+  expect(st.clamped).toBe('1');
+  expect(st.drawn).toBeLessThan(700);
+  return st.drawn;
+};
+const grip = (page, dy) => page.evaluate((delta) => {
+  const b = document.getElementById('saved-body');
+  const r = b.getBoundingClientRect();
+  b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.right - 4, clientY: r.bottom - 4 }));
+  const during = b.offsetHeight;                              // must not jump to the 1500px saved height
+  if (delta) b.style.height = (r.height + delta) + 'px';
+  document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+  const d = b.dataset;
+  return { during, after: b.offsetHeight, height: b.style.height, maxHeight: b.style.maxHeight, clamped: d.fitClamped, saved: d.fitSaved, user: d.fitUser };
+}, dy);
+
+test('pressing and releasing the grip on a trimmed saved panel saves nothing and keeps it trimmed', async ({ page }, testInfo) => {
+  const drawn = await trimmed(page, testInfo);
+  const r = await grip(page, 0);
+  expect(r.during).toBe(drawn);                               // pinned at the drawn height on press, no jump
+  expect(r.after).toBe(drawn);
+  expect(r.height).toBe('1500px');                            // the saved height is back
+  expect(r.clamped).toBe('1');                                // and so is the trim
+  expect(r.maxHeight).not.toBe('');
+  expect(r.saved).toBe('1500px');
+  await page.waitForTimeout(300);
+  expect(await saves(page)).toEqual([]);
+});
+
+test('a real grip drag on a trimmed saved panel saves the dragged height and drops the trim', async ({ page }, testInfo) => {
+  const drawn = await trimmed(page, testInfo);
+  const r = await grip(page, -120);
+  expect(r.during).toBe(drawn);
+  expect(Math.abs(r.after - (drawn - 120))).toBeLessThanOrEqual(2);   // the emulation sets an offset height on a content-box body
+  expect(r.clamped).toBeUndefined();
+  expect(r.saved).toBeUndefined();
+  expect(r.user).toBe('1');
+  expect(r.maxHeight).toBe('');
+  await expect.poll(() => saves(page)).toEqual([{ panelId: 'saved', heightPx: r.after }]);
+});
+
+test('a key that asks for taller on a trimmed panel does nothing; a key that asks for shorter saves', async ({ page }, testInfo) => {
+  const drawn = await trimmed(page, testInfo);
+  // Shift+ArrowDown on the chevron
+  await page.locator('#saved [data-panel-toggle]').focus();
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.waitForTimeout(400);
+  expect(await saves(page)).toEqual([]);
+  expect(await bodyH(page, 'saved')).toBe(drawn);
+  expect(await page.evaluate(() => document.getElementById('saved-body').dataset.fitClamped)).toBe('1');
+  // ArrowUp on the chevron still saves what the viewer chose
+  await page.keyboard.press('Shift+ArrowUp');
+  await expect.poll(async () => (await saves(page)).length).toBe(1);
+  expect((await saves(page))[0].panelId).toBe('saved');
+  expect((await saves(page))[0].heightPx).toBeLessThan(drawn);
+});
+
+test('ArrowDown on the handle of a trimmed primary table does nothing; ArrowUp saves', async ({ page }, testInfo) => {
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => { document.getElementById('primary-body').style.height = '900px'; });
+  });
+  await open(page, testInfo, { width: 1280, height: 700 });
+  const drawn = await bodyH(page, 'primary');
+  expect(drawn).toBeLessThan(900);
+  const h = handle(page, 'primary');
+  await h.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.waitForTimeout(400);
+  expect(await saves(page)).toEqual([]);
+  expect(await bodyH(page, 'primary')).toBe(drawn);
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(async () => (await saves(page)).length).toBe(1);
+  expect((await saves(page))[0].heightPx).toBeLessThan(drawn);
+});
