@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="gallery">
+  <section th:each="g, it : ${groups}" class="g">
+    <h2 th:text="${g.label}">label</h2>
+    <div class="cell" th:if="${g.compact}"><th:block th:replace="~{oconeco/job-progress :: jobProgressCompact('jp-' + ${it.index}, ${g.job})}" /></div>
+    <div class="cell" th:unless="${g.compact}"><th:block th:replace="~{oconeco/job-progress :: jobProgress('jp-' + ${it.index}, ${g.job})}" /></div>
+  </section>
+</div>
+</body>
+</html>

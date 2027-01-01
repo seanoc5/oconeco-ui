@@ -10,6 +10,8 @@ import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.test.assertFalse
 
 class JobProgressFragmentTest {
@@ -86,5 +88,115 @@ class JobProgressFragmentTest {
         assertContains(html, "Queued")
         assertContains(html, "last checked <span>10:00:00</span>")
         assertFalse(html.contains("progressbar"), html)
+    }
+
+    // ---- compact form (oconeco-ui#483) ----
+
+    private fun renderCompact(job: JobProgress): String =
+        engine.process("test/job-progress-callers", setOf("jc"), Context().apply { setVariable("job", job) })
+            .replace(Regex("\\s+"), " ")
+
+    @Test fun `compact running job is one line of facts plus a thin bar and polls like the full form`() {
+        val html = renderCompact(running().copy(stopUrl = "/jobs/4962/stop", detailsHref = "/jobs/4962"))
+        assertContains(html, """hx-get="/jobs/4962"""")
+        assertContains(html, """hx-trigger="every 5s"""")
+        assertContains(html, """hx-target="#job-4962"""")
+        assertContains(html, "Running")
+        assertContains(html, "Embedding")
+        assertContains(html, "of <span>12,000</span>")
+        assertContains(html, "(<span>25%</span>)")
+        assertContains(html, "300/min")
+        assertContains(html, "<span>30 min 00 s</span> left")
+        assertContains(html, """role="progressbar"""")
+        assertContains(html, """aria-valuenow="25"""")
+        assertContains(html, """hx-post="/jobs/4962/stop"""")
+        assertContains(html, """href="/jobs/4962"""")
+        assertContains(html, "Details")
+        assertFalse(html.contains("last checked"), html)
+        assertFalse(html.contains("Elapsed <span>"), html)
+        assertFalse(html.contains("may be stuck"), html)
+        assertFalse(Regex("\\sth:").containsMatchIn(html), html)
+    }
+
+    @Test fun `compact detail card keeps started updated started-by and the breakdown`() {
+        val html = renderCompact(running().copy(startedBy = "sean"))
+        assertContains(html, "2026-11-28 10:00:00")
+        assertContains(html, "2026-11-28 10:09:50")
+        assertContains(html, "sean")
+        assertContains(html, "2,900")
+        assertContains(html, """id="job-4962-detail"""")
+        assertContains(html, """data-hover-card-trigger="job-4962-detail"""")
+        assertFalse(html.contains("title="), html)
+    }
+
+    @Test fun `compact without a total shows count and rate but no bar`() {
+        val html = renderCompact(running().copy(total = null))
+        assertContains(html, "3,000")
+        assertContains(html, "300/min")
+        assertFalse(html.contains("progressbar"), html)
+        assertFalse(html.contains(" left"), html)
+        assertFalse(html.contains("of <span>"), html)
+    }
+
+    @Test fun `compact Stop and Details are absent unless given, and Stop never shows on a finished job`() {
+        val plain = renderCompact(running())
+        assertFalse(plain.contains("hx-post"), plain)
+        assertFalse(plain.contains("Details</a>"), plain)
+        val done = renderCompact(running().copy(state = JobProgressState.SUCCEEDED, finishedAt = t0.plusSeconds(600), stopUrl = "/s"))
+        assertFalse(done.contains("hx-post"), done)
+    }
+
+    @Test fun `compact waiting state shows the caller text and no bar or counts`() {
+        val html = renderCompact(JobProgress(
+            state = JobProgressState.QUEUED, pollUrl = "/jobs/1", now = t0, zone = ZoneOffset.UTC,
+            waitingText = "Waiting for the mailbox lock", done = 0, total = 10,
+        ))
+        assertContains(html, "Queued")
+        assertContains(html, "Waiting for the mailbox lock")
+        assertContains(html, """hx-get="/jobs/1"""")
+        assertFalse(html.contains("progressbar"), html)
+        assertFalse(html.contains("of <span>"), html)
+    }
+
+    @Test fun `compact stalled job adds the warning line without role alert`() {
+        val html = renderCompact(running(lastProgressSecs = 300))
+        assertContains(html, "No progress for <span>5 min 00 s</span>")
+        assertFalse(html.contains("role=\"alert\""), html)
+    }
+
+    @Test fun `compact failed job stops polling and shows the error line and full error in the card`() {
+        val html = renderCompact(running().copy(state = JobProgressState.FAILED, finishedAt = t0.plusSeconds(120), errorSummary = "Solr timed out"))
+        assertFalse(html.contains("hx-get"), html)
+        assertFalse(html.contains("hx-trigger"), html)
+        assertContains(html, "Failed")
+        assertContains(html, """class="text-bad text-xs truncate"""")
+        assertContains(html, "Solr timed out")
+        assertContains(html, "took <span>2 min 00 s</span>")
+    }
+
+    @Test fun `compact partial result is a finished job with failures and shows the breakdown line`() {
+        val job = running().copy(state = JobProgressState.SUCCEEDED, finishedAt = t0.plusSeconds(600), done = 12000)
+        assertTrue(job.partial)
+        val html = renderCompact(job)
+        assertContains(html, "Partial")
+        assertContains(html, """data-job-partial="true"""")
+        assertContains(html, "40</span> failed")
+        assertFalse(html.contains("hx-get"), html)
+    }
+
+    @Test fun `compact done job is not partial, stops polling and links the results`() {
+        val html = renderCompact(running().copy(
+            state = JobProgressState.SUCCEEDED, finishedAt = t0.plusSeconds(600), done = 12000, failed = 0,
+            resultsHref = "/triage/4962", resultsLabel = "Open term triage",
+        ))
+        assertFalse(html.contains("Partial"), html)
+        assertFalse(html.contains("hx-get"), html)
+        assertContains(html, "Succeeded")
+        assertContains(html, "Open term triage")
+    }
+
+    @Test fun `full form ignores the compact-only fields`() {
+        val base = render(running())
+        assertEquals(base, render(running().copy(stopUrl = "/s", detailsHref = "/d", startedBy = "sean", waitingText = "w")))
     }
 }

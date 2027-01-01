@@ -391,6 +391,7 @@ A job status that shows only a state word ("Job 4962: RUNNING") cannot tell a wo
 - **On finish:** duration, outcome counts, an error summary if it failed, and a link to the results. The block then stops polling.
 - **Polling:** about every 5 seconds, by the fragment re-fetching itself with `hx-swap="outerHTML"`; the terminal render simply omits `hx-trigger`, which is what stops it. The poll endpoint returns the same fragment as the full page (section 9, "Page and fragments live in one file").
 - **Built, not hand-written:** controllers build a `JobProgress` (`com.oconeco.ui.job`) and render `oconeco/job-progress :: jobProgress(id, job)`. Percent, rate, ETA and stall logic live in that Kotlin class and are unit-tested once, so apps do not re-derive them in templates. A job that finishes for the viewer who started it still raises the existing `job-finished` toast (`job-toast.js`).
+- **Inside another page: compact form** (oconeco-ui#483): a job shown in a row or panel of another page (an account row, a runs panel) uses `oconeco/job-progress :: jobProgressCompact(id, job)`: one line of facts plus a thin bar when the total is known; extra lines only for a stall, a failure or a partial result; the rest in a hover card. Same `JobProgress`, same polling and stall rules; not a hand-written one-liner.
 
 ### Waiting on an agent or an LLM (decided 2026-12-09, oconeco-ui#204)
 
