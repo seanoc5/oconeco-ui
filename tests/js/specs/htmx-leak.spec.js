@@ -341,9 +341,9 @@ test('50 HTMX swaps keep observers, intervals, and document/window listeners con
   expect(after.snap.resizeObserver.unobserveCount - baseline.resizeObserver.unobserveCount).toBeGreaterThanOrEqual(
     N * 3
   );
-  // 4 live tables (static-t, leak-t1, nested-t, leak-t2) + 1 static heuresis dialog = 5.
+  // 4 live tables (static-t, leak-t1, nested-t, leak-t2); the Heuresis dialog no longer observes its size (#345).
   expect(after.liveTables).toBe(4);
-  expect(after.snap.resizeObserver.activeTargets).toBe(after.liveTables + 1);
+  expect(after.snap.resizeObserver.activeTargets).toBe(after.liveTables);
 
   // 2. MutationObserver: zero detached targets, constant active count (1 settings root + 2 <html>
   // observers: header-pin and split focus-mode re-measure, both page-lifetime), and proved

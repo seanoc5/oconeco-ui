@@ -515,10 +515,10 @@ reference pages):
 ## Omnibar
 
 - **Heuresis (decided 2026-12-01, policy §7; opt-in with the `heuresis` feature word):** the omnibar
-  is a floating, non-modal, draggable, resizable `<dialog>` with tabs (All, Places, Content,
+  is a centred modal `<dialog>` with tabs (not draggable, not resizable, one grouped result layout, #345) (All, Places, Content,
   Web, Ask, Glossary; an app shows the tabs whose feature word it has). The header input is a
-  launcher only. On 2+-char queries, All always lists every opted-in group in fixed order (Places & Content records, top 3 Documents with a 1.5 s cap and "More documents" link to Content, top 1–2 Glossary entries, and explicit Ask/Web tab-switch rows; empty groups omitted) and never runs Ask or Web by itself (#321). Ctrl+K reopens the last tab; Alt+←/→ switch tabs (shadows browser Back/Forward only while the dialog is open; accepted 2026-12-09);
-  Tab moves focus; `=` starts a Glossary lookup. Box and last tab saved as `PanelState` fields. The
+  launcher only. On 2+-char queries, All always lists every opted-in group in fixed order (Places & Content records, top 3 Documents with a 1.5 s cap and "More documents" link to Content, top 1–2 Glossary entries, and explicit Ask/Web tab-switch rows; empty groups omitted) and never runs Ask or Web by itself (#321). Ctrl+K reopens the last tab; ←/→/Home/End on the tab strip switch tabs (Alt+←/→ stay the browser's; the sidebar "Go to page or action…" button opens Places);
+  Tab moves focus; `=` starts a Glossary lookup. Last tab saved as a `PanelState` field; old box and layout values are ignored. The
   "Search in" row (per-person record kinds, `Alt+Down`) and the Web hand-off row are in policy §7.
   The bullets below describe apps not yet opted in. Retire them once corpusminder and fand-app both use Heuresis (decided 2026-12-09).
 - **Ask opens on a full page by default** (decided 2026-12-09): `/ask/{sessionId}` shows the question, the streamed answer, a follow-up box (same session) and a chip back to the page it was asked from. Per-user setting "Ask opens in: Full page / Side panel" (`PanelState.askIn`, panel id `heuresis`). The side panel has a "Full page" button that moves the same session over without re-asking. The app renders `<meta name="oconeco-ask-page-url" content="/ask/{sessionId}">` and `<meta name="oconeco-ask-open-in">`; without the first meta Ask stays a side panel.

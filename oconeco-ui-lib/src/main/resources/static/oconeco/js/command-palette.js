@@ -24,6 +24,23 @@
  * only append, so they cannot move the highlighted row. The whole group is gated on the payload's `entityJump` flag (off by default): when false there is no request, no header and no "unavailable" line. Titles and routes come from the server (it
  * re-checks access in Postgres); this file renders them as text and never builds a route itself.
  *
+ * SECTION MAP (oconeco-ui#345). Search this file for the banner text to jump. Pure blocks are delimited by
+ * `// BEGIN x` / `// END x` and unit-tested in tests/js: features, layout, recent, failure, search,
+ * chiplabel, score, highlight, via, entity-url, search-in. Order: state and constants; features; layout
+ * (the one grouped result layout); recent; data fetching per mode (search, glossary, ask, entities);
+ * row rendering, groups and kind chips; keyboard; the Heuresis dialog ("--- Heuresis dialog" banner:
+ * a centred modal, WAI-ARIA tabs, no drag or resize); init.
+ *
+ * DEPRECATED: pre-Heuresis omnibar (UI-OMN-08, oconeco-ui#345). An app WITHOUT `heuresis` in
+ * `data-omnibar-features` still gets the header popover with a mode chip (Command/Search/Ask), an optional
+ * mode menu, frozen modes and Tab-cycles-mode. Everything only that path uses is marked
+ * `DEPRECATED (pre-Heuresis)` below: `modeChip`, `modeMenu`, `cycleMode`, the mode-menu wiring and the
+ * chip label in init, `syncModeMenu`, `placeModeMenu`, and every `else` branch of `if (heuresisOn)`. Nothing new
+ * goes into them. When no app is left without `heuresis`, delete those marked places and the
+ * "Before Heuresis" subsection of policy section 7 in one commit. This file is also not split into
+ * several script files on purpose: apps load one `<script>` tag, so a split would force every app to
+ * change its templates (follow-up).
+ *
  * Opt-in modes (oconeco-ui issue: SAMlytics#904): Command mode is always on. Search, Ask and the record-jump
  * shorthand need server endpoints only some apps have, so each is off unless the input says so with
  * `data-omnibar-features="search ask glossary jump browse heuresis recent"` (any subset, space or comma separated; absent = none).
@@ -100,6 +117,7 @@
     var resultsList = null;
     var emptyState = null;
     var statusEl = null;
+    // DEPRECATED (pre-Heuresis): the mode chip and menu exist only in an app without `heuresis`.
     var modeChip = null;
     var modeLive = null;
     var failureLive = null; // always-present live region that speaks lookup failures (oconeco-ui#432)
@@ -196,7 +214,7 @@
     }
 
     // Heuresis (working title, docs/proposals/2026-11-30-omnibar-tabs.md, build step 1; issue #321): the omnibar as a
-    // floating dialog with tabs. All shows every group the app opted into on queries of 2+ characters (Places & Content
+    // centred modal dialog with tabs. All shows every group the app opted into on queries of 2+ characters (Places & Content
     // records, top 3 Documents from omnibar search with a 1.5 s cap, top 1-2 Glossary concept entries, and explicit
     // Ask / Web tab-switch rows -- never either/or and never auto-running Ask or Web). Places =
     // Command frozen (`only: 'places'`: screens, actions and the container records, issue #232), Content =
@@ -248,33 +266,14 @@
         return ids[(i + delta + ids.length) % ids.length];
     }
 
-    /**
-     * Where the dialog goes: the saved box, clamped to stay fully on screen, or a
-     * centred default (48rem x 32rem, smaller on a small screen). [saved] fields may be missing or null.
-     */
-    function heuresisGeometry(saved, vw, vh) {
-        saved = saved || {};
-        var gutter = 16;
-        var w = Math.round(Math.min(vw - 2 * gutter, saved.widthPx > 0 ? saved.widthPx : 768));
-        var h = Math.round(Math.min(vh - 2 * gutter, saved.heightPx > 0 ? saved.heightPx : Math.min(512, vh * 0.7)));
-        w = Math.max(Math.min(320, vw - 2 * gutter), w);
-        h = Math.max(Math.min(200, vh - 2 * gutter), h);
-        var left = typeof saved.leftPx === 'number' ? saved.leftPx : (vw - w) / 2;
-        var top = typeof saved.topPx === 'number' ? saved.topPx : Math.round(vh * 0.12);
-        left = Math.min(Math.max(gutter, left), Math.max(gutter, vw - w - gutter));
-        top = Math.min(Math.max(gutter, top), Math.max(gutter, vh - h - gutter));
-        return { leftPx: Math.round(left), topPx: Math.round(top), widthPx: w, heightPx: h };
-    }
     // END features
 
     // BEGIN layout (pure: tests/js/palette-layout.test.js runs this block alone; keep it free of DOM and page globals)
     // Places and Content (issue #232). A record's group is the server's `group` (PLACE | CONTENT) when it sends
-    // one, else the kind lists below (the same split as RecordKinds.kt / type-chip.js). Two layouts, saved per person:
-    //   flat    one list, exact short-name/id matches first, then screens and actions, then records in the order the
-    //           server sent them (it merges Solr and Postgres scores; the client never compares scores across those
-    //           two scales). The first page is 20 rows; Load more appends 20.
-    //   grouped Places, then Content: 5 rows each to start; a group's Load more (or its header) shows 20 more of that
-    //           group only. Exact matches sit above both groups, headerless.
+    // one, else the kind lists below (the same split as RecordKinds.kt / type-chip.js). The one layout (the Flat / Grouped
+    // switch was retired, issue #345): Places, then Content, 5 rows each to start; a group's Load more (or its header) shows
+    // 20 more of that group only. Exact matches sit above both groups, headerless. Within a group the records keep the
+    // order the server sent them (it merges Solr and Postgres scores; the client never compares scores across those two scales).
     var PLACE_KINDS = ['forum', 'corpus', 'topic', 'hierarchy', 'desk', 'collection', 'vocabulary', 'screen'];
     var CONTENT_KINDS = ['document', 'question', 'answer', 'comment', 'item', 'concept', 'term', 'web'];
     var KIND_SPELLINGS = {
@@ -288,9 +287,8 @@
         terms: 'term', web_result: 'web', web_results: 'web'
     };
     var MULTI_KIND_GROUPS = { content: true, forums: true, other: true, web: true };
-    var FLAT_PAGE = 20; // flat: rows on the first page, and rows each Load more adds
-    var GROUPED_FIRST = 5; // grouped: rows per group to start
-    var GROUPED_REQUEST = 50; // grouped: rows the first server request asks for (so expanding a group needs no round trip at first)
+    var GROUPED_FIRST = 5; // rows per group to start
+    var GROUPED_REQUEST = 50; // rows the first server request asks for (so expanding a group needs no round trip at first)
     var MORE_PAGE = 20; // rows one Load more adds to its group
 
     function foldKind(key) {
@@ -355,17 +353,14 @@
     /**
      * Cuts the result rows into the sections a layout shows. [parts]: {pinned: exact rows (any group), local:
      * screens and actions, records: server rows in server order, more: {ALL, PLACE, CONTENT} from parseHasMore}.
-     * [shown]: {flat, PLACE, CONTENT} row budgets. [groupOf] maps a record row to 'PLACE' or 'CONTENT'.
+     * [shown]: {PLACE, CONTENT} row budgets. [groupOf] maps a record row to 'PLACE' or 'CONTENT'.
      * Each section is {id: 'ALL'|'PIN'|'PLACE'|'CONTENT', rows, hidden: loaded rows not shown yet, more: Load more applies}.
      */
-    function planResults(layout, parts, shown, groupOf) {
+    function planResults(parts, shown, groupOf) {
         var more = parts.more || {};
         function cut(id, rows, budget, serverMore) {
             var hidden = Math.max(0, rows.length - budget);
             return { id: id, rows: rows.slice(0, budget), hidden: hidden, more: hidden > 0 || !!serverMore };
-        }
-        if (layout !== 'grouped') {
-            return [cut('ALL', parts.pinned.concat(parts.local, parts.records), shown.flat, more.ALL)];
         }
         var places = parts.local.concat(parts.records.filter(function (r) { return groupOf(r) === 'PLACE'; }));
         var content = parts.records.filter(function (r) { return groupOf(r) === 'CONTENT'; });
@@ -609,7 +604,7 @@
     // END layout
 
     // Paging state for the record rows (issue #232). Reset with every new query (resetPaging).
-    function freshShown() { return { flat: FLAT_PAGE, PLACE: GROUPED_FIRST, CONTENT: GROUPED_FIRST }; }
+    function freshShown() { return { PLACE: GROUPED_FIRST, CONTENT: GROUPED_FIRST }; }
     var layoutShown = freshShown(); // row budgets the layouts show
     var recordMore = { ALL: false, PLACE: false, CONTENT: false }; // the server said more rows exist (parseHasMore)
     var moreLoading = { ALL: false, PLACE: false, CONTENT: false }; // one Load more request in flight per bucket
@@ -634,10 +629,6 @@
 
     function tabMore(more) {
         return tabMoreFlags(more, tabGroup());
-    }
-
-    function currentLayout() {
-        return heuresisOn && heuresisSaved && heuresisSaved.layout === 'grouped' ? 'grouped' : 'flat';
     }
 
     var features = parseFeatures('');
@@ -762,6 +753,7 @@
     // buttons with data-omnibar-mode="auto|command|search|web|ask") gets a dropdown on the chip
     // instead of the click-to-cycle chip. The menu's entries, groups and "coming soon" items are the
     // app's markup; this file only wires the live ones. Tab still cycles, prefixes still freeze.
+    // DEPRECATED (pre-Heuresis): see modeChip.
     var modeMenu = null;
 
     // --- Search mode (issue #2150, epic #1338 carve 2 via #1834) ---
@@ -1300,6 +1292,7 @@
         }
     }
 
+    // DEPRECATED (pre-Heuresis): mode menu.
     function syncModeMenu() {
         syncAskModeSelect();
         if (!modeMenu) {
@@ -1378,7 +1371,8 @@
         });
         el.appendChild(applyBtn);
 
-        document.body.appendChild(el);
+        // Inside the modal dialog when Heuresis is on: everything outside an open modal is inert (oconeco-ui#345).
+        (heuresisOn && heuresisDialog ? heuresisDialog : document.body).appendChild(el);
         return { el: el, list: list, applyBtn: applyBtn, syncApply: syncApply };
     }
 
@@ -1499,6 +1493,7 @@
     }
 
     /** Puts the (top-layer) menu just under the chip; a popover is otherwise centred on the screen. */
+    // DEPRECATED (pre-Heuresis): mode menu.
     function placeModeMenu() {
         if (!modeMenu || !modeChip) {
             return;
@@ -1593,6 +1588,7 @@
         }
     }
 
+    // DEPRECATED (pre-Heuresis): Tab on the mode chip. Heuresis switches tabs instead.
     function cycleMode() {
         forumPickerSelected = null;
         var next = MODE_ORDER[(MODE_ORDER.indexOf(currentMode) + 1) % MODE_ORDER.length];
@@ -2115,7 +2111,7 @@
         }
         var pinned = typed.filter(function (r) { return r.item.exact === true; });
         var rest = typed.filter(function (r) { return r.item.exact !== true; });
-        lastPlan = planResults(currentLayout(), { pinned: pinned, local: local, records: rest, more: recordMore }, layoutShown, function (r) { return r.group; });
+        lastPlan = planResults({ pinned: pinned, local: local, records: rest, more: recordMore }, layoutShown, function (r) { return r.group; });
         currentResults = [];
         currentSections = [];
         lastPlan.forEach(function (section) {
@@ -2159,9 +2155,7 @@
     }
 
     function revealRows(bucket) {
-        // The Content tab's records are always the CONTENT bucket; its flat layout counts them against the flat budget.
-        var key = bucket === 'ALL' || (currentMode === 'search' && currentLayout() === 'flat') ? 'flat' : bucket;
-        layoutShown[key] += MORE_PAGE;
+        layoutShown[bucket] += MORE_PAGE;
         if (currentMode === 'search') {
             rebuildSearchResults(); // the Content tab draws its own list; rebuilding the Places/All one would misalign the rows
         } else {
@@ -2634,12 +2628,12 @@
     }
 
     // --- Collapsible result groups (issue #228) ---
-    // Each group header is a toggle button. The collapsed state is remembered per tab + group label in
-    // localStorage (GROUP_STORE_KEY) and can be seeded by the app. The lib only reports a toggle (the
-    // `onGroupToggle` option and the `oconeco:palette-group-toggle` DOM event); it sends nothing anywhere.
+    // Each group header is a toggle button. The collapsed state is kept per tab + group label in memory for the life
+    // of the page (it starts from the app's seed) and nothing is written to localStorage (issue #345). To keep a
+    // choice across pages the app listens for the toggle and saves it itself: the lib only reports it (the
+    // `onGroupToggle` option and the `oconeco:palette-group-toggle` DOM event) and sends nothing anywhere.
     // App options are read lazily from `window.ocPaletteOptions` = { onGroupToggle(detail), collapsedGroups:
-    // [{tab, group}] }; when `collapsedGroups` is an array it is the initial state and localStorage is not read.
-    var GROUP_STORE_KEY = 'oconeco.palette.collapsedGroups.v1';
+    // [{tab, group}] }: the initial state, read once when the first group is drawn.
     var GROUP_EVENT = 'oconeco:palette-group-toggle';
     var groupState = null; // { "tab\u001fgroup": true } -- loaded on first use, mutated on toggle
     var groupSeq = 0;
@@ -2668,25 +2662,8 @@
                     groupState[groupStateKey(g.tab, g.group)] = true;
                 }
             });
-            return groupState;
-        }
-        try {
-            var parsed = JSON.parse(localStorage.getItem(GROUP_STORE_KEY) || '{}');
-            if (parsed && typeof parsed === 'object') {
-                groupState = parsed;
-            }
-        } catch (e) {
-            // localStorage unavailable or corrupt: groups start expanded
         }
         return groupState;
-    }
-
-    function saveGroupState() {
-        try {
-            localStorage.setItem(GROUP_STORE_KEY, JSON.stringify(groupState));
-        } catch (e) {
-            // not remembered across reloads; the in-memory state still holds for this page
-        }
     }
 
     function createGroupHeader(label, key, labelHasCount, action) {
@@ -2732,7 +2709,7 @@
         button.addEventListener('mousedown', function (event) { event.preventDefault(); });
         button.addEventListener('click', function () { toggleGroup(header, null); });
         button.addEventListener('keydown', function (event) {
-            if (!event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) { // Alt+Left/Right stay the Heuresis tab switch
+            if (!event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) { // Alt+arrows are left to the browser (Back / Forward)
                 event.preventDefault();
                 event.stopPropagation();
                 toggleGroup(header, event.key === 'ArrowLeft');
@@ -2899,7 +2876,6 @@
         } else {
             delete state[stateKey];
         }
-        saveGroupState();
         paintGroup(header, collapsed);
         if (collapsed && isRowCollapsed(activeIndex)) {
             applyCollapsedGroups();
@@ -3534,7 +3510,7 @@
                 }
                 return plannedGroups.GLOSSARY;
             }
-            if (currentLayout() !== 'grouped' || (section !== 'PLACE' && section !== 'CONTENT')) {
+            if (section !== 'PLACE' && section !== 'CONTENT') {
                 return resultsList;
             }
             if (!plannedGroups[section]) {
@@ -3920,7 +3896,7 @@
             activeIndex = -1;
             return;
         }
-        var budget = currentLayout() === 'flat' ? layoutShown.flat : layoutShown.CONTENT;
+        var budget = layoutShown.CONTENT;
         var plan = dedupeContentSearch(searchGroups, recordResults, contentRecordsApply(), budget, recordMore.CONTENT, aliases);
         visibleSearchGroups = plan.groups;
         searchResultTotal = plan.total;
@@ -4154,7 +4130,7 @@
             var contentBox = null;
             while (flatIndex < currentResults.length && currentResults[flatIndex].kind !== 'discover') {
                 if (!contentBox) {
-                    contentBox = currentLayout() === 'grouped' ? appendGroup('Content') : resultsList;
+                    contentBox = heuresisOn ? appendGroup('Content') : resultsList;
                     if (contentBox !== resultsList) {
                         var contentHeader = contentBox.parentNode.previousSibling;
                         contentHeader.dataset.family = 'content';
@@ -4397,7 +4373,7 @@
         // Issue corpusminder#2702: the forum the user is looking at boosts that forum's records (and its sub-forums') server-side.
         var forumScope = searchScope(document.body ? document.body.dataset : null).forumId;
         recordsQuery = query;
-        var pageSize = !heuresisOn ? 0 : currentLayout() === 'grouped' ? GROUPED_REQUEST : FLAT_PAGE;
+        var pageSize = heuresisOn ? GROUPED_REQUEST : 0;
         var firstPage = pageSize ? { limit: pageSize, offset: 0 } : null;
         var tabOnly = tabGroup();
         if (firstPage && tabOnly) {
@@ -4923,7 +4899,7 @@
             event.preventDefault();
             closeOmnibar();
         } else if (event.key === 'Tab' && heuresisOn) {
-            // In the dialog Tab is an ordinary Tab between its controls (Q4); Alt+Left/Right switch tabs.
+            // In the dialog Tab is an ordinary Tab between its controls (Q4); Left/Right/Home/End on a focused tab switch tabs (Alt+arrows stay the browser's).
             return;
         } else if (event.key === 'Tab' && !event.shiftKey && MODE_ORDER.length > 1) {
             // Tab cycles the mode and freezes it (section 7); it never leaves the omnibar.
@@ -4974,14 +4950,15 @@
 
     // --- Heuresis dialog (working title; proposal docs/proposals/2026-11-30-omnibar-tabs.md, step 1) ---
     // Opt-in through data-omnibar-features="... heuresis". The header input becomes a launcher: a click
-    // or a keystroke in it opens a floating, non-modal <dialog> (show(), not showModal(), so the page stays
-    // readable behind it) that holds its own input, a tab strip and the app's existing results list
+    // or a keystroke in it opens a centred modal <dialog> (showModal(), so focus stays inside and Esc / a click
+    // on the backdrop close it) that holds its own input, a tab strip and the app's existing results list
     // (#command-palette-overlay is moved into it, ids kept). Every other omnibar behaviour (matching,
     // Search, Ask, records, Enter) is unchanged: the code above simply works on the dialog's input.
-    // The tab strip drags the dialog; its bottom-right corner resizes it (CSS resize). Position, size and
-    // the last tab are saved per user through the panel prefs endpoint (PanelState leftPx/topPx/widthPx/
-    // heightPx/tab, panel id "heuresis"), read back from the launcher's data-heuresis-state JSON. No
-    // localStorage. Keys: Alt+Left/Right switch tabs, Tab moves between the dialog's controls, Esc closes.
+    // The dialog is not draggable or resizable and has one result layout (Places, then Content; issue #345): it sits
+    // in the middle of the viewport and is sized by heuresis.css alone. What is saved per user, through the panel prefs
+    // endpoint (PanelState, panel id "heuresis"), is the last tab and a few settings, read back from the launcher's
+    // data-heuresis-state JSON; older saved leftPx / topPx / widthPx / heightPx / layout values are read and ignored.
+    // No localStorage. Keys: Tab moves between the dialog's controls, Left/Right/Home/End move along the tab strip, Esc closes.
 
     var HEURESIS_PANEL_ID = 'heuresis';
     var heuresisOn = false;
@@ -4991,7 +4968,7 @@
     var heuresisLauncher = null; // the header's #command-palette-input once the dialog owns typing
     var heuresisTabButtons = {};
     var heuresisFoot = null;
-    var heuresisSaved = {}; // the viewer's saved state: leftPx, topPx, widthPx, heightPx, tab, semantic, askIn
+    var heuresisSaved = {}; // the viewer's saved state: tab, semantic, askIn, askMarkdown (older geometry / layout keys are ignored)
     var searchInRow = null; // the "Search in" toggle row (oconeco-ui#172); hidden until the saved choice has loaded
     var searchInList = null; // [{key,label,defaultOn,on}] or null (not loaded, or this caller has no person: API key)
     var searchInLocked = false; // a GUEST can read the choice but not save it
@@ -5000,14 +4977,34 @@
     var searchInDirty = false; // the choice changed since the PUT in flight was sent
     var searchInConfirmed = null; // the list the server last confirmed
     var heuresisAskInBox = null; // the "Ask opens in" setting (Ask tab only, when the app has an Ask page)
-    var heuresisLayoutBox = null; // the Flat / Grouped result layout toggle (every list tab; issue #232)
-    var heuresisLayoutButtons = {};
     var heuresisSemanticBox = null; // the "Meaning, not just words" label (Content tab only)
     var heuresisRecentBar = null; // the Recent / Most used mode toggle bar (Recent tab only)
     var heuresisRecentButtons = {};
     var heuresisRecentCount = null;
     var heuresisReturnFocus = null;
-    var heuresisSizeTimer = null;
+
+    var helpSeq = 0;
+
+    /**
+     * An explanatory hover card for [trigger] (UI-GEN-06: never a native `title`): a `popover` next to it in [host],
+     * opened by hover-card.js's ~400 ms hover or keyboard focus, and wired to the trigger as its description. The card is
+     * built inside the modal dialog because everything outside a modal is inert. Without hover-card.js on the page
+     * the card stays hidden, and the trigger keeps its own visible label.
+     */
+    function attachHelp(trigger, text, host) {
+        var card = document.createElement('div');
+        card.id = 'heuresis-help-' + (++helpSeq);
+        card.className = 'heuresis-help hidden';
+        card.setAttribute('popover', 'auto');
+        card.setAttribute('role', 'tooltip');
+        card.textContent = text;
+        host.appendChild(card);
+        trigger.setAttribute('data-hover-card-trigger', card.id);
+        trigger.setAttribute('aria-describedby', card.id);
+        if (document.body) {
+            document.body.dispatchEvent(new CustomEvent('htmx:load', { detail: { elt: trigger } })); // hover-card.js binds the trigger
+        }
+    }
 
     function heuresisSave(field, value) {
         if (heuresisSaved[field] === value) {
@@ -5077,9 +5074,6 @@
         if (heuresisAskInBox) {
             heuresisAskInBox.hidden = current !== 'ask';
         }
-        if (heuresisLayoutBox) {
-            heuresisLayoutBox.hidden = current === 'ask' || current === 'glossary' || current === 'web' || current === 'recent';
-        }
         if (heuresisRecentBar) {
             heuresisRecentBar.hidden = current !== 'recent';
             if (!heuresisRecentBar.hidden) {
@@ -5123,14 +5117,6 @@
         }
     }
 
-    function placeHeuresis() {
-        var g = heuresisGeometry(heuresisSaved, window.innerWidth, window.innerHeight);
-        heuresisDialog.style.left = g.leftPx + 'px';
-        heuresisDialog.style.top = g.topPx + 'px';
-        heuresisDialog.style.width = g.widthPx + 'px';
-        heuresisDialog.style.height = g.heightPx + 'px';
-    }
-
     /** The footer: the highlighted row's summary on the left, the Enter hint on the right. */
     function syncHeuresisFoot() {
         if (!heuresisFoot) {
@@ -5140,58 +5126,31 @@
         heuresisFoot.firstChild.textContent = active ? (active.dataset.summary || '') : '';
     }
 
-    function startHeuresisDrag(event) {
-        if (event.button !== 0 || event.target.closest('button, input, a')) {
-            return;
-        }
-        event.preventDefault();
-        var startX = event.clientX;
-        var startY = event.clientY;
-        var rect = heuresisDialog.getBoundingClientRect();
-        function move(e) {
-            var g = heuresisGeometry({ leftPx: rect.left + e.clientX - startX, topPx: rect.top + e.clientY - startY,
-                widthPx: rect.width, heightPx: rect.height }, window.innerWidth, window.innerHeight);
-            heuresisDialog.style.left = g.leftPx + 'px';
-            heuresisDialog.style.top = g.topPx + 'px';
-        }
-        function up() {
-            document.removeEventListener('pointermove', move);
-            document.removeEventListener('pointerup', up);
-            heuresisSave('leftPx', parseInt(heuresisDialog.style.left, 10));
-            heuresisSave('topPx', parseInt(heuresisDialog.style.top, 10));
-        }
-        document.addEventListener('pointermove', move);
-        document.addEventListener('pointerup', up);
-    }
-
-    function noteHeuresisResize() {
-        if (!isOpen) {
-            return;
-        }
-        clearTimeout(heuresisSizeTimer);
-        heuresisSizeTimer = setTimeout(function () {
-            var rect = heuresisDialog.getBoundingClientRect();
-            heuresisSave('widthPx', Math.round(rect.width));
-            heuresisSave('heightPx', Math.round(rect.height));
-        }, 400);
-    }
-
-    /** Alt+Left/Right switch tabs and Esc closes, from anywhere in the dialog. */
+    /**
+     * Keys inside the dialog. Esc closes. On a focused tab the WAI-ARIA tabs pattern applies: Left / Right move to the
+     * previous / next tab (wrapping), Home / End to the first / last; only the selected tab is a Tab stop (roving tabindex,
+     * see syncHeuresisTabs). Alt+Left/Right is deliberately left to the browser (Back / Forward, issue #345).
+     */
     function handleHeuresisKeydown(event) {
-        if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
-            event.preventDefault(); // Alt+Left is the browser's Back otherwise
-            var next = heuresisStep(heuresisTabs(features), heuresisCurrentTab(), event.key === 'ArrowRight' ? 1 : -1);
-            chooseHeuresisTab(next);
-            if (heuresisTabButtons[next] && document.activeElement && document.activeElement.getAttribute('role') === 'tab') {
-                heuresisTabButtons[next].focus();
-            }
-        } else if (event.key === 'Escape' && isOpen) {
+        if (event.key === 'Escape' && isOpen) {
             event.preventDefault();
             closeOmnibar();
-        } else if (!event.altKey && event.target.getAttribute('role') === 'tab' && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
-            // A focused tab answers plain arrows too (WAI-ARIA tabs pattern).
+            return;
+        }
+        if (event.altKey || event.ctrlKey || event.metaKey || !event.target.getAttribute || event.target.getAttribute('role') !== 'tab') {
+            return;
+        }
+        var tabs = heuresisTabs(features);
+        var to = null;
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+            to = heuresisStep(tabs, heuresisCurrentTab(), event.key === 'ArrowRight' ? 1 : -1);
+        } else if (event.key === 'Home') {
+            to = tabs[0].id;
+        } else if (event.key === 'End') {
+            to = tabs[tabs.length - 1].id;
+        }
+        if (to) {
             event.preventDefault();
-            var to = heuresisStep(heuresisTabs(features), heuresisCurrentTab(), event.key === 'ArrowRight' ? 1 : -1);
             chooseHeuresisTab(to);
             heuresisTabButtons[to].focus();
         }
@@ -5229,7 +5188,6 @@
 
         var head = document.createElement('div');
         head.className = 'heuresis-head';
-        head.setAttribute('data-heuresis-drag', '');
         var strip = document.createElement('div');
         strip.setAttribute('role', 'tablist');
         strip.setAttribute('aria-label', 'What to look for');
@@ -5259,7 +5217,7 @@
             semanticCheck.checked = semanticOn = heuresisSaved.semantic === true;
             heuresisSemanticBox.appendChild(semanticCheck);
             heuresisSemanticBox.appendChild(document.createTextNode(' Meaning, not just words'));
-            heuresisSemanticBox.title = 'Match by meaning as well as words (applies when you press Enter)';
+            attachHelp(heuresisSemanticBox, 'Match by meaning as well as words. Applies when you press Enter.', heuresisDialog);
             semanticCheck.addEventListener('change', function () {
                 semanticOn = semanticCheck.checked;
                 heuresisSave('semantic', semanticOn);
@@ -5336,10 +5294,8 @@
             heuresisAskInBox.appendChild(askInSelect);
             head.appendChild(heuresisAskInBox);
         }
-        heuresisLayoutBox = buildLayoutToggle();
-        head.appendChild(heuresisLayoutBox);
         var grip = document.createElement('span');
-        grip.className = 'heuresis-grip';
+        grip.className = 'heuresis-grip'; // pushes the Web toggle and Close to the right edge
         grip.setAttribute('aria-hidden', 'true');
         head.appendChild(grip);
         var close = document.createElement('button');
@@ -5349,7 +5305,6 @@
         close.textContent = '×';
         close.addEventListener('click', closeOmnibar);
         head.appendChild(close);
-        head.addEventListener('pointerdown', startHeuresisDrag);
         heuresisDialog.appendChild(head);
 
         var row = document.createElement('div');
@@ -5377,11 +5332,26 @@
         resultsList.classList.remove('max-h-80');
         heuresisDialog.appendChild(overlay);
 
+        // showModal() makes everything outside the dialog inert, and an inert live region is not spoken. So every
+        // region the script writes to while the dialog is open must live inside it, wherever the app's markup put it
+        // (corpusminder has mode-live inside the overlay; other apps may keep it beside the input).
+        // The failure region is the one this script creates itself, and it sits before the results (oconeco-ui#432, #345).
+        [modeLive, failureLive].forEach(function (region) {
+            if (region && !heuresisDialog.contains(region)) {
+                heuresisDialog.insertBefore(region, overlay);
+            }
+        });
+        [statusEl, emptyState].forEach(function (region) { // normally inside the overlay already
+            if (region && !heuresisDialog.contains(region)) {
+                overlay.appendChild(region);
+            }
+        });
+
         heuresisFoot = document.createElement('div');
         heuresisFoot.className = 'heuresis-foot';
         heuresisFoot.appendChild(document.createElement('span'));
         var hint = document.createElement('span');
-        hint.textContent = 'Alt+←/→ tabs · Enter ↵';
+        hint.textContent = 'Shift+Tab to the tabs, ←/→ to switch · Enter ↵';
         heuresisFoot.appendChild(hint);
         heuresisDialog.appendChild(heuresisFoot);
 
@@ -5395,9 +5365,6 @@
                 closeOmnibar();
             }
         });
-        if (typeof ResizeObserver === 'function') {
-            new ResizeObserver(noteHeuresisResize).observe(heuresisDialog);
-        }
 
         // The header input is a launcher only (Q6): typing or clicking opens the dialog.
         heuresisLauncher.addEventListener('click', function () {
@@ -5468,56 +5435,6 @@
         return heuresisRecentBar;
     }
 
-    // --- Flat / Grouped layout toggle (issue #232) ---
-
-    function syncLayoutToggle() {
-        var layout = currentLayout();
-        Object.keys(heuresisLayoutButtons).forEach(function (key) {
-            heuresisLayoutButtons[key].setAttribute('aria-pressed', key === layout ? 'true' : 'false');
-        });
-    }
-
-    /** Switching layouts keeps the query: the records are asked for again, since the first page is a different size (20 flat, 50 grouped). */
-    function chooseLayout(layout) {
-        if (currentLayout() === layout) {
-            return;
-        }
-        heuresisSave('layout', layout);
-        syncLayoutToggle();
-        if (!isOpen) {
-            return;
-        }
-        if (currentMode === 'command') {
-            recomputeCommandResults();
-        } else if (currentMode === 'search') {
-            rebuildSearchResults();
-            renderResults();
-        }
-    }
-
-    function buildLayoutToggle() {
-        var box = document.createElement('span');
-        box.className = 'heuresis-semantic';
-        box.setAttribute('role', 'group');
-        box.setAttribute('aria-label', 'Result layout');
-        box.appendChild(document.createTextNode('Layout '));
-        [['flat', 'Flat', 'One list, best matches first'], ['grouped', 'Grouped', 'Places, then Content, with a few rows each']].forEach(function (pair) {
-            var b = document.createElement('button');
-            b.type = 'button';
-            b.className = 'heuresis-searchin-kind';
-            b.id = 'heuresis-layout-' + pair[0];
-            b.setAttribute('data-layout', pair[0]);
-            b.title = pair[2];
-            b.textContent = pair[1];
-            b.addEventListener('mousedown', function (event) { event.preventDefault(); }); // typing carries on
-            b.addEventListener('click', function () { chooseLayout(pair[0]); });
-            heuresisLayoutButtons[pair[0]] = b;
-            box.appendChild(b);
-        });
-        syncLayoutToggle();
-        return box;
-    }
-
     // --- "Search in" row (oconeco-ui#172) ---
 
     function searchInVisible() {
@@ -5554,7 +5471,6 @@
             var b = buttons.children[i];
             b.setAttribute('aria-pressed', option.on ? 'true' : 'false');
             b.textContent = option.label;
-            b.title = searchInLocked ? 'Sign in with an account to save this choice' : (option.on ? 'Searching ' : 'Not searching ') + option.label;
             b.disabled = searchInLocked;
             // The Web hand-off row is listed on the All tab only, so the switch does nothing on Places (#175).
             b.hidden = option.key === WEB_KIND && heuresisOnly !== null;
@@ -5738,9 +5654,8 @@
     function showHeuresis() {
         heuresisReturnFocus = document.activeElement === heuresisLauncher ? heuresisLauncher
             : (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
-        placeHeuresis();
         if (!heuresisDialog.open) {
-            heuresisDialog.show();
+            heuresisDialog.showModal();
         }
         heuresisLauncher.setAttribute('aria-expanded', 'true');
         syncHeuresisTabs();
@@ -5830,7 +5745,6 @@
         var close = document.createElement('button');
         close.type = 'button';
         close.setAttribute('aria-label', 'Close the Ask panel (Esc)');
-        close.title = 'Close (Esc)';
         close.className = 'text-ink-muted hover:text-ink px-1';
         close.textContent = '×';
         close.addEventListener('click', closeAskPanel);
@@ -6625,6 +6539,7 @@
 
         resumeEntry = buildResumeEntry();
         autoPlaceholder = input.getAttribute('placeholder');
+        // DEPRECATED (pre-Heuresis): the mode menu wiring below is unused once `heuresis` is on.
         modeMenu = document.getElementById('command-palette-mode-menu');
         if (modeMenu && features.ask) {
             var askAllItem = modeMenu.querySelector('[data-omnibar-mode="ask-all"]');
@@ -6676,6 +6591,13 @@
                     return;
                 }
             }
+            if (heuresisOn) {
+                // "Go to page or action..." (UI-FRM-06): in a Heuresis app the button opens the Places tab. It does not
+                // freeze Command: Ctrl+K still reopens whichever tab was used last, and `/` still opens All.
+                chooseHeuresisTab('places');
+                input.focus();
+                return;
+            }
             openOmnibar({ mode: 'command', frozen: true });
         });
 
@@ -6690,6 +6612,15 @@
                 return; // a row the palette itself re-drew in its own click handler (Load more): not an outside click
             }
             if (anchorEl && anchorEl.contains(event.target)) {
+                return;
+            }
+            if (heuresisDialog && event.target === heuresisDialog) {
+                // A click on the modal's backdrop is reported on the dialog itself; so is a drag that started inside and
+                // ended on a sibling (selecting text), which must not close it, hence the coordinates.
+                var box = heuresisDialog.getBoundingClientRect();
+                if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) {
+                    closeOmnibar();
+                }
                 return;
             }
             if (heuresisDialog && heuresisDialog.contains(event.target)) {
@@ -6748,12 +6679,12 @@
             webToggle.type = 'button';
             webToggle.id = 'command-palette-web-toggle';
             webToggle.textContent = 'Web';
-            webToggle.title = 'Also search the web (Ctrl+Shift+F)';
             if (heuresisOn) {
                 heuresisDialog.querySelector('.heuresis-close').insertAdjacentElement('beforebegin', webToggle);
             } else {
                 modeChip.insertAdjacentElement('afterend', webToggle);
             }
+            attachHelp(webToggle, 'Also search the web. Shortcut: Ctrl+Shift+F.', heuresisOn ? heuresisDialog : document.body);
             webToggle.addEventListener('click', toggleWeb);
             syncWebToggle();
         }

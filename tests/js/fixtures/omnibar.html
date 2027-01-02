@@ -43,6 +43,15 @@
         launcher.textContent = 'Expand';
         document.body.appendChild(launcher);
       }
+      // oconeco-ui#345: ?sidebarBtn=1 renders the sidebar "Go to page or action…" button (a trigger with no tab).
+      if (q.get('sidebarBtn')) {
+        var side = document.createElement('button');
+        side.id = 'sidebar-command';
+        side.type = 'button';
+        side.setAttribute('data-command-palette-trigger', '');
+        side.textContent = 'Go to page or action…';
+        document.body.appendChild(side);
+      }
       if (q.get('forumId')) { document.body.setAttribute('data-forum-id', q.get('forumId')); }
       if (q.get('forumName')) { document.body.setAttribute('data-forum-name', q.get('forumName')); }
       if (q.get('modemenu')) {

@@ -1,4 +1,4 @@
-// oconeco-ui#232: Flat and Grouped layouts, Load more (click, Enter, scroll), highlight kept, exact match pinned, older server.
+// oconeco-ui#232 / #345: the one grouped layout (Places, then Content), Load more (click, Enter, scroll), highlight kept, exact match pinned, older server, old saved layouts ignored.
 const { test, expect } = require('@playwright/test');
 const { fixtureUrl } = require('./helpers');
 
@@ -39,7 +39,7 @@ async function open(page, testInfo, opts = {}) {
     }
     return route.fulfill({ status: 404, body: '' });
   });
-  const state = encodeURIComponent(JSON.stringify(opts.layout ? { layout: opts.layout } : {}));
+  const state = encodeURIComponent(JSON.stringify(opts.state || {}));
   await page.goto(fixtureUrl('omnibar.html', testInfo) + '&features=' + encodeURIComponent(opts.features || 'jump heuresis') + '&state=' + state);
   await expect(page.locator('#heuresis-dialog')).toHaveCount(1);
   await page.keyboard.press('Control+K');
@@ -52,45 +52,39 @@ const more = (page) => page.locator('#command-palette-results [data-load-more]')
 
 const clickMore = (page) => more(page).first().dispatchEvent('click'); // no scrolling: scrolling it into view would itself load more
 
-test('Flat is the default: one list of 20, no group headers, Load more appends 20', async ({ page }, testInfo) => {
+test('Grouped: Enter on the Load more row appends', async ({ page }, testInfo) => {
   await open(page, testInfo);
-  await expect(rows(page)).toHaveCount(20);
-  await expect(page.locator('#command-palette-results .oc-group-toggle')).toHaveCount(0);
-  await expect(page.locator('#heuresis-layout-flat')).toHaveAttribute('aria-pressed', 'true');
-  await clickMore(page);
-  await expect(rows(page)).toHaveCount(40);
-});
-
-test('Flat: Enter on the Load more row appends', async ({ page }, testInfo) => {
-  await open(page, testInfo);
-  await expect(rows(page)).toHaveCount(20);
-  await page.keyboard.press('ArrowUp'); // wraps to the Load more row (scrolling it into view may already load)
+  await expect(rows(page)).toHaveCount(10);
+  const onMore = () => page.locator('#heuresis-input').getAttribute('aria-activedescendant')
+    .then((id) => (id ? page.locator('#' + id).getAttribute('data-load-more').then((v) => v !== null) : false));
+  for (let i = 0; i < 20 && !(await onMore()); i++) { await page.keyboard.press('ArrowDown'); } // headers and rows, down to the first Load more
+  expect(await onMore()).toBe(true);
   await page.keyboard.press('Enter');
-  await expect.poll(() => rows(page).count()).toBeGreaterThanOrEqual(40);
+  await expect.poll(() => rows(page).count()).toBeGreaterThanOrEqual(30); // Places 5 + 20 (scrolling the row into view may have loaded more)
 });
 
-test('Flat: the arrow highlight stays on the same row when rows are appended', async ({ page }, testInfo) => {
+test('Grouped: the arrow highlight stays on the same row when rows are appended', async ({ page }, testInfo) => {
   await open(page, testInfo);
-  await expect(rows(page)).toHaveCount(20);
-  for (let i = 0; i < 4; i++) { await page.keyboard.press('ArrowDown'); }
+  await expect(rows(page)).toHaveCount(10);
+  for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowDown'); }
   const active = () => page.locator('#heuresis-input').getAttribute('aria-activedescendant');
   const before = await active();
   expect(before).toBeTruthy();
-  await clickMore(page);
-  await expect(rows(page)).toHaveCount(40);
+  await clickMore(page); // Places
+  await expect.poll(() => rows(page).count()).toBeGreaterThanOrEqual(30);
   expect(await active()).toBe(before); // still the same row
 });
 
-test('Flat: scrolling the Load more row into view loads the next page by itself', async ({ page }, testInfo) => {
+test('Grouped: scrolling the Load more row into view loads the next rows by itself', async ({ page }, testInfo) => {
   await open(page, testInfo);
-  await expect(rows(page)).toHaveCount(20);
+  await expect(rows(page)).toHaveCount(10);
   await page.locator('#command-palette-results').evaluate((el) => { el.scrollTop = 0; });
-  await more(page).scrollIntoViewIfNeeded();
-  await expect.poll(() => rows(page).count()).toBeGreaterThanOrEqual(40);
+  await more(page).first().scrollIntoViewIfNeeded();
+  await expect.poll(() => rows(page).count()).toBeGreaterThanOrEqual(30);
 });
 
 test('Grouped: 5 per group to start, Places above Content, expanding one group leaves the other alone', async ({ page }, testInfo) => {
-  const urls = await open(page, testInfo, { layout: 'grouped' });
+  const urls = await open(page, testInfo);
   const heads = page.locator('#command-palette-results .oc-group-toggle');
   await expect(heads).toHaveCount(2);
   await expect(heads.nth(0)).toContainText('Places');
@@ -105,42 +99,37 @@ test('Grouped: 5 per group to start, Places above Content, expanding one group l
   expect(urls.every((u) => /offset=0/.test(u))).toBe(true); // every request so far was the first page, in paged mode
 });
 
-test('the layout toggle switches layouts and saves the choice', async ({ page }, testInfo) => {
-  await open(page, testInfo);
-  await expect(rows(page)).toHaveCount(20);
-  await page.locator('#heuresis-layout-grouped').click();
-  await expect(page.locator('#command-palette-results .oc-group-toggle')).toHaveCount(2);
-  await expect(page.locator('#heuresis-layout-grouped')).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('#heuresis-layout-flat').click();
-  await expect(page.locator('#command-palette-results .oc-group-toggle')).toHaveCount(0);
+test('there is no layout switch, and a layout saved by an older version is ignored without an error', async ({ page }, testInfo) => {
+  await open(page, testInfo, { state: { layout: 'flat', leftPx: 5000, topPx: -40, widthPx: 90, heightPx: 90 } });
+  await expect(page.locator('#heuresis-layout-flat, #heuresis-layout-grouped')).toHaveCount(0);
+  await expect(page.locator('#command-palette-results .oc-group-toggle')).toHaveCount(2); // grouped, whatever was saved
+  await expect(rows(page)).toHaveCount(10);
 });
 
-test('an exact id match is pinned on top in both layouts', async ({ page }, testInfo) => {
+test('an exact id match is pinned on top, above both groups', async ({ page }, testInfo) => {
   const exact = { type: 'ITEM', id: 850, title: 'Exact 850a', route: '/items/850', exact: true, group: 'CONTENT' };
   await open(page, testInfo, { exact });
   await expect(rows(page).first()).toContainText('Exact 850a');
-  await page.locator('#heuresis-layout-grouped').click();
-  await expect(rows(page).first()).toContainText('Exact 850a');
+  await expect(page.locator('#command-palette-results .oc-group-toggle')).toHaveCount(2);
 });
 
-test('Flat: with an exact match on page one, Load more continues with the next row (none skipped, none repeated)', async ({ page }, testInfo) => {
+test('with an exact match on page one, Load more continues with the next row (none skipped, none repeated)', async ({ page }, testInfo) => {
   const exact = { type: 'ITEM', id: 850, title: 'Exact 850a', route: '/items/850', exact: true, group: 'CONTENT' };
   const urls = await open(page, testInfo, { exact });
-  await expect(rows(page)).toHaveCount(20);
-  await clickMore(page);
-  await expect(rows(page)).toHaveCount(40);
-  const titles = (await rows(page).allInnerTexts()).map((t) => t.trim());
-  const expected = PLACES.flatMap((r, i) => [r, CONTENT[i]]).slice(0, 39).map((r) => r.title);
-  expected.unshift(exact.title);
-  expected.forEach((title, i) => expect(titles[i]).toContain(title));
-  // the server counted the pinned row, so page two starts at the number of rows page one held
-  expect(urls.some((u) => /offset=20(&|$)/.test(u))).toBe(true);
+  await expect(rows(page)).toHaveCount(11); // the pinned row, then 5 Places and 5 Content
+  await clickMore(page); // Places: 20 more of the 50 already loaded
+  const forums = (await page.locator('#command-palette-results [role="option"]', { hasText: 'Alpha forum' }).allInnerTexts()).map((t) => t.trim());
+  expect(forums).toHaveLength(25);
+  forums.forEach((title, i) => expect(title).toContain('Alpha forum ' + i)); // in order, none skipped, none repeated
+  expect(urls.every((u) => /offset=0/.test(u))).toBe(true);
 });
 
 test('an older server (no group, no paging): rows still show and Load more is hidden', async ({ page }, testInfo) => {
   await open(page, testInfo, { legacy: true });
-  await expect(rows(page)).toHaveCount(20);
-  await clickMore(page); // the 10 rows already loaded but hidden
+  await expect(rows(page)).toHaveCount(5);
+  await clickMore(page); // 20 of the 30 rows already loaded
+  await expect(rows(page)).toHaveCount(25);
+  await clickMore(page);
   await expect(rows(page)).toHaveCount(30);
   await expect(more(page)).toHaveCount(0);
 });
@@ -152,7 +141,7 @@ test('Content tab: Load more adds content records under the search rows and the 
   await expect(page.locator('#command-palette-results')).toContainText('Alpha question 0');
   await expect(page.locator('#command-palette-results')).not.toContainText('Alpha forum');
   await clickMore(page);
-  await expect(page.locator('#command-palette-results')).toContainText('Alpha question 25');
+  await expect(page.locator('#command-palette-results')).toContainText('Alpha question 24');
   expect(urls.some((u) => /group=CONTENT/.test(u))).toBe(true);
   // every row still opens what it shows: the href-less rows carry their own title, in the order drawn
   const titles = await rows(page).allInnerTexts();
@@ -176,35 +165,39 @@ async function contentWithMore(page, testInfo) {
   await openTab(page, 'content');
   await expect(page.locator('#command-palette-results')).toContainText('Alpha question 0');
   await clickMore(page);
-  await expect(page.locator('#command-palette-results')).toContainText('Alpha question 25');
+  await expect(page.locator('#command-palette-results')).toContainText('Alpha question 24');
 }
 
 test('Content tab: Enter on a row revealed by Load more opens that row', async ({ page }, testInfo) => {
   await contentWithMore(page, testInfo);
-  await highlightRow(page, 'Alpha question 25');
+  await highlightRow(page, 'Alpha question 24');
   const nav = page.waitForRequest((r) => r.isNavigationRequest() && r.url().includes('/questions/'));
   await page.keyboard.press('Enter');
-  expect(new URL((await nav).url()).pathname).toBe('/questions/525');
+  expect(new URL((await nav).url()).pathname).toBe('/questions/524');
 });
 
 test('Content tab: clicking a row revealed by Load more opens that row', async ({ page }, testInfo) => {
   await contentWithMore(page, testInfo);
   const nav = page.waitForRequest((r) => r.isNavigationRequest() && r.url().includes('/questions/'));
-  await page.locator('#command-palette-results [role="option"]', { hasText: 'Alpha question 25' }).click();
-  expect(new URL((await nav).url()).pathname).toBe('/questions/525');
+  await page.locator('#command-palette-results [role="option"]', { hasText: 'Alpha question 24' }).click();
+  expect(new URL((await nav).url()).pathname).toBe('/questions/524');
 });
 
-test('Places tab: every request names group=PLACE, and Flat Load more follows the PLACE flag', async ({ page }, testInfo) => {
+test('Places tab: every request names group=PLACE, and Load more follows the PLACE flag', async ({ page }, testInfo) => {
   const urls = await open(page, testInfo, { features: 'search jump heuresis' });
   await openTab(page, 'places');
   await expect(page.locator('#command-palette-results [role="option"]', { hasText: 'Alpha forum 0' })).toHaveCount(1);
   await expect(page.locator('#command-palette-results')).not.toContainText('Alpha question');
   const first = urls.filter((u) => /offset=0/.test(u)).pop();
   expect(first).toMatch(/group=PLACE/);
-  await expect(rows(page)).toHaveCount(20);
-  await clickMore(page); // rows 21-40 are not loaded yet: the page is 20, so this asks the server
-  await expect(rows(page)).toHaveCount(40);
+  await expect(rows(page)).toHaveCount(5);
+  await clickMore(page); // rows already loaded (the first request asked for 50)
+  await expect(rows(page)).toHaveCount(25);
   await clickMore(page);
+  await expect(rows(page)).toHaveCount(45);
+  await clickMore(page); // the last 5 of the 50 loaded rows
+  await expect(rows(page)).toHaveCount(50);
+  await clickMore(page); // rows 51-60 are not loaded yet: this asks the server
   await expect(rows(page)).toHaveCount(60);
   await expect(more(page)).toHaveCount(0); // 60 places, hasMore.PLACE false: no dead Load more
   const placesOnly = urls.slice(urls.findIndex((u) => /group=PLACE/.test(u)));

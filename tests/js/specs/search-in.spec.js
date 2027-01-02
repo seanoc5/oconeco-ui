@@ -133,7 +133,7 @@ test('the row stays on Places, and is hidden for a caller with no person (API ke
   await open(page, testInfo);
   await page.keyboard.press('Control+K');
   await expect(page.locator('.heuresis-searchin')).toBeVisible();
-  await page.keyboard.press('Alt+ArrowRight'); // Places: the per-kind chips stay (#232)
+  await page.locator('[data-heuresis-tab="places"]').click(); // Places: the per-kind chips stay (#232)
   await expect(page.locator('.heuresis-searchin')).toBeVisible();
   await page.unrouteAll();
   await open(page, testInfo, { getStatus: 403 });

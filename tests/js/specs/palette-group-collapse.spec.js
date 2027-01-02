@@ -97,13 +97,15 @@ test('arrow keys skip rows of a collapsed group', async ({ page }, testInfo) => 
   await expect(input).toHaveAttribute('aria-activedescendant', 'command-palette-row-3');
 });
 
-test('collapse is remembered per group across a reload', async ({ page }, testInfo) => {
+test('a collapse lasts for the page only: nothing is written to localStorage, and a reload starts expanded (#345)', async ({ page }, testInfo) => {
   await open(page, testInfo);
   await toggle(page, 'Web').click();
+  await expect(toggle(page, 'Web')).toHaveAttribute('aria-expanded', 'false');
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.indexOf('collapsedGroups') !== -1))).toEqual([]);
   await page.reload();
   await page.keyboard.press('Control+K');
   await page.keyboard.type('#abc');
-  await expect(toggle(page, 'Web')).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle(page, 'Web')).toHaveAttribute('aria-expanded', 'true');
   await expect(toggle(page, 'Content')).toHaveAttribute('aria-expanded', 'true');
 });
 
@@ -125,9 +127,8 @@ test('onGroupToggle and the DOM event fire once per toggle with the documented f
   expect(await page.evaluate(() => window.__calls[1].collapsed)).toBe(false);
 });
 
-test('collapsedGroups from the app overrides localStorage', async ({ page }, testInfo) => {
+test('a collapsedGroups list saved by an older version in localStorage is ignored', async ({ page }, testInfo) => {
   await open(page, testInfo, `
-    window.ocPaletteOptions = { collapsedGroups: [] };
     localStorage.setItem('oconeco.palette.collapsedGroups.v1', JSON.stringify({ 'search\\u001fWeb': true, 'search\\u001fContent': true }));`);
   await expect(toggle(page, 'Web')).toHaveAttribute('aria-expanded', 'true');
   await expect(toggle(page, 'Content')).toHaveAttribute('aria-expanded', 'true');
@@ -249,7 +250,7 @@ async function openLateRefresh(page, testInfo) {
     }
     return route.fulfill({ status: 404, body: '' });
   });
-  await page.goto(fixtureUrl('omnibar.html', testInfo) + '&features=' + encodeURIComponent('jump heuresis') + '&state=' + encodeURIComponent(JSON.stringify({ layout: 'grouped' }))); // headers exist only in the Grouped layout (#232)
+  await page.goto(fixtureUrl('omnibar.html', testInfo) + '&features=' + encodeURIComponent('jump heuresis') + '&state=' + encodeURIComponent(JSON.stringify({}))); // headers exist in the one grouped layout (#232, #345)
   // Readiness wait, like open()'s mode-chip wait (the chip stays empty without the search feature, so wait on Heuresis's
   // own init mark): the palette script must have initialised before Ctrl+K, or the key is lost on a slow host.
   await expect(page.locator('#command-palette-input')).toHaveAttribute('aria-haspopup', 'dialog');

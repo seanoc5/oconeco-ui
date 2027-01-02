@@ -14,7 +14,7 @@ const src = fs.readFileSync(file, 'utf8');
 const m = src.match(/\/\/ BEGIN features[^\n]*\n([\s\S]*?)\/\/ END features/);
 assert.ok(m, 'BEGIN features / END features markers not found in command-palette.js');
 const ctx = {};
-vm.runInNewContext(m[1] + '\nthis.parseFeatures = parseFeatures; this.enabledModes = enabledModes; this.enabledPrefixes = enabledPrefixes; this.blankQueryEntries = blankQueryEntries; this.heuresisTabs = heuresisTabs; this.heuresisTabFor = heuresisTabFor; this.heuresisStep = heuresisStep; this.heuresisGeometry = heuresisGeometry;', ctx);
+vm.runInNewContext(m[1] + '\nthis.parseFeatures = parseFeatures; this.enabledModes = enabledModes; this.enabledPrefixes = enabledPrefixes; this.blankQueryEntries = blankQueryEntries; this.heuresisTabs = heuresisTabs; this.heuresisTabFor = heuresisTabFor; this.heuresisStep = heuresisStep;', ctx);
 const plain = (v) => JSON.parse(JSON.stringify(v)); // the vm context has its own Object prototype
 
 const ALL = 'search ask jump';
@@ -126,23 +126,12 @@ test('heuresis: the Web tab sits between Content and Ask, needs the search word,
     assert.deepEqual(plain(ctx.heuresisTabs(ctx.parseFeatures('ask jump heuresis')).map((t) => t.id)), ['all', 'places', 'ask']); // no search word, no Content and no Web
 });
 
-test('heuresis: Alt+arrows step through the tabs and wrap', () => {
+test('heuresis: Left/Right on the tab strip step through the tabs and wrap', () => {
     const tabs = ctx.heuresisTabs(ctx.parseFeatures('ask heuresis'));
     assert.equal(ctx.heuresisStep(tabs, 'all', 1), 'places');
     assert.equal(ctx.heuresisStep(tabs, 'ask', 1), 'all');
     assert.equal(ctx.heuresisStep(tabs, 'all', -1), 'ask');
     assert.equal(ctx.heuresisStep(ctx.heuresisTabs(ctx.parseFeatures('heuresis')), 'ask', 1), 'places'); // unknown tab starts from All
-});
-
-test('heuresis: geometry centres by default and clamps a saved box onto the screen', () => {
-    assert.deepEqual(plain(ctx.heuresisGeometry({}, 1600, 1000)), { leftPx: 416, topPx: 120, widthPx: 768, heightPx: 512 });
-    // saved off-screen (a bigger monitor last time): pulled back inside a 16px gutter
-    assert.deepEqual(plain(ctx.heuresisGeometry({ leftPx: 3000, topPx: -50, widthPx: 900, heightPx: 600 }, 1600, 1000)),
-        { leftPx: 684, topPx: 16, widthPx: 900, heightPx: 600 });
-    // phone width: the dialog fits with a 16px gutter each side
-    const phone = ctx.heuresisGeometry({}, 375, 700);
-    assert.equal(phone.widthPx, 343);
-    assert.equal(phone.leftPx, 16);
 });
 
 test('glossary: opt-in word adds the mode last, the "=" prefix and a Glossary tab; off by default', () => {
