@@ -110,9 +110,21 @@ test.describe('j/k from a panel without a table (issue #506)', () => {
   });
 
   test('no visible table below: j does nothing (the folded table c is skipped)', async ({ page }) => {
-    await page.evaluate(() => document.getElementById('pb').remove());
+    // Two visible tables (a, b) stay, so the one-table rule does not apply: Notes goes after Beta.
+    await page.evaluate(() => {
+      document.getElementById('pb').insertAdjacentElement('afterend', document.getElementById('pn'));
+    });
     await page.locator('#tn').focus();
     await page.keyboard.press('j');
+    expect(await focusedId(page)).toBe('tn');
+  });
+
+  test('no visible table above: k does nothing when two tables lie below', async ({ page }) => {
+    await page.evaluate(() => {
+      document.getElementById('pa').insertAdjacentElement('beforebegin', document.getElementById('pn'));
+    });
+    await page.locator('#tn').focus();
+    await page.keyboard.press('k');
     expect(await focusedId(page)).toBe('tn');
   });
 
