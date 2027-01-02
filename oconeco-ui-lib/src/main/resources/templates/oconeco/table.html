@@ -87,11 +87,6 @@
                    th:classappend="${table.oneLineRows} ? (${table.hasPopout} ? 'w-full [&>tbody>tr:not([data-detail])>td:nth-last-child(2)]:whitespace-nowrap [&>tbody>tr:not([data-detail])>td:last-child]:whitespace-nowrap' : 'w-full [&>tbody>tr:not([data-detail])>td:last-child]:whitespace-nowrap') : (${table.primaryColumnWidthPercent == null} ? '' : 'w-full')"
                    th:attr="data-table-expand=${table.expandMode},data-details-panel-target=${table.detailsPanelTarget},data-table-expand-lazy=${table.lazyDetail} ? 'true' : null,data-bulk-select=${table.selectable} ? 'kit' : null,data-one-line=${table.oneLineRows} ? 'true' : null,data-wrap-rows-reason=${table.wrapRowsReason},data-table-tree=${table.tree} ? 'true' : null,role=${table.tree} ? 'treegrid' : null"
                    th:style="${table.oneLineRows} ? 'width:100%;' : (${table.primaryColumnWidthPercent == null} ? null : (${table.primaryColumnFixedLayoutMinWidthRem == null} ? 'table-layout:fixed;' : |table-layout:fixed;min-width:${table.primaryColumnFixedLayoutMinWidthRem}rem;|))">
-                <!--/* Primary column floor (issue #507): primaryColumnMinWidthRem is the `min-width` on the primary <th> in
-                     auto layout (one-line rows, or no percentage). A `table-layout:fixed` table (primaryColumnWidthPercent without
-                     one-line rows) ignores min-width on a <th>, so the floor goes on the <table> instead: its
-                     min-width is floor / percent, which keeps the percentage column at or above the floor; a narrower
-                     container scrolls the table sideways (the wrapper is overflow-x-auto), other columns don't shrink below their share. */-->
                 <!-- One-line rows (UI policy §5) use auto layout: the primary column takes what is left
                      (oneLinePrimaryWidthPercent on its <th>), a column with widthRem (also its
                      min-width) or widthPercent gets that width, and an unsized column fits its content
