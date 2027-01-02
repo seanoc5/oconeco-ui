@@ -5,6 +5,9 @@
 //   - click the ▸/▾ toggle ([data-tree-toggle]) to collapse/expand a subtree;
 //   - ArrowLeft/ArrowRight on a focused row (ARIA treegrid): Right opens a closed parent, else
 //     moves to its first child; Left closes an open parent, else moves to its parent row.
+// Issue #501: a tree table may have detail rows (expandable()). Each row's detail <tr> has no
+// aria-level, so the row walking here never sees it; it is shown only while its row is shown and
+// open, so collapsing a branch hides its descendants' open details and reopening shows them again.
 // Collapsing hides every descendant, client side, no request. Expanding shows the children, but a
 // child that was itself collapsed keeps its own subtree hidden. Nothing is persisted. The click
 // handler is delegated on document, so it survives htmx swaps and history restores with no
@@ -37,6 +40,21 @@
         }
     }
 
+    // Issue #501: a row's detail <tr> (tr[data-detail], the next sibling, no aria-level) follows its
+    // data row: on screen only while the row is shown AND open (data-expanded, table-expand.js).
+    // Collapsing a branch hides the open details of its descendants without closing them, so
+    // nothing reloads and reopening the branch shows them again.
+    function syncDetail(tr) {
+        var detail = tr.nextElementSibling;
+        if (!detail || !detail.hasAttribute('data-detail')) return;
+        detail.classList.toggle('hidden', tr.classList.contains('hidden') || tr.dataset.expanded !== 'true');
+    }
+
+    function setHidden(row, hide) {
+        row.classList.toggle('hidden', hide);
+        syncDetail(row);
+    }
+
     // Shows or hides tr's descendants to match tr's own (already updated) state: hiding takes all
     // of them; showing takes a descendant only when every ancestor between it and tr is open.
     function applyToDescendants(rows, i, open) {
@@ -45,10 +63,10 @@
         for (var j = i + 1; j < rows.length && level(rows[j]) > base; j++) {
             var row = rows[j];
             var lvl = level(row);
-            if (!open) { row.classList.add('hidden'); continue; }
-            if (closedAt !== null && lvl > closedAt) { row.classList.add('hidden'); continue; }
+            if (!open) { setHidden(row, true); continue; }
+            if (closedAt !== null && lvl > closedAt) { setHidden(row, true); continue; }
             closedAt = null;
-            row.classList.remove('hidden');
+            setHidden(row, false);
             if (isParent(row) && !isOpen(row)) closedAt = lvl;
         }
     }
@@ -92,6 +110,18 @@
         var id = tr.getAttribute('data-tree-parent');
         return id === null ? null : document.getElementById(table.id + '-row-' + id);
     }
+
+    // Issue #501: table-expand.js asks for a row to be shown (an open detail with unsaved input is
+    // blocking, and its row sits under a collapsed branch). Open the branches above it, outermost
+    // first, so each opening only unhides what the ones above it already allow.
+    document.addEventListener('table:reveal-row', function (event) {
+        var tr = event.target.closest ? event.target.closest('tr[aria-level]') : null;
+        var table = tr ? tr.closest('table[data-table-tree]') : null;
+        if (!table) return;
+        var chain = [];
+        for (var p = parentRow(table, tr); p; p = parentRow(table, p)) chain.unshift(p);
+        chain.forEach(function (anc) { setOpen(table, anc, true); });
+    });
 
     if (!window.keymap) return;
 

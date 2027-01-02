@@ -285,7 +285,10 @@ These sit in the Charter (`reference/ui-charter.md`); the list above is generate
   expandAncestorsOf)` plus `TableRow.depth` on pre-order rows (policy §5 "Tree tables"). Same
   columns; indent + ▸/▾ toggle on the first cell; ←/→ collapse/expand; sorting and paging are off
   (the table says why); for a filter, pass the tree through `TreeRows.keepMatchesWithAncestors`.
-  Load `table-tree.js` next to `table-expand.js`.
+  Load `table-tree.js` next to `table-expand.js`. A tree may be `expandable()` (and `lazyDetail()`):
+  a row click or Enter opens the detail row, the ▸/▾ toggle opens the branch, and collapsing a
+  branch hides its descendants' open details (reopening shows them again). A tree without details
+  has no row click and no expand cue.
 - Row actions are glyphs in a narrow last column, each with a hover card (name + key) and
   `aria-label`; more than three go in a ⋯ menu. Destructive ones (Delete, Purge, Remove) always carry a word (glyph + word, or in the ⋯ menu), never an icon alone (#343). Badges never wrap: short label or glyph +
   word, full wording in the hover card.

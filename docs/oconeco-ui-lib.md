@@ -732,7 +732,11 @@ TableRow(..., panelHref = "/watchlist/${w.id}/panel")
   - `kit`, `expandable()`: the detail row opens as before, and the row's cells un-clip too.
   - `panel`, `detailsPanel(target)`: `htmx.ajax('GET', panelHref, {target, swap: 'innerHTML'})`;
     the loaded row gets `aria-current="true"`. Can't be combined with `expandable()`.
-  - none: a `wrapRows(reason)` table without a detail row (its rows already show everything),
+  - `none`, a `tree()` table with no details (issue #501): a click does nothing and draws no cue;
+    j/k still move the cursor. A tree with `expandable()` is `kit`: the row click or Enter opens the
+    detail row, the ▸/▾ toggle only the branch, and collapsing a branch hides its descendants'
+    open detail rows (reopening shows them again).
+  - none (null): a `wrapRows(reason)` table without a detail row (its rows already show everything),
     or a table with `detailRowFragment(...)` but no `expandable()`: that is a page whose own
     script expands rows, so the lib leaves its clicks and keys alone. `expandable()` opts it in.
   One row open at a time; Esc collapses.
@@ -760,6 +764,7 @@ TableRow(..., panelHref = "/watchlist/${w.id}/panel")
   surprise unfold, no jump to another panel). `z` unfolds, then `j` enters. An app's action catalog should list the three ids
   (`KeymapScope.PANEL`) to keep them remappable.
 - Events: `table:expand`, `table:collapse`, `table:collapse-blocked` and `table:panel` bubble from the row.
+- **Open detail hidden under a collapsed tree branch** (issue #501): `e`, `F2` and `o` act on the focused row, not on the hidden open one. Opening another row closes a hidden open detail as usual, except when it holds unsaved input: then nothing closes, the tree opens the branches above the blocking row (`table:reveal-row`, handled in `table-tree.js`), the cursor moves to it and the notice names it.
 - **Unsaved edits in expanded rows** (`table-expand.js`, issue #331): `Esc` inside a typing target blurs it first; `Esc`, `e` and `F2` refuse to collapse a row with unsaved user edits (dispatching `table:collapse-blocked` and announcing via toast / ARIA-live). Native controls count as edited after a user `input`/`change` event, and CorpusMinder's `sayt-combobox` is handled via its bubbling `sayt:select` / `sayt:clear` events; untouched JS-populated fields stay clean. **Widget contract:** any custom widget that sets `.value` itself in response to user action must dispatch a bubbling `change` event on the control, or set `data-dirty="true"` on the widget or detail row, so keyboard collapse guards keep the row open. **Saved signal (issue #356):** a save that leaves the form in place (`hx-swap="none"`, a `fetch` save) must dispatch a bubbling `table-expand:saved` event on the form, the detail row, the data row or any element in them (not from a table nested in the row). Pass `detail.snapshot`, taken with `tableExpand.snapshot(form)` when the request is sent: a Map from each enabled control of that form (named or not, such as a picker's display box) and contenteditable to its state then. A control owned by another form (`form="..."`) is left out, because this save did not save it; only a picker's display box next to a hidden id this form owns is kept. Each control in the snapshot takes that state as its baseline and counts as clean only if it still equals it, so text typed while the request ran keeps the row locked. Controls not in the snapshot (another form, disabled, added later) keep baseline and edited mark; no value, tick or selection ever changes. It is keyed by element, so repeated names and several forms in one row cannot mix. Without a snapshot, text fields, checkboxes and selects compare to their native defaults (sync `defaultValue` / `defaultChecked` / `defaultSelected` yourself), and hidden inputs and contenteditables take their current state as baseline, which is only safe if the user cannot edit during the save. A page that set `data-dirty="true"` must remove it itself.
 
   ```js

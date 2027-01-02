@@ -1256,6 +1256,9 @@ data class TableModel(
      * - `inline`: every other [oneLineRows] table -- the row's cells show their full text (a cell
      *   past about half its panel's height scrolls inside itself); `o` opens the row's detail link.
      *   A row with nothing cut off draws no expand cue (table-expand.js, oconeco-ui#181);
+     * - `none`: a [tree] table with none of the above -- its rows take the j/k cursor but a click
+     *   expands nothing and draws no expand cue (issue #501). [tree] with [expandable] is `kit`: a
+     *   click opens the row's detail row, the ▸/▾ toggle still opens and closes the branch;
      * - null: a [wrapRowsReason] table with no detail row, whose rows already show everything; or
      *   a table with a [detailRowFragment] but no [expandable], i.e. a page whose own script
      *   expands its rows (corpusminder's forums index, admin navigation): the lib stays out of
@@ -1266,7 +1269,9 @@ data class TableModel(
             expandable -> "kit"
             detailsPanelTarget != null -> "panel"
             detailRowFragment != null -> null
-            oneLineRows -> "inline"
+            // A tree has no row text to un-clip and no detail to open: a click does nothing, so the
+            // table draws no expand cue (issue #501). "none" keeps rows bound for j/k.
+            oneLineRows -> if (tree) "none" else "inline"
             else -> null
         }
 
@@ -1652,9 +1657,6 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         }
         check(!expandable || detailsPanelTarget == null) {
             "TableModelBuilder.expandable() and detailsPanel(...) both claim the row click -- pick one (UI policy §5)"
-        }
-        check(!tree || !expandable) {
-            "TableModelBuilder.tree() and expandable() can't be combined: an open detail row would stay on screen under a collapsed parent (issue #106)"
         }
         check(!tree || rows.none { it.pollHref != null }) {
             "TableModelBuilder.tree() and TableRow.pollHref can't be combined: a polled row re-renders with its first-render open/closed state and loses the viewer's collapse or expand (issue #106)"

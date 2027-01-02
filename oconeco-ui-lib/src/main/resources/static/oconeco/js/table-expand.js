@@ -5,7 +5,10 @@
 //   inline -- every other one-line oconeco/table: the row itself expands, each cell showing up to
 //             five lines (CSS keyed on the row's data-expanded="true"); no detail <tr>;
 //   panel  -- TableModelBuilder.detailsPanel(target): loads the row's data-panel-href into the
-//             table's data-details-panel-target instead of expanding.
+//             table's data-details-panel-target instead of expanding;
+//   none   -- a tree table with no details (issue #501): rows take the j/k cursor, a click does
+//             nothing and draws no cue. A tree WITH expandable() is `kit`; Enter on a focused row
+//             of that table opens its detail (the primary link stays on `o` and on the label).
 // A click on a link, button, field or label never expands; neither does a click that ends a text
 // selection. An expanded row shows its full text (oconeco-ui#181: no "Show all" overlay any more); a
 // cell taller than about half its panel scrolls inside itself (--oc-row-max, set on expand). Key o
@@ -500,8 +503,10 @@
     }
 
     var liveRegionEl = null;
-    function announceCollapseBlocked() {
-        var msg = 'Unsaved edits in this row — save or clear them before closing.';
+    function announceCollapseBlocked(label) {
+        var msg = label
+            ? 'Unsaved edits in "' + label + '" — save or clear them first.'
+            : 'Unsaved edits in this row — save or clear them before closing.';
         if (window.toast && typeof window.toast.info === 'function') {
             window.toast.info(msg);
         }
@@ -518,8 +523,24 @@
         liveRegionEl.textContent = msg;
     }
 
+    // True when the table's open row sits under a collapsed tree branch (class `hidden`, issue #501):
+    // its detail is open but off screen, so a key must act on the focused row, not on it.
+    function openRowHidden(table, rowId) {
+        var row = rowId === null ? null : getDataRow(table, rowId);
+        return !!row && row.classList.contains('hidden');
+    }
+
     function notifyCollapseBlocked(table, rowId, reason) {
         var dataRow = getDataRow(table, rowId);
+        var label = null;
+        if (dataRow && dataRow.classList.contains('hidden')) {
+            // The blocking row is off screen (issue #501): ask the tree to open its branches so the
+            // viewer sees the row and its unsaved detail, put the cursor there, and name it in the notice.
+            dataRow.dispatchEvent(new CustomEvent('table:reveal-row', { bubbles: true, detail: { rowId: rowId } }));
+            if (!dataRow.classList.contains('hidden')) focusRow(table, dataRow);
+            var lab = dataRow.querySelector('[data-row-label]');
+            label = lab ? lab.textContent.trim() : null;
+        }
         if (dataRow) {
             dataRow.dispatchEvent(new CustomEvent('table:collapse-blocked', {
                 bubbles: true,
@@ -527,7 +548,7 @@
             }));
         }
         if (reason === 'dirty') {
-            announceCollapseBlocked();
+            announceCollapseBlocked(label);
         }
     }
 
@@ -549,7 +570,8 @@
                 var ae = document.activeElement;
                 if (!ae || ae === document.body) {
                     var editedRow = getDataRow(live, rowId);
-                    if (editedRow) focusRow(live, editedRow);
+                    // Not a row hidden under a collapsed branch: it cannot take focus (issue #501).
+                    if (editedRow && !editedRow.classList.contains('hidden')) focusRow(live, editedRow);
                 }
                 pushExpandLayer(tableId, rowId);
                 return;
@@ -564,11 +586,25 @@
         });
     }
 
+    // A tree-table row under a collapsed branch is class `hidden` (table-tree.js, issues #106,
+    // #501): its open detail row stays closed on screen until the branch opens again, whatever
+    // path asked to show it (a click, a restore after Back, a re-render).
+    function revealDetail(dataRow, detailRow) {
+        if (detailRow && !dataRow.classList.contains('hidden')) detailRow.classList.remove('hidden');
+    }
+
     function expand(table, rowId) {
         var st = getState(table);
         if (st.expandedRowId === rowId) return;
 
         var prevId = st.expandedRowId;
+        // Opening another row closes the open one. If that one is hidden under a collapsed branch
+        // and holds unsaved input, closing it would lose the input where nobody can see it: refuse,
+        // and show the blocking row instead (issue #501). A visible open row keeps today's behaviour.
+        if (prevId !== null && openRowHidden(table, prevId) && hasDirtyInput(getDetailRow(table, prevId))) {
+            notifyCollapseBlocked(table, prevId, 'dirty');
+            return;
+        }
         if (prevId !== null) {
             hideDetail(table, prevId, { force: true });
             var prevRow = getDataRow(table, prevId);
@@ -582,7 +618,7 @@
         if (!dataRow || !canExpand(table, detailRow)) return;
 
         setRowMax(table);
-        if (detailRow) detailRow.classList.remove('hidden');
+        if (detailRow) revealDetail(dataRow, detailRow);
         dataRow.dataset.expanded = 'true';
         var btn = getToggleButton(dataRow);
         if (btn) btn.setAttribute('aria-expanded', 'true');
@@ -730,6 +766,17 @@
         // fires for a focused child (a row checkbox), which never fires the row's own focus event.
         // Every reader of activeIndex (moveCursor, toggle, activeRow) relies on this one sync.
         row.addEventListener('focusin', function () {
+            // A click on a row that does nothing (mode none) must not paint the selected accent:
+            // it would read as "opened". Keyboard focus (j/k, Tab) still marks the cursor row.
+            if (mode(table) === 'none' && !row.matches(':focus-visible')) {
+                var at = getDataRows(table).indexOf(row);
+                if (at >= 0) getState(table).activeIndex = at;
+                // The cursor moved by pointer: drop the old accent rather than leave it on a row
+                // that is no longer where j/k will continue from.
+                getDataRows(table).forEach(function (r) { if (r.dataset.selected) delete r.dataset.selected; });
+                getState(table).selectedRowId = null;
+                return;
+            }
             setActiveIndex(table, row);
         });
 
@@ -737,6 +784,7 @@
             if (event.defaultPrevented || hasOwnClick(row, event.target) || endsSelection(row)) return;
             var rowId = rowIdFromElement(table, row);
             if (rowId === null) return;
+            if (mode(table) === 'none') return;
             setActiveIndex(table, row);
             if (mode(table) === 'panel') {
                 loadPanel(table, row);
@@ -787,7 +835,7 @@
             return;
         }
 
-        if (detailRow) detailRow.classList.remove('hidden');
+        if (detailRow) revealDetail(dataRow, detailRow);
         dataRow.dataset.expanded = 'true';
         var btn = getToggleButton(dataRow);
         if (btn) btn.setAttribute('aria-expanded', 'true');
@@ -1024,6 +1072,7 @@
     }
 
     function notExpandable(table, row) {
+        if (mode(table) === 'none') return true;
         return mode(table) === 'inline' && row && row.dataset.expandable === 'false';
     }
 
@@ -1334,12 +1383,24 @@
         id: 'table-expand.open',
         scope: 'table',
         keys: ['Enter'],
-        label: 'Open the focused row\'s primary link',
+        label: 'Open the focused row\'s primary link (a tree table with details: open its details)',
         handler: function (event) {
             var table = currentTable(getTables());
             if (!table) return;
             var row = focusedDataRow(table);
             if (!row) return;
+            if (mode(table) === 'kit' && table.hasAttribute('data-table-tree')) {
+                // Issue #501: in a tree with details, Enter is the keyboard twin of a row click.
+                var rowId = rowIdFromElement(table, row);
+                var st = getState(table);
+                event.preventDefault();
+                if (st.expandedRowId === rowId && hasDirtyInput(getDetailRow(table, rowId))) {
+                    notifyCollapseBlocked(table, rowId, 'dirty');
+                    return;
+                }
+                toggle(table, rowId);
+                return;
+            }
             if (openRowLink(row)) event.preventDefault();
         }
     });
@@ -1356,7 +1417,9 @@
             if (!table) return;
             var st = getState(table);
             event.preventDefault();
-            if (st.expandedRowId !== null) {
+            // An open row hidden under a collapsed branch is not what the user is looking at: act on
+            // the focused row instead (issue #501).
+            if (st.expandedRowId !== null && !openRowHidden(table, st.expandedRowId)) {
                 if (hasDirtyInput(getDetailRow(table, st.expandedRowId))) {
                     notifyCollapseBlocked(table, st.expandedRowId, 'dirty');
                     return;
@@ -1386,7 +1449,8 @@
             var table = currentTable(getTables());
             if (!table) return;
             var st = getState(table);
-            var row = st.expandedRowId !== null ? getDataRow(table, st.expandedRowId) : focusedDataRow(table);
+            var row = st.expandedRowId !== null && !openRowHidden(table, st.expandedRowId)
+                ? getDataRow(table, st.expandedRowId) : focusedDataRow(table);
             if (row && openRowLink(row)) event.preventDefault();
         }
     });

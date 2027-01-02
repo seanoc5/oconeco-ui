@@ -18,7 +18,9 @@
  Tree mode (issue #106, table.tree): the same columns with rows nested under their parents. Each row
  gets aria-level and (parents) aria-expanded, the primary cell an indent plus a ▸/▾ toggle (a
  same-width spacer on a leaf), and a row under a collapsed ancestor renders with class `hidden`.
- `table-tree.js` collapses/expands subtrees client side. Sorting and paging are off (the pager is
+ `table-tree.js` collapses/expands subtrees client side. With expandable() (issue #501) each row is
+   followed by its detail <tr> (no aria-level): a row click or Enter opens it, and table-tree.js hides it
+   with its row while a collapsed ancestor hides the row. Sorting and paging are off (the pager is
  not rendered, the builder drops the sort links) and a note says why.
  Row click (UI policy §5): data-table-expand="${table.expandMode}" -- inline / kit / panel, see
  TableModel.expandMode and table-expand.js; the leading glyph is the expand button, the label and the pop-out icon (oconeco/popout, #195) the row's links.
@@ -263,7 +265,13 @@
                     th:attr="aria-label=${(tree.expanded ? 'Collapse ' : 'Expand ') + row.primaryLabel}"><span aria-hidden="true" data-tree-glyph th:text="${tree.expanded ? '▾' : '▸'}">▸</span></button>
             <span th:unless="${tree.parent}" aria-hidden="true" class="inline-block w-4 shrink-0" data-tree-spacer></span>
         </th:block>
-        <button th:if="${table.expandMode != null}" type="button" data-table-expand-toggle
+        <!-- Tree with no details (expandMode none, issue #501): no expand button, only the entity icon as
+             decoration (a separate span from the null-mode one below, so the two stay independent). -->
+        <span th:if="${table.expandMode == 'none' and row.primaryHref != null and (row.entityIcon != null or table.entityIcon != null)}" aria-hidden="true"
+              class="inline-flex shrink-0 align-middle p-0.5 text-ink-muted">
+            <svg th:replace="~{oconeco/entity-icons :: icon(${row.entityIcon} ?: ${table.entityIcon})}"></svg>
+        </span>
+        <button th:if="${table.expandMode != null and table.expandMode != 'none'}" type="button" data-table-expand-toggle
                 class="inline-flex shrink-0 align-middle p-0.5 rounded text-ink-muted hover:text-accent focus-visible:text-accent"
                 th:attr="data-expand-cue=${row.entityIcon == null and table.entityIcon == null} ? 'true' : null,aria-label=${'Details: ' + row.primaryLabel},aria-expanded=${table.expandMode != 'panel'} ? 'false' : null,aria-controls=${table.expandMode == 'kit' and table.detailRowFragment != null} ? ${table.tableId + '-detail-row-' + row.id} : null">
             <!-- Expand cue (issue #178): a small muted chevron, ~60% opacity until the row is hovered or
