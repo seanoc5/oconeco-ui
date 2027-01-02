@@ -116,6 +116,20 @@ test.describe('j/k from a panel without a table (issue #506)', () => {
     expect(await focusedId(page)).toBe('tn');
   });
 
+  test('one table only: j from a text-only panel after it, and k from one before it, enter its first row', async ({ page }) => {
+    await page.evaluate(() => document.getElementById('pb').remove());   // leaves table a (c is folded) and Notes after it
+    await page.locator('#tn').focus();
+    await page.keyboard.press('j');
+    expect(await focusedId(page)).toBe('a-row-0');
+    await page.evaluate(() => {
+      const pa = document.getElementById('pa');
+      pa.parentNode.insertBefore(document.getElementById('pn'), pa);     // Notes now before table a
+      document.getElementById('tn').focus();
+    });
+    await page.keyboard.press('k');
+    expect(await focusedId(page)).toBe('a-row-0');
+  });
+
   test('nothing focused: j still enters the first table', async ({ page }) => {
     await page.keyboard.press('j');
     expect(await focusedId(page)).toBe('a-row-0');

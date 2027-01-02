@@ -1,5 +1,5 @@
 // Run with: node --test tests/js/table-expand-cursor.test.js
-// j/k from a panel that holds no table (issue #506, rule UI-KEY-21). Uses a small fake DOM with
+// j/k from a panel that holds no table (issue #506, rule UI-KEY-21; one-table exception included). Uses a small fake DOM with
 // document order; real focus and visibility are covered by specs/multi-table-keys.spec.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -109,13 +109,35 @@ test('focus outside any panel keeps today\'s behaviour (default table)', () => {
   assert.equal(ui.press('j', outside), 'a-row-0');
 });
 
-test('no table in that direction: does nothing', () => {
-  const lead = panel('lead'), a = table('a', 2);
-  const ui = boot([lead, panel('pa', a)]);
+test('two or more tables, none in that direction: does nothing', () => {
+  const lead = panel('lead'), trail = panel('trail');
+  const ui = boot([lead, panel('pa', table('a', 2)), panel('pb', table('b', 2)), trail]);
   assert.equal(ui.press('k', lead.children[0]), 'lead-toggle');
-  const trail = panel('trail');
-  const ui2 = boot([panel('pa', table('a', 2)), trail]);
-  assert.equal(ui2.press('j', trail.children[0]), 'trail-toggle');
+  assert.equal(ui.press('j', trail.children[0]), 'trail-toggle');
+});
+
+test('exactly one table: j and k from a text-only panel enter its first row, either side (issue #506)', () => {
+  const before = panel('before'), after = panel('after');
+  const ui = boot([before, panel('pa', table('a', 3)), after]);
+  assert.equal(ui.press('j', after.children[0]), 'a-row-0');
+  assert.equal(ui.press('k', after.children[0]), 'a-row-0');
+  assert.equal(ui.press('j', before.children[0]), 'a-row-0');
+  assert.equal(ui.press('k', before.children[0]), 'a-row-0');
+});
+
+test('exactly one visible table (others hidden): still enters it from a text-only panel', () => {
+  const notes = panel('notes'), hidden = table('b', 2);
+  hidden.rendered = false;
+  const ui = boot([panel('pa', table('a', 2)), notes, panel('pb', hidden)]);
+  assert.equal(ui.press('j', notes.children[0]), 'a-row-0');
+  assert.equal(ui.press('k', notes.children[0]), 'a-row-0');
+});
+
+test('exactly one table, but its panel is folded: the folded-panel rule still wins (issue #164)', () => {
+  const folded = table('a', 2), pa = panel('pa', folded);
+  folded.rendered = false;
+  const ui = boot([pa, panel('notes')]);
+  assert.equal(ui.press('j', pa.children[0]), 'pa-toggle');
 });
 
 test('tables that are hidden or in a folded panel are skipped', () => {
@@ -123,9 +145,9 @@ test('tables that are hidden or in a folded panel are skipped', () => {
   folded.rendered = false;
   const ui = boot([panel('pa', a), notes, panel('pb', folded), panel('pc', shown)]);
   assert.equal(ui.press('j', notes.children[0]), 'c-row-0');
-  shown.rendered = false;
-  assert.equal(ui.press('j', notes.children[0]), 'notes-toggle');
   assert.equal(ui.press('k', notes.children[0]), 'a-row-1');
+  shown.rendered = false; // now one table: j enters it at the top
+  assert.equal(ui.press('j', notes.children[0]), 'a-row-0');
 });
 
 test('a panel whose tables are all folded still does nothing (issue #164)', () => {

@@ -875,9 +875,12 @@
         if (inPanel.length) return { table: inPanel[0], entered: true };
         // A panel with no table at all (e.g. after Shift+J onto a text-only panel): j enters the first
         // visible table after it in document order, k the last one before it, on its last row (issue #506).
-        // No table that way: do nothing, as at the end of the last table. Focus outside any panel,
-        // or nothing focused, keeps the default/first table.
+        // No table that way: do nothing, as at the end of the last table. Exception: when the page has
+        // exactly one enterable table (a list with a details panel beside it), j and k from any
+        // table-less panel enter it on its first visible row, whichever side it is on, as before #506.
+        // Focus outside any panel, or nothing focused, keeps the default/first table.
         if (panel) {
+            if (visible.length === 1) return { table: visible[0], entered: true };
             var forward = event.key === 'j';
             var near = tableBeside(panel, visible, forward);
             return near ? { table: near, entered: true, last: !forward } : null;
