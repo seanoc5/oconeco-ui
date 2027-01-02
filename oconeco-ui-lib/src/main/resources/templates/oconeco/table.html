@@ -265,6 +265,12 @@
                     th:attr="aria-label=${(tree.expanded ? 'Collapse ' : 'Expand ') + row.primaryLabel}"><span aria-hidden="true" data-tree-glyph th:text="${tree.expanded ? '▾' : '▸'}">▸</span></button>
             <span th:unless="${tree.parent}" aria-hidden="true" class="inline-block w-4 shrink-0" data-tree-spacer></span>
         </th:block>
+        <!-- Tree with no details (expandMode none, issue #501): no expand button, only the entity icon as
+             decoration (a separate span from the null-mode one below, so the two stay independent). -->
+        <span th:if="${table.expandMode == 'none' and row.primaryHref != null and (row.entityIcon != null or table.entityIcon != null)}" aria-hidden="true"
+              class="inline-flex shrink-0 align-middle p-0.5 text-ink-muted">
+            <svg th:replace="~{oconeco/entity-icons :: icon(${row.entityIcon} ?: ${table.entityIcon})}"></svg>
+        </span>
         <button th:if="${table.expandMode != null and table.expandMode != 'none'}" type="button" data-table-expand-toggle
                 class="inline-flex shrink-0 align-middle p-0.5 rounded text-ink-muted hover:text-accent focus-visible:text-accent"
                 th:attr="data-expand-cue=${row.entityIcon == null and table.entityIcon == null} ? 'true' : null,aria-label=${'Details: ' + row.primaryLabel},aria-expanded=${table.expandMode != 'panel'} ? 'false' : null,aria-controls=${table.expandMode == 'kit' and table.detailRowFragment != null} ? ${table.tableId + '-detail-row-' + row.id} : null">
@@ -277,7 +283,7 @@
         </button>
         <!-- No expand mode: the glyph is only the table's own entity icon, never the generic `expand`
              (a control look-alike that does nothing; issue #176). No icon set, no glyph. -->
-        <span th:if="${(table.expandMode == null or table.expandMode == 'none') and row.primaryHref != null and (row.entityIcon != null or table.entityIcon != null)}" aria-hidden="true"
+        <span th:if="${table.expandMode == null and row.primaryHref != null and (row.entityIcon != null or table.entityIcon != null)}" aria-hidden="true"
               class="inline-flex shrink-0 align-middle p-0.5 text-ink-muted">
             <svg th:replace="~{oconeco/entity-icons :: icon(${row.entityIcon} ?: ${table.entityIcon})}"></svg>
         </span>

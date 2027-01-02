@@ -199,6 +199,13 @@ class TableTreeTest {
     }
 
     @Test
+    fun `a tree without details still draws its entity icon as decoration, not as a button (issue 501)`() {
+        val html = render(builder().entityIcon("forum").tree().build())
+        assertTrue(html.contains("<svg"), html)
+        assertFalse(html.contains("data-table-expand-toggle"), html)
+    }
+
+    @Test
     fun `tree plus details panel renders the subtree toggle and the details glyph as two distinct buttons`() {
         val withHref = rows.map { it.copy(panelHref = "/panel/${it.id}") }
         val html = render(builder(withHref).detailsPanel("#details").tree().build())
