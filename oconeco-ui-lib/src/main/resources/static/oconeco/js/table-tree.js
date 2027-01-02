@@ -111,6 +111,18 @@
         return id === null ? null : document.getElementById(table.id + '-row-' + id);
     }
 
+    // Issue #501: table-expand.js asks for a row to be shown (an open detail with unsaved input is
+    // blocking, and its row sits under a collapsed branch). Open the branches above it, outermost
+    // first, so each opening only unhides what the ones above it already allow.
+    document.addEventListener('table:reveal-row', function (event) {
+        var tr = event.target.closest ? event.target.closest('tr[aria-level]') : null;
+        var table = tr ? tr.closest('table[data-table-tree]') : null;
+        if (!table) return;
+        var chain = [];
+        for (var p = parentRow(table, tr); p; p = parentRow(table, p)) chain.unshift(p);
+        chain.forEach(function (anc) { setOpen(table, anc, true); });
+    });
+
     if (!window.keymap) return;
 
     window.keymap.register({

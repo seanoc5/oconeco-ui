@@ -297,6 +297,82 @@ test.describe('tree table with expandable details', () => {
     expect(await shown(page, 'k')).not.toContain('d3');
   });
 
+  // Leaf's detail is open, then Alpha is collapsed: the open detail is hidden, and the keys must
+  // act on the focused row (Beta), not on the row nobody can see.
+  async function openLeafCollapseAlphaFocusBeta(page) {
+    await row(page, 3, 'k').locator('td:last-child').click();
+    await toggle(page, 2, 'k').click();
+    expect(await shown(page, 'k')).toEqual(['1', '2', '4']);
+    await row(page, 4, 'k').focus();
+  }
+
+  test('o with the open row hidden under a collapsed branch opens the focused row\'s link', async ({ page }) => {
+    await openLeafCollapseAlphaFocusBeta(page);
+    await page.keyboard.press('o');
+    expect(await page.evaluate(() => location.hash)).toBe('#4');
+  });
+
+  test('o with the open row still visible keeps opening that row\'s link', async ({ page }) => {
+    await row(page, 3, 'k').locator('td:last-child').click();
+    await row(page, 4, 'k').focus();
+    await page.keyboard.press('o');
+    expect(await page.evaluate(() => location.hash)).toBe('#3');
+  });
+
+  for (const key of ['e', 'F2']) {
+    test(`${key} with the open row hidden under a collapsed branch opens the focused row's detail`, async ({ page }) => {
+      await openLeafCollapseAlphaFocusBeta(page);
+      await page.keyboard.press(key);
+      await expect(page.locator(detail(4))).toBeVisible();
+      await expect(row(page, 4, 'k')).toHaveAttribute('data-expanded', 'true');
+      await expect(row(page, 3, 'k')).toHaveAttribute('data-expanded', 'false'); // one open at a time
+      expect(await shown(page, 'k')).toEqual(['1', '2', '4', 'd4']);
+    });
+  }
+
+  test('e with the open row still visible keeps closing it, wherever the cursor is', async ({ page }) => {
+    await row(page, 3, 'k').locator('td:last-child').click();
+    await row(page, 4, 'k').focus();
+    await page.keyboard.press('e');
+    await expect(page.locator(detail(3))).toBeHidden();
+    await expect(row(page, 4, 'k')).toHaveAttribute('data-expanded', 'false');
+  });
+
+  // Leaf's hidden detail holds unsaved input: opening Beta's must not close it. The blocking row
+  // is brought into view (Alpha reopens), focused and named in the notice.
+  const openBeta = {
+    e: (page) => page.keyboard.press('e'),
+    Enter: (page) => page.keyboard.press('Enter'),
+    click: (page) => row(page, 4, 'k').locator('td:last-child').click(),
+  };
+  for (const [name, act] of Object.entries(openBeta)) {
+    test(`${name} on another row keeps a hidden open detail with unsaved input and shows which row blocks`, async ({ page }) => {
+      await openLeafCollapseAlphaFocusBeta(page);
+      await page.evaluate(() => { document.querySelector('#k-detail-row-3').dataset.dirty = 'true'; });
+      await page.evaluate(() => {
+        window.__blocked = [];
+        document.addEventListener('table:collapse-blocked', (e) => window.__blocked.push(e.detail.rowId));
+      });
+      await act(page);
+      await expect(row(page, 2, 'k')).toHaveAttribute('aria-expanded', 'true'); // Alpha reopened
+      await expect(page.locator(detail(3))).toBeVisible(); // Leaf and its unsaved detail are on screen
+      await expect(row(page, 3, 'k')).toHaveAttribute('data-expanded', 'true');
+      await expect(row(page, 3, 'k')).toBeFocused();
+      await expect(page.locator(detail(4))).toBeHidden(); // Beta did not open
+      await expect(row(page, 4, 'k')).toHaveAttribute('data-expanded', 'false');
+      await expect(page.locator('[data-table-expand-status]')).toContainText('Leaf');
+      expect(await page.evaluate(() => window.__blocked)).toEqual(['3']);
+    });
+  }
+
+  test('a clean hidden open detail does not block: opening another row just closes it', async ({ page }) => {
+    await openLeafCollapseAlphaFocusBeta(page);
+    await row(page, 4, 'k').locator('td:last-child').click();
+    await expect(page.locator(detail(4))).toBeVisible();
+    await expect(row(page, 2, 'k')).toHaveAttribute('aria-expanded', 'false'); // the branch stays collapsed
+    expect(await shown(page, 'k')).toEqual(['1', '2', '4', 'd4']);
+  });
+
   test('lazy details load once across a branch collapse and reopen', async ({ page }) => {
     await page.evaluate(() => {
       window.__loads = 0;
