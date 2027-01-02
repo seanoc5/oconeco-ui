@@ -1285,11 +1285,6 @@ data class TableModel(
         get() = HoverCardHtml.roleFor(primaryColumnHelpHtml)
 
     /**
-     * The primary column's `<th>` width in one-line mode: [primaryColumnWidthPercent] if set, else
-     * whatever the columns' [TableColumn.widthPercent]s leave (at least 10%), so under the table's
-     * auto layout it takes the rest of the width without squeezing percentage columns out.
-     */
-    /**
      * Minimum width of the whole `<table>` in rem when the primary column has both a percentage and a floor
      * under `table-layout:fixed` (issue #507), where a `<th>` min-width is ignored: floor / percent, rounded up,
      * so the percentage column never drops below [primaryColumnMinWidthRem]. Null when either value is unset
@@ -1303,6 +1298,11 @@ data class TableModel(
             return Math.ceil(floor * 100.0 / pct).toInt()
         }
 
+    /**
+     * The primary column's `<th>` width in one-line mode: [primaryColumnWidthPercent] if set, else
+     * whatever the columns' [TableColumn.widthPercent]s leave (at least 10%), so under the table's
+     * auto layout it takes the rest of the width without squeezing percentage columns out.
+     */
     val oneLinePrimaryWidthPercent: Int
         get() = primaryColumnWidthPercent ?: (100 - columns.sumOf { it.widthPercent ?: 0 }).coerceAtLeast(10)
 
