@@ -732,7 +732,11 @@ TableRow(..., panelHref = "/watchlist/${w.id}/panel")
   - `kit`, `expandable()`: the detail row opens as before, and the row's cells un-clip too.
   - `panel`, `detailsPanel(target)`: `htmx.ajax('GET', panelHref, {target, swap: 'innerHTML'})`;
     the loaded row gets `aria-current="true"`. Can't be combined with `expandable()`.
-  - none: a `wrapRows(reason)` table without a detail row (its rows already show everything),
+  - `none`, a `tree()` table with no details (issue #501): a click does nothing and draws no cue;
+    j/k still move the cursor. A tree with `expandable()` is `kit`: the row click or Enter opens the
+    detail row, the ▸/▾ toggle only the branch, and collapsing a branch hides its descendants'
+    open detail rows (reopening shows them again).
+  - none (null): a `wrapRows(reason)` table without a detail row (its rows already show everything),
     or a table with `detailRowFragment(...)` but no `expandable()`: that is a page whose own
     script expands rows, so the lib leaves its clicks and keys alone. `expandable()` opts it in.
   One row open at a time; Esc collapses.

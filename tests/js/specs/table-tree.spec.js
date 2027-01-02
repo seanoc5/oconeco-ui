@@ -45,11 +45,19 @@ test('clicking the toggle collapses a parent and hides all its descendants, then
   expect(await visible(page)).toEqual(['1', '2', '3', '6', '4', '5']);
 });
 
-test('the toggle does not also expand the row; a click on the label still does', async ({ page }) => {
+// Issue #501, requirement 5: a tree with no details has nothing for a row click to open, so it draws
+// no expand cue and a click leaves the row unexpanded and unselected. (This replaces the old
+// "a click on the label still expands" expectation, which was the misleading inline expansion.)
+test('a tree without details gives no expand hint: no expand glyph, a row click does nothing', async ({ page }) => {
+  await expect(page.locator('#t [data-table-expand-toggle]')).toHaveCount(0);
   await toggle(page, 2).click();
   await expect(row(page, 2)).toHaveAttribute('data-expanded', 'false');
-  await page.locator('#t-label-4').click();
-  await expect(row(page, 4)).toHaveAttribute('data-expanded', 'true');
+  await page.locator('#t-docs-4').click();
+  await expect(row(page, 4)).toHaveAttribute('data-expanded', 'false');
+  await expect(row(page, 4)).not.toHaveAttribute('data-selected', 'true');
+  // the keyboard cursor still works and still marks its row
+  await page.keyboard.press('j');
+  await expect(page.locator('#t tbody > tr:focus')).toHaveCount(1);
 });
 
 test('ArrowLeft collapses and ArrowRight expands the focused row', async ({ page }) => {
@@ -162,5 +170,142 @@ test.describe('tree table with a details panel', () => {
     await expect(row(page, 1, 'p')).toHaveAttribute('aria-current', 'true');
     await expect(row(page, 1, 'p')).toHaveAttribute('aria-expanded', 'true');
     expect(await visible(page, 'p')).toEqual(['1', '2']);
+  });
+});
+
+// Tree + expandable details (issue #501). Fixture table k (details on every row):
+//   Root(1) > [ Alpha(2) > [ Leaf(3), Deep(5) > Tip(6) ], Beta(4) ]; Root, Alpha open, Deep closed.
+// Table z has lazy details: Root(1) > Child(2).
+test.describe('tree table with expandable details', () => {
+  const detail = (n, t = 'k') => page_(t, n);
+  const page_ = (t, n) => `#${t}-detail-row-${n}`;
+  const shown = async (page, t = 'k') =>
+    page.locator(`#${t} tbody > tr`).evaluateAll((rows) => rows.filter((r) => r.offsetParent !== null).map((r) => (r.hasAttribute('data-detail') ? 'd' : '') + r.dataset.rowId));
+
+  test.beforeEach(async ({ page }) => {
+    await expect(row(page, 1, 'k')).toHaveAttribute('data-table-expand-bound', 'true');
+  });
+
+  test('a click on the row opens its detail; the toggle only opens the branch', async ({ page }) => {
+    await page.locator('#k-docs-3, #k-row-3 td:last-child').first().click();
+    await expect(page.locator(detail(3))).toBeVisible();
+    await expect(row(page, 3, 'k')).toHaveAttribute('data-expanded', 'true');
+    await toggle(page, 5, 'k').click();
+    await expect(row(page, 5, 'k')).toHaveAttribute('aria-expanded', 'true');
+    await expect(row(page, 5, 'k')).toHaveAttribute('data-expanded', 'false');
+    expect(await shown(page, 'k')).toEqual(['1', '2', '3', 'd3', '5', '6', '4']);
+  });
+
+  test('the label link still navigates instead of opening the detail', async ({ page }) => {
+    await page.evaluate(() => { document.querySelector('#k-row-4 a').addEventListener('click', (e) => e.preventDefault()); });
+    await page.locator('#k-row-4 a[data-row-link]').click();
+    await expect(row(page, 4, 'k')).toHaveAttribute('data-expanded', 'false');
+  });
+
+  test('ARIA: the row keeps the branch state, the detail button carries the detail state', async ({ page }) => {
+    await row(page, 2, 'k').locator('td:last-child').click();
+    await expect(row(page, 2, 'k')).toHaveAttribute('aria-expanded', 'true'); // branch open
+    await expect(page.locator('#k-glyph-2')).toHaveAttribute('aria-expanded', 'true'); // detail open
+    await toggle(page, 2, 'k').click(); // close the branch
+    await expect(row(page, 2, 'k')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#k-glyph-2')).toHaveAttribute('aria-expanded', 'true'); // detail unaffected
+    await expect(page.locator(detail(2))).toBeVisible();
+    await expect(row(page, 4, 'k')).not.toHaveAttribute('aria-expanded', /.*/); // a leaf has no branch state
+  });
+
+  test('collapsing the parent hides the open detail; reopening shows both again', async ({ page }) => {
+    await row(page, 3, 'k').locator('td:last-child').click();
+    expect(await shown(page, 'k')).toEqual(['1', '2', '3', 'd3', '5', '4']);
+    await toggle(page, 2, 'k').click();
+    expect(await shown(page, 'k')).toEqual(['1', '2', '4']);
+    await expect(page.locator(detail(3))).toBeHidden();
+    await toggle(page, 2, 'k').click();
+    expect(await shown(page, 'k')).toEqual(['1', '2', '3', 'd3', '5', '4']);
+    await expect(page.locator('#k-glyph-3')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('nested: a detail two levels down hides with any ancestor and only returns when all are open', async ({ page }) => {
+    await toggle(page, 5, 'k').click(); // open Deep so Tip shows
+    await row(page, 6, 'k').locator('td:last-child').click();
+    expect(await shown(page, 'k')).toEqual(['1', '2', '3', '5', '6', 'd6', '4']);
+    await toggle(page, 1, 'k').click();
+    expect(await shown(page, 'k')).toEqual(['1']);
+    await toggle(page, 1, 'k').click();
+    expect(await shown(page, 'k')).toEqual(['1', '2', '3', '5', '6', 'd6', '4']);
+    await toggle(page, 5, 'k').click(); // close Deep alone: Tip and its detail go, the rest stays
+    expect(await shown(page, 'k')).toEqual(['1', '2', '3', '5', '4']);
+    await toggle(page, 5, 'k').click(); // reopen Deep: Tip and its still-open detail return together
+    expect(await shown(page, 'k')).toEqual(['1', '2', '3', '5', '6', 'd6', '4']);
+  });
+
+  test('the row carrying the detail can collapse its own branch without losing its detail', async ({ page }) => {
+    await row(page, 2, 'k').locator('td:last-child').click();
+    await toggle(page, 2, 'k').click();
+    expect(await shown(page, 'k')).toEqual(['1', '2', 'd2', '4']);
+  });
+
+  test('j/k, Left/Right and firstChild ignore detail rows', async ({ page }) => {
+    await row(page, 3, 'k').locator('td:last-child').click();
+    await row(page, 2, 'k').focus();
+    await page.keyboard.press('ArrowRight'); // open parent: moves to first child, not into the detail row
+    await expect(row(page, 3, 'k')).toBeFocused();
+    await page.keyboard.press('j');
+    await expect(row(page, 5, 'k')).toBeFocused(); // steps over Leaf's open detail
+    await page.keyboard.press('k');
+    await expect(row(page, 3, 'k')).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(row(page, 2, 'k')).toBeFocused();
+  });
+
+  test('keyboard path: Enter on a focused row opens its detail, Enter again closes it; Right/Left keep the branch meaning', async ({ page }) => {
+    await row(page, 5, 'k').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator(detail(5))).toBeVisible();
+    await expect(row(page, 5, 'k')).toHaveAttribute('aria-expanded', 'false'); // branch untouched
+    await page.keyboard.press('ArrowRight');
+    await expect(row(page, 5, 'k')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator(detail(5))).toBeVisible(); // detail still open
+    await page.keyboard.press('ArrowLeft');
+    await expect(row(page, 5, 'k')).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+    await expect(page.locator(detail(5))).toBeHidden();
+    // o still opens the primary link
+    const hash = await (async () => { await page.keyboard.press('o'); return page.evaluate(() => location.hash); })();
+    expect(hash).toBe('#5');
+  });
+
+  test('one detail open at a time: opening another closes the first', async ({ page }) => {
+    await row(page, 3, 'k').locator('td:last-child').click();
+    await row(page, 4, 'k').locator('td:last-child').click();
+    expect(await shown(page, 'k')).toEqual(['1', '2', '3', '5', '4', 'd4']);
+  });
+
+  test('history: after Back an open detail under a collapsed branch does not come back visible', async ({ page }) => {
+    await row(page, 3, 'k').locator('td:last-child').click();
+    await toggle(page, 2, 'k').click();
+    expect(await shown(page, 'k')).toEqual(['1', '2', '4']);
+    // A re-run of the bind pass (what a restore's htmx load does) with the open row still remembered...
+    await page.evaluate(() => window.htmx.trigger(document.body, 'htmx:load', { elt: document.body }));
+    expect(await shown(page, 'k')).toEqual(['1', '2', '4']);
+    // ...and the restore event itself (cache-hit Back closes stale open rows).
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('htmx:historyRestore', { detail: { cacheMiss: false } })));
+    expect(await shown(page, 'k')).toEqual(['1', '2', '4']);
+    await toggle(page, 2, 'k').click();
+    expect(await shown(page, 'k')).not.toContain('d3');
+  });
+
+  test('lazy details load once across a branch collapse and reopen', async ({ page }) => {
+    await page.evaluate(() => {
+      window.__loads = 0;
+      document.querySelector('#z-detail-row-2 [data-table-expand-content]').addEventListener('table-expand:load', () => { window.__loads++; });
+    });
+    await row(page, 2, 'z').locator('td:last-child').click();
+    await expect(page.locator(detail(2, 'z'))).toBeVisible();
+    await toggle(page, 1, 'z').click();
+    await expect(page.locator(detail(2, 'z'))).toBeHidden();
+    await toggle(page, 1, 'z').click();
+    await expect(page.locator(detail(2, 'z'))).toBeVisible();
+    await page.evaluate(() => window.htmx.trigger(document.body, 'htmx:load', { elt: document.body }));
+    expect(await page.evaluate(() => window.__loads)).toBe(1);
   });
 });

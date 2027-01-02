@@ -5,7 +5,10 @@
 //   inline -- every other one-line oconeco/table: the row itself expands, each cell showing up to
 //             five lines (CSS keyed on the row's data-expanded="true"); no detail <tr>;
 //   panel  -- TableModelBuilder.detailsPanel(target): loads the row's data-panel-href into the
-//             table's data-details-panel-target instead of expanding.
+//             table's data-details-panel-target instead of expanding;
+//   none   -- a tree table with no details (issue #501): rows take the j/k cursor, a click does
+//             nothing and draws no cue. A tree WITH expandable() is `kit`; Enter on a focused row
+//             of that table opens its detail (the primary link stays on `o` and on the label).
 // A click on a link, button, field or label never expands; neither does a click that ends a text
 // selection. An expanded row shows its full text (oconeco-ui#181: no "Show all" overlay any more); a
 // cell taller than about half its panel scrolls inside itself (--oc-row-max, set on expand). Key o
@@ -564,6 +567,13 @@
         });
     }
 
+    // A tree-table row under a collapsed branch is class `hidden` (table-tree.js, issues #106,
+    // #501): its open detail row stays closed on screen until the branch opens again, whatever
+    // path asked to show it (a click, a restore after Back, a re-render).
+    function revealDetail(dataRow, detailRow) {
+        if (detailRow && !dataRow.classList.contains('hidden')) detailRow.classList.remove('hidden');
+    }
+
     function expand(table, rowId) {
         var st = getState(table);
         if (st.expandedRowId === rowId) return;
@@ -582,7 +592,7 @@
         if (!dataRow || !canExpand(table, detailRow)) return;
 
         setRowMax(table);
-        if (detailRow) detailRow.classList.remove('hidden');
+        if (detailRow) revealDetail(dataRow, detailRow);
         dataRow.dataset.expanded = 'true';
         var btn = getToggleButton(dataRow);
         if (btn) btn.setAttribute('aria-expanded', 'true');
@@ -730,6 +740,13 @@
         // fires for a focused child (a row checkbox), which never fires the row's own focus event.
         // Every reader of activeIndex (moveCursor, toggle, activeRow) relies on this one sync.
         row.addEventListener('focusin', function () {
+            // A click on a row that does nothing (mode none) must not paint the selected accent:
+            // it would read as "opened". Keyboard focus (j/k, Tab) still marks the cursor row.
+            if (mode(table) === 'none' && !row.matches(':focus-visible')) {
+                var at = getDataRows(table).indexOf(row);
+                if (at >= 0) getState(table).activeIndex = at;
+                return;
+            }
             setActiveIndex(table, row);
         });
 
@@ -737,6 +754,7 @@
             if (event.defaultPrevented || hasOwnClick(row, event.target) || endsSelection(row)) return;
             var rowId = rowIdFromElement(table, row);
             if (rowId === null) return;
+            if (mode(table) === 'none') return;
             setActiveIndex(table, row);
             if (mode(table) === 'panel') {
                 loadPanel(table, row);
@@ -787,7 +805,7 @@
             return;
         }
 
-        if (detailRow) detailRow.classList.remove('hidden');
+        if (detailRow) revealDetail(dataRow, detailRow);
         dataRow.dataset.expanded = 'true';
         var btn = getToggleButton(dataRow);
         if (btn) btn.setAttribute('aria-expanded', 'true');
@@ -1024,6 +1042,7 @@
     }
 
     function notExpandable(table, row) {
+        if (mode(table) === 'none') return true;
         return mode(table) === 'inline' && row && row.dataset.expandable === 'false';
     }
 
@@ -1334,12 +1353,24 @@
         id: 'table-expand.open',
         scope: 'table',
         keys: ['Enter'],
-        label: 'Open the focused row\'s primary link',
+        label: 'Open the focused row\'s primary link (a tree table with details: open its details)',
         handler: function (event) {
             var table = currentTable(getTables());
             if (!table) return;
             var row = focusedDataRow(table);
             if (!row) return;
+            if (mode(table) === 'kit' && table.hasAttribute('data-table-tree')) {
+                // Issue #501: in a tree with details, Enter is the keyboard twin of a row click.
+                var rowId = rowIdFromElement(table, row);
+                var st = getState(table);
+                event.preventDefault();
+                if (st.expandedRowId === rowId && hasDirtyInput(getDetailRow(table, rowId))) {
+                    notifyCollapseBlocked(table, rowId, 'dirty');
+                    return;
+                }
+                toggle(table, rowId);
+                return;
+            }
             if (openRowLink(row)) event.preventDefault();
         }
     });

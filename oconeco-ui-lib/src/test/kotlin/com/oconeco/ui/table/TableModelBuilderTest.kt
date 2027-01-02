@@ -944,6 +944,11 @@ class TableModelBuilderTest {
         // a detail row without expandable() is a page's own bespoke expander: the lib stays out
         assertEquals(null, b().detailRowFragment("f :: d").build().expandMode)
         assertEquals("kit", b().wrapRows("multi-line on purpose").detailRowFragment("f :: d").expandable().build().expandMode)
+        // tree (issue #501): with details a click opens them (kit); without, a click does nothing (none)
+        assertEquals("kit", b().detailRowFragment("f :: d").expandable().tree().build().expandMode)
+        assertEquals("none", b().tree().build().expandMode)
+        assertEquals("panel", b().detailsPanel("#details").tree().build().expandMode)
+        assertEquals(null, b().detailRowFragment("f :: d").tree().build().expandMode)
     }
 
     @Test

@@ -151,10 +151,51 @@ class TableTreeTest {
     }
 
     @Test
-    fun `tree cannot be combined with expandable detail rows`() {
-        assertFailsWith<IllegalStateException> {
-            builder().detailRowFragment("x :: y").expandable().tree().build()
+    fun `tree combines with expandable and lazyDetail (issue 501)`() {
+        val t = builder().detailRowFragment("test/table-detail :: detail").expandable().tree().build()
+        assertEquals("kit", t.expandMode)
+        assertTrue(builder().detailRowFragment("test/table-detail :: detail").expandable().lazyDetail().tree().build().lazyDetail)
+    }
+
+    @Test
+    fun `tree with details puts the branch state on the row and the detail state on the details button (issue 501)`() {
+        val html = render(builder().detailRowFragment("test/table-detail :: detail").expandable().tree().build())
+        assertContains(html, "data-table-expand=\"kit\"")
+        fun dataRow(id: Int) = Regex("<tr[^>]*id=\"forums-row-$id\".*?</tr>", RegexOption.DOT_MATCHES_ALL).find(html)!!.value
+        // Root: a parent. The row's aria-expanded is the branch; the details button has its own.
+        val root = dataRow(1)
+        assertContains(tr(html, 1), "aria-expanded=\"true\"")
+        assertContains(root, "data-tree-toggle")
+        val detailButton = Regex("<button[^>]*data-table-expand-toggle[^>]*>").find(root)!!.value
+        assertContains(detailButton, "aria-expanded=\"false\"")
+        assertContains(detailButton, "aria-controls=\"forums-detail-row-1\"")
+        assertContains(detailButton, "aria-label=\"Details: Root\"")
+        // A leaf has no branch state on the row but still opens details.
+        assertFalse(tr(html, 4).contains("aria-expanded"), tr(html, 4))
+        assertContains(dataRow(4), "data-table-expand-toggle")
+        // Every data row is followed by its (closed) detail row, which carries no aria-level, so
+        // level walking over tr[aria-level] never sees it.
+        for (id in listOf(1, 2, 3, 4, 5)) {
+            val detail = Regex("<tr[^>]*id=\"forums-detail-row-$id\"[^>]*>").find(html)!!.value
+            assertContains(detail, "class=\"hidden")
+            assertContains(detail, "data-detail")
+            assertFalse(detail.contains("aria-level"), detail)
         }
+        // A row under a collapsed ancestor has its detail row hidden too (first render is always closed).
+        val collapsed = render(builder().detailRowFragment("test/table-detail :: detail").expandable()
+            .tree(expandToDepth = 0).build())
+        assertContains(tr(collapsed, 2), "hidden")
+    }
+
+    @Test
+    fun `a tree without details gives no expand cue and no click behaviour (issue 501)`() {
+        val t = builder().tree().build()
+        assertEquals("none", t.expandMode)
+        val html = render(t)
+        assertContains(html, "data-table-expand=\"none\"")
+        assertFalse(html.contains("data-table-expand-toggle"), "no expand glyph button: $html")
+        assertFalse(html.contains("data-expand-cue"), html)
+        assertContains(html, "data-tree-toggle") // the branch toggle is unaffected
     }
 
     @Test
