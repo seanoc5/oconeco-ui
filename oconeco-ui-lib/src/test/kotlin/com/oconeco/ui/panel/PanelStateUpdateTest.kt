@@ -39,6 +39,33 @@ class PanelStateUpdateTest {
     }
 }
 
+class PanelStateClearHeightTest {
+    @Test
+    fun `clearHeight sets the saved height back to null and keeps everything else`() {
+        val saved = PanelState(open = false, heightPx = 640, widthPct = 60)
+        assertEquals(PanelState(open = false, heightPx = null, widthPct = 60), PanelStateUpdate("p", clearHeight = true).applyTo(saved))
+        assertEquals(PanelState(), PanelStateUpdate("p", clearHeight = true).applyTo(null))
+    }
+
+    @Test
+    fun `clearHeight is one field, and false is not a field`() {
+        assertTrue(PanelStateUpdate("p", clearHeight = true).isSingleField)
+        assertFalse(PanelStateUpdate("p", clearHeight = false).isSingleField)
+        assertFalse(PanelStateUpdate("p", clearHeight = true, heightPx = 200).isSingleField)
+        assertTrue(PanelStateUpdate("p", clearHeight = true).isValid)
+    }
+
+    @Test
+    fun `clearHeight false leaves the saved height alone`() {
+        assertEquals(PanelState(heightPx = 300), PanelStateUpdate("p", clearHeight = false).applyTo(PanelState(heightPx = 300)))
+    }
+
+    @Test
+    fun `zero still clamps to the minimum instead of clearing`() {
+        assertEquals(PanelState(heightPx = 48), PanelStateUpdate("p", heightPx = 0).applyTo(PanelState(heightPx = 300)))
+    }
+}
+
 class PanelStateDialogUpdateTest {
     @Test
     fun `dialog box fields are single fields, clamped, and keep the others`() {

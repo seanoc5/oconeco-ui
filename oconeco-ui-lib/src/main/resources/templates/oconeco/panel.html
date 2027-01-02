@@ -102,6 +102,12 @@
  (aria-label "About <title>", popovertarget to <id>-about) that opens a popover with what the card shows,
  how to read it, when to use it and a guide link (PanelHelp.shows/howToRead/whenToUse/guideHref; shows
  falls back to text, the guide link to moreHref). The title's hover card stays as the short version.
+ Height tiers and reset (oconeco-ui#339): a panel whose content fits under the cap renders at natural height
+ (no inner scroll, no grip); the primary table gets a bottom separator handle; other scrolling panels resize with
+ Shift+ArrowUp/Down on the chevron (details in panel.js's header). A saved height taller than the window is trimmed
+ when drawn and never overwritten. `oconeco/panel :: resetlayout` is a "Reset layout" button for the page (put it in
+ a page toolbar or header): panel.js sends {panelId, clearHeight: true} for every panel with a height, so the app's
+ save endpoint must accept PanelStateUpdate.clearHeight (PanelStateUpdate.applyTo does).
  After each toggle panel.js fires a bubbling `oconeco:panel-toggle` CustomEvent on the section
  (detail {panelId, open}) so a panel's content can load on first open.
 
@@ -120,6 +126,9 @@
  Every older signature (panel ... panelfit) stays as it was: callers need not change and no behaviour moved.
  New code should call box; the old chain is deprecated, not removed.
 -->
+<button type="button" th:fragment="resetlayout" data-panel-reset-layout
+        class="text-xs text-ink-muted hover:text-ink underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">Reset layout</button>
+
 <th:block th:fragment="box(id, title, body, opts)"
           th:replace="~{oconeco/panel :: boxslots(${id}, ${title}, ${body}, ${opts}, null, null, null)}"></th:block>
 

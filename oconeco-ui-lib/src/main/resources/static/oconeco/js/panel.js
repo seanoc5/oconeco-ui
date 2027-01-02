@@ -28,6 +28,20 @@
  * panel and on unfold; a refit never moves a panel's scroll position and writes nothing to a
  * panel whose cap is unchanged.
  *
+ * Three tiers (oconeco-ui#339). (1) A panel with no [data-fill] table whose content fits under the cap
+ * renders at natural height: no inner scroll, no resize grip (resize none). It keeps the cap as an inline
+ * max-height, so content that grows later with no htmx load or toggle to trigger a fit (a <details> opening)
+ * scrolls at the cap instead of running past the window; the next fit moves it to tier 3.
+ * (2) The primary [data-fill] table gets a bottom role="separator" handle (24px hit area; drag, ArrowUp /
+ * ArrowDown, click toggles fitted <-> last height, double-click or Home resets) instead of the browser grip,
+ * so the table's [data-oc-scroll] is the only scroller. Only one panel has a handle: one that stops being the
+ * primary table loses it (a folded first table keeps its hidden one). (3) Any other panel whose content outgrows the cap
+ * keeps the capped scroll and the grip, and Shift+ArrowUp / Shift+ArrowDown on its chevron resizes it (no
+ * extra tab stop). A saved height taller than the window is clamped when rendered (an inline max-height)
+ * and the stored value is never rewritten. A reset sends {panelId, clearHeight: true} (a zero or null
+ * height cannot clear it); [data-panel-reset-layout] (or window.oconecoPanelResetLayout()) does that for
+ * every panel that has a height.
+ *
  * After every toggle a bubbling `oconeco:panel-toggle` CustomEvent (detail {panelId, open}) fires on
  * the section.
  *
@@ -88,11 +102,14 @@
     function naturalHeight(body) {
         if (body.hidden || body.getClientRects().length === 0) return 0;
         var h = body.style.height, mh = body.style.maxHeight;
+        // Lifting the limits resets the scroll of the body and of any table scroller inside it: put them back.
+        var at = scrollers(body).map(function (el) { return [el, el.scrollTop]; });
         body.style.height = 'auto';
         body.style.maxHeight = 'none';
         var natural = body.offsetHeight;
         body.style.height = h;
         body.style.maxHeight = mh;
+        at.forEach(function (pair) { if (pair[1] > 0) pair[0].scrollTop = pair[1]; });
         return natural;
     }
 
@@ -114,7 +131,7 @@
     }
 
     function fitPanels() {
-        var primaryTaken = false;
+        var primaryTaken = false, firstTable = null;
         document.querySelectorAll('section[data-fit-viewport]').forEach(function (section) {
             if (!isFitSection(section)) return;
             var body = Array.prototype.filter.call(section.querySelectorAll('[data-panel-body]'), function (el) {
@@ -124,24 +141,54 @@
             var isTable = Array.prototype.some.call(body.querySelectorAll('[data-fill]'), function (el) {
                 return el.closest('[data-panel]') === section;
             });
-            var primary = isTable && !primaryTaken && body.getClientRects().length > 0;
+            if (isTable && !firstTable) firstTable = section;
+            var rendered = body.getClientRects().length > 0;
+            var primary = isTable && !primaryTaken && rendered;
             if (primary) primaryTaken = true;
-            fitOne(section, body, primary);
+            if (primary) ensureHandle(section, body);
+            // A panel that stopped being the primary table gives its handle (and the grip) back. The first
+            // table while folded (or in a hidden tab) is only waiting to be primary again: it keeps its hidden one.
+            else if (hasHandle(section) && !(section === firstTable && !rendered)) removeHandle(section, body);
+            syncHandle(section, body);
+            fitOne(section, body, primary, isTable);
         });
     }
 
-    function fitOne(section, body, primary) {
-        // The viewer's own height wins: a drag marked it, a saved height arrived as an inline height.
-        if (body.dataset.fitUser) return;
+    // Band, borders and the handle (independent of the body's own cap).
+    function chromePx(section, body) { return section.offsetHeight - body.offsetHeight; }
+
+    function windowCapPx(section, body) {
+        return WINDOW_CAP * (window.innerHeight - pinnedHeaderPx()) - chromePx(section, body);
+    }
+
+    // A saved height is rendered as an inline height; when it is taller than this window (a 900px desktop
+    // value on a 1280x800 laptop) an inline max-height trims what is drawn. The stored value is untouched:
+    // nothing here saves, and a bigger window lifts the trim again (oconeco-ui#339).
+    function clampSaved(body, cap) {
+        var h = parseFloat(body.style.height);
+        var limit = Math.max(Math.floor(cap), 80);
+        if (body.dataset.fitSaved && h > limit) {
+            if (body.style.maxHeight !== limit + 'px') body.style.maxHeight = limit + 'px';
+            body.dataset.fitClamped = '1';
+        } else if (body.dataset.fitClamped) {
+            body.style.maxHeight = '';
+            delete body.dataset.fitClamped;
+        }
+    }
+
+    function fitOne(section, body, primary, isTable) {
         if (!body.dataset.fitBound) {
             body.dataset.fitBound = '1';
-            if (body.style.height) { body.dataset.fitUser = '1'; return; }
+            if (body.style.height) { body.dataset.fitUser = '1'; body.dataset.fitSaved = body.style.height; }
         }
         if (body.hidden || body.getClientRects().length === 0) return;
         var vh = window.innerHeight;
         var header = pinnedHeaderPx();
-        var chrome = section.offsetHeight - body.offsetHeight; // band, borders (independent of the cap)
+        var chrome = chromePx(section, body); // band, borders, handle (independent of the cap)
         var cap = WINDOW_CAP * (vh - header) - chrome;
+        // The viewer's own height wins: a drag marked it, a saved height arrived as an inline height.
+        // A saved one is only trimmed to the window, never replaced.
+        if (body.dataset.fitUser) { clampSaved(body, cap); syncHandle(section, body); return; }
         if (primary) {
             // The top is measured in unscrolled document coordinates — adding back both window scroll
             // and any scrolled ancestor containers (such as an outer fitted panel's body) — so
@@ -154,20 +201,313 @@
             var share = TABLE_SHARE * (vh - Math.max(docTop, header)) - chrome - GAP_PX;
             if (share >= MIN_TABLE_PX) cap = Math.min(cap, share);
         }
-        var maxHeight = Math.max(Math.floor(cap), 80) + 'px';
+        var limit = Math.max(Math.floor(cap), 80);
+        var maxHeight = limit + 'px';
+        // Tier 1: no table and the content fits under the cap: natural height, nothing to scroll and no
+        // grip to trap the pointer (oconeco-ui#339). The cap stays on as max-height: content that grows later
+        // with no fit to notice (a <details> opening) scrolls at the cap, and the next fit re-measures it.
+        var natural = !isTable ? naturalHeight(body) : 0;
+        var isNatural = !isTable && natural > 0 && natural <= limit;
         // Always scroll the capped body: a table that is not a direct child of the body (wrapped in an
         // htmx target div) does not fill it, and a bodyClass without overflow-auto would clip it.
         var overflowY = 'auto';
+        // A handle replaces the browser's grip; a natural body has no grip either.
+        var resizeOff = isNatural || hasHandle(section);
         // Unchanged cap: write nothing, so a refit triggered by something elsewhere on the page
         // cannot disturb this panel (oconeco-ui#194).
-        if (body.style.maxHeight === maxHeight && body.style.overflowY === overflowY) return;
+        if (body.style.maxHeight === maxHeight && body.style.overflowY === overflowY && resizeOff === (body.dataset.fitResizeOrig !== undefined) && isNatural === (body.dataset.fitNatural !== undefined)) { syncHandle(section, body); return; }
         // Changing max-height can reset or clamp the scroll position of the body and of the
         // scrolling table inside it: put each back, clamped by the browser to the new range.
         var saved = scrollers(body).map(function (el) { return [el, el.scrollTop]; });
         body.style.maxHeight = maxHeight;
         body.style.overflowY = overflowY;
+        setResizeOff(body, resizeOff);
+        if (isNatural) body.dataset.fitNatural = '1'; else delete body.dataset.fitNatural;
         saved.forEach(function (pair) { if (pair[1] > 0) pair[0].scrollTop = pair[1]; });
+        syncHandle(section, body);
     }
+
+    // ---- the height handle, reset and Shift+Arrow resize (oconeco-ui#339) ---------------------
+    var HANDLE_MIN_PX = 48, HANDLE_HIT_PX = 24, KEY_STEP_PX = 24, KEY_STEP_BIG_PX = 120, SHIFT_STEP_PX = 48, CLICK_GAP_MS = 250, SAVE_DEBOUNCE_MS = 400;
+    var saveTimers = new WeakMap();
+
+    // The smallest the body can be drawn: the handle's floor, or the body's own min-height (a min-h-16 body never
+    // goes below 64px) plus, on a content-box body, the border and padding that min-height leaves outside.
+    function minHeightPx(body) {
+        var cs = window.getComputedStyle(body);
+        var mh = /px$/.test(cs.minHeight) ? parseFloat(cs.minHeight) : 0;
+        if (mh > 0 && cs.boxSizing !== 'border-box') {
+            mh += (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) +
+                (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+        }
+        return Math.max(HANDLE_MIN_PX, Math.ceil(mh));
+    }
+
+    function panelId(section) { return section ? section.id : null; }
+
+    function bodyOf(section) {
+        return Array.prototype.filter.call(section.querySelectorAll('[data-panel-body]'), function (el) {
+            return el.closest('[data-panel]') === section;
+        })[0];
+    }
+
+    // Turns the browser's resize grip off (and back on) without losing a resize value the caller put inline.
+    function setResizeOff(body, off) {
+        if (off) {
+            if (body.dataset.fitResizeOrig === undefined) body.dataset.fitResizeOrig = body.style.resize;
+            body.style.resize = 'none';
+        } else if (body.dataset.fitResizeOrig !== undefined) {
+            body.style.resize = body.dataset.fitResizeOrig;
+            delete body.dataset.fitResizeOrig;
+        }
+    }
+
+    function handleOf(section) { return section.querySelector(':scope > [data-panel-handle]'); }
+    function hasHandle(section) { return !!handleOf(section); }
+
+    function ensureHandle(section, body) {
+        if (handleOf(section)) return;
+        if (!document.getElementById('oconeco-panel-handle-style')) {
+            var st = document.createElement('style');
+            st.id = 'oconeco-panel-handle-style';
+            st.textContent = '[data-panel-handle]{box-sizing:border-box;position:relative;height:' + HANDLE_HIT_PX + 'px;cursor:ns-resize;touch-action:none;border-top:1px solid var(--color-line-strong,#888)}' +
+                '[data-panel-handle]::after{content:"";position:absolute;left:50%;top:50%;width:48px;height:3px;margin:-1px 0 0 -24px;border-radius:2px;background:currentColor;opacity:.35}' +
+                '[data-panel-handle]:hover::after,[data-panel-handle]:focus-visible::after{opacity:.8}' +
+                '[data-panel-handle]:focus-visible{outline:2px solid var(--color-accent,Highlight);outline-offset:-2px}' +
+                '[data-panel-handle][hidden]{display:none}';
+            document.head.appendChild(st);
+        }
+        var title = section.querySelector('[id$="-title"]');
+        var h = document.createElement('div');
+        h.setAttribute('data-panel-handle', '');
+        h.setAttribute('role', 'separator');
+        h.setAttribute('aria-orientation', 'horizontal');
+        h.setAttribute('aria-label', 'Resize ' + (title ? title.textContent.trim() : 'panel'));
+        h.setAttribute('aria-controls', body.id);
+        h.tabIndex = 0;
+        h.hidden = body.hidden;
+        section.appendChild(h);
+        setResizeOff(body, true);
+        bindHandle(section, body, h);
+    }
+
+    function removeHandle(section, body) {
+        var h = handleOf(section);
+        if (h) h.remove();
+        setResizeOff(body, false);
+    }
+
+    function syncHandle(section, body) {
+        var h = handleOf(section);
+        if (!h) return;
+        h.hidden = body.hidden;
+        if (body.hidden) return;
+        var min = minHeightPx(body);
+        h.setAttribute('aria-valuemin', String(min));
+        h.setAttribute('aria-valuemax', String(Math.max(min, Math.floor(windowCapPx(section, body)))));
+        h.setAttribute('aria-valuenow', String(Math.round(body.offsetHeight)));
+    }
+
+    // The tallest a drag or key may make the body: the window cap, and never past the content.
+    function maxHeightFor(section, body) {
+        var cap = windowCapPx(section, body);
+        var natural = naturalHeight(body);
+        return natural > 0 ? Math.min(cap, natural) : cap;
+    }
+
+    function scheduleSave(section, body) {
+        window.clearTimeout(saveTimers.get(body));
+        saveTimers.set(body, window.setTimeout(function () {
+            save({ panelId: panelId(section), heightPx: Math.round(body.offsetHeight) });
+        }, SAVE_DEBOUNCE_MS));
+    }
+
+    // Puts the viewer's own height on the body. The fit's cap and any trim of a saved height are dropped.
+    function setUserHeight(section, body, px, persist, knownMax) {
+        // A drag measures the content once at its start and passes it in: a big table is slow to re-measure per move.
+        var min = minHeightPx(body);
+        var max = Math.max(min, Math.floor(knownMax !== undefined ? knownMax : maxHeightFor(section, body)));
+        px = Math.round(Math.min(max, Math.max(min, px)));
+        body.style.height = px + 'px';
+        body.style.maxHeight = '';
+        // A content-box body (no Tailwind preflight) draws taller than its height by its border and padding.
+        var extra = body.offsetHeight - px;
+        if (extra > 0) body.style.height = (px - extra) + 'px';
+        delete body.dataset.fitNatural;
+        body.dataset.fitUser = '1';
+        delete body.dataset.fitSaved;
+        delete body.dataset.fitClamped;
+        syncHandle(section, body);
+        if (persist === 'now') {
+            window.clearTimeout(saveTimers.get(body));
+            save({ panelId: panelId(section), heightPx: px });
+        } else if (persist) {
+            scheduleSave(section, body);
+        }
+    }
+
+    // Back to the automatic fit. Remembers the height it leaves so a click on the handle can return to it.
+    function resetHeight(section, body, persist) {
+        window.clearTimeout(saveTimers.get(body));
+        if (body.style.height) {
+            // A saved height a small window trims is remembered untrimmed (the inline height), not as drawn.
+            var kept = parseFloat(body.dataset.fitSaved);
+            body.dataset.lastHeight = String(Math.round(kept || body.offsetHeight));
+        }
+        body.style.height = '';
+        body.style.maxHeight = '';
+        delete body.dataset.fitUser;
+        delete body.dataset.fitSaved;
+        delete body.dataset.fitClamped;
+        if (persist && panelId(section)) save({ panelId: panelId(section), clearHeight: true });
+        queueFit();
+        window.requestAnimationFrame(function () { syncHandle(section, body); });
+    }
+
+    // Click: fitted <-> the last height the viewer had.
+    function toggleFitted(section, body) {
+        if (body.dataset.fitUser) {
+            resetHeight(section, body, true);
+        } else if (body.dataset.lastHeight) {
+            restoreHeight(section, body, parseFloat(body.dataset.lastHeight));
+        }
+    }
+
+    // Puts a remembered height back the way a saved one arrives: drawn trimmed to this window if it is too
+    // tall, while the number sent to the server is the viewer's own, untrimmed.
+    function restoreHeight(section, body, px) {
+        setUserHeight(section, body, px, false, px);
+        body.dataset.fitSaved = Math.round(px) + 'px';   // the untrimmed number, exactly, for the next round trip
+        clampSaved(body, windowCapPx(section, body));
+        syncHandle(section, body);
+        window.clearTimeout(saveTimers.get(body));
+        save({ panelId: panelId(section), heightPx: Math.round(px) });
+    }
+
+    // What a saved height looks like on the body: the inline height, its trim and the marks that go with it.
+    function snapshotSaved(body) {
+        return {
+            height: body.style.height, maxHeight: body.style.maxHeight,
+            saved: body.dataset.fitSaved, clamped: body.dataset.fitClamped, user: body.dataset.fitUser
+        };
+    }
+
+    // Puts a snapshotSaved() back exactly, trim and marks included, and saves nothing. The handle drag and the
+    // corner grip both use it to give a trimmed saved height back when they did not end up changing it.
+    function restoreSaved(section, body, snap) {
+        body.style.height = snap.height;
+        body.style.maxHeight = snap.maxHeight;
+        ['fitSaved', 'fitClamped', 'fitUser'].forEach(function (key, i) {
+            var v = [snap.saved, snap.clamped, snap.user][i];
+            if (v === undefined) delete body.dataset[key]; else body.dataset[key] = v;
+        });
+        if (section) syncHandle(section, body);
+    }
+
+    function bindHandle(section, body, h) {
+        var clickTimer = null;
+        h.addEventListener('keydown', function (event) {
+            if (event.ctrlKey || event.altKey || event.metaKey) return;
+            var step = event.shiftKey ? KEY_STEP_BIG_PX : KEY_STEP_PX;
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                // A trimmed saved height is already as tall as the window allows: taller is a no-op, not a save of the drawn height.
+                if (event.key === 'ArrowDown' && body.dataset.fitClamped) return;
+                setUserHeight(section, body, body.offsetHeight + (event.key === 'ArrowDown' ? step : -step), true);
+            } else if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                toggleFitted(section, body);
+            } else if (event.key === 'Home') {
+                event.preventDefault();
+                resetHeight(section, body, true);
+            }
+        });
+        h.addEventListener('pointerdown', function (event) {
+            if (event.button > 0) return;
+            event.preventDefault();
+            h.focus({ preventScroll: true });
+            var startY = event.clientY, startH = body.offsetHeight, moved = false, dragMax = maxHeightFor(section, body);
+            // A trimmed saved height is already as tall as the window allows. Until the pointer goes above the
+            // start, nothing is changed or saved; coming back to it gives the saved height and its trim back.
+            var snap = body.dataset.fitClamped ? snapshotSaved(body) : null;
+            var dirty = false;
+            if (h.setPointerCapture && event.pointerId !== undefined) {
+                try { h.setPointerCapture(event.pointerId); } catch (e) { /* synthetic pointer */ }
+            }
+            function onMove(e) {
+                var dy = e.clientY - startY;
+                if (!moved && Math.abs(dy) < 4) return;
+                moved = true;
+                if (snap && dy >= 0) {
+                    if (dirty) { restoreSaved(section, body, snap); dirty = false; }
+                    return;
+                }
+                setUserHeight(section, body, startH + dy, false, dragMax);
+                dirty = true;
+            }
+            function end() {
+                h.removeEventListener('pointermove', onMove);
+                h.removeEventListener('pointerup', onUp);
+                h.removeEventListener('pointercancel', onCancel);
+            }
+            function onUp() {
+                end();
+                if (moved) {
+                    if (snap && !dirty) return;   // never left the trimmed saved height: nothing to save
+                    save({ panelId: panelId(section), heightPx: Math.round(body.offsetHeight) });
+                    return;
+                }
+                // A second click inside the gap is a double-click: reset. A lone click waits out the gap, then toggles.
+                if (clickTimer) {
+                    window.clearTimeout(clickTimer);
+                    clickTimer = null;
+                    resetHeight(section, body, true);
+                } else {
+                    clickTimer = window.setTimeout(function () { clickTimer = null; toggleFitted(section, body); }, CLICK_GAP_MS);
+                }
+            }
+            function onCancel() {
+                end();
+                if (!moved) return;
+                if (snap) restoreSaved(section, body, snap);
+                else if (startH) setUserHeight(section, body, startH, false);
+            }
+            h.addEventListener('pointermove', onMove);
+            h.addEventListener('pointerup', onUp);
+            h.addEventListener('pointercancel', onCancel);
+        });
+    }
+
+    // Shift+ArrowUp / Shift+ArrowDown on a panel's chevron resizes a panel that scrolls (tier 3 and the
+    // primary table): no extra tab stop. A natural-height panel has nothing to resize.
+    document.addEventListener('keydown', function (event) {
+        if (!event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        var btn = event.target && event.target.closest ? event.target.closest('[data-panel-toggle]') : null;
+        if (!btn) return;
+        var section = btn.closest('[data-panel]');
+        var body = document.getElementById(btn.getAttribute('aria-controls'));
+        if (!section || !body || body.hidden || body.getClientRects().length === 0) return;
+        if (body.dataset.fitNatural || (window.getComputedStyle(body).resize === 'none' && !hasHandle(section))) return;
+        event.preventDefault();
+        if (event.key === 'ArrowDown' && body.dataset.fitClamped) return;   // trimmed to the window already
+        setUserHeight(section, body, body.offsetHeight + (event.key === 'ArrowDown' ? SHIFT_STEP_PX : -SHIFT_STEP_PX), true);
+    });
+
+    // Reset layout (oconeco-ui#339): every panel with a saved or dragged height goes back to the automatic
+    // fit, and the server is told with clearHeight (never a zero or null height).
+    function resetLayout() {
+        document.querySelectorAll('section[data-panel]').forEach(function (section) {
+            var body = bodyOf(section);
+            if (!body || !(body.style.height || body.dataset.fitUser)) return;
+            resetHeight(section, body, true);
+        });
+    }
+    window.oconecoPanelResetLayout = resetLayout;
+    document.addEventListener('click', function (event) {
+        var t = event.target;
+        if (t && t.closest && t.closest('[data-panel-reset-layout]')) resetLayout();
+    });
 
     // The body and the scrolling area of any table inside it (table.html marks that element
     // data-oc-scroll; the [data-fill] wrapper around it does not scroll itself).
@@ -212,6 +552,8 @@
             var before = body.offsetHeight;
             var natural = naturalHeight(body);
             var priorMax = body.style.maxHeight;
+            // Taken before the drag's own max-height goes on: what a trimmed saved height is put back to.
+            var snap = body.dataset.fitClamped ? snapshotSaved(body) : null;
             // The browser's own handle honours max-height, so growth stops where the content does.
             if (natural > 0) body.style.maxHeight = natural + 'px';
             // A fitted body has no inline height (it is auto, held by the cap). Raising the cap alone
@@ -220,18 +562,33 @@
             var section = body.closest('[data-panel]');
             var fitSection = isFitSection(section);
             var priorHeight = body.style.height;
-            var pinned = priorHeight === '' && fitSection;
-            if (pinned) body.style.height = before + 'px';
+            // A trimmed saved height (fitClamped) has an inline height taller than what is drawn: lifting the trim
+            // would jump the panel to it, so pin the drawn height too, and give the saved one back if nothing moved.
+            var clamped = !!body.dataset.fitClamped;
+            var pinned = (priorHeight === '' && fitSection) || clamped;
+            if (pinned) {
+                body.style.height = before + 'px';
+                // A content-box body draws taller than its height by its border and padding: pin what is drawn.
+                var extra = body.offsetHeight - before;
+                if (extra > 0) body.style.height = (before - extra) + 'px';
+            }
             function release() {
                 document.removeEventListener('pointerup', onUp);
                 document.removeEventListener('pointercancel', onCancel);
             }
             function onUp() {
                 release();
+                if (clamped && Math.abs(body.offsetHeight - before) <= 2) {
+                    // Pressed and released the grip without moving: put back the saved height and its trim, save nothing.
+                    restoreSaved(section, body, snap);
+                    return;
+                }
                 // A dragged height beats the automatic fit (oconeco-ui#194): measure it while the drag's
                 // own max-height is still on, and if the person moved it, drop the fit's cap for good.
                 if (fitSection && Math.abs(body.offsetHeight - before) > 2) {
                     body.dataset.fitUser = '1';
+                    delete body.dataset.fitSaved;
+                    delete body.dataset.fitClamped;
                     priorMax = '';
                 }
                 if (pinned && Math.abs(body.offsetHeight - before) <= 2) body.style.height = priorHeight;
@@ -250,9 +607,10 @@
             // drag's transient max-height and pinned height and save nothing (oconeco-ui#335).
             function onCancel() {
                 release();
-                body.style.maxHeight = priorMax;
                 // The browser's own resize already wrote the dragged height; give back the start value
                 // whether or not the fit had pinned it (empty or an explicit one).
+                if (snap) { restoreSaved(section, body, snap); return; }
+                body.style.maxHeight = priorMax;
                 body.style.height = priorHeight;
             }
             document.addEventListener('pointerup', onUp);
@@ -410,9 +768,22 @@
         });
     }
 
+    // Back/Forward puts saved markup back: the handle is there but its listeners are not, and the data-* marks
+    // describe JS state that is gone. Drop the handles (the next fit builds and binds a fresh one on the
+    // primary table), give back the grip, and forget the marks so the next fit re-reads the body: an inline
+    // height in the restored markup is the viewer's (or a saved one) again, trimmed to this window.
     document.addEventListener('htmx:historyRestore', function () {
-        document.querySelectorAll('[data-panel-body][data-panel-bound]').forEach(function (el) {
+        document.querySelectorAll('[data-panel-body]').forEach(function (el) {
             delete el.dataset.panelBound;
+            var section = el.closest('[data-panel]');
+            if (section && bodyOf(section) === el) removeHandle(section, el);
+            setResizeOff(el, false);
+            delete el.dataset.fitBound;
+            delete el.dataset.fitUser;
+            delete el.dataset.fitSaved;
+            delete el.dataset.fitNatural;
+            delete el.dataset.lastHeight;
+            if (el.dataset.fitClamped && !el.style.height) { el.style.maxHeight = ''; delete el.dataset.fitClamped; }
         });
         bindAll(document);
     });

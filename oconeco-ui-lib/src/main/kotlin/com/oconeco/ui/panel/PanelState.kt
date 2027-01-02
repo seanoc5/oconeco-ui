@@ -34,7 +34,7 @@ data class PanelState(
 
 /**
  * The body the scripts send: [panelId] plus exactly one of [open], [heightPx], [widthPct], [leftPx],
- * [topPx], [widthPx], [tab], [view], [semantic], [askIn], [askMarkdown] or [layout].
+ * [topPx], [widthPx], [tab], [view], [semantic], [askIn], [askMarkdown], [layout] or [clearHeight].
  */
 data class PanelStateUpdate(
     val panelId: String,
@@ -50,10 +50,16 @@ data class PanelStateUpdate(
     val askIn: String? = null,
     val askMarkdown: Boolean? = null,
     val layout: String? = null,
+    /**
+     * True clears the saved [heightPx] back to "app default" (issue #339). Height cannot be cleared with
+     * `0` (clamped up to [MIN_HEIGHT_PX]) or `null` (a null field means "not in this update"), so reset is
+     * its own field. Only `true` counts: `false` is treated as absent.
+     */
+    val clearHeight: Boolean? = null,
 ) {
     /** True when exactly one state field is set -- what an app's save endpoint should require. */
     val isSingleField: Boolean
-        get() = listOfNotNull(open, heightPx, widthPct, leftPx, topPx, widthPx, tab, view, semantic, askIn, askMarkdown, layout).size == 1
+        get() = listOfNotNull(open, heightPx, widthPct, leftPx, topPx, widthPx, tab, view, semantic, askIn, askMarkdown, layout, clearHeight?.takeIf { it }).size == 1
 
     /**
      * False for a [tab] that is not a short lowercase id (`all`, `places`, `ask`, ...) or a [view] other
@@ -67,7 +73,7 @@ data class PanelStateUpdate(
         val base = current ?: PanelState()
         return base.copy(
             open = open ?: base.open,
-            heightPx = heightPx?.coerceIn(MIN_HEIGHT_PX, MAX_HEIGHT_PX) ?: base.heightPx,
+            heightPx = if (clearHeight == true) null else heightPx?.coerceIn(MIN_HEIGHT_PX, MAX_HEIGHT_PX) ?: base.heightPx,
             widthPct = widthPct?.coerceIn(MIN_WIDTH_PCT, MAX_WIDTH_PCT) ?: base.widthPct,
             leftPx = leftPx?.coerceIn(0, MAX_POSITION_PX) ?: base.leftPx,
             topPx = topPx?.coerceIn(0, MAX_POSITION_PX) ?: base.topPx,
