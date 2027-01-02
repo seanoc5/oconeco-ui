@@ -14,9 +14,9 @@ import { readFileSync } from "node:fs";
 const t = (n) => readFileSync(new URL(`../../oconeco-ui-lib/src/main/resources/templates/oconeco/${n}.html`, import.meta.url), "utf8");
 
 test("table body cells use full ink", () => {
-  const cell = t("table").split("\n").find((l) => l.includes("th:class=\"'px-3 py-[var(--cell-py,4px)] text-[length:var(--table-fs,"));
+  const cell = t("table").split("\n").find((l) => l.includes("th:class=\"'oc-cell text-ink "));
   assert.ok(cell, "table.html body-cell class line not found");
-  assert.match(cell, /text-\[length:var\(--table-fs,[^\s]*\)\] leading-\[[^\s]*\] text-ink /, cell);
+  assert.match(cell, /oc-cell text-ink /, cell);
   assert.doesNotMatch(cell, /ink-muted/, cell);
 });
 
@@ -58,7 +58,7 @@ test("table column headers stay small semibold label colour", () => {
 });
 
 test("no opacity dimming on cell or title class lists", () => {
-  const cell = t("table").split("\n").find((l) => l.includes("th:class=\"'px-3 py-[var(--cell-py,4px)] text-[length:var(--table-fs,"));
+  const cell = t("table").split("\n").find((l) => l.includes("th:class=\"'oc-cell text-ink "));
   assert.doesNotMatch(cell, /opacity-/, cell);
   for (const l of t("panel").split("\n").filter((x) => /<h[2-6] th:(case|id)/.test(x))) assert.doesNotMatch(l, /opacity-/, l);
 });
@@ -87,7 +87,7 @@ test("table row label turns bold itself when its row is selected; the td does no
   assert.match(label[1], /\bfont-medium\b/, "the label keeps its own font-medium (that is why the weight must be set on it)");
   assert.match(label[1], /\[tr\[data-selected=true\]_&\]:font-semibold/, `label must be bold when its row is selected: ${label[1]}`);
   assert.ok(fixture().includes(`class="${label[1]}" data-row-label`), `washed-out.html must carry the label's real class string: ${label[1]}`);
-  const td = table.split("\n").find((l) => l.includes("<td class=\"") && l.includes("--cell-py") && l.includes("table-fs") && !l.includes("th:class"));
+  const td = table.split("\n").find((l) => l.includes("<td class=\"oc-cell\"") && l.includes("th:classappend"));
   assert.ok(td, "table.html primary <td> line not found");
   assert.doesNotMatch(td, /font-semibold|font-bold/, `the td must not carry the selected weight (secondary text would turn bold): ${td}`);
 });

@@ -66,16 +66,17 @@ class TableRowExpandTest {
         // (+ the narrow pop-out column, since the rows have detail URLs; #195)
         assertEquals(3, Regex("<th ").findAll(html.substringBefore("</thead>")).count(), html)
         // open-but-not-selected row: lighter raised background only, never the accent bar
-        assertContains(html, "[&[data-expanded=true]:not([data-selected=true])]:bg-row-hover")
+        val css = javaClass.getResource("/static/oconeco/css/table-rows.css")!!.readText()
+        assertContains(html, "class=\"oc-row\"")
+        assertContains(css, ".oc-row[data-expanded=true]:not([data-selected=true]) { background-color: var(--row-hover); }")
         assertFalse(html.contains("[&[data-expanded=true]]:shadow-"), html)
         // selected row (178): heavy tint plus the 4px accent bar; hover is the light tint
-        assertContains(html, "[&[data-selected=true]]:bg-row-selected")
-        assertContains(html, "[&[data-selected=true]]:shadow-[inset_4px_0_0_0_var(--accent)]")
+        assertContains(css, ".oc-row[data-selected=true] { background-color: var(--row-selected); box-shadow: inset 4px 0 0 0 var(--accent); }")
         // UI-GEN-15 (#413): the bold sits on the label itself (it has its own font-medium, which beats a weight inherited from the td);
         // the td carries no weight, so snippets, badges and dates in the cell keep their normal weight
         assertTrue(Regex("<span class=\"font-medium \\[tr\\[data-selected=true\\]_&\\]:font-semibold text-ink\" data-row-label").containsMatchIn(html), html)
         assertFalse(html.contains("<td class=\"[tr[data-selected=true]_&]:font-semibold"), html)
-        assertContains(html, "[&:not([data-selected=true]):hover]:bg-row-hover")
+        assertContains(css, ".oc-row:not([data-selected=true]):hover { background-color: var(--row-hover); }")
         // the glyph button points at the row's detail row
         assertContains(html, "aria-controls=\"posts-detail-row-1\"")
         assertContains(html, "colspan=\"3\"") // primary + 1 column + the pop-out column (#195)
@@ -87,8 +88,8 @@ class TableRowExpandTest {
         assertEquals(2, Regex("data-row-link").findAll(html).count(), html)
         assertFalse(html.contains("x1=\"4\" x2=\"20\" y1=\"9\" y2=\"9\""), html)
         assertEquals(2, Regex("data-expand-chevron").findAll(html).count(), html)
-        assertContains(html, "[tr[data-expanded=true]_&]:rotate-90")
-        assertContains(html, "opacity-60")
+        assertContains(html, "class=\"oc-row-chevron\"")
+        assertContains(javaClass.getResource("/static/oconeco/css/table-rows.css")!!.readText(), "tr[data-expanded=true] .oc-row-chevron { transform: rotate(90deg); opacity: 1; }")
         assertFalse(html.contains("points=\"15 3 21 3 21 9\""), html)
         assertFalse(html.contains("x1=\"7\" x2=\"17\" y1=\"17\" y2=\"7\""), html)
     }
@@ -101,7 +102,7 @@ class TableRowExpandTest {
         assertFalse(html.contains("Show all"), html)
         assertFalse(html.contains("<dialog"), html)
         assertFalse(html.contains("line-clamp"), "an expanded row shows full text, not five lines: $html")
-        assertContains(html, "[&_*]:min-w-0 [tr[data-expanded=true]_&]:whitespace-normal [tr[data-expanded=true]_&]:max-h-[var(--oc-row-max,50vh)] [tr[data-expanded=true]_&]:overflow-y-auto")
+        assertContains(html, "class=\"oc-row-clip flex-1\"")
         assertContains(html, "data-panel-href=\"/posts/1/panel\"")
     }
 

@@ -265,27 +265,25 @@ test('inline badges (.badge, .ui-badge) and .type-chip chips keep all four borde
   await expect(card(page)).toBeHidden();
 });
 
-test('oconeco/table.html keeps the leading-[var(--row-h,28px)] -my-[var(--cell-py,4px)] max-h-[1lh] clip classes mirrored by the fixture', () => {
+test('oconeco/table.html puts the named oc-row-clip class on every clip box, and table-rows.css holds the clip rules', () => {
   const tpl = fs.readFileSync(
     path.resolve(__dirname, '../../../oconeco-ui-lib/src/main/resources/templates/oconeco/table.html'),
     'utf8'
   );
-  const fixture = fs.readFileSync(
-    path.resolve(__dirname, '../fixtures/table-one-line.html'),
+  const css = fs.readFileSync(
+    path.resolve(__dirname, '../../../oconeco-ui-lib/src/main/resources/static/oconeco/css/table-rows.css'),
     'utf8'
   );
-  const collapsedDescendantClass =
-    '[tr:not([data-expanded=true])_&_:is(div,p,ul,ol,li,dl,dt,dd,pre,blockquote,.block,.flex-col>*):not(.badge):not(.ui-badge):not(.type-chip):not([popover]):not([popover]_*)]:leading-[var(--row-h,28px)]';
   const clips = tpl.split('\n').filter((l) => /\sdata-hover-card-clip(?![=-])/.test(l));
   expect(clips.length).toBe(2);
   for (const line of clips) {
-    expect(line).toContain('leading-[var(--row-h,28px)] -my-[var(--cell-py,4px)] max-h-[1lh]');
-    expect(line).toContain(collapsedDescendantClass);
-    expect(line).toContain('[tr[data-expanded=true]_&]:leading-5 [tr[data-expanded=true]_&]:my-0');
+    expect(line).toMatch(/class="oc-row-clip(?: flex-1)?"/);
+    expect(line).not.toContain('leading-[var(--row-h,28px)]');
   }
-  expect(fixture).toContain(
-    'tr:not([data-expanded=true]) .clip :is(div,p,ul,ol,li,dl,dt,dd,pre,blockquote,.block,.flex-col>*):not(.badge):not(.ui-badge):not(.type-chip):not([popover]):not([popover] *){line-height:1.75rem}'
+  expect(css).toContain(
+    'tr:not([data-expanded=true]) .oc-row-clip :is(div,p,ul,ol,li,dl,dt,dd,pre,blockquote,.block,.flex-col>*):not(.badge):not(.ui-badge):not(.type-chip):not([popover]):not([popover] *) {'
   );
+  expect(css).toMatch(/tr\[data-expanded=true\] \.oc-row-clip \{[^}]*line-height: 1\.25rem; margin-top: 0; margin-bottom: 0;/);
   expect(tpl).toContain('[&>tbody>tr:not([data-detail])>td:nth-last-child(2)]:whitespace-nowrap');
   expect(tpl).toContain('[&>tbody>tr:not([data-detail])>td:last-child]:whitespace-nowrap');
   expect(tpl).not.toContain('[&>tbody>tr>td:last-child]:whitespace-nowrap');

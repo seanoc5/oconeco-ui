@@ -9,7 +9,7 @@ seanoc5/corpusminder-spring#1339 phase 5, with its git history.
 
 | Area | Library | Stays in each app |
 |---|---|---|
-| Table kit | `com.oconeco.ui.table.*` (`TableModel`, `MiniTableModel`, `PageSizePolicy`, `HoverCardMeta`, `Cell`, `TreeRows`), fragments `templates/oconeco/{table,mini-table,column-chooser,view-prefs-toolbar,entity-icons}.html`, JS `static/oconeco/js/{column-chooser,view-prefs-toolbar,table-expand,table-tree,row-detail-toggle,bulk-select-kit}.js` | page-specific table JS, the app's own persistence for saved view prefs |
+| Table kit | `com.oconeco.ui.table.*` (`TableModel`, `MiniTableModel`, `PageSizePolicy`, `HoverCardMeta`, `Cell`, `TreeRows`), fragments `templates/oconeco/{table,mini-table,column-chooser,view-prefs-toolbar,entity-icons}.html`, CSS `static/oconeco/css/table-rows.css` (**required**: link it after `themes.css`; see "Table row classes"), JS `static/oconeco/js/{column-chooser,view-prefs-toolbar,table-expand,table-tree,row-detail-toggle,bulk-select-kit}.js` | page-specific table JS, the app's own persistence for saved view prefs |
 | Building blocks | fragments `templates/oconeco/{panel,split,empty,button,composer,view-mode}.html`, JS `static/oconeco/js/{panel,split,view-mode}.js`, `com.oconeco.ui.panel.{PanelState,PanelStateUpdate,PanelStatesAdvice}` | storing panel state per user (open, height, splitter width) behind its prefs endpoint |
 | Menu active edge | CSS `static/oconeco/css/menu-active-edge.css` (token `--menu-active-edge`; see `app-palettes.md`) | the per-app token value and the menu markup |
 | Display taxonomy | CSS `static/oconeco/css/display-taxonomy.css`, fragments `templates/oconeco/{taxonomy,display-mode}.html` (and `panel :: panelcue`), JS `static/oconeco/js/display-mode.js`; see `display-taxonomy.md` | the server-side resolvers and the stored preference |
@@ -648,6 +648,16 @@ with no saved choice picks `night` or its default in step 2.
 
 Adding or changing a theme: edit `themes.css` and `OconEcoThemes` together. `ThemesCssContrastTest`
 fails if the two disagree, a token is missing, or any text/background pair is under 4.5:1.
+
+## Table row classes: `table-rows.css` (oconeco-ui#411)
+
+`oconeco/table` puts named classes on its rows instead of repeating utility lists: `oc-row` (`<tr>`: hover and selected tint, accent edge, focus ring), `oc-cell` (`<td>` padding, font size, line height), `oc-row-clip` (the one-line clip box), `oc-row-snippet`, `oc-row-chevron`. A 48-row, 4-column table went from 615,314 to 315,781 bytes. The rules are in `static/oconeco/css/table-rows.css`, plain CSS with no Tailwind build step.
+
+- **Every app that renders `oconeco/table` must link it once in its layout, after `themes.css`:** `<link rel="stylesheet" th:href="@{/oconeco/css/table-rows.css}">`. Without it rows lose padding, tints, the one-line clip and the chevron.
+- No `app.css` rebuild is needed for these classes. A rebuild only drops the old utilities that nothing emits any more.
+- The CSS is deliberately not in a cascade layer: the old utilities beat an app's element rules like `td { ... }`, and so does this file.
+- Page knobs stay CSS variables: `--cell-py`, `--row-h`, `--table-fs`, `--oc-row-max`.
+- Template comments inside the table fragments use `<!--/* ... */-->` so Thymeleaf drops them from the response.
 
 ## In-place table (issue #8)
 

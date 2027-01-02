@@ -259,9 +259,9 @@ test('separates inline nodes immediately preceding zero-whitespace blocks (.bloc
 });
 
 test('clipText block-separator selector covers every leaf block in oconeco/table.html collapsed one-line rule', () => {
-  const tpl = fs.readFileSync(tableTplPath, 'utf8');
-  const tplMatch = tpl.match(/\[tr:not\(\[data-expanded=true\]\)_&_:is\(([^)]+)\)/);
-  assert.ok(tplMatch, 'collapsed :is(...) selector not found in oconeco/table.html');
+  const css = fs.readFileSync(path.resolve(path.dirname(tableTplPath), '../../static/oconeco/css/table-rows.css'), 'utf8');
+  const tplMatch = css.match(/tr:not\(\[data-expanded=true\]\) \.oc-row-clip :is\(([^)]+)\)/);
+  assert.ok(tplMatch, 'collapsed :is(...) selector not found in css/table-rows.css');
   const tplItems = tplMatch[1]
     .split(',')
     .map((s) => s.trim().replace(/_/g, ' ').replace(/\s*>\s*/g, ' > '))
