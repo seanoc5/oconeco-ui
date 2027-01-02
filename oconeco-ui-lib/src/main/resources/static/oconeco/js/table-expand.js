@@ -872,8 +872,37 @@
         // A panel that holds tables but shows none (folded, issue #164): j/k do nothing rather than
         // jumping to some other panel's table. `z` unfolds it, then j enters.
         if (panel && !inPanel.length && panel.querySelector('table[data-table-expand]')) return null;
-        var entry = inPanel.length ? inPanel[0] : defaultTable(visible);
+        if (inPanel.length) return { table: inPanel[0], entered: true };
+        // A panel with no table at all (e.g. after Shift+J onto a text-only panel): j enters the first
+        // visible table after it in document order, k the last one before it, on its last row (issue #506).
+        // No table that way: do nothing, as at the end of the last table. Focus outside any panel,
+        // or nothing focused, keeps the default/first table.
+        if (panel) {
+            var forward = event.key === 'j';
+            var near = tableBeside(panel, visible, forward);
+            return near ? { table: near, entered: true, last: !forward } : null;
+        }
+        var entry = defaultTable(visible);
         return entry ? { table: entry, entered: true } : null;
+    }
+
+    // Nearest visible table after (forward) or before the panel in document order, ignoring tables
+    // that contain the panel. The list is already in document order.
+    function tableBeside(panel, tables, forward) {
+        var found = null;
+        for (var i = 0; i < tables.length; i++) {
+            var t = tables[i];
+            if (t.contains(panel) || panel.contains(t)) continue;
+            var after = !!(panel.compareDocumentPosition(t) & 4); // Node.DOCUMENT_POSITION_FOLLOWING
+            if (forward && after) return t;
+            if (!forward && !after) found = t;
+        }
+        return found;
+    }
+
+    function entryRow(table, hit) {
+        var rows = visibleRows(table);
+        return hit.last ? rows[rows.length - 1] : rows[0];
     }
 
     function focusRow(table, row) {
@@ -1308,7 +1337,7 @@
             var table = hit.table;
             if (!hit.entered && inNonDataRow(table, event.target)) return;
             event.preventDefault();
-            if (hit.entered) focusRow(table, visibleRows(table)[0]);
+            if (hit.entered) focusRow(table, entryRow(table, hit));
             else moveCursor(table, 1);
         }
     });
@@ -1325,7 +1354,7 @@
             var table = hit.table;
             if (!hit.entered && inNonDataRow(table, event.target)) return;
             event.preventDefault();
-            if (hit.entered) focusRow(table, visibleRows(table)[0]);
+            if (hit.entered) focusRow(table, entryRow(table, hit));
             else moveCursor(table, -1);
         }
     });

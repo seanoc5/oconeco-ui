@@ -21,6 +21,12 @@
     }
   });
   // Lets a test point j at a different starting table.
+  // Issue #506: ?notes=1 puts a text-only panel (no table) between Alpha and Beta.
+  if (location.search.indexOf('notes=1') >= 0) {
+    document.getElementById('pb').insertAdjacentHTML('beforebegin',
+      '<section id="pn" data-panel><div><button type="button" id="tn" data-panel-toggle aria-expanded="true" aria-controls="pn-body">v</button><h2>Notes</h2></div>' +
+      '<div id="pn-body" data-panel-body><p>Just text.</p></div></section>');
+  }
   if (location.search.indexOf('default=b') >= 0) document.getElementById('m').setAttribute('data-default-table', 'b');
 </script>
 </body></html>

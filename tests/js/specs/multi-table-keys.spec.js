@@ -83,6 +83,45 @@ test.describe('j/k reach every table (issue #162)', () => {
   });
 });
 
+test.describe('j/k from a panel without a table (issue #506)', () => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    await page.goto(fixtureUrl('multi-table.html', testInfo) + '&notes=1');
+    await expect(page.locator('#a-row-0')).toHaveAttribute('data-table-expand-bound', 'true');
+  });
+
+  test('j from the Notes panel enters the first row of the next table, not the first table', async ({ page }) => {
+    await page.locator('#tn').focus();
+    await page.keyboard.press('j');
+    expect(await focusedId(page)).toBe('b-row-0');
+  });
+
+  test('k from the Notes panel enters the last row of the previous table', async ({ page }) => {
+    await page.locator('#tn').focus();
+    await page.keyboard.press('k');
+    expect(await focusedId(page)).toBe('a-row-2');
+  });
+
+  test('reached with Shift+J, then j, lands on the table below', async ({ page }) => {
+    await page.keyboard.press('Shift+J');
+    await page.keyboard.press('Shift+J');   // Notes toggle
+    expect(await focusedId(page)).toBe('tn');
+    await page.keyboard.press('j');
+    expect(await focusedId(page)).toBe('b-row-0');
+  });
+
+  test('no visible table below: j does nothing (the folded table c is skipped)', async ({ page }) => {
+    await page.evaluate(() => document.getElementById('pb').remove());
+    await page.locator('#tn').focus();
+    await page.keyboard.press('j');
+    expect(await focusedId(page)).toBe('tn');
+  });
+
+  test('nothing focused: j still enters the first table', async ({ page }) => {
+    await page.keyboard.press('j');
+    expect(await focusedId(page)).toBe('a-row-0');
+  });
+});
+
 test.describe('panel keys (issue #162)', () => {
   test('Shift+J / Shift+K step through visible panels with focus on the toggle', async ({ page }) => {
     await page.keyboard.press('Shift+J');
