@@ -100,6 +100,12 @@ data class TableColumn(
      * When non-null, takes precedence over plain-text [title].
      */
     val helpHtml: String? = null,
+    /**
+     * Direction (`"asc"` or `"desc"`) of the first click on this column while the table is not sorted by it
+     * (issue #507) -- a number column reads better largest first. Later clicks toggle as usual, and a sort the
+     * viewer already has (URL or saved view) is never overridden. Null (the default) starts ascending, as before.
+     */
+    val firstSortDirection: String? = null,
 ) {
     /** ARIA role for this column's header hover card: `"group"` when [helpHtml] holds links/controls, else `"tooltip"` (`oconeco-ui#334`). */
     val helpRole: String
@@ -1037,6 +1043,10 @@ data class TableModel(
      */
     val primaryColumnMinWidthRem: Int? = null,
     /**
+     * First-click sort direction of the primary column (issue #507); see [TableColumn.firstSortDirection].
+     */
+    val primaryFirstSortDirection: String? = null,
+    /**
      * Renders a header "Show full numbers" / "Show compact numbers" toggle button (issue #1301)
      * that `number-toggle.js` (loaded globally) wires to flip every [Cell.number] cell in this
      * table between its compact and full string, persisting the choice (compact/full) for the
@@ -1279,6 +1289,20 @@ data class TableModel(
      * whatever the columns' [TableColumn.widthPercent]s leave (at least 10%), so under the table's
      * auto layout it takes the rest of the width without squeezing percentage columns out.
      */
+    /**
+     * Minimum width of the whole `<table>` in rem when the primary column has both a percentage and a floor
+     * under `table-layout:fixed` (issue #507), where a `<th>` min-width is ignored: floor / percent, rounded up,
+     * so the percentage column never drops below [primaryColumnMinWidthRem]. Null when either value is unset
+     * or in one-line mode (auto layout honours the `<th>` min-width itself).
+     */
+    val primaryColumnFixedLayoutMinWidthRem: Int?
+        get() {
+            val pct = primaryColumnWidthPercent ?: return null
+            val floor = primaryColumnMinWidthRem ?: return null
+            if (oneLineRows || pct <= 0) return null
+            return Math.ceil(floor * 100.0 / pct).toInt()
+        }
+
     val oneLinePrimaryWidthPercent: Int
         get() = primaryColumnWidthPercent ?: (100 - columns.sumOf { it.widthPercent ?: 0 }).coerceAtLeast(10)
 
@@ -1355,6 +1379,7 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
     private var lazyDetail = false
     private var primaryColumnWidthPercent: Int? = null
     private var primaryColumnMinWidthRem: Int? = null
+    private var primaryFirstSortDirection: String? = null
     private var numberToggle = false
     private var boundedHeightRem: Int? = null
     private var wrapRowsReason: String? = null
@@ -1397,7 +1422,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         sortKey: String? = null,
         title: String? = null,
         helpHtml: String? = null,
+        firstSortDirection: String? = null,
     ) = apply {
+        primaryFirstSortDirection = normalizeFirstDir(firstSortDirection)
         primaryColumnLabel = label
         primarySortKey = sortKey
         primaryColumnTitle = title
@@ -1417,7 +1444,12 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         pinned: Boolean = false,
         widthRem: Int? = null,
         helpHtml: String? = null,
-    ) = apply { columns.add(TableColumn(key, label, sortable, align, title, maxWidthRem, widthPercent, hiddenByDefault = hiddenByDefault, chooserLabel = chooserLabel, pinned = pinned, widthRem = widthRem, helpHtml = helpHtml)) }
+        firstSortDirection: String? = null,
+    ) = apply { columns.add(TableColumn(key, label, sortable, align, title, maxWidthRem, widthPercent, hiddenByDefault = hiddenByDefault, chooserLabel = chooserLabel, pinned = pinned, widthRem = widthRem, helpHtml = helpHtml, firstSortDirection = normalizeFirstDir(firstSortDirection))) }
+
+    private fun normalizeFirstDir(dir: String?): String? = dir?.lowercase()?.also {
+        require(it == "asc" || it == "desc") { "firstSortDirection must be \"asc\" or \"desc\", got \"$dir\"" }
+    }
 
     fun rows(rows: List<TableRow>) = apply { this.rows = rows }
 
@@ -1696,11 +1728,11 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         val builtColumns = visibleKeys.map { columnsByKey.getValue(it) }.map { col ->
             if (!col.sortable || tree) col
             else {
-                val nextDir = nextDirectionFor(col.key)
+                val nextDir = nextDirectionFor(col.key, col.firstSortDirection)
                 col.copy(sortHref = hrefFor(col.key, nextDir), sortDirection = if (sort.field == col.key) sort.direction else null)
             }
         }
-        val primarySortHref = if (tree) null else primarySortKey?.let { hrefFor(it, nextDirectionFor(it)) }
+        val primarySortHref = if (tree) null else primarySortKey?.let { hrefFor(it, nextDirectionFor(it, primaryFirstSortDirection)) }
         val primarySortDirection = if (tree) null else primarySortKey?.let { if (sort.field == it) sort.direction else null }
         val builtPage = page.copy(
             prevHref = if (!tree && page.hasPrevious()) pageHrefFor(page.number - 1) else null,
@@ -1754,6 +1786,7 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
             lazyDetail = lazyDetail,
             primaryColumnWidthPercent = primaryColumnWidthPercent,
             primaryColumnMinWidthRem = primaryColumnMinWidthRem,
+            primaryFirstSortDirection = primaryFirstSortDirection,
             numberToggle = numberToggle,
             boundedHeightRem = boundedHeightRem,
             wrapRowsReason = wrapRowsReason,
@@ -1779,8 +1812,9 @@ class TableModelBuilder(private val tableId: String, private val baseUrl: String
         )
     }
 
-    private fun nextDirectionFor(key: String): String =
-        if (sort.field == key && sort.isAsc()) "desc" else "asc"
+    /** Toggles when the table is already sorted by [key]; otherwise [firstDirection] (issue #507), default ascending. */
+    private fun nextDirectionFor(key: String, firstDirection: String? = null): String =
+        if (sort.field == key) (if (sort.isAsc()) "desc" else "asc") else (firstDirection ?: "asc")
 
     private fun hrefFor(sortField: String, direction: String): String =
         buildHref(sortField = sortField, direction = direction, pageNumber = 0)

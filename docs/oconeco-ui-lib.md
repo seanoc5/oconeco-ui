@@ -686,6 +686,15 @@ What one-line rows do:
   its `maxWidthRem` (else 16rem), then cuts off. Cells of sized columns carry `max-width:0`, so content can't widen them.
   The last cell in a row (usually actions) doesn't wrap. If the unsized columns' content plus the
   fixed widths exceed the page, the table scrolls sideways as before; give those columns widths.
+- `primaryColumnMinWidth(rem)` is the floor and `primaryColumnWidthPercent(p)` the preferred width; set both
+  and the column is `p`% wide but never narrower than `rem` (issue #507). One-line rows put the floor on the
+  primary `<th>` as `min-width`. The older wrapping table (`table-layout:fixed`) ignores `min-width` on a
+  `<th>`, so there the floor goes on the `<table>` as `min-width: rem / p` (rounded up). When the window is
+  narrower than the floor allows, the other columns keep their widths and the table scrolls sideways,
+  phone width included.
+- `column(..., firstSortDirection = "desc")` (also on `primaryColumn`) sets the direction of the first click
+  on a column the table is not yet sorted by, e.g. largest first for a count. Later clicks toggle, and a sort
+  already in the URL or a saved view is never overridden. Default is ascending, as before.
 - Each cell's content sits in a one-line clip box (`truncate`, `max-height:1lh`, `min-width:0`
   on its children): cut off with "…", never wrapped. App markup that stacks lines (`<br/>`,
   `<div>`s) shows its first line only. The primary cell has two such lines when it has a search
