@@ -500,6 +500,9 @@ reference pages):
   visible table, or the table whose id is in `data-default-table` on `<main>`; arrows keep
   scrolling). `j` at a table's last row continues on the next visible table, `k` at the first row
   goes back; a table opts out with `data-cursor-wrap="stop"`. Tables in a folded panel are skipped.
+  From a panel with no table, `j` enters the first visible row of the next table down and `k` the last
+  row of the table above (nothing that way: no move); on a page with exactly one visible table, `j`/`k`
+  from such a panel enter its first row whichever side it is on.
   Enter, `e` and `o` still need a row focused.
 - **Panel keys (scope `panel`):** Shift+J / Shift+K jump to the next / previous panel header
   (scrolled into view, focus ring on its chevron), `z` folds or unfolds the panel holding focus.
