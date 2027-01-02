@@ -745,6 +745,10 @@
             if (mode(table) === 'none' && !row.matches(':focus-visible')) {
                 var at = getDataRows(table).indexOf(row);
                 if (at >= 0) getState(table).activeIndex = at;
+                // The cursor moved by pointer: drop the old accent rather than leave it on a row
+                // that is no longer where j/k will continue from.
+                getDataRows(table).forEach(function (r) { if (r.dataset.selected) delete r.dataset.selected; });
+                getState(table).selectedRowId = null;
                 return;
             }
             setActiveIndex(table, row);

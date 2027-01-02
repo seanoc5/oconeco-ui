@@ -58,6 +58,9 @@ test('a tree without details gives no expand hint: no expand glyph, a row click 
   // the keyboard cursor still works and still marks its row
   await page.keyboard.press('j');
   await expect(page.locator('#t tbody > tr:focus')).toHaveCount(1);
+  // a later pointer click drops the keyboard accent instead of leaving it on the old row
+  await page.locator('#t-docs-1').click(); // j left the cursor on Solo (5); a click on Root moves it
+  await expect(page.locator('#t tbody > tr[data-selected="true"]')).toHaveCount(0);
 });
 
 test('ArrowLeft collapses and ArrowRight expands the focused row', async ({ page }) => {
