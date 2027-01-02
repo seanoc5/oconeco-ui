@@ -71,7 +71,7 @@ class TablePrimaryWidthFloorTest {
     fun `fixed layout, both, keeps the percentage and puts the floor on the table`() {
         val html = render(percent = 50, minRem = 20, wrap = true)
         // 20rem floor at 50% needs a 40rem table; a <th> min-width would be ignored here
-        assertContains(tableTag(html), "style=\"table-layout:fixed;min-width:40rem;\"")
+        assertContains(tableTag(html), "style=\"table-layout:fixed; min-width:40rem;\"")
         assertContains(primaryTh(html), "style=\"width:50%;\"")
     }
 
