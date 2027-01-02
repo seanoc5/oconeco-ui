@@ -1,0 +1,44 @@
+/* master-detail.css -- list card + details card, side by side or stacked (oconeco-ui#273).
+ * Markup contract: templates/oconeco/master-detail.html. Behaviour: js/master-detail.js.
+ *
+ * A row [data-oc-md] is also an oconeco/split row (same id), so the list/details width split is
+ * split.js's own handle, saved as widthPct. What this file adds is WHERE the details card sits:
+ *   data-oc-md-placement="next-to"  list and details side by side with the drag handle
+ *   data-oc-md-placement="below"    details stacked under the list (no handle)
+ * Side by side needs room, so it applies only in focus mode (frame.css: menu and right rail hidden)
+ * at xl (80rem) and up. Anywhere else the card stacks whatever was saved, the handle and the
+ * placement toggle are hidden, and nothing overflows. The DOM never moves, so HTMX-loaded details
+ * survive a placement change; only these rules change.
+ */
+[data-oc-md] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+[data-oc-md] > [data-oc-split-start],
+[data-oc-md] > [data-oc-md-details] { min-width: 0; width: 100%; }
+
+/* `html` in front raises specificity above the handle's own Tailwind `hidden lg:flex`. */
+html [data-oc-md] > [data-oc-split-handle],
+html [data-oc-md-toggle] { display: none !important; }
+
+@media (min-width: 80rem) {
+  html.oc-frame-focus [data-oc-md]:not([data-oc-md-placement="below"]) {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 0;
+  }
+  html.oc-frame-focus [data-oc-md]:not([data-oc-md-placement="below"]) > [data-oc-split-start] {
+    flex: 0 0 var(--oc-split-start, 55%);
+    width: auto;
+  }
+  html.oc-frame-focus [data-oc-md]:not([data-oc-md-placement="below"]) > [data-oc-md-details] {
+    flex: 1 1 0;
+    width: auto;
+  }
+  html.oc-frame-focus [data-oc-md]:not([data-oc-md-placement="below"]) > [data-oc-split-handle] { display: flex !important; }
+  /* The toggle only means something in focus mode; it shows for either placement so the user can go back. */
+  html.oc-frame-focus [data-oc-md-toggle] { display: inline-flex !important; }
+}

@@ -14,7 +14,7 @@
 
 ## Counts
 
-269 rules in 16 areas (GEN 21, FRM 14, TBL 67, PGR 5, FLT 9, PNL 16, DET 15, FRS 20, JOB 12, KEY 24, OMN 14, NAV 8, COL 15, VIZ 4, MOB 10, TPL 15); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
+270 rules in 16 areas (GEN 21, FRM 15, TBL 67, PGR 5, FLT 9, PNL 16, DET 15, FRS 20, JOB 12, KEY 24, OMN 14, NAV 8, COL 15, VIZ 4, MOB 10, TPL 15); the browsers area has no rule yet. Recount with `grep -c "^| UI-" docs/rules-index.md`. Findings: [proposals/2026-12-10-guidance-review.md](proposals/2026-12-10-guidance-review.md).
 
 ## General (GEN)
 
@@ -60,6 +60,7 @@
 | UI-FRM-12 | The app's default menu colours: corpusminder Charcoal + green/blue/gold tri-band, fand-app green, civicstrata blue, SAMlytics teal with a dark teal menu, spring-search-tempo slate/indigo. Dark menus keep their backgrounds; the active item gets a 3–4px left-edge stripe in the app's logo colour via `--menu-active-edge`. | SK Colour and themes; POL §12 | 2026-11-08 | #52 |
 | UI-FRM-13 | The left menu collapses to a ~4rem icon rail (button at the menu bottom, `Ctrl`+`\`; hover card per item, never `title=`) and focus mode (`Ctrl`+`Shift`+`\`) is a transient per-page overlay (pages always load in full view; never persisted as sticky focus) that hides the menu and the details panel, restoring exactly the prior frame on the second press; Exit focus is always in the header, Esc never exits it; `lg`+ only; persisted prefs live per user on the server (`frame.sidebar`, `frame.autofocus`, `frame.autofocus.always`), never `localStorage`. ✎ updated 2026-12-28 (#302, #336) | SK App chrome; POL §8 | 2026-12-18 | #196, #273, #302 |
 | UI-FRM-14 | *Experiment, no default change.* The header pinning variants are a per-user display preference beside the theme picker: Always pinned (the default, today's `sticky top-0`), Scrolls away (never pinned), Pinned on large (pinned at `lg`+; below `lg` it hides on scroll down and returns on scroll up). The header keeps its slot in the flow in every variant, and the drawer menu button stays reachable. | SK App chrome; POL §8 | 2026-12-09 | #197 |
+| UI-FRM-15 | A list card and its details card (`oconeco/master-detail`) sit side by side with an `oconeco/split` handle only in focus mode at `xl`+ (1280px), and stack with the details below the list everywhere else (no handle, no toggle, no sideways overflow); a toggle in the details band (`Alt`+`Shift`+`\`, id `md.placement`) switches `next-to`/`below` without moving the card in the DOM; placement (`PanelState.placement`) and width are saved per user on the server, never `localStorage`. | SK App chrome; POL §8 | 2026-12-31 | #273 |
 
 ## Tables (TBL)
 

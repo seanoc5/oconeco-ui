@@ -7,7 +7,8 @@
  *
  * Inputs here act only while the row's handle is displayed (a page may hide or wrap it at its own
  * breakpoint, e.g. a 2xl-only handle); otherwise they are ignored and a saved collapse is not applied
- * (data-oc-split-stacked, see refreshRow).
+ * (data-oc-split-stacked, see refreshRow). That flag is recomputed on load, after a swap, on window resize, when
+ * focus mode turns on or off and when a master-detail placement changes.
  *
  * Collapse (oconeco-ui#338): the rail (everything in the row that is not the start column or the
  * handle) hides when the row has data-oc-split-open="false" (frame.css, lg and up only). Open state
@@ -147,7 +148,12 @@
         if (top !== h && top.parentElement === row) top.setAttribute('data-oc-split-keep', '');
         // A handle swapped in on its own comes with the server's aria-expanded; the row's state wins.
         if (row.hasAttribute('data-oc-split-open')) h.setAttribute('aria-expanded', isOpen(row) ? 'true' : 'false');
-        if (document.documentElement.classList.contains('oc-frame-focus')) return; // frame.css hides the handle (and its wrapper) in focus mode; keep the last answer and recompute on leaving
+        // frame.css hides the handle (and its wrapper) in focus mode on an ordinary split row; keep the
+        // last answer there and recompute on leaving. A master-detail row ([data-oc-md]) decides for
+        // itself whether its handle shows in focus mode (master-detail.css: next-to and xl and up), so
+        // it is measured in focus mode too; otherwise a collapse saved in the normal view, where the
+        // handle is hidden and the row is marked stacked, would never hide the details.
+        if (document.documentElement.classList.contains('oc-frame-focus') && !row.hasAttribute('data-oc-md')) return;
         var shown = h.getClientRects().length > 0;
         if (shown) row.removeAttribute('data-oc-split-stacked');
         else row.setAttribute('data-oc-split-stacked', '');
@@ -370,15 +376,20 @@
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { init(document); });
     else init(document);
-    // Resizes during focus mode are not measured (the handle is hidden); measure again on leaving it.
+    // Entering or leaving focus mode changes which handles are displayed: measure again either way.
+    // (Ordinary rows keep their last answer while focus is on; see refreshRow.)
     if (window.MutationObserver) {
         var wasFocus = document.documentElement.classList.contains('oc-frame-focus');
         new MutationObserver(function () {
             var now = document.documentElement.classList.contains('oc-frame-focus');
-            if (wasFocus && !now) refreshAll(document);
+            if (wasFocus !== now) refreshAll(document);
             wasFocus = now;
         }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     }
+    // A master-detail placement change (master-detail.js) shows or hides the handle: measure again.
+    document.addEventListener('oconeco:layout-change', function (event) {
+        if (event.detail && event.detail.placement) refreshAll(document);
+    });
     document.addEventListener('htmx:load', function (event) { init(event.target); });
 
     document.addEventListener('pointerdown', delegate(onPointerdown));

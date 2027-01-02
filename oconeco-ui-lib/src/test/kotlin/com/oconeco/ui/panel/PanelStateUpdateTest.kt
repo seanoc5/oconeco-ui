@@ -153,3 +153,27 @@ class PanelStateLayoutUpdateTest {
         assertEquals(null, PanelState().layout)
     }
 }
+
+class PanelStatePlacementTest {
+    @Test
+    fun `a placement update keeps width and open state, and is a single field`() {
+        val saved = PanelState(open = true, widthPct = 55)
+        assertEquals(saved.copy(placement = "below"), PanelStateUpdate("md", placement = "below").applyTo(saved))
+        assertEquals(PanelState(placement = "next-to"), PanelStateUpdate("md", placement = "next-to").applyTo(null))
+        assertTrue(PanelStateUpdate("md", placement = "below").isSingleField)
+        assertFalse(PanelStateUpdate("md", placement = "below", widthPct = 50).isSingleField)
+    }
+
+    @Test
+    fun `a width or open update keeps the saved placement`() {
+        assertEquals(PanelState(widthPct = 40, placement = "below"), PanelStateUpdate("md", widthPct = 40).applyTo(PanelState(placement = "below")))
+    }
+
+    @Test
+    fun `only next-to and below are valid placements, and legacy JSON without one still reads`() {
+        assertTrue(PanelStateUpdate("md", placement = "next-to").isValid)
+        assertFalse(PanelStateUpdate("md", placement = "left").isValid)
+        assertEquals(PanelState(placement = null), PanelState())
+        assertEquals(PanelState(widthPct = 40), PanelStateUpdate("md", placement = "bogus").applyTo(PanelState(widthPct = 40)))
+    }
+}
