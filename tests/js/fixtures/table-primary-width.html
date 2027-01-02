@@ -1,0 +1,42 @@
+<!doctype html>
+<html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>table-primary-width fixture</title>
+<style>
+  /* Mirrors oconeco/table.html's primary-column width rules (issue #507); the style strings on <table>
+     and the primary <th> are the ones TablePrimaryWidthFloorTest asserts on the real template. The
+     scroll wrapper is the template's overflow-x-auto box; Tailwind's min-w-full / w-full become inline CSS. */
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0 16px; font: 14px sans-serif; }
+  .wrap { overflow-x: auto; margin: 0 0 12px; border: 1px solid #888; }
+  table { min-width: 100%; border-collapse: collapse; }
+  th, td { padding: 4px 12px; text-align: left; }
+  td .clip { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+</style>
+<body>
+  <!-- One-line rows (auto layout): the primary <th> is 30% wide; a floor adds min-width on it. The Posts and
+       Updated columns have a rem width that is also their min-width, as in the template. -->
+  <div class="wrap" id="w-ol-pct"><table id="ol-pct" style="width:100%;">
+    <thead><tr><th id="ol-pct-p" style="width:30%;">Name</th><th style="width:6rem;min-width:6rem;">Posts</th><th style="width:8rem;min-width:8rem;">Updated</th></tr></thead>
+    <tbody><tr><td style="max-width:0"><div class="clip">A forum with a fairly long name that would clip</div></td><td style="max-width:0"><div class="clip">12</div></td><td style="max-width:0"><div class="clip">2027-01-01</div></td></tr></tbody></table></div>
+  <div class="wrap" id="w-ol-min"><table id="ol-min" style="width:100%;">
+    <thead><tr><th id="ol-min-p" style="width:100%;min-width:24rem;">Name</th><th style="width:6rem;min-width:6rem;">Posts</th><th style="width:8rem;min-width:8rem;">Updated</th></tr></thead>
+    <tbody><tr><td style="max-width:0"><div class="clip">A forum with a fairly long name that would clip</div></td><td style="max-width:0"><div class="clip">12</div></td><td style="max-width:0"><div class="clip">2027-01-01</div></td></tr></tbody></table></div>
+  <div class="wrap" id="w-ol-both"><table id="ol-both" style="width:100%;">
+    <thead><tr><th id="ol-both-p" style="width:30%;min-width:24rem;">Name</th><th style="width:6rem;min-width:6rem;">Posts</th><th style="width:8rem;min-width:8rem;">Updated</th></tr></thead>
+    <tbody><tr><td style="max-width:0"><div class="clip">A forum with a fairly long name that would clip</div></td><td style="max-width:0"><div class="clip">12</div></td><td style="max-width:0"><div class="clip">2027-01-01</div></td></tr></tbody></table></div>
+
+  <!-- The older wrapping table (wrapRows): table-layout:fixed ignores min-width on a <th>, so with both values the
+       floor is the table's own min-width: floor / percent = 24rem / 0.30 = 80rem. -->
+  <div class="wrap" id="w-fx-pct"><table id="fx-pct" style="width:100%;table-layout:fixed;">
+    <thead><tr><th id="fx-pct-p" style="width:30%;">Name</th><th style="width:6rem;min-width:6rem;">Posts</th><th style="width:8rem;min-width:8rem;">Updated</th></tr></thead>
+    <tbody><tr><td>A forum with a fairly long name that wraps</td><td>12</td><td>2027-01-01</td></tr></tbody></table></div>
+  <div class="wrap" id="w-fx-min"><table id="fx-min" style="width:100%;">
+    <thead><tr><th id="fx-min-p" style="min-width:24rem;">Name</th><th style="width:6rem;min-width:6rem;">Posts</th><th style="width:8rem;min-width:8rem;">Updated</th></tr></thead>
+    <tbody><tr><td>A forum with a fairly long name that wraps</td><td>12</td><td>2027-01-01</td></tr></tbody></table></div>
+  <div class="wrap" id="w-fx-both"><table id="fx-both" style="width:100%;table-layout:fixed; min-width:80rem;">
+    <thead><tr><th id="fx-both-p" style="width:30%;">Name</th><th style="width:6rem;min-width:6rem;">Posts</th><th style="width:8rem;min-width:8rem;">Updated</th></tr></thead>
+    <tbody><tr><td>A forum with a fairly long name that wraps</td><td>12</td><td>2027-01-01</td></tr></tbody></table></div>
+</body>
+</html>
